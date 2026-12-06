@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/constants/countries.dart';
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
@@ -292,7 +293,11 @@ class _ProgressiveRegisterScreenState
       _goTo(_nameStep);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      _showError(authFailureMessage(l10n, failure));
+      _showError(authFailureMessage(
+            l10n,
+            failure,
+            numbers: appNumbersOf(context),
+          ));
       if (failure is AuthEmailInUseFailure) _goTo(_emailStep);
     } catch (_) {
       _showError(l10n.authErrorUnknown);
@@ -332,7 +337,11 @@ class _ProgressiveRegisterScreenState
       }
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      _showError(authFailureMessage(l10n, failure));
+      _showError(authFailureMessage(
+            l10n,
+            failure,
+            numbers: appNumbersOf(context),
+          ));
       if (failure is AuthUsernameTakenFailure ||
           failure is AuthUsernameCooldownFailure) {
         _goTo(_usernameStep);

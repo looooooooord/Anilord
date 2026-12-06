@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/adult_content.dart';
@@ -303,10 +304,11 @@ abstract final class NotificationRunner {
     if (targets.isEmpty) return;
 
     final AppLocalizations l10n = _localizations(preferences);
+    final AppNumbers numbers = AppNumbers.fromPreferences(preferences);
 
     if (targets.length > 3) {
       await NotificationService.instance.showDigest(
-        title: l10n.notificationsEpisodeGroup(targets.length),
+        title: numbers.text(l10n.notificationsEpisodeGroup(targets.length)),
         lines: <String>[
           for (final LatestEpisode item in targets.take(5)) item.animeTitle,
         ],
@@ -322,10 +324,12 @@ abstract final class NotificationRunner {
       await NotificationService.instance.showLibraryEpisode(
         id: item.episodeRef.opaque.hashCode & 0x7fffffff,
         title: item.animeTitle,
-        body: inLibrary
-            ? '${l10n.episodeAvailableBanner(item.episodeNumber)} • '
-                  '${l10n.notificationFromLibrary}'
-            : l10n.episodeAvailableBanner(item.episodeNumber),
+        body: numbers.text(
+          inLibrary
+              ? '${l10n.episodeAvailableBanner(item.episodeNumber)} • '
+                    '${l10n.notificationFromLibrary}'
+              : l10n.episodeAvailableBanner(item.episodeNumber),
+        ),
         coverUrl: item.coverUrl,
         route: '/watch/${item.episodeRef.opaque}',
         highPriority: inLibrary,

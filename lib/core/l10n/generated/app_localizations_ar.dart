@@ -759,6 +759,57 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cardLayoutGrid => 'شبكة';
 
   @override
+  String get settingsDigits => 'الأرقام';
+
+  @override
+  String get digitsWestern => 'إنجليزية (0123)';
+
+  @override
+  String get digitsArabic => 'عربية (٠١٢٣)';
+
+  @override
+  String get settingsDensity => 'كثافة العرض';
+
+  @override
+  String get densityComfortable => 'مريح';
+
+  @override
+  String get densityCompact => 'مضغوط';
+
+  @override
+  String get newBadge => 'جديد';
+
+  @override
+  String get backToTop => 'إلى الأعلى';
+
+  @override
+  String get tryTheseChips => 'جرّب';
+
+  @override
+  String get todayHeader => 'اليوم';
+
+  @override
+  String get yesterdayHeader => 'أمس';
+
+  @override
+  String get thisWeekHeader => 'هذا الأسبوع';
+
+  @override
+  String durationMinutesShort(int count) {
+    return '$count د';
+  }
+
+  @override
+  String durationHoursShort(int count) {
+    return '$count س';
+  }
+
+  @override
+  String durationHoursMinutes(int hours, int minutes) {
+    return '$hours س $minutes د';
+  }
+
+  @override
   String get settingsDefaultQuality => 'الجودة الافتراضية';
 
   @override

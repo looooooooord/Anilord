@@ -4,16 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
-
-const Color _amber = Color(0xFFF5B301);
 
 /// The floating actions for a freshly released episode: play it here, or open
 /// the title it belongs to.
@@ -34,6 +36,7 @@ class _EpisodeActions extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppNumbers numbers = ref.watch(appNumbersProvider);
     final double ratio = MediaQuery.devicePixelRatioOf(context);
     final TextStyle muted = theme.textTheme.bodySmall!.copyWith(
       color: scheme.onSurfaceVariant,
@@ -71,10 +74,9 @@ class _EpisodeActions extends ConsumerWidget {
                     GestureDetector(
                       onLongPress: () =>
                           copyAnimeTitle(context, item.animeTitle),
-                      child: Text(
+                      child: AppTitleText(
                         item.animeTitle,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           height: 1.25,
@@ -83,7 +85,7 @@ class _EpisodeActions extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      l10n.episodeBadge(item.episodeNumber),
+                      numbers.text(l10n.episodeBadge(item.episodeNumber)),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.primary,
                         fontWeight: FontWeight.w600,
@@ -105,23 +107,13 @@ class _EpisodeActions extends ConsumerWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         if (item.rating != null)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              const Icon(
-                                PhosphorIconsFill.star,
-                                size: 13,
-                                color: _amber,
-                              ),
-                              const SizedBox(width: AppSpacing.xxs),
-                              Text(
-                                item.rating!.toStringAsFixed(1),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                          RatingStar(
+                            rating: item.rating,
+                            size: 13,
+                            valueStyle: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         if (item.releasedAt != null)
                           Row(
@@ -139,9 +131,12 @@ class _EpisodeActions extends ConsumerWidget {
                                   l10n,
                                   item.releasedAt!,
                                   DateTime.now(),
+                                  numbers,
                                 ),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                                style: AppTextStyles.numeric(
+                                  theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             ],

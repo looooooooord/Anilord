@@ -1,12 +1,16 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 
 /// The one friendly line shown for a failure.
-String authFailureMessage(AppLocalizations l10n, AuthFailure failure) =>
+String authFailureMessage(
+  AppLocalizations l10n,
+  AuthFailure failure, {
+  AppNumbers? numbers,
+}) =>
     switch (failure) {
       AuthInvalidCredentialsFailure() => l10n.authErrorInvalidCredentials,
       AuthEmailInUseFailure() => l10n.authErrorEmailInUse,
@@ -23,7 +27,15 @@ String authFailureMessage(AppLocalizations l10n, AuthFailure failure) =>
       // is never shown.
       AuthGoogleCancelledFailure() => '',
       AuthUsernameCooldownFailure(nextAllowed: final DateTime next) =>
-        l10n.authErrorUsernameCooldown(_formatDate(l10n, next)),
+        l10n.authErrorUsernameCooldown(
+          _formatDate(
+            numbers ??
+                AppNumbers(
+                  languageCode: l10n.localeName == 'en' ? 'en' : 'ar',
+                ),
+            next,
+          ),
+        ),
       AuthAgeRestrictedFailure() => l10n.authErrorAgeRestricted,
       AuthAccountExistsWithDifferentCredentialFailure() =>
         l10n.authErrorDifferentCredential,
@@ -37,11 +49,11 @@ String authFailureMessage(AppLocalizations l10n, AuthFailure failure) =>
         l10n.authErrorRequiresRecentLogin,
     };
 
-String _formatDate(AppLocalizations l10n, DateTime date) {
+String _formatDate(AppNumbers numbers, DateTime date) {
   try {
-    return DateFormat.yMd(l10n.localeName).format(date);
-  } catch (_) {
-    return date.toIso8601String().substring(0, 10);
+    return numbers.date(date, pattern: 'yMd');
+  } on Object {
+    return numbers.text(date.toIso8601String().substring(0, 10));
   }
 }
 

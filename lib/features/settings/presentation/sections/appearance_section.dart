@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/settings/app_settings.dart';
@@ -36,6 +37,12 @@ class AppearanceSection extends ConsumerWidget {
     final String layoutLabel = settings.cardLayout == AnimeCardLayout.grid
         ? l10n.cardLayoutGrid
         : l10n.cardLayoutList;
+    final String digitsLabel = settings.digits == AppDigits.arabicIndic
+        ? l10n.digitsArabic
+        : l10n.digitsWestern;
+    final String densityLabel = settings.density == ListDensity.compact
+        ? l10n.densityCompact
+        : l10n.densityComfortable;
     return SettingsSection(
       title: l10n.settingsSectionAppearance,
       children: <Widget>[
@@ -126,6 +133,55 @@ class AppearanceSection extends ConsumerWidget {
                 );
             if (scale == null) return;
             await ref.read(appSettingsProvider.notifier).setTextScale(scale);
+          },
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.hash,
+          title: l10n.settingsDigits,
+          value: digitsLabel,
+          onTap: () async {
+            final AppDigits? digits = await showSettingsChoiceSheet<AppDigits>(
+              context,
+              title: l10n.settingsDigits,
+              selected: settings.digits,
+              options: <ChoiceOption<AppDigits>>[
+                ChoiceOption<AppDigits>(
+                  value: AppDigits.western,
+                  label: l10n.digitsWestern,
+                ),
+                ChoiceOption<AppDigits>(
+                  value: AppDigits.arabicIndic,
+                  label: l10n.digitsArabic,
+                ),
+              ],
+            );
+            if (digits == null) return;
+            await ref.read(appSettingsProvider.notifier).setDigits(digits);
+          },
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.rows,
+          title: l10n.settingsDensity,
+          value: densityLabel,
+          onTap: () async {
+            final ListDensity? density =
+                await showSettingsChoiceSheet<ListDensity>(
+                  context,
+                  title: l10n.settingsDensity,
+                  selected: settings.density,
+                  options: <ChoiceOption<ListDensity>>[
+                    ChoiceOption<ListDensity>(
+                      value: ListDensity.comfortable,
+                      label: l10n.densityComfortable,
+                    ),
+                    ChoiceOption<ListDensity>(
+                      value: ListDensity.compact,
+                      label: l10n.densityCompact,
+                    ),
+                  ],
+                );
+            if (density == null) return;
+            await ref.read(appSettingsProvider.notifier).setDensity(density);
           },
         ),
         SettingsRow(

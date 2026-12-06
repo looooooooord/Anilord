@@ -14,6 +14,7 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/utils/copy_title.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/card_actions_sheet.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -436,7 +437,9 @@ Future<void> _download(
 
 Future<void> _share(AppLocalizations l10n, String title) async {
   try {
-    await SharePlus.instance.share(ShareParams(text: l10n.shareText(title)));
+    await SharePlus.instance.share(
+      ShareParams(text: l10n.shareText(isolatedTitle(title))),
+    );
   } on Object {
     // Sharing is an extra; the app stays where it is.
   }

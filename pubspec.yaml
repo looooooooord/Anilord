@@ -86,6 +86,18 @@ flutter:
           weight: 600
         - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
+    # The same typeface cut for numbers: every digit, Western or Arabic-Indic,
+    # occupies one shared advance, so counters never jiggle.
+    - family: AnilordNumeric
+      fonts:
+        - asset: assets/fonts/AnilordNumeric-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/AnilordNumeric-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/AnilordNumeric-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/AnilordNumeric-Bold.ttf
+          weight: 700
 
 # Launcher icon: the logo's flame on an adaptive background matching its canvas.
 flutter_launcher_icons:

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -96,7 +97,11 @@ class _EmailVerificationScreenState
       _startCountdown();
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      showAuthMessage(context, authFailureMessage(l10n, failure));
+      showAuthMessage(context, authFailureMessage(
+            l10n,
+            failure,
+            numbers: appNumbersOf(context),
+          ));
     } on Object {
       if (mounted) showAuthMessage(context, l10n.authErrorUnknown);
     } finally {
@@ -161,7 +166,11 @@ class _EmailVerificationScreenState
       showAuthMessage(context, l10n.emailVerificationChangeSent);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      showAuthMessage(context, authFailureMessage(l10n, failure));
+      showAuthMessage(context, authFailureMessage(
+            l10n,
+            failure,
+            numbers: appNumbersOf(context),
+          ));
     } on Object {
       if (mounted) showAuthMessage(context, l10n.authErrorUnknown);
     } finally {

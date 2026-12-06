@@ -2,19 +2,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/theme/app_density.dart';
+import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/rating_star.dart';
 
 enum AnimeCardVariant { episode, anime }
 
 /// One title in every list: an identical cover frame, the title, its genres, a
 /// rating and either the episode badge or the status pill.
-class AnimeListCard extends StatefulWidget {
+class AnimeListCard extends ConsumerStatefulWidget {
   const AnimeListCard._({
     required this.variant,
     required this.title,
@@ -92,13 +99,10 @@ class AnimeListCard extends StatefulWidget {
   final VoidCallback? onLongPress;
 
   @override
-  State<AnimeListCard> createState() => _AnimeListCardState();
+  ConsumerState<AnimeListCard> createState() => _AnimeListCardState();
 }
 
-class _AnimeListCardState extends State<AnimeListCard> {
-  static const double _coverWidth = 92;
-  static const double _coverHeight = 138;
-
+class _AnimeListCardState extends ConsumerState<AnimeListCard> {
   bool _pressed = false;
 
   @override
@@ -106,6 +110,10 @@ class _AnimeListCardState extends State<AnimeListCard> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final double ratio = MediaQuery.devicePixelRatioOf(context);
+    final DensityTokens density = DensityTokens.of(
+      ref.watch(appSettingsProvider).density,
+    );
+    final AppNumbers numbers = ref.watch(appNumbersProvider);
 
     return AnimatedScale(
       scale: _pressed ? 0.98 : 1,
@@ -118,27 +126,28 @@ class _AnimeListCardState extends State<AnimeListCard> {
             setState(() => _pressed = highlighted),
         borderRadius: AppRadii.largeShape,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
+          padding: EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+            vertical: density.rowVerticalPadding,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _cover(context, ratio),
+              _cover(context, ratio, density),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      widget.title,
+                    BalancedText(
+                      AppTitleText.isolate(widget.title),
                       maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
+                      textDirection: AppTitleText.directionOf(widget.title),
+                      semanticsLabel: widget.title,
                     ),
                     if (widget.genres.isNotEmpty) ...[
                       const SizedBox(height: 6),
@@ -162,16 +171,7 @@ class _AnimeListCardState extends State<AnimeListCard> {
                     Row(
                       children: [
                         if (widget.rating != null) ...[
-                          const Icon(
-                            PhosphorIconsFill.star,
-                            size: 14,
-                            color: _amber,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            widget.rating!.toStringAsFixed(1),
-                            style: theme.textTheme.labelMedium,
-                          ),
+                          RatingStar(rating: widget.rating),
                           const SizedBox(width: AppSpacing.xs),
                         ] else if (widget.pending) ...[
                           _placeholder(
@@ -182,7 +182,7 @@ class _AnimeListCardState extends State<AnimeListCard> {
                           ),
                           const SizedBox(width: AppSpacing.xs),
                         ],
-                        Flexible(child: _badge(context)),
+                        Flexible(child: _badge(context, numbers)),
                       ],
                     ),
                     if (widget.releasedAt != null) ...[
@@ -219,21 +219,21 @@ class _AnimeListCardState extends State<AnimeListCard> {
     );
   }
 
-  Widget _cover(BuildContext context, double ratio) {
+  Widget _cover(BuildContext context, double ratio, DensityTokens density) {
     final Widget image = AppNetworkImage(
       url: widget.coverUrl,
-      width: _coverWidth,
-      height: _coverHeight,
+      width: density.coverWidth,
+      height: density.coverHeight,
       radius: AppRadii.medium,
-      cacheWidth: (_coverWidth * ratio).round(),
-      cacheHeight: (_coverHeight * ratio).round(),
+      cacheWidth: (density.coverWidth * ratio).round(),
+      cacheHeight: (density.coverHeight * ratio).round(),
     );
     final String? tag = widget.heroTag;
     if (tag == null) return image;
     return Hero(tag: 'anime-cover:$tag', child: image);
   }
 
-  Widget _badge(BuildContext context) {
+  Widget _badge(BuildContext context, AppNumbers numbers) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final bool isDark = theme.brightness == Brightness.dark;
@@ -242,7 +242,7 @@ class _AnimeListCardState extends State<AnimeListCard> {
     switch (widget.variant) {
       case AnimeCardVariant.episode:
         return _Pill(
-          label: l10n.episodeBadge(widget.badge.episode ?? 0),
+          label: numbers.text(l10n.episodeBadge(widget.badge.episode ?? 0)),
           foreground: scheme.primary,
           background: scheme.primary.withValues(alpha: isDark ? 0.16 : 0.1),
           textStyle: theme.textTheme.labelSmall?.copyWith(
@@ -344,6 +344,8 @@ class _ReleaseTime extends ConsumerWidget {
     final DateTime now =
         ref.watch(minuteTickProvider).asData?.value ?? DateTime.now();
 
+    final AppNumbers numbers = ref.watch(appNumbersProvider);
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -355,11 +357,14 @@ class _ReleaseTime extends ConsumerWidget {
         const SizedBox(width: AppSpacing.xxs),
         Flexible(
           child: Text(
-            relativeReleaseTime(context, l10n, releasedAt, now),
+            relativeReleaseTime(context, l10n, releasedAt, now, numbers),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
+            style: AppTextStyles.numeric(
+              Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
       ],
@@ -402,15 +407,18 @@ class _Pill extends StatelessWidget {
 }
 
 /// The hairline between two cards, indented to start after the cover.
-class AppCardDivider extends StatelessWidget {
+class AppCardDivider extends ConsumerWidget {
   const AppCardDivider({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DensityTokens density = DensityTokens.of(
+      ref.watch(appSettingsProvider).density,
+    );
     return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: AppSpacing.md + _AnimeListCardState._coverWidth + 14,
+      padding: EdgeInsetsDirectional.only(
+        start: AppSpacing.md + density.coverWidth + 14,
       ),
       child: Divider(
         height: 0.5,

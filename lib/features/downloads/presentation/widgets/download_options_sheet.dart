@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
@@ -496,8 +497,11 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     Duration? duration,
   ) {
     if (_multiple) return const SizedBox.shrink();
-    final String size = total == null ? '' : formatFileSize(l10n, total);
-    final String clock = formatClock(duration);
+    final AppNumbers numbers = appNumbersOf(context);
+    final String size = total == null
+        ? ''
+        : formatFileSize(l10n, numbers, total);
+    final String clock = formatClock(duration, numbers);
     final String? suffix = _approximateFor(_episodes.first) ?? false
         ? l10n.downloadApproximate
         : null;
@@ -601,9 +605,13 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
                   enabled: loading,
                   child: Text(
                     <String>[
-                      if (bytes != null) formatFileSize(l10n, bytes),
-                      if (formatClock(duration).isNotEmpty) formatClock(duration),
-                      if (bytes == null && formatClock(duration).isEmpty) '—',
+                      if (bytes != null)
+                        formatFileSize(l10n, appNumbersOf(context), bytes),
+                      if (formatClock(duration, appNumbersOf(context)).isNotEmpty)
+                        formatClock(duration, appNumbersOf(context)),
+                      if (bytes == null &&
+                          formatClock(duration, appNumbersOf(context)).isEmpty)
+                        '—',
                     ].join(' • '),
                     textDirection: TextDirection.ltr,
                     style: theme.textTheme.labelSmall?.copyWith(
@@ -674,11 +682,14 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     Duration? duration,
     bool? room,
   ) {
-    final String size = total == null ? '—' : formatFileSize(l10n, total);
-    final String clock = formatClock(duration);
+    final AppNumbers numbers = appNumbersOf(context);
+    final String size = total == null
+        ? '—'
+        : formatFileSize(l10n, numbers, total);
+    final String clock = formatClock(duration, numbers);
     final String free = _freeBytes == null
         ? '—'
-        : formatFileSize(l10n, _freeBytes!);
+        : formatFileSize(l10n, numbers, _freeBytes!);
     final String totalLine = <String>[
       l10n.downloadTotalLine(size),
       if (clock.isNotEmpty) clock,

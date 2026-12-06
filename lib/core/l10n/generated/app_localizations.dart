@@ -1394,6 +1394,96 @@ abstract class AppLocalizations {
   /// **'شبكة'**
   String get cardLayoutGrid;
 
+  /// No description provided for @settingsDigits.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأرقام'**
+  String get settingsDigits;
+
+  /// No description provided for @digitsWestern.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنجليزية (0123)'**
+  String get digitsWestern;
+
+  /// No description provided for @digitsArabic.
+  ///
+  /// In ar, this message translates to:
+  /// **'عربية (٠١٢٣)'**
+  String get digitsArabic;
+
+  /// No description provided for @settingsDensity.
+  ///
+  /// In ar, this message translates to:
+  /// **'كثافة العرض'**
+  String get settingsDensity;
+
+  /// No description provided for @densityComfortable.
+  ///
+  /// In ar, this message translates to:
+  /// **'مريح'**
+  String get densityComfortable;
+
+  /// No description provided for @densityCompact.
+  ///
+  /// In ar, this message translates to:
+  /// **'مضغوط'**
+  String get densityCompact;
+
+  /// No description provided for @newBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'جديد'**
+  String get newBadge;
+
+  /// No description provided for @backToTop.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى الأعلى'**
+  String get backToTop;
+
+  /// No description provided for @tryTheseChips.
+  ///
+  /// In ar, this message translates to:
+  /// **'جرّب'**
+  String get tryTheseChips;
+
+  /// No description provided for @todayHeader.
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get todayHeader;
+
+  /// No description provided for @yesterdayHeader.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمس'**
+  String get yesterdayHeader;
+
+  /// No description provided for @thisWeekHeader.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الأسبوع'**
+  String get thisWeekHeader;
+
+  /// No description provided for @durationMinutesShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} د'**
+  String durationMinutesShort(int count);
+
+  /// No description provided for @durationHoursShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} س'**
+  String durationHoursShort(int count);
+
+  /// No description provided for @durationHoursMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'{hours} س {minutes} د'**
+  String durationHoursMinutes(int hours, int minutes);
+
   /// No description provided for @settingsDefaultQuality.
   ///
   /// In ar, this message translates to:

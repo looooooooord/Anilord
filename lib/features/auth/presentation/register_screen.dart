@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -213,7 +214,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   void _show(AuthFailure failure) {
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    showAuthMessage(context, authFailureMessage(l10n, failure));
+    showAuthMessage(context, authFailureMessage(
+            l10n,
+            failure,
+            numbers: appNumbersOf(context),
+          ));
   }
 
   void _finish() {

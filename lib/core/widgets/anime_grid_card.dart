@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/rating_star.dart';
 
 /// Three posters per row, each a 2:3 cover with its status and rating over it
 /// and a two-line title below.
@@ -95,15 +97,16 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
               ),
               const SizedBox(height: AppSpacing.xxs + 2),
               Expanded(
-                child: Text(
-                  anime.title,
+                child: BalancedText(
+                  AppTitleText.isolate(anime.title),
                   maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurface,
                     fontWeight: FontWeight.w600,
                     height: 1.4,
                   ),
+                  textDirection: AppTitleText.directionOf(anime.title),
+                  semanticsLabel: anime.title,
                 ),
               ),
             ],
@@ -143,20 +146,16 @@ class _RatingScrim extends StatelessWidget {
           ],
         ),
       ),
-      child: Row(
-        children: <Widget>[
-          const Icon(PhosphorIconsFill.star, size: 11, color: _gridAmber),
-          const SizedBox(width: 2),
-          Text(
-            rating.toStringAsFixed(1),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 10,
-              height: 1.1,
-            ),
-          ),
-        ],
+      child: RatingStar(
+        rating: rating,
+        size: 11,
+        color: _gridAmber,
+        valueStyle: theme.textTheme.labelSmall?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+          fontSize: 10,
+          height: 1.1,
+        ),
       ),
     );
   }

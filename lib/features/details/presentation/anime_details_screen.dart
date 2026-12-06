@@ -10,6 +10,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
@@ -20,7 +21,11 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
@@ -490,10 +495,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 opacity: collapsed ? 1 : 0,
                 duration: AppDurations.fast,
                 curve: AppCurves.standard,
-                child: Text(
+                child: AppTitleText(
                   summary.title,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -531,13 +535,13 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final double ratio = MediaQuery.devicePixelRatioOf(context);
+    final AppNumbers numbers = ref.watch(appNumbersProvider);
 
     final List<String> meta = <String>[
-      if (summary.rating != null) '⭐ ${summary.rating!.toStringAsFixed(1)}',
-      if (summary.year != null) '${summary.year}',
+      if (summary.year != null) numbers.integer(summary.year!),
       if (summary.type != AnimeType.unknown) _typeLabel(l10n, summary.type),
       if (details?.totalEpisodes != null)
-        l10n.episodeCountLabel(details!.totalEpisodes!),
+        numbers.text(l10n.episodeCountLabel(details!.totalEpisodes!)),
     ];
 
     return Padding(
@@ -576,36 +580,64 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 children: [
                   GestureDetector(
                     onLongPress: () => copyAnimeTitle(context, summary.title),
-                    child: Text(
-                      summary.title,
+                    child: BalancedText(
+                      AppTitleText.isolate(summary.title),
                       maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         height: 1.15,
                       ),
+                      textDirection: AppTitleText.directionOf(summary.title),
+                      semanticsLabel: summary.title,
                     ),
                   ),
                   if (summary.alternativeTitle != null &&
                       summary.alternativeTitle!.trim().isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxs),
-                    Text(
+                    AppTitleText(
                       summary.alternativeTitle!,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
-                  if (meta.isNotEmpty) ...[
+                  if (summary.rating != null || meta.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      meta.join(' • '),
-                      maxLines: 2,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        if (summary.rating != null) ...<Widget>[
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              top: 1,
+                            ),
+                            child: RatingStar(
+                              rating: summary.rating,
+                              size: 14,
+                              valueStyle: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (meta.isNotEmpty)
+                            const SizedBox(width: AppSpacing.xs),
+                        ],
+                        if (meta.isNotEmpty)
+                          Flexible(
+                            child: Text(
+                              meta.join(' • '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.numeric(
+                                theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                   const SizedBox(height: AppSpacing.xs),
@@ -932,7 +964,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
-              l10n.episodesTitle(count),
+              ref.watch(appNumbersProvider).text(l10n.episodesTitle(count)),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -1104,7 +1136,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                     children: [
                       Flexible(
                         child: Text(
-                          l10n.episodeBadge(episode.number),
+                          ref
+                              .watch(appNumbersProvider)
+                              .text(l10n.episodeBadge(episode.number)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall?.copyWith(
@@ -1259,8 +1293,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
   }
 
   Future<void> _share(AnimeSummary summary, AppLocalizations l10n) async {
+    final AppNumbers numbers = ref.read(appNumbersProvider);
     await SharePlus.instance.share(
-      ShareParams(text: l10n.shareText(summary.title)),
+      ShareParams(
+        text: numbers.text(l10n.shareText(isolatedTitle(summary.title))),
+      ),
     );
   }
 
@@ -1470,10 +1507,9 @@ class _RelatedCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(
+            AppTitleText(
               anime.title,
               maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.onSurface,
                 fontWeight: FontWeight.w500,

@@ -744,6 +744,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardLayoutGrid => 'Grid';
 
   @override
+  String get settingsDigits => 'Numbers';
+
+  @override
+  String get digitsWestern => 'Western (0123)';
+
+  @override
+  String get digitsArabic => 'Arabic-Indic (٠١٢٣)';
+
+  @override
+  String get settingsDensity => 'List density';
+
+  @override
+  String get densityComfortable => 'Comfortable';
+
+  @override
+  String get densityCompact => 'Compact';
+
+  @override
+  String get newBadge => 'New';
+
+  @override
+  String get backToTop => 'Back to top';
+
+  @override
+  String get tryTheseChips => 'Try';
+
+  @override
+  String get todayHeader => 'Today';
+
+  @override
+  String get yesterdayHeader => 'Yesterday';
+
+  @override
+  String get thisWeekHeader => 'This week';
+
+  @override
+  String durationMinutesShort(int count) {
+    return '$count m';
+  }
+
+  @override
+  String durationHoursShort(int count) {
+    return '$count h';
+  }
+
+  @override
+  String durationHoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes m';
+  }
+
+  @override
   String get settingsDefaultQuality => 'Default quality';
 
   @override

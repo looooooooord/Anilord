@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
@@ -60,6 +61,7 @@ class _WatchStatsScreenState extends ConsumerState<WatchStatsScreen> {
       totals: totals,
       now: DateTime.now(),
       isArabic: Localizations.localeOf(context).languageCode == 'ar',
+      numbers: appNumbersOf(context),
       completed: completedCount,
       inProgress: inProgressCount < 0 ? 0 : inProgressCount,
     );
@@ -146,6 +148,7 @@ class _StatsData {
     required WatchStatsTotals totals,
     required DateTime now,
     required bool isArabic,
+    required AppNumbers numbers,
     int completed = 0,
     int inProgress = 0,
   }) {
@@ -244,7 +247,7 @@ class _StatsData {
         final DateTime day = ws.add(Duration(days: i));
         final DailyWatchStats? d = daily.where((x) => _sameDay(x.date, day)).firstOrNull;
         bars.add(((d?.watchedSeconds ?? 0) / 60.0));
-        labels.add(DateFormat('E', isArabic ? 'ar' : 'en').format(day));
+        labels.add(numbers.date(day, pattern: 'E'));
       }
     } else if (period == _Period.month) {
       final int daysInMonth = DateTime(now.year, now.month + 1, 0).day;
@@ -252,7 +255,7 @@ class _StatsData {
         final DateTime d = DateTime(now.year, now.month, day);
         final DailyWatchStats? rec = daily.where((x) => _sameDay(x.date, d)).firstOrNull;
         bars.add(((rec?.watchedSeconds ?? 0) / 60.0));
-        labels.add('$day');
+        labels.add(numbers.integer(day));
       }
     } else {
       isHours = true;
@@ -266,7 +269,7 @@ class _StatsData {
           }
         }
         bars.add(secs / 3600.0);
-        labels.add(DateFormat('MMM', isArabic ? 'ar' : 'en').format(m));
+        labels.add(numbers.date(m, pattern: 'MMM'));
       }
     }
 
@@ -337,8 +340,10 @@ class _StatsData {
       final int topWd = weekdayAgg.entries
           .reduce((a, b) => a.value >= b.value ? a : b)
           .key;
-      topWeekday = DateFormat('EEEE', isArabic ? 'ar' : 'en')
-          .format(DateTime(2024, 1, topWd == 7 ? 7 : topWd));
+      topWeekday = numbers.date(
+        DateTime(2024, 1, topWd == 7 ? 7 : topWd),
+        pattern: 'EEEE',
+      );
     }
 
     return _StatsData(
@@ -442,25 +447,26 @@ class _MainCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppNumbers numbers = appNumbersOf(context);
     final items = <_CardItem>[
       _CardItem(
         icon: PhosphorIconsRegular.clock,
-        value: _formatDuration(data.totalSeconds),
+        value: _formatDuration(data.totalSeconds, l10n, numbers),
         label: l10n.watchStatsWatchTime,
       ),
       _CardItem(
         icon: PhosphorIconsRegular.playCircle,
-        value: '${data.episodes}',
+        value: numbers.count(data.episodes),
         label: l10n.watchStatsEpisodesWatched,
       ),
       _CardItem(
         icon: PhosphorIconsRegular.checkCircle,
-        value: '${data.completed}',
+        value: numbers.count(data.completed),
         label: l10n.watchStatsCompleted,
       ),
       _CardItem(
         icon: PhosphorIconsRegular.play,
-        value: '${data.inProgress}',
+        value: numbers.count(data.inProgress),
         label: l10n.watchStatsInProgress,
       ),
     ];
@@ -506,9 +512,11 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             item.value,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: AppTextStyles.numeric(
+              Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           Text(
             item.label,
@@ -653,7 +661,7 @@ class _ActivityChart extends StatelessWidget {
                     return const SizedBox.shrink();
                   }
                   return Text(
-                    data.activityLabels[i],
+                    appNumbersOf(context).text(data.activityLabels[i]),
                     style: TextStyle(fontSize: 9, color: scheme.onSurfaceVariant),
                   );
                 },
@@ -740,9 +748,15 @@ class _GenresChart extends StatelessWidget {
                   Container(width: 10, height: 10, color: color),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(child: Text(name)),
-                  Text('${(pct * 100).round()}%'),
+                  Text(appNumbersOf(context).percent(pct)),
                   const SizedBox(width: AppSpacing.sm),
-                  Text(_formatDuration(slice.seconds)),
+                  Text(
+                    _formatDuration(
+                      slice.seconds,
+                      l10n,
+                      appNumbersOf(context),
+                    ),
+                  ),
                 ],
               ),
             );
@@ -814,7 +828,13 @@ class _MostWatched extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text(_formatDuration(item.seconds)),
+                  Text(
+                    _formatDuration(
+                      item.seconds,
+                      AppLocalizations.of(context),
+                      appNumbersOf(context),
+                    ),
+                  ),
                 ],
               ),
             );
@@ -850,7 +870,11 @@ class _Facts extends StatelessWidget {
           _FactRow(
             icon: PhosphorIconsRegular.chartBar,
             label: l10n.watchStatsAveragePerDay,
-            value: _formatDuration(data.averagePerDay),
+            value: _formatDuration(
+              data.averagePerDay,
+              l10n,
+              appNumbersOf(context),
+            ),
           ),
           _FactRow(
             icon: PhosphorIconsRegular.clock,
@@ -885,7 +909,12 @@ class _FactRow extends StatelessWidget {
           Icon(icon, size: 18, color: scheme.onSurfaceVariant),
           const SizedBox(width: AppSpacing.sm),
           Expanded(child: Text(label)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(
+            value,
+            style: AppTextStyles.numeric(
+              const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );
@@ -910,12 +939,16 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-String _formatDuration(int seconds) {
+String _formatDuration(
+  int seconds,
+  AppLocalizations l10n,
+  AppNumbers numbers,
+) {
   if (seconds < 3600) {
-    return '${(seconds / 60).round()} د';
+    return numbers.text(l10n.durationMinutesShort((seconds / 60).round()));
   }
   final int h = seconds ~/ 3600;
   final int m = (seconds % 3600) ~/ 60;
-  if (m == 0) return '$h س';
-  return '$h س $m د';
+  if (m == 0) return numbers.text(l10n.durationHoursShort(h));
+  return numbers.text(l10n.durationHoursMinutes(h, m));
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -113,12 +114,19 @@ void main() {
 
   test('sizes and clocks read at a glance', () {
     final AppLocalizations l10n = lookupAppLocalizations(const Locale('ar'));
-    expect(formatFileSize(l10n, 245 * 1024 * 1024), contains('245'));
-    expect(formatFileSize(l10n, (1.2 * 1024 * 1024 * 1024).round()), contains('1.2'));
-    expect(formatFileSize(l10n, 0), isEmpty);
-    expect(formatClock(const Duration(minutes: 23, seconds: 40)), '23:40');
-    expect(formatClock(const Duration(hours: 1, minutes: 5)), '1:05');
-    expect(formatClock(null), isEmpty);
+    const AppNumbers numbers = AppNumbers(languageCode: 'ar');
+    expect(formatFileSize(l10n, numbers, 245 * 1024 * 1024), contains('245'));
+    expect(
+      formatFileSize(l10n, numbers, (1.2 * 1024 * 1024 * 1024).round()),
+      contains('1.2'),
+    );
+    expect(formatFileSize(l10n, numbers, 0), isEmpty);
+    expect(
+      formatClock(const Duration(minutes: 23, seconds: 40), numbers),
+      '23:40',
+    );
+    expect(formatClock(const Duration(hours: 1, minutes: 5), numbers), '1:05');
+    expect(formatClock(null, numbers), isEmpty);
   });
 
   testWidgets('one episode shows its size and length, and can be downloaded', (

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/constants/countries.dart';
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
@@ -105,7 +106,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       await action();
     } on AuthFailure catch (failure) {
-      if (mounted) _message(authFailureMessage(l10n, failure));
+      if (mounted) {
+        _message(
+          authFailureMessage(
+            l10n,
+            failure,
+            numbers: appNumbersOf(context),
+          ),
+        );
+      }
     } on Object {
       if (mounted) _message(l10n.authErrorUnknown);
     } finally {
@@ -1518,7 +1527,11 @@ class _DeleteProgressDialogState extends State<_DeleteProgressDialog> {
     } on AuthFailure catch (failure) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      widget.onFailed(authFailureMessage(widget.l10n, failure));
+      widget.onFailed(authFailureMessage(
+              widget.l10n,
+              failure,
+              numbers: appNumbersOf(context),
+            ));
     } on Object {
       if (!mounted) return;
       Navigator.of(context).pop();

@@ -17,7 +17,10 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
+import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
@@ -354,11 +357,12 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-            child: Text(
-              item.title,
+            child: BalancedText(
+              AppTitleText.isolate(item.title),
               textAlign: TextAlign.center,
               maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              textDirection: AppTitleText.directionOf(item.title),
+              semanticsLabel: item.title,
               style: theme.textTheme.titleLarge?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,
@@ -383,22 +387,13 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
           ],
           if (item.rating != null) ...<Widget>[
             const SizedBox(height: 6),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(
-                  PhosphorIconsFill.star,
-                  size: 13,
-                  color: scheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.xxs),
-                Text(
-                  item.rating!.toStringAsFixed(1),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: Colors.white,
-                  ),
-                ),
-              ],
+            RatingStar(
+              rating: item.rating,
+              size: 13,
+              color: scheme.primary,
+              valueStyle: theme.textTheme.labelMedium?.copyWith(
+                color: Colors.white,
+              ),
             ),
           ],
         ],

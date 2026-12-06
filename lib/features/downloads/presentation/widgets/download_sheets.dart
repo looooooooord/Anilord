@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
@@ -76,10 +77,11 @@ Future<DownloadService> _serviceOf(WidgetRef ref) =>
 
 void showDownloadProgressHint(BuildContext context, DownloadItem item) {
   final AppLocalizations l10n = AppLocalizations.of(context);
+  final AppNumbers numbers = appNumbersOf(context);
   AppToast.show(
     context,
-    '${l10n.downloadEpisodeLine(item.episodeNumber, item.quality)} • '
-    '${(item.progress * 100).clamp(0, 100).toStringAsFixed(0)}%',
+    '${numbers.text(l10n.downloadEpisodeLine(item.episodeNumber, item.quality))}'
+    ' • ${numbers.percent(item.progress.clamp(0, 1))}',
   );
 }
 

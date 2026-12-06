@@ -8,7 +8,12 @@ abstract final class StorageKeys {
   static const String setupDone = 'settings.setupDone';
   static const String cardLayout = 'appearance.cardLayout';
   static const String textScale = 'appearance.textScale';
+  static const String digits = 'appearance.digits';
+  static const String density = 'appearance.density';
   static const String locale = 'appearance.locale';
+
+  /// Device-level: the tab the last session ended on.
+  static const String lastTab = 'appearance.lastTab';
 
   static const String authSession = 'auth.session';
   static const String authAccounts = 'auth.accounts';
@@ -42,6 +47,9 @@ abstract final class StorageKeys {
 
   static const String dataSaverMode = 'settings.dataSaverMode';
   static const String randomHistory = 'explore.randomHistory';
+
+  /// Device-level: the tab restored after the splash.
+  static const String lastTabRestored = 'appearance.lastTabRestored';
 
   /// The titles the last session's suggestions opened with.
   static const String suggestionsHistory = 'explore.suggestionsHistory';

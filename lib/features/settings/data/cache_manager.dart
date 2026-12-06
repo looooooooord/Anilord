@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 
 /// Measures and clears the in-memory picture cache. Downloads join this
@@ -28,10 +29,15 @@ abstract final class CacheManager {
 /// A compact, localised file size.
 String formatBytes(BuildContext context, int bytes) {
   final AppLocalizations l10n = AppLocalizations.of(context);
+  final AppNumbers numbers = appNumbersOf(context);
   if (bytes >= 1024 * 1024) {
     final double value = bytes / (1024 * 1024);
-    return l10n.sizeMb(value >= 10 ? value.toStringAsFixed(0) : value.toStringAsFixed(1));
+    return l10n.sizeMb(
+      numbers.decimal(value, fractionDigits: value >= 10 ? 0 : 1),
+    );
   }
   final double value = bytes / 1024;
-  return l10n.sizeKb(value >= 10 ? value.toStringAsFixed(0) : value.toStringAsFixed(1));
+  return l10n.sizeKb(
+    numbers.decimal(value, fractionDigits: value >= 10 ? 0 : 1),
+  );
 }

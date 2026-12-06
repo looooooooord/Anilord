@@ -14,6 +14,7 @@ import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
@@ -2615,19 +2616,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     setState(() => _subtitleLanguage = subtitle?.language);
   }
 
-  String _speedLabel(double value) => value == value.roundToDouble()
-      ? '${value.toStringAsFixed(1)}×'
-      : '$value×';
-
-  static String _format(Duration duration) {
-    final int total = duration.inSeconds;
-    final int hours = total ~/ 3600;
-    final int minutes = (total % 3600) ~/ 60;
-    final int seconds = total % 60;
-    final String mm = minutes.toString().padLeft(hours > 0 ? 2 : 1, '0');
-    final String ss = seconds.toString().padLeft(2, '0');
-    return hours > 0 ? '$hours:$mm:$ss' : '$mm:$ss';
+  String _speedLabel(double value) {
+    final AppNumbers numbers = appNumbersOf(context);
+    final String label = value == value.roundToDouble()
+        ? numbers.decimal(value)
+        : numbers.text(value.toString());
+    return '$label×';
   }
+
+  String _format(Duration duration) =>
+      appNumbersOf(context).duration(duration);
 }
 
 class _Scrim extends StatelessWidget {

@@ -109,6 +109,9 @@ bool isSyncedSettingKey(String key) {
   if (key == 'settings.dataSaverMode') return false;
   if (key.startsWith('sources.')) return false;
   if (key == 'app.updateDismissed') return false;
+  // The last tab is a device-level preference, not a shared setting.
+  if (key == 'appearance.lastTab') return false;
+  if (key == 'appearance.lastTabRestored') return false;
   if (key == 'sync_outbox') return false;
   if (key == 'sync_writes') return false;
   if (key.startsWith('guest.')) return false;
