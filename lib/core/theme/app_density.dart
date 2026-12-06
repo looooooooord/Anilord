@@ -10,27 +10,33 @@ class DensityTokens {
   const DensityTokens({
     required this.rowVerticalPadding,
     required this.coverWidth,
-    required this.tileVerticalPadding,
+    required this.episodeRowPadding,
+    required this.notificationRowPadding,
   });
 
   final double rowVerticalPadding;
   final double coverWidth;
 
-  /// Padding around a single-line tile in the notification and download lists.
-  final double tileVerticalPadding;
+  /// Padding around an episode row in Downloads.
+  final double episodeRowPadding;
+
+  /// Padding around a notification row.
+  final double notificationRowPadding;
 
   double get coverHeight => coverWidth * 1.5;
 
   static const DensityTokens comfortable = DensityTokens(
     rowVerticalPadding: AppSpacing.sm,
     coverWidth: 92,
-    tileVerticalPadding: AppSpacing.sm,
+    episodeRowPadding: AppSpacing.xs,
+    notificationRowPadding: AppSpacing.sm,
   );
 
   static const DensityTokens compact = DensityTokens(
     rowVerticalPadding: AppSpacing.xs,
     coverWidth: 80,
-    tileVerticalPadding: AppSpacing.xs,
+    episodeRowPadding: AppSpacing.xxs,
+    notificationRowPadding: AppSpacing.xs,
   );
 
   static DensityTokens of(ListDensity density) => switch (density) {

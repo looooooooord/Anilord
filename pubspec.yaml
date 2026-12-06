@@ -105,6 +105,8 @@ flutter_launcher_icons:
   image_path: assets/branding/icon.png
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: assets/branding/icon_foreground.png
+  # Android 13+ themed icons: the same flame as a clean silhouette.
+  adaptive_icon_monochrome: assets/branding/icon_monochrome.png
   adaptive_icon_foreground_inset: 0
   min_sdk_android: 24
 

@@ -22,6 +22,7 @@ import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/updates/app_update.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
+import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
@@ -203,7 +204,8 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         maxToastLimit: 3,
         applyMediaQueryViewInsets: true,
       ),
-      child: MaterialApp.router(
+      child: SnapshotBoundary(
+        child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         onGenerateTitle: (BuildContext context) =>
             AppLocalizations.of(context).appName,
@@ -228,6 +230,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
               child: AppUpdateGate(child: child ?? const SizedBox.shrink()),
             ),
           ),
+        ),
         ),
       ),
     );

@@ -7,6 +7,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
+import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_sheets.dart';
 
@@ -62,10 +63,14 @@ class AppearanceSection extends ConsumerWidget {
                 ChoiceOption<String>(value: 'en', label: l10n.languageEnglish),
               ],
             );
-            if (code == null) return;
-            await ref
-                .read(localeControllerProvider.notifier)
-                .select(Locale(code));
+            if (code == null || !context.mounted) return;
+            await SnapshotTransition.run(
+              context,
+              mode: SnapshotRevealMode.fade,
+              apply: () => ref
+                  .read(localeControllerProvider.notifier)
+                  .select(Locale(code)),
+            );
           },
         ),
         SettingsRow(
@@ -93,8 +98,12 @@ class AppearanceSection extends ConsumerWidget {
                     ),
                   ],
                 );
-            if (mode == null) return;
-            await ref.read(themeControllerProvider.notifier).select(mode);
+            if (mode == null || !context.mounted) return;
+            await SnapshotTransition.run(
+              context,
+              apply: () =>
+                  ref.read(themeControllerProvider.notifier).select(mode),
+            );
           },
         ),
         SettingsSwitchRow(
@@ -103,8 +112,10 @@ class AppearanceSection extends ConsumerWidget {
           subtitle: l10n.settingsAmoledHint,
           value: amoled,
           enabled: isDark,
-          onChanged: (bool value) =>
-              ref.read(amoledModeProvider.notifier).setEnabled(value),
+          onChanged: (bool value) => SnapshotTransition.run(
+            context,
+            apply: () => ref.read(amoledModeProvider.notifier).setEnabled(value),
+          ),
         ),
         SettingsRow(
           icon: PhosphorIconsRegular.textT,

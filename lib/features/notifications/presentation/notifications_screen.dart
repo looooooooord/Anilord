@@ -3,9 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/data/notification_center_providers.dart';
@@ -196,7 +200,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
-class _NotificationRow extends StatelessWidget {
+class _NotificationRow extends ConsumerWidget {
   const _NotificationRow({
     required this.item,
     required this.onTap,
@@ -208,8 +212,11 @@ class _NotificationRow extends StatelessWidget {
   final VoidCallback onDismissed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
+    final DensityTokens density = DensityTokens.of(
+      ref.watch(appSettingsProvider).density,
+    );
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool rtl = Directionality.of(context) == TextDirection.rtl;
@@ -223,9 +230,9 @@ class _NotificationRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
+          padding: EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+            vertical: density.notificationRowPadding,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,10 +243,9 @@ class _NotificationRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
+                    AppTitleText(
                       item.title,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: item.read
                             ? FontWeight.w500
@@ -350,11 +356,16 @@ class _NotificationRow extends StatelessWidget {
     AppLocalizations l10n,
     DateTime time,
   ) {
+    final AppNumbers numbers = appNumbersOf(context);
     final Duration delta = DateTime.now().difference(time);
     if (delta.inMinutes < 1) return l10n.timeNow;
-    if (delta.inMinutes < 60) return l10n.timeMinutesAgo(delta.inMinutes);
-    if (delta.inHours < 24) return l10n.timeHoursAgo(delta.inHours);
-    return l10n.timeDaysAgo(delta.inDays);
+    if (delta.inMinutes < 60) {
+      return numbers.text(l10n.timeMinutesAgo(delta.inMinutes));
+    }
+    if (delta.inHours < 24) {
+      return numbers.text(l10n.timeHoursAgo(delta.inHours));
+    }
+    return numbers.text(l10n.timeDaysAgo(delta.inDays));
   }
 }
 

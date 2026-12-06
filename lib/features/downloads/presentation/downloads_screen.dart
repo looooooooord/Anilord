@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
@@ -872,11 +874,15 @@ class _EpisodeRow extends ConsumerWidget {
           }
         },
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
+          padding: EdgeInsetsDirectional.fromSTEB(
             AppSpacing.md,
-            AppSpacing.xs,
+            DensityTokens.of(
+              ref.watch(appSettingsProvider).density,
+            ).episodeRowPadding,
             AppSpacing.md,
-            AppSpacing.xs,
+            DensityTokens.of(
+              ref.watch(appSettingsProvider).density,
+            ).episodeRowPadding,
           ),
           child: Row(
             children: <Widget>[

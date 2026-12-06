@@ -15,6 +15,7 @@ import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 
 enum AnimeCardVariant { episode, anime }
@@ -115,10 +116,8 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
     );
     final AppNumbers numbers = ref.watch(appNumbersProvider);
 
-    return AnimatedScale(
-      scale: _pressed ? 0.98 : 1,
-      duration: AppDurations.fast,
-      curve: AppCurves.standard,
+    return PressableScale(
+      pressed: _pressed,
       child: InkWell(
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,

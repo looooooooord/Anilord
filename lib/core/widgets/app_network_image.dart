@@ -49,15 +49,32 @@ class AppNetworkImage extends ConsumerWidget {
     // defeats BoxFit.cover.
     final int? targetWidth = scaled(cacheWidth);
     final int? targetHeight = targetWidth == null ? scaled(cacheHeight) : null;
+    // Dark and black surfaces need a hairline to separate a poster from the
+    // page; light already separates it. The border sits inside the same
+    // frame and radius, so the layout is unchanged.
+    final bool hairline = Theme.of(context).brightness == Brightness.dark;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    Widget framed(Widget child) => Container(
+      foregroundDecoration: hairline
+          ? BoxDecoration(
+              borderRadius: shape,
+              border: Border.all(
+                color: scheme.onSurface.withValues(alpha: 0.1),
+                width: 0.8,
+              ),
+            )
+          : null,
+      child: child,
+    );
     if (url.isEmpty) {
       return ClipRRect(
         borderRadius: shape,
-        child: _ImageBlock(width: width, height: height, failed: true),
+        child: framed(_ImageBlock(width: width, height: height, failed: true)),
       );
     }
     return ClipRRect(
       borderRadius: shape,
-      child: CachedNetworkImage(
+      child: framed(CachedNetworkImage(
         imageUrl: url,
         httpHeaders: headers,
         width: width,
@@ -73,7 +90,7 @@ class AppNetworkImage extends ConsumerWidget {
             _ImageBlock(width: width, height: height),
         errorWidget: (BuildContext context, String url, Object error) =>
             _ImageBlock(width: width, height: height, failed: true),
-      ),
+      )),
     );
   }
 }

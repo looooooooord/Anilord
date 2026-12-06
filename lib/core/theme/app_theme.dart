@@ -67,12 +67,27 @@ abstract final class AppTheme {
   static ThemeData _finish(ThemeData base) {
     // M3's elevation tint paints every raised surface from the primary
     // colour; a transparent tint keeps cards, menus and sheets neutral.
-    final ColorScheme scheme = base
-        .colorScheme
-        .copyWith(surfaceTint: Colors.transparent);
-    final TextTheme textTheme = AppTypography.apply(base.textTheme, scheme);
     final bool isDark = base.brightness == Brightness.dark;
+    // Dark and black soften their text: 87% for primary, 60% for secondary
+    // and 38% for disabled. The roles carry it, so every widget follows,
+    // and the contrast stays well above AA on charcoal and true black.
+    final ColorScheme scheme = base.colorScheme.copyWith(
+      surfaceTint: Colors.transparent,
+      onSurface: isDark
+          ? base.colorScheme.onSurface.withValues(alpha: 0.87)
+          : base.colorScheme.onSurface,
+      onSurfaceVariant: isDark
+          ? base.colorScheme.onSurfaceVariant.withValues(alpha: 0.6)
+          : base.colorScheme.onSurfaceVariant,
+    );
+    final TextTheme textTheme = AppTypography.apply(base.textTheme, scheme);
     final Color hairline = scheme.onSurface.withValues(alpha: 0.08);
+    // One neutral interaction language: hover, focus, splash and highlight are
+    // a low onSurface wash, never brand red. Red stays on primary actions and
+    // the active state.
+    final Color neutralHover = scheme.onSurface.withValues(alpha: 0.08);
+    final Color neutralPressed = scheme.onSurface.withValues(alpha: 0.12);
+    final Color neutralFocus = scheme.onSurface.withValues(alpha: 0.14);
     final RoundedRectangleBorder sheetShape = const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AppRadii.extraLarge),
@@ -192,8 +207,25 @@ abstract final class AppTheme {
       shadowColor: isDark
           ? Colors.transparent
           : Colors.black.withValues(alpha: 0.24),
-      highlightColor: scheme.onSurface.withValues(alpha: 0.04),
-      splashColor: scheme.onSurface.withValues(alpha: 0.06),
+      highlightColor: neutralHover,
+      splashColor: neutralPressed,
+      hoverColor: neutralHover,
+      focusColor: neutralFocus,
+      disabledColor: scheme.onSurface.withValues(alpha: 0.38),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          overlayColor: WidgetStateProperty.resolveWith<Color?>(
+            (Set<WidgetState> states) => _neutralOverlay(states, scheme),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(
+          overlayColor: WidgetStateProperty.resolveWith<Color?>(
+            (Set<WidgetState> states) => _neutralOverlay(states, scheme),
+          ),
+        ),
+      ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) => states.contains(WidgetState.selected)
@@ -224,5 +256,16 @@ abstract final class AppTheme {
         circularTrackColor: Colors.transparent,
       ),
     );
+  }
+
+  static Color? _neutralOverlay(Set<WidgetState> states, ColorScheme scheme) {
+    if (states.contains(WidgetState.pressed)) {
+      return scheme.onSurface.withValues(alpha: 0.12);
+    }
+    if (states.contains(WidgetState.hovered) ||
+        states.contains(WidgetState.focused)) {
+      return scheme.onSurface.withValues(alpha: 0.08);
+    }
+    return null;
   }
 }

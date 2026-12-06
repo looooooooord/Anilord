@@ -6,6 +6,7 @@ import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 
 /// Three posters per row, each a 2:3 cover with its status and rating over it
@@ -49,10 +50,9 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
         ? (anime.bannerUrl ?? '')
         : anime.coverUrl;
 
-    return AnimatedScale(
-      scale: _pressed ? 0.97 : 1,
-      duration: AppDurations.fast,
-      curve: AppCurves.standard,
+    return PressableScale(
+      pressed: _pressed,
+      borderRadius: BorderRadius.circular(AppRadii.medium),
       child: GestureDetector(
         onLongPress: widget.onLongPress,
         child: InkWell(

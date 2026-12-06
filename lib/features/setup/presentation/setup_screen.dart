@@ -12,6 +12,7 @@ import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 
@@ -294,16 +295,24 @@ class _LanguagePage extends ConsumerWidget {
           _ChoiceCard(
             label: l10n.languageArabic,
             selected: current == 'ar',
-            onTap: () => ref
-                .read(localeControllerProvider.notifier)
-                .select(const Locale('ar')),
+            onTap: () => SnapshotTransition.run(
+              context,
+              mode: SnapshotRevealMode.fade,
+              apply: () => ref
+                  .read(localeControllerProvider.notifier)
+                  .select(const Locale('ar')),
+            ),
           ),
           _ChoiceCard(
             label: l10n.languageEnglish,
             selected: current == 'en',
-            onTap: () => ref
-                .read(localeControllerProvider.notifier)
-                .select(const Locale('en')),
+            onTap: () => SnapshotTransition.run(
+              context,
+              mode: SnapshotRevealMode.fade,
+              apply: () => ref
+                  .read(localeControllerProvider.notifier)
+                  .select(const Locale('en')),
+            ),
           ),
         ],
       ),
@@ -328,45 +337,57 @@ class _AppearancePage extends ConsumerWidget {
             label: l10n.themeSystem,
             selected: mode == AppThemeMode.system,
             icon: PhosphorIconsRegular.circleHalf,
-            onTap: () async {
-              await ref.read(amoledModeProvider.notifier).setEnabled(false);
-              await ref
-                  .read(themeControllerProvider.notifier)
-                  .select(AppThemeMode.system);
-            },
+            onTap: () => SnapshotTransition.run(
+              context,
+              apply: () async {
+                await ref.read(amoledModeProvider.notifier).setEnabled(false);
+                await ref
+                    .read(themeControllerProvider.notifier)
+                    .select(AppThemeMode.system);
+              },
+            ),
           ),
           _ChoiceCard(
             label: l10n.themeLight,
             selected: mode == AppThemeMode.light,
             icon: PhosphorIconsRegular.sun,
-            onTap: () async {
-              await ref.read(amoledModeProvider.notifier).setEnabled(false);
-              await ref
-                  .read(themeControllerProvider.notifier)
-                  .select(AppThemeMode.light);
-            },
+            onTap: () => SnapshotTransition.run(
+              context,
+              apply: () async {
+                await ref.read(amoledModeProvider.notifier).setEnabled(false);
+                await ref
+                    .read(themeControllerProvider.notifier)
+                    .select(AppThemeMode.light);
+              },
+            ),
           ),
           _ChoiceCard(
             label: l10n.themeDark,
             selected: mode == AppThemeMode.dark && !amoled,
             icon: PhosphorIconsRegular.moon,
-            onTap: () async {
-              await ref.read(amoledModeProvider.notifier).setEnabled(false);
-              await ref
-                  .read(themeControllerProvider.notifier)
-                  .select(AppThemeMode.dark);
-            },
+            onTap: () => SnapshotTransition.run(
+              context,
+              apply: () async {
+                await ref.read(amoledModeProvider.notifier).setEnabled(false);
+                await ref
+                    .read(themeControllerProvider.notifier)
+                    .select(AppThemeMode.dark);
+              },
+            ),
           ),
           _ChoiceCard(
             label: l10n.setupBlack,
             selected: mode == AppThemeMode.dark && amoled,
             icon: PhosphorIconsRegular.moonStars,
-            onTap: () async {
-              await ref
-                  .read(themeControllerProvider.notifier)
-                  .select(AppThemeMode.dark);
-              await ref.read(amoledModeProvider.notifier).setEnabled(true);
-            },
+            onTap: () => SnapshotTransition.run(
+              context,
+              apply: () async {
+                await ref
+                    .read(themeControllerProvider.notifier)
+                    .select(AppThemeMode.dark);
+                await ref.read(amoledModeProvider.notifier).setEnabled(true);
+              },
+            ),
           ),
         ],
       ),
