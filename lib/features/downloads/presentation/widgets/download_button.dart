@@ -17,7 +17,7 @@ class DownloadButton extends ConsumerWidget {
   const DownloadButton({
     required this.anime,
     required this.episode,
-    this.size = 34,
+    this.size = 44,
     super.key,
   });
 

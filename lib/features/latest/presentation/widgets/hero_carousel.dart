@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +18,8 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/motion.dart';
+import 'package:anilord/core/utils/parallax.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
@@ -35,9 +39,13 @@ import 'package:anilord/features/player/domain/player_launch.dart';
 /// hero advances every ten seconds and pauses while the reader is touching it,
 /// while the tab is off screen, or while the app is in the background.
 class HeroCarousel extends ConsumerStatefulWidget {
-  const HeroCarousel({required this.items, super.key});
+  const HeroCarousel({required this.items, this.parallax, super.key});
 
   final List<AnimeSummary> items;
+
+  /// The Latest page's scroll offset; the backdrop moves at 30% of it inside
+  /// its own layer, so the artwork trails the page without a relayout.
+  final ValueListenable<double>? parallax;
 
   @override
   ConsumerState<HeroCarousel> createState() => _HeroCarouselState();
@@ -200,23 +208,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
         fit: StackFit.expand,
         children: <Widget>[
           // Heavily blurred backdrop, crossfading with the current poster.
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 500),
-            child: ClipRect(
-              key: ValueKey<int>(_index),
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                child: AppNetworkImage(
-                  url: backdrop,
-                  width: screen.width,
-                  height: height,
-                  radius: 0,
-                  fadeIn: false,
-                  alignment: Alignment.topCenter,
-                ),
-              ),
-            ),
-          ),
+          RepaintBoundary(child: _backdrop(backdrop, screen.width, height)),
           ColoredBox(color: Colors.black.withValues(alpha: 0.52)),
           // Keeps the status icons legible.
           const DecoratedBox(
@@ -316,6 +308,40 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
           ),
         ],
       ),
+    );
+  }
+
+  /// The blurred artwork, translated at 30% of the page's scroll inside its
+  /// own repaint boundary. Under reduce-motion it simply stays still.
+  Widget _backdrop(String url, double width, double height) {
+    final Widget image = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 500),
+      child: ClipRect(
+        key: ValueKey<int>(_index),
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+          child: AppNetworkImage(
+            url: url,
+            width: width,
+            height: height,
+            radius: 0,
+            fadeIn: false,
+            alignment: Alignment.topCenter,
+          ),
+        ),
+      ),
+    );
+    final ValueListenable<double>? parallax = widget.parallax;
+    if (parallax == null || prefersReducedMotion(context)) return image;
+    return ValueListenableBuilder<double>(
+      valueListenable: parallax,
+      child: image,
+      builder: (BuildContext context, double offset, Widget? child) {
+        return Transform.translate(
+          offset: Offset(0, parallaxShift(offset, height)),
+          child: child,
+        );
+      },
     );
   }
 

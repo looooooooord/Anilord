@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:toastification/toastification.dart';
 
+import 'package:anilord/core/navigation/nav_bar_state.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
 /// How a toast reads: a neutral surface with only its icon in colour.
@@ -36,7 +37,7 @@ abstract final class AppToast {
   /// navigation bar, or the safe area alone when there is no bar.
   static double bottomMarginFor(BuildContext context) {
     final double safe = MediaQuery.viewPaddingOf(context).bottom;
-    if (_showsNavBar(context)) {
+    if (_showsNavBar(context) && navBarVisibleNotifier.value) {
       return AppNavBar.height + AppSpacing.sm * 2 + safe + AppSpacing.xs;
     }
     return safe + AppSpacing.md;

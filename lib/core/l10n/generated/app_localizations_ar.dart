@@ -780,7 +780,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get newBadge => 'جديد';
 
   @override
-  String get backToTop => 'إلى الأعلى';
+  String get backToTop => 'رجوع إلى الأعلى';
 
   @override
   String get tryTheseChips => 'جرّب';
@@ -2139,4 +2139,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String authLinkGoogleBody(String email) {
     return 'هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.';
   }
+
+  @override
+  String get thisWeek => 'هذا الأسبوع';
+
+  @override
+  String get trySearch => 'جرّب';
 }

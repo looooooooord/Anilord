@@ -13,9 +13,17 @@ import 'package:anilord/core/theme/app_tokens.dart';
 /// above the content, carrying the four tabs of the app behind one sliding
 /// pill.
 class FloatingNavBar extends StatelessWidget {
-  const FloatingNavBar({required this.navigationShell, super.key});
+  const FloatingNavBar({
+    required this.navigationShell,
+    this.onSelected,
+    super.key,
+  });
 
   final StatefulNavigationShell navigationShell;
+
+  /// Overrides the default branch switch, so the shell can turn a tap on the
+  /// active tab into a scroll to the top.
+  final ValueChanged<int>? onSelected;
 
   /// Vertical space the bar occupies, including its margins and the device safe
   /// area, so screen content can stay clear of it.
@@ -74,10 +82,12 @@ class FloatingNavBar extends StatelessWidget {
                   l10n.settingsTab,
                 ],
                 selectedIndex: navigationShell.currentIndex,
-                onSelected: (int index) => navigationShell.goBranch(
-                  index,
-                  initialLocation: index == navigationShell.currentIndex,
-                ),
+                onSelected:
+                    onSelected ??
+                    (int index) => navigationShell.goBranch(
+                      index,
+                      initialLocation: index == navigationShell.currentIndex,
+                    ),
               ),
             ),
           ),

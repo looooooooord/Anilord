@@ -6,7 +6,9 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:sliver_tools/sliver_tools.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/latest_enricher.dart';
@@ -16,13 +18,17 @@ import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/utils/rotation.dart';
+import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/motion.dart';
+import 'package:anilord/core/widgets/glass_top_bar.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/section_header.dart';
+import 'package:anilord/features/latest/domain/episode_groups.dart';
 import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
 import 'package:anilord/features/latest/presentation/widgets/hero_carousel.dart';
 import 'package:anilord/features/latest/presentation/widgets/episode_action_sheet.dart';
@@ -41,6 +47,12 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   int get _heroLimit => ref.read(dataSaverActiveProvider) ? 4 : 8;
 
   late final PagingController<int, LatestEpisode> _controller;
+  final ScrollController _scroll = ScrollController();
+  final ValueNotifier<double> _offset = ValueNotifier<double>(0);
+  final ValueNotifier<bool> _deep = ValueNotifier<bool>(false);
+  ScrollTopHandle? _handle;
+  bool _glass = false;
+  double _heroHeight = 480;
   final Set<String> _entered = <String>{};
 
   /// Episodes whose background read finished, so their placeholder rows can
@@ -56,6 +68,12 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
+    _handle = ScrollTopHandle(
+      scrollToTop: _scrollToTop,
+      deep: _deep,
+    );
+    ref.read(scrollTopHubProvider).register(AppTab.latest, _handle!);
     _controller = PagingController<int, LatestEpisode>(
       getNextPageKey: _nextPageKey,
       fetchPage: _fetchPage,
@@ -69,10 +87,44 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
 
   @override
   void dispose() {
+    final ScrollTopHandle? handle = _handle;
+    if (handle != null) {
+      ref.read(scrollTopHubProvider).unregister(AppTab.latest, handle);
+    }
     _batch?.cancel();
     _controller.removeListener(_rebuild);
     _controller.dispose();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    _offset.dispose();
+    _deep.dispose();
     super.dispose();
+  }
+
+  Future<void> _scrollToTop() async {
+    if (!_scroll.hasClients) return;
+    if (prefersReducedMotion(context)) {
+      _scroll.jumpTo(0);
+      return;
+    }
+    await _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// The hero owns the top of the page: the glass bar only appears once the
+  /// page has scrolled it away.
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final double offset = _scroll.offset;
+    _offset.value = offset;
+    if (_scroll.position.hasViewportDimension) {
+      _deep.value = offset > _scroll.position.viewportDimension * 1.5;
+    }
+    final bool glass = offset > _heroHeight - 84;
+    if (glass != _glass) setState(() => _glass = glass);
   }
 
   /// Rebuilds for every page or item the paged controller reports.
@@ -264,68 +316,171 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       featuredBatchesProvider,
     );
 
+    _heroHeight = (MediaQuery.sizeOf(context).height * 0.6).clamp(
+      420.0,
+      600.0,
+    );
+    final bool loading = _controller.value.pages.isEmpty;
+
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        color: scheme.primary,
-        backgroundColor: scheme.surface,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverSafeArea(
-              top: true,
-              bottom: false,
-              sliver: SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
-                  child: _hero(featured, l10n),
-                ),
+      body: Stack(
+        children: <Widget>[
+          AnimatedSwitcher(
+            duration: motionDuration(
+              context,
+              const Duration(milliseconds: 300),
+            ),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: loading
+                ? KeyedSubtree(
+                    key: const ValueKey<String>('latest-skeleton'),
+                    child: _skeletonView(featured, l10n, scheme),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey<String>('latest-content'),
+                    child: _contentView(featured, l10n, scheme),
+                  ),
+          ),
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: GlassTopBar(
+              title: l10n.latestEpisodesSection,
+              visible: _glass,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _contentView(
+    AsyncValue<PagedResult<AnimeSummary>> featured,
+    AppLocalizations l10n,
+    ColorScheme scheme,
+  ) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: scheme.primary,
+      backgroundColor: scheme.surface,
+      child: CustomScrollView(
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: <Widget>[
+          SliverSafeArea(
+            top: true,
+            bottom: false,
+            sliver: SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
+                child: _hero(featured, l10n),
               ),
             ),
-            const SliverToBoxAdapter(child: ContinueWatchingRow()),
-            SliverToBoxAdapter(
-              child: SectionHeader(title: l10n.latestEpisodesSection),
+          ),
+          const SliverToBoxAdapter(child: ContinueWatchingRow()),
+          SliverToBoxAdapter(
+            child: SectionHeader(title: l10n.latestEpisodesSection),
+          ),
+          if (_controller.value.pages.isEmpty)
+            const SliverToBoxAdapter(child: CardsSkeleton())
+          else
+            _groupedSlivers(l10n),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: FloatingNavBar.reservedHeight(context) + AppSpacing.md,
             ),
-            SliverPadding(
-              padding: EdgeInsetsDirectional.only(
-                bottom: FloatingNavBar.reservedHeight(context) + AppSpacing.md,
-              ),
-              sliver: PagedSliverList<int, LatestEpisode>(
-                state: _controller.value,
-                fetchNextPage: _controller.fetchNextPage,
-                builderDelegate: PagedChildBuilderDelegate<LatestEpisode>(
-                  itemBuilder: (
-                    BuildContext context,
-                    LatestEpisode item,
-                    int index,
-                  ) => _card(context, item, index),
-                  firstPageProgressIndicatorBuilder: (BuildContext context) =>
-                      const CardsSkeleton(),
-                  firstPageErrorIndicatorBuilder:
-                      (BuildContext context, Object error) => AppErrorState(
-                        icon: PhosphorIconsRegular.wifiSlash,
-                        message: l10n.errorLoad,
-                        retryLabel: l10n.retry,
-                        onRetry: _controller.refresh,
-                      ),
-                  noItemsFoundIndicatorBuilder: (BuildContext context) =>
-                      AppEmptyState(
-                        icon: PhosphorIconsRegular.television,
-                        message: l10n.emptyLatest,
-                      ),
-                  newPageProgressIndicatorBuilder: (BuildContext context) =>
-                      const PagingFooter(),
-                  newPageErrorIndicatorBuilder:
-                      (BuildContext context, Object error) => PagingErrorRow(
-                        message: l10n.errorUnexpected,
-                        retryLabel: l10n.retry,
-                        onRetry: _controller.fetchNextPage,
-                      ),
-                ),
-              ),
-            ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Release days as sticky headers, built from the pages already loaded.
+  /// Appending a page only extends its day's list or adds a new day at the
+  /// end; nothing already on screen moves.
+  Widget _groupedSlivers(AppLocalizations l10n) {
+    final List<LatestEpisode> items = <LatestEpisode>[
+      for (final List<LatestEpisode> page in _controller.value.pages) ...page,
+    ];
+    final List<EpisodeDayGroup> groups = groupEpisodesByDay(
+      items,
+      now: DateTime.now(),
+    );
+    final List<Widget> slivers = <Widget>[];
+    int base = 0;
+    for (final EpisodeDayGroup group in groups) {
+      final int start = base;
+      base += group.items.length;
+      slivers.add(
+        SliverPinnedHeader(
+          key: ValueKey<DateTime>(group.day),
+          child: _DayHeader(group: group),
         ),
+      );
+      slivers.add(
+        SliverList.builder(
+          itemCount: group.items.length,
+          itemBuilder: (BuildContext context, int index) {
+            _prefetchIfNear(start + index);
+            return _card(context, group.items[index], start + index);
+          },
+        ),
+      );
+    }
+    if (_controller.value.isLoading) {
+      slivers.add(const SliverToBoxAdapter(child: PagingFooter()));
+    } else if (_controller.value.error != null && items.isNotEmpty) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: PagingErrorRow(
+            message: l10n.errorUnexpected,
+            retryLabel: l10n.retry,
+            onRetry: _controller.fetchNextPage,
+          ),
+        ),
+      );
+    }
+    return MultiSliver(children: slivers);
+  }
+
+  /// The first load: the same hero and the same list shape, without touching
+  /// the content scroll controller, so the two states can cross-fade.
+  Widget _skeletonView(
+    AsyncValue<PagedResult<AnimeSummary>> featured,
+    AppLocalizations l10n,
+    ColorScheme scheme,
+  ) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: scheme.primary,
+      backgroundColor: scheme.surface,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: <Widget>[
+          SliverSafeArea(
+            top: true,
+            bottom: false,
+            sliver: SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
+                child: _hero(featured, l10n),
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: CardsSkeleton(),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -357,7 +512,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           seed: timeBucketSeed(DateTime.now()),
         ).take(_heroLimit).toList(growable: false);
         if (items.isEmpty) return const SizedBox.shrink();
-        return HeroCarousel(items: items);
+        return HeroCarousel(items: items, parallax: _offset);
       },
     );
   }
@@ -443,6 +598,50 @@ class _HeroSkeleton extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}
+
+/// A small neutral day header, pinned while its episodes scroll under it.
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.group});
+
+  final EpisodeDayGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String label = switch (group.bucket) {
+      ReleaseDayBucket.today => l10n.notificationsToday,
+      ReleaseDayBucket.yesterday => l10n.notificationsYesterday,
+      ReleaseDayBucket.thisWeek => l10n.thisWeek,
+      ReleaseDayBucket.earlier => appNumbersOf(context).date(group.day),
+    };
+    return Container(
+      height: 34,
+      alignment: AlignmentDirectional.centerStart,
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: scheme.onSurface.withValues(alpha: 0.08),
+            width: 0.5,
+          ),
+        ),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

@@ -59,6 +59,7 @@ dependencies:
   firebase_crashlytics: ^5.0.5
   image_cropper: ^11.0.0
   flutter_image_compress: ^2.4.0
+  sliver_tools: ^0.2.12
 dev_dependencies:
   flutter_test:
     sdk: flutter

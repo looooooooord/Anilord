@@ -2,6 +2,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 
@@ -18,7 +20,7 @@ import 'package:anilord/features/downloads/domain/download_item.dart';
 class DownloadStateIcon extends StatelessWidget {
   const DownloadStateIcon({
     required this.item,
-    this.size = 34,
+    this.size = 44,
     this.idleTooltip,
     this.busyTooltip,
     this.completedTooltip,
@@ -111,6 +113,7 @@ class DownloadStateIcon extends StatelessWidget {
         tooltip: busyTooltip,
         onTap: onTap,
         child: _ring(
+          context,
           value!.progress,
           glyph: null,
           progressColor: done,
@@ -122,6 +125,7 @@ class DownloadStateIcon extends StatelessWidget {
         tooltip: pausedTooltip,
         onTap: onTap,
         child: _ring(
+          context,
           value!.progress,
           glyph: PhosphorIconsFill.pause,
           progressColor: base,
@@ -220,6 +224,7 @@ class DownloadStateIcon extends StatelessWidget {
   /// The ring is drawn from an animated value, so two ticks close together
   /// glide into each other instead of jumping.
   Widget _ring(
+    BuildContext context,
     double progress, {
     required IconData? glyph,
     required Color progressColor,
@@ -255,14 +260,16 @@ class DownloadStateIcon extends StatelessWidget {
                 Icon(glyph, size: size * 0.3, color: progressColor)
               else if (showPercent)
                 Text(
-                  '$percent',
+                  appNumbersOf(context).integer(percent),
                   textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    fontSize: size * 0.3,
-                    height: 1,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: progressColor,
+                  style: AppTextStyles.numeric(
+                    TextStyle(
+                      fontSize: size * 0.3,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: progressColor,
+                    ),
                   ),
                 ),
             ],

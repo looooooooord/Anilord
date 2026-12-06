@@ -15,7 +15,10 @@ import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/search/highlight.dart';
+import 'package:anilord/core/widgets/new_badge.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
+import 'package:anilord/core/widgets/pulse_dot.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 
 enum AnimeCardVariant { episode, anime }
@@ -32,6 +35,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
     required this.badge,
     this.heroTag,
     this.releasedAt,
+    this.highlightQuery,
     this.pending = false,
     this.onTap,
     this.onLongPress,
@@ -64,6 +68,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
     required AnimeSummary anime,
     VoidCallback? onTap,
     VoidCallback? onLongPress,
+    String? highlightQuery,
     Key? key,
   }) : this._(
          onLongPress: onLongPress,
@@ -77,6 +82,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
              : anime.coverUrl,
          badge: AnimeCardBadge.status(anime.status),
          heroTag: anime.ref.opaque,
+         highlightQuery: highlightQuery,
          onTap: onTap,
        );
 
@@ -90,6 +96,9 @@ class AnimeListCard extends ConsumerStatefulWidget {
 
   /// The episode's release moment, shown as a relative label under its row.
   final DateTime? releasedAt;
+
+  /// When set, the matching part of a search-result title is emphasized.
+  final String? highlightQuery;
 
   /// True while the extra fields are still being read: the rows they will
   /// occupy keep their height with a small placeholder instead of collapsing.
@@ -139,15 +148,32 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    BalancedText(
-                      AppTitleText.isolate(widget.title),
-                      maxLines: 2,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                    if (widget.highlightQuery == null ||
+                        widget.highlightQuery!.trim().isEmpty)
+                      BalancedText(
+                        AppTitleText.isolate(widget.title),
+                        maxLines: 2,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                        textDirection: AppTitleText.directionOf(widget.title),
+                        semanticsLabel: widget.title,
+                      )
+                    else
+                      SearchHighlightText(
+                        text: widget.title,
+                        query: widget.highlightQuery!,
+                        maxLines: 2,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                        highlightStyle: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          backgroundColor: scheme.onSurface.withValues(
+                            alpha: 0.1,
+                          ),
+                        ),
                       ),
-                      textDirection: AppTitleText.directionOf(widget.title),
-                      semanticsLabel: widget.title,
-                    ),
                     if (widget.genres.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -182,6 +208,14 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
                           const SizedBox(width: AppSpacing.xs),
                         ],
                         Flexible(child: _badge(context, numbers)),
+                        if (widget.variant == AnimeCardVariant.episode &&
+                            widget.releasedAt != null) ...<Widget>[
+                          const SizedBox(width: 6),
+                          NewBadge(
+                            releasedAt: widget.releasedAt!,
+                            episodeKey: widget.heroTag,
+                          ),
+                        ],
                       ],
                     ),
                     if (widget.releasedAt != null) ...[
@@ -305,15 +339,26 @@ class AnimeStatusPill extends StatelessWidget {
         color: color.withValues(alpha: isDark ? 0.2 : 0.14),
         borderRadius: AppRadii.pillShape,
       ),
-      child: Text(
-        animeStatusLabel(AppLocalizations.of(context), status),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-          fontSize: compact ? 9 : null,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (status == AnimeStatus.ongoing) ...<Widget>[
+            PulseDot(color: color, size: compact ? 5 : 6),
+            const SizedBox(width: 5),
+          ],
+          Flexible(
+            child: Text(
+              animeStatusLabel(AppLocalizations.of(context), status),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+                fontSize: compact ? 9 : null,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -287,33 +287,42 @@
   "stepOf": "الخطوة {current} من {total}",
   "@stepOf": {
     "placeholders": {
-      "current": { "type": "int" },
-      "total": { "type": "int" }
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "selectionCount": "{count, plural, zero{لا شيء محدد} one{عنصر واحد محدد} two{عنصران محددان} few{{count} عناصر محددة} many{{count} عنصرًا محددًا} other{{count} عنصر محدد}}",
   "@selectionCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "deleteSelectedTitle": "حذف الحلقات المحددة؟",
   "deleteSelectedBody": "{count, plural, zero{لن يُحذف شيء.} one{ستُحذف حلقة واحدة من هذا الجهاز.} two{ستُحذف حلقتان من هذا الجهاز.} few{ستُحذف {count} حلقات من هذا الجهاز.} many{سيُحذف {count} حلقة من هذا الجهاز.} other{سيُحذف {count} حلقة من هذا الجهاز.}}",
   "@deleteSelectedBody": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "libraryMoved": "نُقل إلى {section}",
   "@libraryMoved": {
     "placeholders": {
-      "section": { "type": "String" }
+      "section": {
+        "type": "String"
+      }
     }
   },
   "moveToSection": "نقل إلى قسم آخر",
   "deleteDownloadAction": "حذف التنزيل",
   "continueAction": "متابعة المشاهدة",
-  "libraryRemoved": "أُزيل من المكتبة",
   "settingsSectionAbout": "حول التطبيق",
   "settingsLanguage": "اللغة",
   "languageArabic": "العربية",
@@ -338,17 +347,38 @@
   "densityComfortable": "مريح",
   "densityCompact": "مضغوط",
   "newBadge": "جديد",
-  "backToTop": "إلى الأعلى",
+  "backToTop": "رجوع إلى الأعلى",
   "tryTheseChips": "جرّب",
   "todayHeader": "اليوم",
   "yesterdayHeader": "أمس",
   "thisWeekHeader": "هذا الأسبوع",
   "durationMinutesShort": "{count} د",
-  "@durationMinutesShort": {"placeholders": {"count": {"type": "int"}}},
+  "@durationMinutesShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "durationHoursShort": "{count} س",
-  "@durationHoursShort": {"placeholders": {"count": {"type": "int"}}},
+  "@durationHoursShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "durationHoursMinutes": "{hours} س {minutes} د",
-  "@durationHoursMinutes": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsDefaultQuality": "الجودة الافتراضية",
   "qualityHighest": "الأعلى المتاحة",
   "settingsDefaultSpeed": "السرعة الافتراضية",
@@ -1063,11 +1093,6 @@
       }
     }
   },
-  "@authLinkGoogleBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  }
+  "thisWeek": "هذا الأسبوع",
+  "trySearch": "جرّب"
 }

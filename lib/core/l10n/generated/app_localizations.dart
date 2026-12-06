@@ -1439,7 +1439,7 @@ abstract class AppLocalizations {
   /// No description provided for @backToTop.
   ///
   /// In ar, this message translates to:
-  /// **'إلى الأعلى'**
+  /// **'رجوع إلى الأعلى'**
   String get backToTop;
 
   /// No description provided for @tryTheseChips.
@@ -3793,6 +3793,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.'**
   String authLinkGoogleBody(String email);
+
+  /// No description provided for @thisWeek.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الأسبوع'**
+  String get thisWeek;
+
+  /// No description provided for @trySearch.
+  ///
+  /// In ar, this message translates to:
+  /// **'جرّب'**
+  String get trySearch;
 }
 
 class _AppLocalizationsDelegate

@@ -3,8 +3,16 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/navigation/nav_bar_auto_hide.dart';
+import 'package:anilord/core/navigation/nav_bar_state.dart';
+import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/motion.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/back_to_top_button.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/permission_sheet.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
@@ -21,12 +29,19 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  bool _hidden = false;
+  final NavBarAutoHide _autoHide = NavBarAutoHide.standard;
+  int _lastIndex = 0;
+
   @override
   void initState() {
     super.initState();
-    // The walk waits for the tabs to settle, so it opens above the app rather
-    // than over the splash.
+    _lastIndex = widget.navigationShell.currentIndex;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _restoreLastTab();
+      // The walk waits for the tabs to settle, so it opens above the app rather
+      // than over the splash.
       unawaited(
         Future<void>.delayed(
           const Duration(milliseconds: 900),
@@ -36,33 +51,136 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
   }
 
+  /// Remembers the last tab at the device level. A notification or any other
+  /// deep link lands on its own branch and is never overridden.
+  void _restoreLastTab() {
+    final ScrollTopHub hub = ref.read(scrollTopHubProvider);
+    hub.select(AppTab.values[widget.navigationShell.currentIndex]);
+    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
+    final String path = GoRouter.of(
+      context,
+    ).routerDelegate.currentConfiguration.uri.path;
+    final int? saved = lastTabToRestore(
+      saved: prefs.getInt(StorageKeys.lastTab),
+      restored: prefs.getBool(StorageKeys.lastTabRestored) ?? false,
+      path: path,
+    );
+    if (saved != null && saved > 0 && saved < AppTab.values.length) {
+      widget.navigationShell.goBranch(saved, initialLocation: true);
+      hub.select(AppTab.values[saved]);
+      _lastIndex = saved;
+    }
+    unawaited(prefs.setBool(StorageKeys.lastTabRestored, true));
+  }
+
+  void _saveTab(int index) {
+    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
+    unawaited(prefs.setInt(StorageKeys.lastTab, index));
+  }
+
+  Future<void> _selectTab(int index) async {
+    final ScrollTopHub hub = ref.read(scrollTopHubProvider);
+    final AppTab tab = AppTab.values[index.clamp(0, AppTab.values.length - 1)];
+    if (index == widget.navigationShell.currentIndex) {
+      hub.select(tab);
+      await hub.request();
+      return;
+    }
+    hub.select(tab);
+    _saveTab(index);
+    if (mounted) setState(() => _hidden = false);
+    widget.navigationShell.goBranch(index);
+  }
+
+  /// Hides the bar while the page is travelling down, brings it back on the
+  /// way up; it is always there at the very top and the very end.
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    if (notification is ScrollStartNotification) {
+      _autoHide.resetRun();
+      return false;
+    }
+    if (notification is ScrollUpdateNotification) {
+      final bool hidden = _autoHide.update(
+        delta: notification.scrollDelta ?? 0,
+        pixels: notification.metrics.pixels,
+        extentAfter: notification.metrics.extentAfter,
+        hidden: _hidden,
+      );
+      _setHidden(hidden);
+    }
+    return false;
+  }
+
+  void _setHidden(bool value) {
+    if (_hidden == value || !mounted) return;
+    setState(() => _hidden = value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final StatefulNavigationShell navigationShell = widget.navigationShell;
     final int selection = ref.watch(selectionModeProvider);
     final bool selecting = selection > 0;
+    final bool keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bool showBar = !_hidden && !keyboard;
+    final bool animate = !prefersReducedMotion(context);
+    final int current = navigationShell.currentIndex;
+
+    if (current != _lastIndex) {
+      _lastIndex = current;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(scrollTopHubProvider).select(AppTab.values[current]);
+        _saveTab(current);
+      });
+    }
+
+    navBarVisibleNotifier.value = showBar && !selecting;
 
     return Scaffold(
       extendBody: true,
       body: Stack(
         fit: StackFit.expand,
-        children: [
-          navigationShell,
+        children: <Widget>[
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: navigationShell,
+          ),
+          // A selection owns the bottom of the screen: the bar slides away and
+          // stops taking taps until the selection ends.
           Align(
             alignment: AlignmentDirectional.bottomCenter,
-            // A selection owns the bottom of the screen: the bar slides away
-            // and stops taking taps until the selection ends.
             child: IgnorePointer(
-              ignoring: selecting,
+              ignoring: selecting || !showBar,
               child: AnimatedSlide(
-                offset: selecting ? const Offset(0, 1.4) : Offset.zero,
-                duration: AppDurations.normal,
+                offset: selecting || !showBar
+                    ? const Offset(0, 1.4)
+                    : Offset.zero,
+                duration: animate ? AppDurations.normal : Duration.zero,
                 curve: AppCurves.standard,
                 child: AnimatedOpacity(
-                  opacity: selecting ? 0 : 1,
-                  duration: AppDurations.fast,
-                  child: FloatingNavBar(navigationShell: navigationShell),
+                  opacity: selecting || !showBar ? 0 : 1,
+                  duration: animate ? AppDurations.fast : Duration.zero,
+                  child: FloatingNavBar(
+                    navigationShell: navigationShell,
+                    onSelected: _selectTab,
+                  ),
                 ),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            end: AppSpacing.md,
+            bottom: showBar && !selecting
+                ? FloatingNavBar.reservedHeight(context) + AppSpacing.xs
+                : MediaQuery.viewPaddingOf(context).bottom + AppSpacing.md,
+            child: ExcludeSemantics(
+              excluding: selecting,
+              child: AnimatedOpacity(
+                opacity: selecting ? 0 : 1,
+                duration: animate ? AppDurations.fast : Duration.zero,
+                child: BackToTopButton(hub: ref.watch(scrollTopHubProvider)),
               ),
             ),
           ),

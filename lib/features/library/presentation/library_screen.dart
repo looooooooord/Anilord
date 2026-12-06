@@ -5,10 +5,14 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/large_title_header.dart';
+import 'package:anilord/core/widgets/skeleton_swap.dart';
 import 'dart:async';
 
 import 'package:anilord/core/widgets/anime_grid_card.dart';
@@ -47,6 +51,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   );
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final GlobalKey<NestedScrollViewState> _nestedKey =
+      GlobalKey<NestedScrollViewState>();
+  final ValueNotifier<bool> _deep = ValueNotifier<bool>(false);
+  ScrollTopHandle? _handle;
 
   LibrarySort _sort = LibrarySort.lastUpdated;
   bool _ascending = false;
@@ -64,6 +72,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     super.initState();
     _tabIndex = _tabs.index;
     _tabs.addListener(_handleTabChange);
+    _handle = ScrollTopHandle(scrollToTop: _scrollToTop, deep: _deep);
+    ref.read(scrollTopHubProvider).register(AppTab.library, _handle!);
     final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
     _sort = LibrarySort.fromName(
       prefs.getString(StorageKeys.librarySort),
@@ -73,6 +83,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   @override
   void dispose() {
+    final ScrollTopHandle? handle = _handle;
+    if (handle != null) {
+      ref.read(scrollTopHubProvider).unregister(AppTab.library, handle);
+    }
+    _deep.dispose();
     _tabs.removeListener(_handleTabChange);
     _tabs.dispose();
     _search.dispose();
@@ -86,6 +101,48 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     if (_tabs.index == _tabIndex) return;
     _tabIndex = _tabs.index;
     _clearSelection();
+  }
+
+  Future<void> _scrollToTop() async {
+    final NestedScrollViewState? state = _nestedKey.currentState;
+    if (state == null) return;
+    final Duration duration = prefersReducedMotion(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 600);
+    if (state.outerController.hasClients) {
+      if (duration == Duration.zero) {
+        state.outerController.jumpTo(0);
+      } else {
+        unawaited(
+          state.outerController.animateTo(
+            0,
+            duration: duration,
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+    }
+    if (state.innerController.hasClients) {
+      if (duration == Duration.zero) {
+        state.innerController.jumpTo(0);
+      } else {
+        await state.innerController.animateTo(
+          0,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+      }
+    }
+  }
+
+  bool _trackScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    if (notification.depth > 1) return false;
+    final bool deep =
+        notification.metrics.pixels >
+        notification.metrics.viewportDimension * 1.5;
+    if (_deep.value != deep) _deep.value = deep;
+    return false;
   }
 
   void _syncSelectionCount() {
@@ -263,66 +320,57 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         if (!didPop && _selecting) _clearSelection();
       },
       child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(
-            bottom: FloatingNavBar.reservedHeight(context),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                ),
-                child: AnimatedSwitcher(
-                  duration: AppDurations.fast,
-                  switchInCurve: AppCurves.standard,
-                  switchOutCurve: AppCurves.standard,
-                  child: _searching
-                      ? _searchBar(theme, scheme, l10n)
-                      : _titleRow(theme, scheme, l10n),
-                ),
-              ),
-              if (!_searching) const SizedBox(height: AppSpacing.xxs),
-              TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                overlayColor: WidgetStatePropertyAll<Color>(
-                  scheme.onSurface.withValues(alpha: 0.04),
-                ),
-                indicator: BoxDecoration(
-                  borderRadius: AppRadii.pillShape,
-                  color: scheme.primary.withValues(
-                    alpha: isDark ? 0.22 : 0.12,
+        body: NotificationListener<ScrollNotification>(
+          onNotification: _trackScroll,
+          child: NestedScrollView(
+            key: _nestedKey,
+            headerSliverBuilder: (BuildContext context, bool innerScrolled) =>
+                <Widget>[
+                  LargeTitleHeader(
+                    title: _selecting
+                        ? l10n.selectionCount(_selected.length)
+                        : l10n.libraryTab,
+                    actions: _selecting
+                        ? _selectionActions(scheme, l10n)
+                        : _headerActions(scheme, l10n),
                   ),
-                ),
-                labelColor: scheme.primary,
-                unselectedLabelColor: scheme.onSurfaceVariant,
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                ),
-                tabs: <Widget>[
-                  for (final LibrarySection section in LibrarySection.values)
-                    _tab(section, counts[section] ?? 0, theme, l10n),
+                  if (_searching)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          AppSpacing.md,
+                          0,
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                        ),
+                        child: _searchBar(theme, scheme, l10n),
+                      ),
+                    ),
+                  PinnedBar(
+                    height: 52,
+                    child: _tabBar(theme, scheme, l10n, counts, isDark),
+                  ),
                 ],
+            body: Padding(
+              padding: EdgeInsetsDirectional.only(
+                bottom: FloatingNavBar.reservedHeight(context),
               ),
-              Expanded(
-                child: TabBarView(
-                  controller: _tabs,
-                  children: <Widget>[
-                    for (final LibrarySection section in LibrarySection.values)
-                      _SectionList(
+              child: TabBarView(
+                controller: _tabs,
+                children: <Widget>[
+                  for (final LibrarySection section in LibrarySection.values)
+                    SkeletonSwap(
+                      loading: entriesAsync.isLoading && entries.isEmpty,
+                      skeleton: ListView(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                          AppSpacing.md,
+                          AppSpacing.xl,
+                        ),
+                        children: const <Widget>[CardsSkeleton()],
+                      ),
+                      child: _SectionList(
                         section: section,
                         layout: layout,
                         entries: entries,
@@ -330,7 +378,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         query: _query,
                         sort: _sort,
                         ascending: _ascending,
-                        loading: entriesAsync.isLoading && entries.isEmpty,
+                        loading: false,
                         failed: entriesAsync.hasError && entries.isEmpty,
                         onRetry: () => ref.invalidate(libraryEntriesProvider),
                         selected: _selected,
@@ -338,94 +386,95 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         onToggle: _toggleSelection,
                         onSelectMode: _startSelection,
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 
-  Widget _titleRow(
-    ThemeData theme,
-    ColorScheme scheme,
-    AppLocalizations l10n,
-  ) {
-    if (_selecting) return _selectionBar(theme, scheme, l10n);
-    return Row(
-      key: const ValueKey<String>('library-title'),
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            l10n.libraryTab,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        IconButton(
-          onPressed: _openSearch,
-          tooltip: l10n.librarySearchHint,
-          icon: const Icon(PhosphorIconsRegular.magnifyingGlass, size: 24),
-          color: scheme.onSurface,
-        ),
-        IconButton(
-          onPressed: _openSort,
-          tooltip: l10n.sortByTitle,
-          icon: const Icon(PhosphorIconsRegular.arrowsDownUp, size: 24),
-          color: scheme.onSurface,
-        ),
-        const DownloadsEntryButton(),
-      ],
-    );
+  List<Widget> _headerActions(ColorScheme scheme, AppLocalizations l10n) {
+    return <Widget>[
+      IconButton(
+        onPressed: _openSearch,
+        tooltip: l10n.librarySearchHint,
+        icon: const Icon(PhosphorIconsRegular.magnifyingGlass, size: 22),
+        color: scheme.onSurface,
+      ),
+      IconButton(
+        onPressed: _openSort,
+        tooltip: l10n.sortByTitle,
+        icon: const Icon(PhosphorIconsRegular.arrowsDownUp, size: 22),
+        color: scheme.onSurface,
+      ),
+      const DownloadsEntryButton(),
+    ];
   }
 
-  /// The contextual bar that replaces the title while titles are picked.
-  Widget _selectionBar(
+  List<Widget> _selectionActions(ColorScheme scheme, AppLocalizations l10n) {
+    return <Widget>[
+      IconButton(
+        onPressed: _selectAllInSection,
+        tooltip: l10n.selectAll,
+        icon: const Icon(PhosphorIconsRegular.checkSquare, size: 22),
+        color: scheme.onSurfaceVariant,
+      ),
+      IconButton(
+        onPressed: _moveSelected,
+        tooltip: l10n.moveToSection,
+        icon: const Icon(PhosphorIconsRegular.arrowsLeftRight, size: 22),
+        color: scheme.onSurfaceVariant,
+      ),
+      IconButton(
+        onPressed: _removeSelected,
+        tooltip: l10n.removeFromLibrary,
+        icon: const Icon(PhosphorIconsRegular.trash, size: 22),
+        color: scheme.error,
+      ),
+      IconButton(
+        onPressed: _clearSelection,
+        tooltip: l10n.cancel,
+        icon: const Icon(PhosphorIconsRegular.x, size: 22),
+        color: scheme.onSurface,
+      ),
+      const SizedBox(width: AppSpacing.xxs),
+    ];
+  }
+
+  Widget _tabBar(
     ThemeData theme,
     ColorScheme scheme,
     AppLocalizations l10n,
+    Map<LibrarySection, int> counts,
+    bool isDark,
   ) {
-    return Row(
-      key: const ValueKey<String>('library-selection'),
-      children: <Widget>[
-        IconButton(
-          onPressed: _clearSelection,
-          tooltip: l10n.cancel,
-          icon: const Icon(PhosphorIconsRegular.x, size: 22),
-          color: scheme.onSurface,
-        ),
-        Expanded(
-          child: Text(
-            l10n.selectionCount(_selected.length),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        IconButton(
-          onPressed: _selectAllInSection,
-          tooltip: l10n.selectAll,
-          icon: const Icon(PhosphorIconsRegular.checkSquare, size: 22),
-          color: scheme.onSurfaceVariant,
-        ),
-        IconButton(
-          onPressed: _moveSelected,
-          tooltip: l10n.moveToSection,
-          icon: const Icon(PhosphorIconsRegular.arrowsLeftRight, size: 22),
-          color: scheme.onSurfaceVariant,
-        ),
-        IconButton(
-          onPressed: _removeSelected,
-          tooltip: l10n.removeFromLibrary,
-          icon: const Icon(PhosphorIconsRegular.trash, size: 22),
-          color: scheme.error,
-        ),
+    return TabBar(
+      controller: _tabs,
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      dividerColor: Colors.transparent,
+      indicatorSize: TabBarIndicatorSize.tab,
+      overlayColor: WidgetStatePropertyAll<Color>(
+        scheme.onSurface.withValues(alpha: 0.04),
+      ),
+      indicator: BoxDecoration(
+        borderRadius: AppRadii.pillShape,
+        color: scheme.primary.withValues(alpha: isDark ? 0.22 : 0.12),
+      ),
+      labelColor: scheme.primary,
+      unselectedLabelColor: scheme.onSurfaceVariant,
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      tabs: <Widget>[
+        for (final LibrarySection section in LibrarySection.values)
+          _tab(section, counts[section] ?? 0, theme, l10n),
       ],
     );
   }

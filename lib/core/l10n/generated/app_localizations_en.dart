@@ -2117,4 +2117,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String authLinkGoogleBody(String email) {
     return 'That email already has a password. Enter it to link Google to the account.';
   }
+
+  @override
+  String get thisWeek => 'This week';
+
+  @override
+  String get trySearch => 'Try';
 }

@@ -140,5 +140,17 @@ final appNumbersProvider = Provider<AppNumbers>((Ref ref) {
 });
 
 /// The formatter for callers that only hold a [BuildContext].
-AppNumbers appNumbersOf(BuildContext context) =>
-    ProviderScope.containerOf(context, listen: false).read(appNumbersProvider);
+AppNumbers appNumbersOf(BuildContext context) {
+  try {
+    return ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(appNumbersProvider);
+  } on Object {
+    // A widget rendered outside the app scope (an isolated widget test) still
+    // formats correctly: it falls back to the current locale's default digits.
+    return AppNumbers(
+      languageCode: Localizations.maybeLocaleOf(context)?.languageCode ?? 'ar',
+    );
+  }
+}

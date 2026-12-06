@@ -5,6 +5,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/search/highlight.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
@@ -26,12 +27,14 @@ class AnimeGridCard extends StatefulWidget {
     required this.anime,
     this.onTap,
     this.onLongPress,
+    this.highlightQuery,
     super.key,
   });
 
   final AnimeSummary anime;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final String? highlightQuery;
 
   @override
   State<AnimeGridCard> createState() => _AnimeGridCardState();
@@ -97,17 +100,35 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
               ),
               const SizedBox(height: AppSpacing.xxs + 2),
               Expanded(
-                child: BalancedText(
-                  AppTitleText.isolate(anime.title),
-                  maxLines: 2,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                  ),
-                  textDirection: AppTitleText.directionOf(anime.title),
-                  semanticsLabel: anime.title,
-                ),
+                child: widget.highlightQuery == null ||
+                        widget.highlightQuery!.trim().isEmpty
+                    ? BalancedText(
+                        AppTitleText.isolate(anime.title),
+                        maxLines: 2,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                        ),
+                        textDirection: AppTitleText.directionOf(anime.title),
+                        semanticsLabel: anime.title,
+                      )
+                    : SearchHighlightText(
+                        text: anime.title,
+                        query: widget.highlightQuery!,
+                        maxLines: 2,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                        ),
+                        highlightStyle: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          backgroundColor: scheme.onSurface.withValues(
+                            alpha: 0.1,
+                          ),
+                        ),
+                      ),
               ),
             ],
           ),

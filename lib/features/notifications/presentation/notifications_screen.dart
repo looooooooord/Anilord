@@ -10,6 +10,7 @@ import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/widgets/skeleton_swap.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/data/notification_center_providers.dart';
@@ -113,8 +114,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           ),
         ],
       ),
-      body: items.when(
-        loading: () => const _Skeleton(),
+      body: SkeletonSwap(
+        loading: items.isLoading,
+        skeleton: const _Skeleton(),
+        child: items.when(
+        loading: () => const SizedBox.shrink(),
         error: (Object error, StackTrace stack) => const _Skeleton(),
         data: (List<AppNotification> list) {
           if (list.isEmpty) return _Empty(l10n: l10n);
@@ -153,6 +157,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             children: children,
           );
         },
+      ),
       ),
     );
   }
