@@ -99,4 +99,8 @@ jobs:
       # Indexes stay out of this job: firestore.indexes.json is empty, and that
       # target needs Firestore Admin permission the rules account may not have.
       - name: Deploy rules
-        run: firebase deploy --only firestore:rules --non-interactive
+        run: |
+          if ! firebase deploy --only firestore:rules --non-interactive; then
+            echo "::error::The rules API refused this service account. Grant it the Firebase Rules Admin role (roles/firebaserules.admin) on ${FIREBASE_PROJECT}, or publish firestore.rules from the Firebase console." >&2
+            exit 1
+          fi
