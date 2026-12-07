@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
@@ -42,20 +43,22 @@ class AppAvatar extends StatelessWidget {
       child: ClipOval(
         child: path == null || path.isEmpty
             ? _fallback(scheme)
-            : (path.startsWith('http://') || path.startsWith('https://')
-                ? Image.network(
-                    path,
+            : (            path.startsWith('http://') || path.startsWith('https://')
+                ? CachedNetworkImage(
+                    imageUrl: path,
                     fit: BoxFit.cover,
-                    cacheWidth: cacheWidth,
-                    loadingBuilder: (
+                    memCacheWidth: cacheWidth,
+                    placeholder: (
                       BuildContext context,
-                      Widget child,
-                      ImageChunkEvent? progress,
+                      String url,
                     ) =>
-                        progress == null ? child : _skeleton(scheme),
-                    errorBuilder:
-                        (BuildContext context, Object error, StackTrace? stack) =>
-                            _fallback(scheme),
+                        _skeleton(scheme),
+                    errorWidget: (
+                      BuildContext context,
+                      String url,
+                      Object error,
+                    ) =>
+                        _fallback(scheme),
                   )
                 : path.startsWith('data:')
                     ? Image.memory(
