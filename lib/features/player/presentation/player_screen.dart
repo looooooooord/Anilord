@@ -41,8 +41,12 @@ import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
+import 'package:anilord/features/player/data/device_status.dart';
+import 'package:anilord/features/player/domain/player_clock.dart';
+import 'package:anilord/features/player/domain/player_memory.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
 import 'package:anilord/features/player/presentation/widgets/player_panels.dart';
+import 'package:anilord/features/player/presentation/widgets/player_status_clock.dart';
 
 enum _Panel { none, settings, servers }
 
@@ -154,6 +158,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   String? _subtitleLanguage;
   BoxFit _fit = BoxFit.contain;
 
+  /// What this anime last used, scoped to the signed-in account.
+  PlayerMemory _memory = const PlayerMemory();
+
+  /// The landscape side the viewer locked, when they locked one.
+  bool _rotationLocked = false;
+
+  /// When the episode ends at the current speed, refreshed only on a seek, a
+  /// speed change, a pause or the next whole minute.
+  DateTime? _endsAt;
+  Timer? _endsTimer;
+
   double _volume = 0.5;
   double _brightness = 0.5;
   Axis? _drag;
@@ -221,9 +236,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       PlayerPreferences next,
     ) {
       if (!mounted) return;
-      if (next.speed != _speed) {
+      // A work that remembers its own speed keeps it; the global setting is
+      // the default for everything else.
+      if (next.speed != _speed && _memory.speed == null) {
         setState(() => _speed = next.speed);
         unawaited(_player.setRate(next.speed));
+        _refreshEndTime();
       }
       if (previous == null ||
           next.subtitleSize != previous.subtitleSize ||
@@ -247,7 +265,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           _episodeRef;
       final Object? extra = route.extra;
       _launch = extra is PlayerLaunch ? extra : null;
-      _speed = _prefs.speed;
+      _memory = ref.read(playerMemoryProvider).read(_episodeRef.anime);
+      _fit = _memory.fit ?? BoxFit.contain;
+      _speed = _memory.speed ?? _prefs.speed;
+      _subtitleLanguage = _memory.subtitleOff
+          ? null
+          : _memory.subtitleLanguage;
+      _endsTimer?.cancel();
+      _endsTimer = Timer.periodic(
+        const Duration(seconds: 20),
+        (_) => _refreshEndTime(),
+      );
 
       final Player created = Player();
       _playerInstance = created;
@@ -299,6 +327,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _levelTimer?.cancel();
     _doubleTimer?.cancel();
     _introTimer?.cancel();
+    _endsTimer?.cancel();
     _saveTimer?.cancel();
     _statsFlushTimer?.cancel();
     _flushWatchStats();
@@ -797,6 +826,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _onDuration(Duration value) {
     if (!mounted) return;
     setState(() => _duration = value);
+    _refreshEndTime();
     if (_resumeHandled) return;
     _resumeHandled = true;
     _applyResume();
@@ -1183,6 +1213,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     } else {
       _player.play();
     }
+    _refreshEndTime();
     _startOverlayTimer();
   }
 
@@ -1192,7 +1223,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (target < Duration.zero) target = Duration.zero;
     if (target > _duration) target = _duration;
     _player.seek(target);
-    setState(() => _resumePill = false);
+    setState(() {
+      _resumePill = false;
+      _position = target;
+    });
+    _refreshEndTime();
   }
 
   void _seekTo(Duration target) {
@@ -1342,14 +1377,70 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       );
 
   void _setSpeed(double speed) {
-    _speed = speed;
     _player.setRate(speed);
-    setState(() {});
-    unawaited(
-      ref
-          .read(playerPreferencesProvider.notifier)
-          .update(_prefs.copyWith(speed: speed)),
+    setState(() => _speed = speed);
+    _memory = _memory.withSpeed(speed);
+    unawaited(ref.read(playerMemoryProvider).write(_animeRef, _memory));
+    _refreshEndTime();
+    _startOverlayTimer();
+  }
+
+  /// When the episode ends at the current speed, in the device's own clock
+  /// format. Computed on a seek, a speed change or a pause — never per frame.
+  void _refreshEndTime() {
+    if (!mounted) return;
+    final DateTime? next = playerEndTime(
+      now: DateTime.now(),
+      position: _position,
+      duration: _duration,
+      speed: _speed,
+      playing: _playing,
     );
+    final bool samePresence = (_endsAt == null) == (next == null);
+    if (samePresence && _endsAt?.minute == next?.minute) return;
+    setState(() => _endsAt = next);
+  }
+
+  String _clockLabel(DateTime at) =>
+      MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay.fromDateTime(at),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
+
+  /// Locks the landscape side that is in use, and unlocks back to sensor
+  /// landscape. The portrait restore on every exit path stays in charge.
+  Future<void> _toggleRotationLock() async {
+    HapticFeedback.selectionClick();
+    if (_rotationLocked) {
+      setState(() => _rotationLocked = false);
+      await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      return;
+    }
+    final int? rotation = await DeviceStatus.displayRotation();
+    final DeviceOrientation side = DeviceStatus.landscapeOf(rotation ?? 3);
+    if (!mounted) return;
+    setState(() => _rotationLocked = true);
+    await SystemChrome.setPreferredOrientations(<DeviceOrientation>[side]);
+    _startOverlayTimer();
+  }
+
+  /// Puts this anime back on the defaults and forgets its memory.
+  Future<void> _resetMemory() async {
+    await ref.read(playerMemoryProvider).clear(_animeRef);
+    if (!mounted) return;
+    setState(() {
+      _memory = const PlayerMemory();
+      _fit = BoxFit.contain;
+      _speed = _prefs.speed;
+      _subtitleLanguage = null;
+    });
+    unawaited(_player.setRate(_speed));
+    unawaited(_player.setSubtitleTrack(SubtitleTrack.no()));
+    _refreshEndTime();
+    _toast(AppLocalizations.of(context).playerMemoryResetDone);
   }
 
   void _cycleFit() {
@@ -1360,6 +1451,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _ => BoxFit.contain,
       };
     });
+    _memory = _memory.withFit(_fit);
+    unawaited(ref.read(playerMemoryProvider).write(_animeRef, _memory));
     HapticFeedback.selectionClick();
     final AppLocalizations l10n = AppLocalizations.of(context);
     _showFail(switch (_fit) {
@@ -1808,6 +1901,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               color: theme.colorScheme.primary,
                             ),
                           ),
+                        PlayerStatusClock(active: show && !_inPip),
+                        const SizedBox(width: AppSpacing.sm),
+                        _RoundIcon(
+                          icon: _rotationLocked
+                              ? PhosphorIconsRegular.lockSimple
+                              : PhosphorIconsRegular.arrowsClockwise,
+                          onPressed: _toggleRotationLock,
+                          tooltip: _rotationLocked
+                              ? l10n.rotationUnlockTooltip
+                              : l10n.rotationLockTooltip,
+                        ),
                         _RoundIcon(
                           icon: PhosphorIconsRegular.hardDrives,
                           onPressed: () => setState(() {
@@ -2002,6 +2106,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
+          if (_endsAt != null) ...<Widget>[
+            Text(
+              appNumbersOf(context).text(l10n.endsAt(_clockLabel(_endsAt!))),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: Colors.white.withValues(alpha: 0.55),
+                fontFeatures: const <FontFeature>[
+                  FontFeature.tabularFigures(),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
           Text(
             _format(_duration),
             style: theme.textTheme.labelMedium?.copyWith(
@@ -2010,6 +2126,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
+          if ((_speed - 1).abs() > 0.001) _speedBadge(l10n),
+          if (_hasSubtitles) ...<Widget>[
+            const SizedBox(width: AppSpacing.xxs),
+            _RoundIcon(
+              icon: _subtitleLanguage != null
+                  ? PhosphorIconsFill.closedCaptioning
+                  : PhosphorIconsRegular.closedCaptioning,
+              onPressed: _toggleSubtitles,
+              onLongPress: () => setState(() {
+                _panel = _Panel.settings;
+                _overlay = true;
+              }),
+              tooltip: l10n.ccTooltip,
+            ),
+          ],
           _RoundIcon(
             icon: PhosphorIconsRegular.lockSimple,
             onPressed: _toggleLock,
@@ -2026,6 +2157,40 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             tooltip: l10n.pipTooltip,
           ),
         ],
+      ),
+    );
+  }
+
+  /// The persistent speed pill: a quiet reminder that playback is not at 1×.
+  Widget _speedBadge(AppLocalizations l10n) {
+    final ThemeData theme = Theme.of(context);
+    return Tooltip(
+      message: l10n.speedTitle,
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _panel = _Panel.settings;
+            _overlay = true;
+          });
+          _startOverlayTimer();
+        },
+        child: Container(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: 2,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: AppRadii.pillShape,
+          ),
+          child: Text(
+            _speedLabel(_speed),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -2500,6 +2665,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 ],
               ),
+            PlayerPanelOption(
+              label: l10n.playerMemoryReset,
+              selected: false,
+              onTap: _resetMemory,
+            ),
             PlayerPanelSection(
               title: l10n.sleepTimerTitle,
               children: [
@@ -2614,6 +2784,52 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       );
     }
     setState(() => _subtitleLanguage = subtitle?.language);
+    _memory = _memory.withSubtitle(subtitle?.language);
+    unawaited(ref.read(playerMemoryProvider).write(_animeRef, _memory));
+  }
+
+  /// Whether the stream on screen offers any subtitle track at all.
+  bool get _hasSubtitles =>
+      (_currentStream?.subtitles ?? const <VideoSubtitle>[]).isNotEmpty;
+
+  /// The track the quick button turns on: the one last used for this work,
+  /// then Arabic, then English, then whatever the source lists first.
+  VideoSubtitle? _preferredSubtitle() {
+    final List<VideoSubtitle> subtitles =
+        _currentStream?.subtitles ?? const <VideoSubtitle>[];
+    if (subtitles.isEmpty) return null;
+    final String? saved = _memory.subtitleLanguage;
+    for (final VideoSubtitle subtitle in subtitles) {
+      if (saved != null && subtitle.language == saved) return subtitle;
+    }
+    for (final VideoSubtitle subtitle in subtitles) {
+      final String language = subtitle.language.toLowerCase();
+      if (language.contains('arab') ||
+          language.contains('عرب') ||
+          language == 'ar') {
+        return subtitle;
+      }
+    }
+    for (final VideoSubtitle subtitle in subtitles) {
+      final String language = subtitle.language.toLowerCase();
+      if (language.contains('english') ||
+          language.contains('إنجل') ||
+          language == 'en') {
+        return subtitle;
+      }
+    }
+    return subtitles.first;
+  }
+
+  void _toggleSubtitles() {
+    HapticFeedback.selectionClick();
+    if (_subtitleLanguage != null) {
+      _setSubtitle(null);
+    } else {
+      final VideoSubtitle? subtitle = _preferredSubtitle();
+      if (subtitle != null) _setSubtitle(subtitle);
+    }
+    _startOverlayTimer();
   }
 
   String _speedLabel(double value) {
@@ -2663,23 +2879,28 @@ class _RoundIcon extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     required this.tooltip,
+    this.onLongPress,
     this.background = true,
     this.size = 22,
   });
 
   final IconData icon;
   final VoidCallback onPressed;
+  final VoidCallback? onLongPress;
   final String tooltip;
   final bool background;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final Widget button = IconButton(
+    Widget button = IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
       icon: Icon(icon, size: size, color: Colors.white),
     );
+    if (onLongPress != null) {
+      button = GestureDetector(onLongPress: onLongPress, child: button);
+    }
 
     if (!background) return button;
     return Material(

@@ -6,10 +6,12 @@ import android.app.UiModeManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
@@ -119,6 +121,23 @@ class MainActivity : FlutterActivity() {
                             )
                         }
                         result.success(null)
+                    }
+                    "batteryState" -> {
+                        val manager = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                        val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                        val charge = registerReceiver(
+                            null,
+                            IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+                        )
+                        val status = charge?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                            status == BatteryManager.BATTERY_STATUS_FULL
+                        result.success(mapOf("level" to level, "charging" to charging))
+                    }
+                    "displayRotation" -> {
+                        @Suppress("DEPRECATION")
+                        val rotation = windowManager.defaultDisplay.rotation
+                        result.success(rotation)
                     }
                     else -> result.notImplemented()
                 }

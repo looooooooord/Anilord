@@ -26,6 +26,9 @@ abstract final class StorageKeys {
 
   static const String playerPreferences = 'player.preferences';
 
+  /// Per-anime player memory of the signed-in account; account-scoped.
+  static const String playerMemory = 'player.memory';
+
   static const String downloadPreferences = 'downloads.preferences';
 
   static const String notificationPreferences = 'notifications.preferences';

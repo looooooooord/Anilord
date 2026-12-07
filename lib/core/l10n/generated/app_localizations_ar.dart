@@ -535,6 +535,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String get qualityAuto => 'تلقائي';
 
   @override
+  String get playerMemoryReset => 'إعادة للإعدادات الافتراضية';
+
+  @override
+  String get playerMemoryResetDone => 'عاد هذا العمل إلى الإعدادات الافتراضية.';
+
+  @override
+  String get ccTooltip => 'الترجمة';
+
+  @override
+  String get rotationLockTooltip => 'قفل الاتجاه';
+
+  @override
+  String get rotationUnlockTooltip => 'إلغاء قفل الاتجاه';
+
+  @override
+  String endsAt(Object time) {
+    return 'تنتهي $time';
+  }
+
+  @override
   String get speedTitle => 'السرعة';
 
   @override

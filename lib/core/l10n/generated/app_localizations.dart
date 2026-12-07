@@ -1010,6 +1010,42 @@ abstract class AppLocalizations {
   /// **'تلقائي'**
   String get qualityAuto;
 
+  /// No description provided for @playerMemoryReset.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة للإعدادات الافتراضية'**
+  String get playerMemoryReset;
+
+  /// No description provided for @playerMemoryResetDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'عاد هذا العمل إلى الإعدادات الافتراضية.'**
+  String get playerMemoryResetDone;
+
+  /// No description provided for @ccTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'الترجمة'**
+  String get ccTooltip;
+
+  /// No description provided for @rotationLockTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'قفل الاتجاه'**
+  String get rotationLockTooltip;
+
+  /// No description provided for @rotationUnlockTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء قفل الاتجاه'**
+  String get rotationUnlockTooltip;
+
+  /// No description provided for @endsAt.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنتهي {time}'**
+  String endsAt(Object time);
+
   /// No description provided for @speedTitle.
   ///
   /// In ar, this message translates to:

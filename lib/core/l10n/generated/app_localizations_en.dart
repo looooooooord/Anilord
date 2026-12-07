@@ -527,6 +527,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get qualityAuto => 'Auto';
 
   @override
+  String get playerMemoryReset => 'Reset to defaults';
+
+  @override
+  String get playerMemoryResetDone => 'This title is back to its defaults.';
+
+  @override
+  String get ccTooltip => 'Subtitles';
+
+  @override
+  String get rotationLockTooltip => 'Lock rotation';
+
+  @override
+  String get rotationUnlockTooltip => 'Unlock rotation';
+
+  @override
+  String endsAt(Object time) {
+    return 'Ends $time';
+  }
+
+  @override
   String get speedTitle => 'Speed';
 
   @override
