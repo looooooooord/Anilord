@@ -53,7 +53,39 @@ jobs:
             exit 1
           fi
           echo "Deploying to ${project}"
+          echo "FIREBASE_PROJECT=${project}" >> "${GITHUB_ENV}"
           echo "Rules will be deployed to ${project}; the app's google-services.json must name the same project."
 
-      - name: Deploy rules and indexes
-        run: firebase deploy --only firestore:rules,firestore:indexes --non-interactive
+      # The service account is scoped to the rules API and cannot read
+      # serviceusage, so the CLI's "is firestore.googleapis.com enabled?" probe
+      # answers 403 even though the API is on. Seeding the CLI's own enablement
+      # cache skips that probe instead of granting project-wide service usage.
+      - name: Mark the Firestore API as enabled
+        run: |
+          node - "${FIREBASE_PROJECT}" <<'NODE'
+          const fs = require('node:fs');
+          const os = require('node:os');
+          const path = require('node:path');
+          const project = process.argv[2];
+          const dir = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'configstore');
+          fs.mkdirSync(dir, { recursive: true });
+          const file = path.join(dir, 'firebase-tools.json');
+          let config = {};
+          try {
+            config = JSON.parse(fs.readFileSync(file, 'utf8'));
+          } catch (_) {
+            // A missing or unreadable config just starts empty.
+          }
+          config.apiEnablementCache = config.apiEnablementCache || {};
+          config.apiEnablementCache[project] = {
+            ...(config.apiEnablementCache[project] || {}),
+            'firestore.googleapis.com': true,
+          };
+          fs.writeFileSync(file, JSON.stringify(config));
+          NODE
+          echo "Marked firestore.googleapis.com as enabled for ${FIREBASE_PROJECT}"
+
+      # Indexes stay out of this job: firestore.indexes.json is empty, and that
+      # target needs Firestore Admin permission the rules account may not have.
+      - name: Deploy rules
+        run: firebase deploy --only firestore:rules --non-interactive
