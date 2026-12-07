@@ -12,7 +12,9 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/title_affinity.dart';
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/features/details/domain/franchise.dart';
+import 'package:anilord/features/details/presentation/widgets/poster_viewer.dart';
 import 'package:anilord/features/library/presentation/widgets/library_morph_icon.dart';
 
 AnimeSummary _summary(
@@ -199,6 +201,50 @@ void main() {
       expect(find.byIcon(PhosphorIconsFill.bookmarks), findsOneWidget);
       await tester.pumpAndSettle();
       expect(find.byIcon(PhosphorIconsRegular.bookmarkSimple), findsNothing);
+    });
+  });
+
+  group('poster viewer', () {
+    testWidgets('it opens over the page and closes on a downward swipe', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (BuildContext context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => showPoster(
+                      context,
+                      url: 'https://example.invalid/poster.jpg',
+                      tag: 'hero-poster:test',
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+
+      await tester.dragFrom(
+        const Offset(200, 300),
+        const Offset(0, 260),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
     });
   });
 }
