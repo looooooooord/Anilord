@@ -8,6 +8,7 @@ import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/auth/presentation/google_completion_flow.dart';
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 
 /// The Google completion route: the remaining profile steps open in one
@@ -35,12 +36,15 @@ class _ProfileCompletionHostState extends ConsumerState<ProfileCompletionHost> {
     await AppSheets.raw<void>(
       context,
       dismissible: false,
-      builder: (BuildContext sheetContext) => ProgressiveRegisterScreen(
-        resumeMode: true,
-        googleMode: widget.googleMode,
-        inSheet: true,
-        onCompleted: () => Navigator.of(sheetContext).pop(),
-      ),
+      builder: (BuildContext sheetContext) => widget.googleMode
+          ? GoogleCompletionFlow(
+              onCompleted: () => Navigator.of(sheetContext).pop(),
+            )
+          : ProgressiveRegisterScreen(
+              resumeMode: true,
+              inSheet: true,
+              onCompleted: () => Navigator.of(sheetContext).pop(),
+            ),
     );
     if (!mounted) return;
     final AccountState state = accountStateOf(

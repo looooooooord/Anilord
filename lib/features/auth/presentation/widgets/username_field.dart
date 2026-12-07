@@ -69,6 +69,9 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
   @override
   void initState() {
     super.initState();
+    // A one-tap suggestion writes the controller from the outside; the field
+    // must evaluate it exactly as if it had been typed.
+    widget.controller.addListener(_onControllerChanged);
     _text = normalizeUsername(widget.controller.text);
     if (_text.isNotEmpty && _text == normalizeUsername(widget.initialUsername ?? '')) {
       // The handle is already this account's own: it is available.
@@ -81,8 +84,15 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
   @override
   void dispose() {
     _disposed = true;
+    widget.controller.removeListener(_onControllerChanged);
     _debounce?.cancel();
     super.dispose();
+  }
+
+  void _onControllerChanged() {
+    final String value = normalizeUsername(widget.controller.text);
+    if (value == _text) return;
+    _onChanged(widget.controller.text);
   }
 
   bool get _isFree => _status == UsernameStatus.available;

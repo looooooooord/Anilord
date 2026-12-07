@@ -1050,6 +1050,15 @@
   },
   "syncStatusError": "Sync failed",
   "cooldownCanChangeNow": "You can change it now",
+  "completionNameTitle": "Your name",
+  "completionPhotoTitle": "Your photo",
+  "completionAboutTitle": "About you",
+  "nextAction": "Next",
+  "useGooglePhoto": "Use Google photo",
+  "useSuggestion": "Use suggestion",
+  "permanentFieldsConfirm": "I confirm the birth date and country are correct and cannot be changed later",
+  "completionSaving": "Saving…",
+  "completionReady": "All set",
   "cooldownNextDate": "You can change it on {date}",
   "@cooldownNextDate": {
     "placeholders": {

@@ -2216,6 +2216,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cooldownCanChangeNow => 'You can change it now';
 
   @override
+  String get completionNameTitle => 'Your name';
+
+  @override
+  String get completionPhotoTitle => 'Your photo';
+
+  @override
+  String get completionAboutTitle => 'About you';
+
+  @override
+  String get nextAction => 'Next';
+
+  @override
+  String get useGooglePhoto => 'Use Google photo';
+
+  @override
+  String get useSuggestion => 'Use suggestion';
+
+  @override
+  String get permanentFieldsConfirm =>
+      'I confirm the birth date and country are correct and cannot be changed later';
+
+  @override
+  String get completionSaving => 'Saving…';
+
+  @override
+  String get completionReady => 'All set';
+
+  @override
   String cooldownNextDate(String date) {
     return 'You can change it on $date';
   }

@@ -2238,6 +2238,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cooldownCanChangeNow => 'يمكنك التغيير الآن';
 
   @override
+  String get completionNameTitle => 'اسمك';
+
+  @override
+  String get completionPhotoTitle => 'صورتك';
+
+  @override
+  String get completionAboutTitle => 'عنك';
+
+  @override
+  String get nextAction => 'التالي';
+
+  @override
+  String get useGooglePhoto => 'استخدام صورة جوجل';
+
+  @override
+  String get useSuggestion => 'استخدم الاقتراح';
+
+  @override
+  String get permanentFieldsConfirm =>
+      'أؤكد أن تاريخ الميلاد والدولة صحيحان ولا يمكن تغييرهما لاحقاً';
+
+  @override
+  String get completionSaving => 'جارٍ الحفظ…';
+
+  @override
+  String get completionReady => 'كل شيء جاهز';
+
+  @override
   String cooldownNextDate(String date) {
     return 'يمكنك التغيير في $date';
   }

@@ -3974,6 +3974,60 @@ abstract class AppLocalizations {
   /// **'يمكنك التغيير الآن'**
   String get cooldownCanChangeNow;
 
+  /// No description provided for @completionNameTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسمك'**
+  String get completionNameTitle;
+
+  /// No description provided for @completionPhotoTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورتك'**
+  String get completionPhotoTitle;
+
+  /// No description provided for @completionAboutTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عنك'**
+  String get completionAboutTitle;
+
+  /// No description provided for @nextAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'التالي'**
+  String get nextAction;
+
+  /// No description provided for @useGooglePhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'استخدام صورة جوجل'**
+  String get useGooglePhoto;
+
+  /// No description provided for @useSuggestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'استخدم الاقتراح'**
+  String get useSuggestion;
+
+  /// No description provided for @permanentFieldsConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'أؤكد أن تاريخ الميلاد والدولة صحيحان ولا يمكن تغييرهما لاحقاً'**
+  String get permanentFieldsConfirm;
+
+  /// No description provided for @completionSaving.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الحفظ…'**
+  String get completionSaving;
+
+  /// No description provided for @completionReady.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل شيء جاهز'**
+  String get completionReady;
+
   /// No description provided for @cooldownNextDate.
   ///
   /// In ar, this message translates to:

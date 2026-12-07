@@ -1130,6 +1130,15 @@
   },
   "syncStatusError": "تعذّرت المزامنة",
   "cooldownCanChangeNow": "يمكنك التغيير الآن",
+  "completionNameTitle": "اسمك",
+  "completionPhotoTitle": "صورتك",
+  "completionAboutTitle": "عنك",
+  "nextAction": "التالي",
+  "useGooglePhoto": "استخدام صورة جوجل",
+  "useSuggestion": "استخدم الاقتراح",
+  "permanentFieldsConfirm": "أؤكد أن تاريخ الميلاد والدولة صحيحان ولا يمكن تغييرهما لاحقاً",
+  "completionSaving": "جارٍ الحفظ…",
+  "completionReady": "كل شيء جاهز",
   "cooldownNextDate": "يمكنك التغيير في {date}",
   "@cooldownNextDate": {
     "placeholders": {
