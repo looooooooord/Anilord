@@ -37,6 +37,7 @@ class LargeTitleHeader extends StatelessWidget {
         topInset: topInset,
         expanded: topInset + expandedHeight,
         collapsed: topInset + kToolbarHeight,
+        scheme: Theme.of(context).colorScheme,
       ),
     );
   }
@@ -50,6 +51,7 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
     required this.topInset,
     required this.expanded,
     required this.collapsed,
+    required this.scheme,
   });
 
   final String title;
@@ -58,6 +60,11 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
   final double topInset;
   final double expanded;
   final double collapsed;
+
+  /// The palette this bar is painted with. The box child of a persistent
+  /// header is only rebuilt when the delegate says so, so the colours have to
+  /// be part of that answer or a theme switch never reaches the bar.
+  final ColorScheme scheme;
 
   @override
   double get maxExtent => expanded;
@@ -72,7 +79,6 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final bool reduce = prefersReducedMotion(context);
     final double range = (expanded - collapsed).clamp(1, double.infinity);
     final double t = (shrinkOffset / range).clamp(0.0, 1.0);
@@ -152,6 +158,7 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
       oldDelegate.topInset != topInset ||
       oldDelegate.expanded != expanded ||
       oldDelegate.collapsed != collapsed ||
+      oldDelegate.scheme != scheme ||
       !listEqualsWidgets(oldDelegate.actions, actions);
 }
 
@@ -175,16 +182,25 @@ class PinnedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverPersistentHeader(
       pinned: true,
-      delegate: _PinnedBarDelegate(height: height, child: child),
+      delegate: _PinnedBarDelegate(
+        height: height,
+        child: child,
+        scheme: Theme.of(context).colorScheme,
+      ),
     );
   }
 }
 
 class _PinnedBarDelegate extends SliverPersistentHeaderDelegate {
-  _PinnedBarDelegate({required this.height, required this.child});
+  _PinnedBarDelegate({
+    required this.height,
+    required this.child,
+    required this.scheme,
+  });
 
   final double height;
   final Widget child;
+  final ColorScheme scheme;
 
   @override
   double get maxExtent => height;
@@ -198,7 +214,6 @@ class _PinnedBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     return ColoredBox(
       color: scheme.surface,
       child: Column(
@@ -216,5 +231,7 @@ class _PinnedBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _PinnedBarDelegate oldDelegate) =>
-      oldDelegate.height != height || oldDelegate.child != child;
+      oldDelegate.height != height ||
+      oldDelegate.child != child ||
+      oldDelegate.scheme != scheme;
 }

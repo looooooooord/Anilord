@@ -85,6 +85,9 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   void didUpdateWidget(covariant HeroCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_index >= widget.items.length) _index = 0;
+    // A rebuild of the page that leaves the same titles in place must not
+    // restart the rotation; only a new set does.
+    if (listEquals(oldWidget.items, widget.items)) return;
     _restart();
   }
 

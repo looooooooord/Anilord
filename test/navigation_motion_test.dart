@@ -4,10 +4,12 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/navigation/nav_bar_auto_hide.dart';
+import 'package:anilord/core/navigation/nav_bar_state.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/utils/parallax.dart';
 import 'package:anilord/core/widgets/back_to_top_button.dart';
 import 'package:anilord/core/widgets/glass_top_bar.dart';
+import 'package:anilord/core/widgets/nav_bar_bottom_inset.dart';
 import 'package:anilord/core/widgets/skeleton_swap.dart';
 
 void main() {
@@ -170,5 +172,34 @@ void main() {
     expect(taps, 1);
 
     hub.dispose();
+  });
+
+  testWidgets('a hidden bar hands its room back to the page', (
+    WidgetTester tester,
+  ) async {
+    addTearDown(() => navBarVisibleNotifier.value = true);
+    navBarVisibleNotifier.value = true;
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: NavBarBottomInset(child: SizedBox.expand())),
+      ),
+    );
+    double reserved() => tester
+        .widget<Padding>(
+          find.descendant(
+            of: find.byType(NavBarBottomInset),
+            matching: find.byType(Padding),
+          ).first,
+        )
+        .padding
+        .resolve(TextDirection.rtl)
+        .bottom;
+
+    final double shown = reserved();
+    expect(shown, greaterThan(0));
+
+    navBarVisibleNotifier.value = false;
+    await tester.pump();
+    expect(reserved(), lessThan(shown));
   });
 }

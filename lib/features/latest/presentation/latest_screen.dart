@@ -6,7 +6,6 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-import 'package:sliver_tools/sliver_tools.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -138,38 +137,18 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   }
 
   Future<List<LatestEpisode>> _fetchPage(int pageKey) async {
-    final AnimeRepository repository = ref.read(animeRepositoryProvider);
     if (pageKey == 0) {
-      final Completer<List<LatestEpisode>> first =
-          Completer<List<LatestEpisode>>();
-      await _batch?.cancel();
-      _batch = repository.latestBatches().listen(
-        (PagedResult<LatestEpisode> batch) {
-          _more = batch.hasNextPage;
-          if (first.isCompleted) {
-            _appendBatch(batch.items);
-          } else if (batch.items.isNotEmpty) {
-            // Wait for the first catalogue with content; the empty snapshots
-            // of a failing source must not decide the first page.
-            first.complete(batch.items);
-          }
-        },
-        onError: (Object error, StackTrace stack) {
-          if (!first.isCompleted) first.completeError(error, stack);
-        },
-        onDone: () {
-          if (!first.isCompleted) first.complete(const <LatestEpisode>[]);
-        },
-      );
-      final List<LatestEpisode> items = await first.future;
-      _enrich(items);
-      return items;
+      // Every batch lands in the list the moment it arrives, so this page adds
+      // nothing of its own; resolving it is what ends the first load.
+      await _readFirstPage(replace: false);
+      return const <LatestEpisode>[];
     }
 
     final Set<String> known = <String>{
       for (final List<LatestEpisode> page in _controller.value.pages)
         for (final LatestEpisode item in page) item.episodeRef.opaque,
     };
+    final AnimeRepository repository = ref.read(animeRepositoryProvider);
     final PagedResult<LatestEpisode> next = await repository
         .nextLatestEpisodes();
     _more = next.hasNextPage;
@@ -264,11 +243,60 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     );
   }
 
+  /// Pull to refresh: the cards and the hero stay where they are while the
+  /// newest page is read again, then swap in one step when it lands.
   Future<void> _refresh() async {
     ref.invalidate(featuredBatchesProvider);
     _more = true;
-    _controller.refresh();
-    await Future<void>.delayed(Duration.zero);
+    try {
+      await _readFirstPage(replace: true);
+    } on Object {
+      // A failed refresh keeps what is already on screen.
+    }
+  }
+
+  /// Subscribes to the live batches. The first answer either starts the list
+  /// or replaces it, and every later batch is appended in arrival order.
+  ///
+  /// The previous subscription is dropped without waiting for it: a read that
+  /// never finishes cancelling must not hold up the next one.
+  Future<void> _readFirstPage({required bool replace}) async {
+    final AnimeRepository repository = ref.read(animeRepositoryProvider);
+    final Completer<void> first = Completer<void>();
+    unawaited(_batch?.cancel());
+    _batch = repository.latestBatches().listen(
+      (PagedResult<LatestEpisode> batch) {
+        _more = batch.hasNextPage;
+        if (!first.isCompleted && batch.items.isNotEmpty) {
+          if (replace) {
+            _showFirstPage(batch.items);
+          } else {
+            _appendBatch(batch.items);
+          }
+          first.complete();
+          return;
+        }
+        _appendBatch(batch.items);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!first.isCompleted) first.completeError(error, stack);
+      },
+      onDone: () {
+        if (!first.isCompleted) first.complete();
+      },
+    );
+    await first.future;
+  }
+
+  /// Replaces the whole list with a fresh first page in one step.
+  void _showFirstPage(List<LatestEpisode> items) {
+    _entered.clear();
+    _controller.value = PagingState<int, LatestEpisode>(
+      pages: <List<LatestEpisode>>[List<LatestEpisode>.unmodifiable(items)],
+      keys: const <int>[0],
+      hasNextPage: _more,
+    );
+    _enrich(items);
   }
 
   /// Appends a later batch without reordering the cards already shown.
@@ -320,7 +348,8 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       420.0,
       600.0,
     );
-    final bool loading = _controller.value.pages.isEmpty;
+    final bool loading =
+        _controller.value.pages.isEmpty && _controller.value.error == null;
 
     return Scaffold(
       body: Stack(
@@ -383,10 +412,21 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           SliverToBoxAdapter(
             child: SectionHeader(title: l10n.latestEpisodesSection),
           ),
-          if (_controller.value.pages.isEmpty)
-            const SliverToBoxAdapter(child: CardsSkeleton())
+          if (_controller.value.pages.isNotEmpty)
+            ..._groupedSlivers(l10n)
+          else if (_controller.value.error != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(top: AppSpacing.xl),
+                child: PagingErrorRow(
+                  message: l10n.errorUnexpected,
+                  retryLabel: l10n.retry,
+                  onRetry: _controller.fetchNextPage,
+                ),
+              ),
+            )
           else
-            _groupedSlivers(l10n),
+            const SliverToBoxAdapter(child: CardsSkeleton()),
           SliverToBoxAdapter(
             child: SizedBox(
               height: FloatingNavBar.reservedHeight(context) + AppSpacing.md,
@@ -397,10 +437,11 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     );
   }
 
-  /// Release days as sticky headers, built from the pages already loaded.
+  /// Release days in feed order, each under a plain header. Nothing sticks
+  /// over the list, so the headings never pile up on top of the screen.
   /// Appending a page only extends its day's list or adds a new day at the
   /// end; nothing already on screen moves.
-  Widget _groupedSlivers(AppLocalizations l10n) {
+  List<Widget> _groupedSlivers(AppLocalizations l10n) {
     final List<LatestEpisode> items = <LatestEpisode>[
       for (final List<LatestEpisode> page in _controller.value.pages) ...page,
     ];
@@ -414,7 +455,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       final int start = base;
       base += group.items.length;
       slivers.add(
-        SliverPinnedHeader(
+        SliverToBoxAdapter(
           key: ValueKey<DateTime>(group.day),
           child: _DayHeader(group: group),
         ),
@@ -442,7 +483,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         ),
       );
     }
-    return MultiSliver(children: slivers);
+    return slivers;
   }
 
   /// The first load: the same hero and the same list shape, without touching
@@ -489,32 +530,34 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     AsyncValue<PagedResult<AnimeSummary>> featured,
     AppLocalizations l10n,
   ) {
-    return featured.when(
-      skipLoadingOnRefresh: true,
-      loading: () => const _HeroSkeleton(),
-      error: (Object error, StackTrace stackTrace) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        child: AppErrorState(
-          icon: PhosphorIconsRegular.wifiSlash,
-          message: l10n.errorLoad,
-          retryLabel: l10n.retry,
-          onRetry: () => ref.invalidate(featuredBatchesProvider),
-        ),
-      ),
-      data: (PagedResult<AnimeSummary> value) {
-        // A wider pool, rotated into a new set every two hours: the hero
-        // does not change on every rebuild, and does not stay the same all day.
-        final List<AnimeSummary> pool = value.items
-            .take(_heroLimit * 3)
-            .toList(growable: false);
-        final List<AnimeSummary> items = rotate(
-          pool,
-          seed: timeBucketSeed(DateTime.now()),
-        ).take(_heroLimit).toList(growable: false);
-        if (items.isEmpty) return const SizedBox.shrink();
-        return HeroCarousel(items: items, parallax: _offset);
-      },
-    );
+    // The last titles stay up while a refresh reads again, so the hero never
+    // blinks back to its skeleton and back.
+    final PagedResult<AnimeSummary>? value = featured.value;
+    if (value == null) {
+      if (featured.hasError) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: AppErrorState(
+            icon: PhosphorIconsRegular.wifiSlash,
+            message: l10n.errorLoad,
+            retryLabel: l10n.retry,
+            onRetry: () => ref.invalidate(featuredBatchesProvider),
+          ),
+        );
+      }
+      return const _HeroSkeleton();
+    }
+    // A wider pool, rotated into a new set every two hours: the hero does not
+    // change on every rebuild, and does not stay the same all day.
+    final List<AnimeSummary> pool = value.items
+        .take(_heroLimit * 3)
+        .toList(growable: false);
+    final List<AnimeSummary> items = rotate(
+      pool,
+      seed: timeBucketSeed(DateTime.now()),
+    ).take(_heroLimit).toList(growable: false);
+    if (items.isEmpty) return const SizedBox.shrink();
+    return HeroCarousel(items: items, parallax: _offset);
   }
 
   Widget _card(BuildContext context, LatestEpisode item, int index) {
@@ -603,7 +646,7 @@ class _HeroSkeleton extends StatelessWidget {
   }
 }
 
-/// A small neutral day header, pinned while its episodes scroll under it.
+/// A small neutral day header above the episodes of one release day.
 class _DayHeader extends StatelessWidget {
   const _DayHeader({required this.group});
 

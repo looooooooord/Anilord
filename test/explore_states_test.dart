@@ -11,7 +11,8 @@ import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/widgets/large_title_header.dart';
 import 'package:anilord/features/explore/presentation/widgets/empty_search_result.dart';
 
-Widget _app(Widget child) => MaterialApp(
+Widget _app(Widget child, {ThemeData? theme}) => MaterialApp(
+  theme: theme,
   locale: const Locale('ar'),
   localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
     AppLocalizations.delegate,
@@ -48,6 +49,48 @@ void main() {
     await tester.pump();
     expect(title().style?.fontSize, 20);
     expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
+  testWidgets('the large title takes the new palette on a theme switch', (
+    WidgetTester tester,
+  ) async {
+    final ThemeData light = ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: Colors.red),
+    );
+    final ThemeData dark = ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.red,
+        brightness: Brightness.dark,
+      ),
+    );
+    Widget page(ThemeData theme) => _app(
+      CustomScrollView(
+        slivers: <Widget>[
+          const LargeTitleHeader(title: 'مكتبتي'),
+          SliverToBoxAdapter(
+            child: SizedBox(height: 1200, child: ColoredBox(color: theme.canvasColor)),
+          ),
+        ],
+      ),
+      theme: theme,
+    );
+    Color barColor() => tester
+        .widget<ColoredBox>(
+          find
+              .descendant(
+                of: find.byType(LargeTitleHeader),
+                matching: find.byType(ColoredBox),
+              )
+              .first,
+        )
+        .color;
+
+    await tester.pumpWidget(page(light));
+    expect(barColor(), light.colorScheme.surface);
+
+    await tester.pumpWidget(page(dark));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(barColor(), dark.colorScheme.surface);
   });
 
   testWidgets('the empty search offers titles that run the search', (

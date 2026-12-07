@@ -23,7 +23,7 @@ import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/core/widgets/nav_bar_bottom_inset.dart';
 import 'package:anilord/features/downloads/presentation/widgets/downloads_entry_button.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
@@ -351,10 +351,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     child: _tabBar(theme, scheme, l10n, counts, isDark),
                   ),
                 ],
-            body: Padding(
-              padding: EdgeInsetsDirectional.only(
-                bottom: FloatingNavBar.reservedHeight(context),
-              ),
+            body: NavBarBottomInset(
               child: TabBarView(
                 controller: _tabs,
                 children: <Widget>[

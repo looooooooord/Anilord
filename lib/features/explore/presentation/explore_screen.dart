@@ -29,7 +29,7 @@ import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/core/widgets/nav_bar_bottom_inset.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/explore/presentation/widgets/empty_search_result.dart';
@@ -570,10 +570,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                 if (_activeFilters > 0)
                   SliverToBoxAdapter(child: _activeFiltersRow(l10n)),
               ],
-          body: Padding(
-            padding: EdgeInsetsDirectional.only(
-              bottom: FloatingNavBar.reservedHeight(context),
-            ),
+          body: NavBarBottomInset(
             child: AnimatedSwitcher(
               duration: motionDuration(context, AppDurations.normal),
               switchInCurve: AppCurves.standard,
