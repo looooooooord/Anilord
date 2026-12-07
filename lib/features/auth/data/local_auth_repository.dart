@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/features/auth/domain/account_verification.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
@@ -38,6 +39,14 @@ class LocalAuthRepository implements AuthRepository {
   Stream<AppUser?> authStateChanges() async* {
     yield _readSession();
     yield* _changes.stream;
+  }
+
+  @override
+  Future<AccountVerification> verifyAccount() async {
+    // A local session is always its own server: it exists while signed in.
+    return _readSession() == null
+        ? AccountVerification.deleted
+        : AccountVerification.alive;
   }
 
   @override

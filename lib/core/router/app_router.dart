@@ -62,6 +62,10 @@ Page<void> _logoTransition(GoRouterState state, Widget child) {
   );
 }
 
+/// The app's navigator, so a session-level notice can be shown over whatever
+/// screen the router has just moved to.
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
 abstract final class AppRoutes {
   static const String splash = '/splash';
   static const String signIn = '/auth/sign-in';
@@ -101,6 +105,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final ValueNotifier<int> refresh = ref.watch(_authRefreshProvider);
 
   return GoRouter(
+    navigatorKey: appNavigatorKey,
     initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
     errorBuilder: (BuildContext context, GoRouterState state) =>

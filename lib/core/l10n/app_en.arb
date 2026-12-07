@@ -1035,5 +1035,8 @@
     }
   },
   "thisWeek": "This week",
-  "trySearch": "Try"
+  "trySearch": "Try",
+  "accountDeletedTitle": "This account was deleted",
+  "deviceRevokedTitle": "You were signed out of this device",
+  "okay": "OK"
 }

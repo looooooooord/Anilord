@@ -3931,6 +3931,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'جرّب'**
   String get trySearch;
+
+  /// No description provided for @accountDeletedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حذف هذا الحساب'**
+  String get accountDeletedTitle;
+
+  /// No description provided for @deviceRevokedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تسجيل خروجك من هذا الجهاز'**
+  String get deviceRevokedTitle;
+
+  /// No description provided for @okay.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسناً'**
+  String get okay;
 }
 
 class _AppLocalizationsDelegate

@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
+import 'package:anilord/features/auth/domain/account_verification.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
 import 'package:anilord/core/utils/preferences.dart';
@@ -40,6 +41,10 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// Set by [signOut] so a deliberate exit is not reported as an ended
   /// session (and never clears the data twice).
   bool _intentionalSignOut = false;
+
+  /// The one revoke already handled for this session, so the guard and the
+  /// session stream cannot purge the same account twice.
+  bool _revokedHandled = false;
 
   /// The wipe a scope change is running, awaited before the new account's
   /// sync starts so nothing of the previous one is written or read.
@@ -71,6 +76,19 @@ class AuthController extends AsyncNotifier<AppUser?> {
     // A device that still holds an earlier session's data is cleaned before
     // this session is allowed to read anything.
     await _enterSession(SessionScope.forUser(user));
+    // Cold start after the account was deleted on another device: the stored
+    // session is only a claim. A confirmed answer ends it here, before the app
+    // shows anything, and leaves no data behind. An offline launch keeps the
+    // session and the in-app guard re-checks when the network returns.
+    if (user != null && !user.isGuest) {
+      final AccountVerification check = await _repository.verifyAccount();
+      if (check == AccountVerification.deleted) {
+        DiagnosticsLog.instance.event('account', 'deleted before launch');
+        _intentionalSignOut = true;
+        await _revokeSession();
+        return null;
+      }
+    }
     return user;
   }
 
@@ -102,6 +120,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
     }
     if (user != null) {
       _intentionalSignOut = false;
+      _revokedHandled = false;
     }
     if (!_intentionalSignOut) {
       final SharedPreferences preferences = ref.read(
@@ -139,15 +158,40 @@ class AuthController extends AsyncNotifier<AppUser?> {
     }
   }
 
-  /// The session ended outside this device: clear the account's data and
-  /// leave a one-time notice for the sign-in screen.
+  /// The session ended outside this device: clear the account's data. No
+  /// notice is left for the next launch — a deletion the app learns about
+  /// while it is open gets a dialog, a cold start gets none.
   Future<void> _endSession() async {
     await _wipeAccountData();
+  }
+
+  /// Ends the current session because the server says the account is gone,
+  /// in the fixed order every exit uses: stop the account's work, wipe what it
+  /// left, then sign the backend out.
+  Future<void> _revokeSession() async {
+    try {
+      await ref.read(syncServiceProvider).detach();
+    } catch (_) {}
+    await _pauseAccountDownloads();
+    await _wipeAccountData();
+    try {
+      await _repository.signOut();
+    } catch (_) {}
     try {
       await ref
           .read(sharedPreferencesProvider)
-          .setBool('auth.sessionEnded', true);
+          .remove(StorageKeys.sessionScope);
     } catch (_) {}
+  }
+
+  /// Called by the in-app guard when a server answer proves the account was
+  /// deleted or revoked while the app was open. The caller shows the dialog.
+  Future<void> handleAccountRevoked() async {
+    if (_revokedHandled) return;
+    _revokedHandled = true;
+    _intentionalSignOut = true;
+    await _revokeSession();
+    state = const AsyncData(null);
   }
 
   Future<void> signInWithEmail(String email, String password) async {
@@ -239,6 +283,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// Whether the address already belongs to an account.
   Future<bool> isEmailRegistered(String email) =>
       _repository.isEmailRegistered(email);
+
+  /// Asks the server whether this session's account still exists.
+  Future<AccountVerification> verifyAccount() => _repository.verifyAccount();
 
   Future<AppUser> updateProfile({
     required String displayName,

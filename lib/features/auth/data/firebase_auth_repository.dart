@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
+import 'package:anilord/features/auth/domain/account_verification.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/google_client_id.dart';
@@ -100,6 +101,38 @@ class FirebaseAuthRepository implements AuthRepository {
         // Offline: the cached session is used as is.
       }
       yield await _loadUser(user);
+    }
+  }
+
+  @override
+  Future<AccountVerification> verifyAccount() async {
+    User? user = _auth.currentUser;
+    if (user == null) return AccountVerification.deleted;
+    try {
+      await user.reload();
+    } on FirebaseAuthException catch (error) {
+      if (_isDeadSession(error.code)) return AccountVerification.deleted;
+      return AccountVerification.unreachable;
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
+      return AccountVerification.unreachable;
+    }
+    user = _auth.currentUser;
+    if (user == null || user.uid.isEmpty) return AccountVerification.deleted;
+    try {
+      // The profile document is removed together with the account; reading it
+      // from the server (never the cache) is the second proof.
+      final DocumentSnapshot<Map<String, dynamic>> snap = await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 5));
+      return snap.exists
+          ? AccountVerification.alive
+          : AccountVerification.deleted;
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
+      return AccountVerification.unreachable;
     }
   }
 

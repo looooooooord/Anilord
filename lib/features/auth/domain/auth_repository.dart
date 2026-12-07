@@ -1,3 +1,4 @@
+import 'package:anilord/features/auth/domain/account_verification.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 
 /// The authentication backend. The screens depend on this interface only, so
@@ -19,6 +20,12 @@ enum EmailVerificationCheck {
 abstract interface class AuthRepository {
   /// The current session, then every later change: sign-in, sign-out, upgrade.
   Stream<AppUser?> authStateChanges();
+
+  /// Asks the server whether the signed-in account still exists.
+  ///
+  /// A deleted or disabled account answers `deleted`; a dead network answers
+  /// `unreachable`, which never ends the session by itself.
+  Future<AccountVerification> verifyAccount();
 
   Future<AppUser> signInWithEmail(String email, String password);
 

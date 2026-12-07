@@ -1115,5 +1115,8 @@
     }
   },
   "thisWeek": "هذا الأسبوع",
-  "trySearch": "جرّب"
+  "trySearch": "جرّب",
+  "accountDeletedTitle": "تم حذف هذا الحساب",
+  "deviceRevokedTitle": "تم تسجيل خروجك من هذا الجهاز",
+  "okay": "حسناً"
 }

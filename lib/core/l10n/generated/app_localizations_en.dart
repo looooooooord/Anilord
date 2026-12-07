@@ -2191,4 +2191,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trySearch => 'Try';
+
+  @override
+  String get accountDeletedTitle => 'This account was deleted';
+
+  @override
+  String get deviceRevokedTitle => 'You were signed out of this device';
+
+  @override
+  String get okay => 'OK';
 }

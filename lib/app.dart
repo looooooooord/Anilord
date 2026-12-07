@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/session/account_notice.dart';
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/app_settings.dart';
@@ -21,11 +23,13 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/updates/app_update.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/auth/data/account_guard.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
@@ -50,6 +54,8 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onResume: () {
       ref.read(sourceConfigProvider.notifier).refreshIfStale();
+      // A long background can hide a deletion: ask the server directly once.
+      unawaited(_guard?.verifyNow() ?? Future<void>.value());
       // Back in the foreground: anything the outbox could not send while the
       // app was away goes now, so the other device catches up at once.
       unawaited(ref.read(syncServiceProvider).flushOutbox());
@@ -84,6 +90,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       AsyncValue<AppUser?> next,
     ) {
       final AppUser? user = next.asData?.value;
+      _watchAccount(user);
       if (user == null || user.isGuest || !user.syncEnabled) {
         unawaited(ref.read(syncServiceProvider).detach());
         return;
@@ -92,6 +99,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         ref.read(syncServiceProvider).attach(user.id, enabled: true),
       );
     });
+    accountNotice.addListener(_showAccountNotice);
     notificationIntent.addListener(_openNotification);
     downloadNotificationIntent.addListener(_applyDownloadIntent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -104,8 +112,67 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     });
   }
 
+  AccountGuard? _guard;
+  Timer? _noticeRetry;
+
+  /// Watches the account's document only while the app is inside it.
+  void _watchAccount(AppUser? user) {
+    final bool watchable = user != null &&
+        !user.isGuest &&
+        user.emailVerified &&
+        user.profileComplete;
+    if (!watchable) {
+      _guard?.stop();
+      _guard = null;
+      return;
+    }
+    if (_guard?.uid == user.id) return;
+    _guard?.stop();
+    _guard = AccountGuard(
+      firestore: FirebaseFirestore.instance,
+      uid: user.id,
+      verify: () =>
+          ref.read(authControllerProvider.notifier).verifyAccount(),
+      onDeleted: () {
+        accountNotice.value = AccountNotice.deleted;
+        unawaited(
+          ref.read(authControllerProvider.notifier).handleAccountRevoked(),
+        );
+      },
+    )..start();
+  }
+
+  /// One non-dismissible note over the sign-in screen for a session that ended
+  /// while the app was open. A cold start never needs it.
+  void _showAccountNotice() {
+    final AccountNotice? notice = accountNotice.value;
+    if (notice == null) return;
+    _noticeRetry?.cancel();
+    _noticeRetry = Timer(const Duration(milliseconds: 250), () async {
+      final BuildContext? context = appNavigatorKey.currentContext;
+      if (context == null) {
+        if (accountNotice.value != null) _showAccountNotice();
+        return;
+      }
+      final AppLocalizations l10n = AppLocalizations.of(context);
+      accountNotice.value = null;
+      await AppSheets.dialog<void>(
+        context,
+        title: switch (notice) {
+          AccountNotice.deleted => l10n.accountDeletedTitle,
+          AccountNotice.deviceRevoked => l10n.deviceRevokedTitle,
+        },
+        primaryLabel: l10n.okay,
+        dismissible: false,
+      );
+    });
+  }
+
   @override
   void dispose() {
+    accountNotice.removeListener(_showAccountNotice);
+    _noticeRetry?.cancel();
+    _guard?.stop();
     _lifecycle.dispose();
     notificationIntent.removeListener(_openNotification);
     downloadNotificationIntent.removeListener(_applyDownloadIntent);

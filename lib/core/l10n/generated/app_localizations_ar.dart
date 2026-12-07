@@ -2213,4 +2213,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get trySearch => 'جرّب';
+
+  @override
+  String get accountDeletedTitle => 'تم حذف هذا الحساب';
+
+  @override
+  String get deviceRevokedTitle => 'تم تسجيل خروجك من هذا الجهاز';
+
+  @override
+  String get okay => 'حسناً';
 }
