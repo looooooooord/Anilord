@@ -45,7 +45,13 @@ class DeviceSession {
   }
 
   Future<void> resume() async {
-    await repository.touch(uid, force: true);
+    // A registration that failed (an offline launch, a refused write) is
+    // retried here too, so the device always ends up on the account.
+    try {
+      await repository.register(uid);
+    } on Object {
+      // The cold-start check below still keeps a revoked device out.
+    }
     final bool? revoked = await repository.ownRevokedOnServer(uid);
     if (revoked == true) _fire();
   }

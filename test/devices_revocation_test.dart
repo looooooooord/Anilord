@@ -48,6 +48,25 @@ void main() {
     expect(revoked, 1);
   });
 
+  test('a resume registers a device whose document never landed', () async {
+    final DeviceSession session = DeviceSession(
+      repository: repository,
+      uid: 'u1',
+      onRevoked: () {},
+    );
+    final String id = await repository.deviceId();
+    expect(
+      (await firestore.collection('users/u1/devices').doc(id).get()).exists,
+      isFalse,
+    );
+
+    await session.resume();
+
+    final doc = await firestore.collection('users/u1/devices').doc(id).get();
+    expect(doc.exists, isTrue);
+    expect(doc.data()?['name'], 'Test phone');
+  });
+
   test('the cold-start check sees a revoked device from the server', () async {
     final String id = await repository.deviceId();
     await firestore.collection('users/u1/devices').doc(id).set(

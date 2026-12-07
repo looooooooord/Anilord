@@ -246,11 +246,14 @@ service cloud.firestore {
           && deviceId.size() >= 8
           && deviceId.size() <= 64;
 
+      // An app update changes the version (and Android can report a changed
+      // model), so those fields may move; the creation time never may.
       allow update: if isOwner(uid)
           && request.resource.data.keys().hasOnly(deviceKeys())
-          && request.resource.data.name == resource.data.name
-          && request.resource.data.platform == resource.data.platform
-          && request.resource.data.appVersion == resource.data.appVersion
+          && request.resource.data.keys().hasAll(deviceKeys())
+          && validString(request.resource.data.name, 1, 80)
+          && validString(request.resource.data.platform, 1, 20)
+          && validString(request.resource.data.appVersion, 1, 40)
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.revoked is bool
           && (request.resource.data.lastActiveAt == request.time

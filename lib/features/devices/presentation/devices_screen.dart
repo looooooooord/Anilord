@@ -29,6 +29,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   Timer? _tick;
   DateTime _now = DateTime.now();
 
+  /// Set once this screen tried to register the phone itself. A registration
+  /// that is refused used to leave an empty list with no reason at all.
+  bool _registerTried = false;
+  String? _registerError;
+
   @override
   void initState() {
     super.initState();
@@ -43,6 +48,28 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     super.dispose();
   }
 
+  /// Registers this phone when the account has no device document for it, and
+  /// keeps the refusal's code on screen instead of hiding it.
+  Future<void> _ensureRegistered(String uid) async {
+    try {
+      await ref.read(deviceRepositoryProvider).register(uid);
+      if (!mounted) return;
+      setState(() => _registerError = null);
+      ref.invalidate(devicesProvider(uid));
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('devices', error);
+      if (!mounted) return;
+      setState(() {
+        _registerError = firebaseErrorCode(error) ?? error.runtimeType.toString();
+      });
+    }
+  }
+
+  void _retryRegister(String uid) {
+    _registerTried = true;
+    unawaited(_ensureRegistered(uid));
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -52,6 +79,18 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final AsyncValue<List<DeviceRecord>> devices = uid == null
         ? const AsyncData<List<DeviceRecord>>(<DeviceRecord>[])
         : ref.watch(devicesProvider(uid));
+
+    // An empty list means either "no other devices" or "this phone never
+    // landed". The difference is a write, so try it once from here.
+    if (uid != null &&
+        (devices.asData?.value.isEmpty ?? false) &&
+        !_registerTried &&
+        _registerError == null) {
+      _registerTried = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_ensureRegistered(uid));
+      });
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -69,6 +108,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
         devices: devices,
         myDeviceId: myId,
         now: _now,
+        registerError: _registerError,
+        onRetryRegister: uid == null ? null : () => _retryRegister(uid),
         onRetry: () {
           if (uid != null) ref.invalidate(devicesProvider(uid));
         },
@@ -112,6 +153,8 @@ class DevicesView extends StatelessWidget {
     required this.myDeviceId,
     required this.now,
     required this.onRetry,
+    this.registerError,
+    this.onRetryRegister,
     required this.onSignOutThisDevice,
     required this.onSignOutDevice,
     required this.onSignOutOthers,
@@ -122,6 +165,10 @@ class DevicesView extends StatelessWidget {
   final String? myDeviceId;
   final DateTime now;
   final VoidCallback onRetry;
+
+  /// Why this phone could not be registered, when the write was refused.
+  final String? registerError;
+  final VoidCallback? onRetryRegister;
   final Future<void> Function() onSignOutThisDevice;
   final Future<void> Function(DeviceRecord device) onSignOutDevice;
   final Future<void> Function() onSignOutOthers;
@@ -163,12 +210,34 @@ class DevicesView extends StatelessWidget {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Text(
-                l10n.devicesEmpty,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    l10n.devicesEmpty,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (registerError != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      registerError!,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  if (onRetryRegister != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.sm),
+                    TextButton(
+                      onPressed: onRetryRegister,
+                      child: Text(l10n.syncRetry),
+                    ),
+                  ],
+                ],
               ),
             ),
           );

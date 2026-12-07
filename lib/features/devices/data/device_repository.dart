@@ -96,6 +96,17 @@ class DeviceRepository {
     final DocumentReference<Map<String, dynamic>> ref =
         _firestore.collection('users/$uid/devices').doc(id);
     try {
+      final Map<String, Object?> live = <String, Object?>{
+        'name': name,
+        'platform': platform,
+        'appVersion': appVersion,
+        'lastActiveAt': FieldValue.serverTimestamp(),
+        'revoked': false,
+      };
+      final Map<String, Object?> fresh = <String, Object?>{
+        ...live,
+        'createdAt': FieldValue.serverTimestamp(),
+      };
       // The server read only tells us whether the document is already there.
       // When it cannot be reached the write below still registers the device
       // instead of leaving this account with an empty devices list.
@@ -108,48 +119,34 @@ class DeviceRepository {
       if (existing != null &&
           existing.exists &&
           existing.data()?['revoked'] != true) {
-        await ref.set(
-          <String, Object?>{
-            'name': name,
-            'platform': platform,
-            'appVersion': appVersion,
-            'lastActiveAt': FieldValue.serverTimestamp(),
-            'revoked': false,
-          },
-          SetOptions(merge: true),
-        );
+        try {
+          await ref.set(live, SetOptions(merge: true));
+        } on Object catch (error) {
+          // A document written by an older build can refuse the merge (an
+          // immutable field differs, e.g. after an app update). Replacing it
+          // is allowed for the owner and keeps the phone in the list.
+          DiagnosticsLog.instance.error('devices', error);
+          await ref.delete();
+          await ref.set(fresh);
+        }
       } else {
         // A revoked device that signs in again starts with a fresh document.
         if (existing?.exists == true) {
           try {
             await ref.delete();
           } on Object {
-            // The update below still overwrites it.
+            // The create below still reports the real failure.
           }
         }
         try {
-          await ref.set(<String, Object?>{
-            'name': name,
-            'platform': platform,
-            'appVersion': appVersion,
-            'createdAt': FieldValue.serverTimestamp(),
-            'lastActiveAt': FieldValue.serverTimestamp(),
-            'revoked': false,
-          });
+          await ref.set(fresh);
         } on Object catch (error) {
           // The document existed after all (the read was offline): createdAt is
           // immutable, so it is merged instead of created again.
           DiagnosticsLog.instance.error('devices', error);
-          await ref.set(
-            <String, Object?>{
-              'name': name,
-              'platform': platform,
-              'appVersion': appVersion,
-              'lastActiveAt': FieldValue.serverTimestamp(),
-              'revoked': false,
-            },
-            SetOptions(merge: true),
-          );
+          // The reason travels to the caller instead of being swallowed: an
+          // empty devices list with no message was impossible to diagnose.
+          await ref.set(live, SetOptions(merge: true));
         }
       }
       await _preferences.setString(

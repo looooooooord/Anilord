@@ -702,8 +702,18 @@ describe('devices on the account', () => {
         lastActiveAt: serverTimestamp(),
       }),
     );
+    // An app update changes the version, and a renamed phone must stay
+    // listed instead of the write being refused for good.
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), path()), {
+        name: 'Pixel 9 Pro',
+        appVersion: '1.5.0',
+      }),
+    );
     await assertFails(
-      updateDoc(doc(aliceDb(), path()), { name: 'Renamed' }),
+      updateDoc(doc(aliceDb(), path()), {
+        createdAt: Timestamp.fromDate(new Date(2020, 1, 1)),
+      }),
     );
   });
 });
