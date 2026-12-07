@@ -200,13 +200,14 @@ describe('users/{uid} profile document', () => {
     );
 
     // A forged stamp that claims an old change is refused.
+    const forged = aliceDb();
     await assertFails(
-      writeBatch(aliceDb())
-        .set(doc(aliceDb(), 'usernames/alice3'), {
+      writeBatch(forged)
+        .set(doc(forged, 'usernames/alice3'), {
           uid: 'alice',
           createdAt: serverTimestamp(),
         })
-        .update(doc(aliceDb(), 'users/alice'), {
+        .update(doc(forged, 'users/alice'), {
           username: 'alice3',
           usernameChangedAt: Timestamp.fromDate(
             new Date(Date.now() - 30 * DAY_MS),
