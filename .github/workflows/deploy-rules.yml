@@ -44,7 +44,16 @@ jobs:
       # google-services.json must match; hard-coding it here let the two drift
       # apart and the rules were deployed to a project the app never reads.
       - name: Show the target project
-        run: node -p "'Deploying to ' + require('./.firebaserc').projects.default"
+        run: |
+          # .firebaserc has no .json extension, so require() would parse it as
+          # JavaScript and fail; read it as JSON instead.
+          project="$(node -p "JSON.parse(require('fs').readFileSync('.firebaserc', 'utf8')).projects.default")"
+          if [ -z "${project}" ]; then
+            echo ".firebaserc has no projects.default" >&2
+            exit 1
+          fi
+          echo "Deploying to ${project}"
+          echo "Rules will be deployed to ${project}; the app's google-services.json must name the same project."
 
       - name: Deploy rules and indexes
         run: firebase deploy --only firestore:rules,firestore:indexes --non-interactive
