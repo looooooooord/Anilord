@@ -2331,4 +2331,36 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get okay => 'حسناً';
+
+  @override
+  String get downloadWaitingConnection => 'بانتظار الاتصال';
+
+  @override
+  String get downloadWaitingCharging => 'بانتظار الشحن';
+
+  @override
+  String get downloadWaitingBattery => 'البطارية منخفضة';
+
+  @override
+  String get downloadWaitingStorage => 'المساحة ممتلئة';
+
+  @override
+  String get downloadStartNow => 'ابدأ الآن';
+
+  @override
+  String get downloadRetryAll => 'إعادة محاولة الكل';
+
+  @override
+  String downloadQueuePosition(int position) {
+    return 'في الانتظار · $position';
+  }
+
+  @override
+  String get settingsDownloadAutoResume => 'استئناف تلقائي عند عودة الاتصال';
+
+  @override
+  String get settingsDownloadChargingOnly => 'التنزيل أثناء الشحن فقط';
+
+  @override
+  String get settingsDownloadLowBattery => 'إيقاف التنزيل عند انخفاض البطارية';
 }

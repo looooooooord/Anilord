@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:disk_space_plus/disk_space_plus.dart';
 import 'package:dio/dio.dart';
@@ -18,12 +19,17 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
+import 'package:anilord/features/downloads/data/download_resume.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
+import 'package:anilord/features/downloads/data/rate_limiter.dart';
+import 'package:anilord/features/downloads/data/retry_policy.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/downloads/domain/download_conditions.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
+import 'package:anilord/features/downloads/domain/download_queue.dart';
 
 /// What happened when a download was requested.
 enum DownloadStart { started, exists, insufficientSpace, failed }
@@ -55,6 +61,9 @@ abstract class DownloadService {
 
   Future<void> resume(String id);
 
+  /// Moves a waiting item in front of the queue.
+  Future<void> moveToFront(String id);
+
   Future<void> cancel(String id);
 
   Future<void> delete(String id);
@@ -66,6 +75,9 @@ abstract class DownloadService {
   Future<void> pauseAll();
 
   Future<void> resumeAll();
+
+  /// Retries every failed item, in queue order.
+  Future<void> retryAll();
 
   /// Deletes the download of a watched episode when the user asked for it.
   Future<void> onEpisodeWatched(EpisodeRef episode);
@@ -86,45 +98,152 @@ class _Cancelled implements Exception {}
 
 class _Unsupported implements Exception {}
 
+/// A signed address is no longer valid. The episode is resolved again and the
+/// transfer continues from the bytes it already has.
+class _Expired implements Exception {}
+
+/// The device cannot run the transfer right now; it is a condition, not a
+/// failure, and the scheduler resumes it by itself.
+class _Waiting implements Exception {
+  _Waiting(this.gate);
+
+  final DownloadGate gate;
+}
+
+/// The device state the scheduler reads. A fake drives the tests.
+abstract class DownloadEnvironment {
+  Future<DownloadConditions> read(DownloadPreferences preferences);
+
+  /// Network changes that should be re-read at once; empty for a fake.
+  Stream<void> get changes => const Stream<void>.empty();
+}
+
+class DeviceDownloadEnvironment implements DownloadEnvironment {
+  DeviceDownloadEnvironment({Battery? battery, Connectivity? connectivity})
+    : _battery = battery ?? Battery(),
+      _connectivity = connectivity ?? Connectivity();
+
+  final Battery _battery;
+  final Connectivity _connectivity;
+
+  @override
+  Stream<void> get changes {
+    try {
+      return _connectivity.onConnectivityChanged.map((_) {});
+    } on Object {
+      return const Stream<void>.empty();
+    }
+  }
+
+  @override
+  Future<DownloadConditions> read(DownloadPreferences preferences) async {
+    bool online = true;
+    bool wifi = true;
+    try {
+      final List<ConnectivityResult> results = await _connectivity
+          .checkConnectivity();
+      final bool none = results.every(
+        (ConnectivityResult result) => result == ConnectivityResult.none,
+      );
+      online = !none;
+      wifi =
+          results.contains(ConnectivityResult.wifi) ||
+          results.contains(ConnectivityResult.ethernet);
+    } on Object {
+      // The last known answer stays in place.
+    }
+
+    bool charging = false;
+    int level = 100;
+    try {
+      final BatteryState state = await _battery.batteryState;
+      charging =
+          state == BatteryState.charging || state == BatteryState.full;
+      level = await _battery.batteryLevel;
+    } on Object {
+      // Without the battery the rule simply stays out of the way.
+    }
+
+    int free = 1 << 40;
+    try {
+      final double? space = await DiskSpacePlus().getFreeDiskSpace;
+      if (space != null) free = (space * 1024 * 1024).round();
+    } on Object {
+      // An unknown disk does not block a download.
+    }
+
+    return DownloadConditions(
+      online: online,
+      onWifi: wifi,
+      wifiOnly: preferences.wifiOnly,
+      chargingOnly: preferences.chargingOnly,
+      charging: charging,
+      batteryPercent: level,
+      pauseOnLowBattery: preferences.pauseOnLowBattery,
+      freeBytes: free,
+      reserveBytes: downloadStorageReserveBytes,
+    );
+  }
+}
+
 /// Downloads MP4 files and HLS episodes through the same verified streams the
-/// player uses: it walks the resolved servers, honours the quality preference,
-/// enforces the speed cap, resumes partial files, splits MP4 transfers over
-/// several connections when the host allows ranges, and merges HLS segments
-/// into one playable file that is published to the device library.
+/// player uses.
+///
+/// One scheduler decides what runs: it honours the concurrency setting live,
+/// the Wi-Fi, charger, battery and storage rules, and the queue order. MP4
+/// transfers keep one file per byte range, so a pause, a kill or a reboot
+/// resumes the missing ranges; HLS keeps a per-episode segment manifest, so a
+/// resumed episode only fetches the segments it does not have. Weak or lost
+/// connectivity is a waiting state, never a failure, and expired links are
+/// resolved again from the same offset.
 class HttpDownloadService implements DownloadService {
   HttpDownloadService({
     required DownloadStore store,
     required AnimeRepository Function() repository,
     required DownloadPreferences Function() preferences,
     required AppLocalizations Function() localize,
+    DownloadEnvironment? environment,
+    Future<List<ResolvedServer>> Function(EpisodeRef ref, {bool refresh})?
+    resolver,
+    bool Function()? dataSaverActive,
     DownloadNotifications notifications = const DownloadNotifications(),
     MediaLibrary mediaLibrary = const MediaLibrary(),
   }) : _store = store, // ignore: prefer_initializing_formals
        _repository = repository, // ignore: prefer_initializing_formals
        _readPreferences = preferences,
        _localize = localize, // ignore: prefer_initializing_formals
+       _environment = environment ?? DeviceDownloadEnvironment(),
+       _resolver = resolver, // ignore: prefer_initializing_formals
+       _dataSaverActive = dataSaverActive ?? _alwaysOff,
        _notifications = notifications, // ignore: prefer_initializing_formals
        _mediaLibrary = mediaLibrary; // ignore: prefer_initializing_formals
 
   final DownloadStore _store;
+
   /// Read on every resolve, so a refreshed source list is picked up without
   /// recreating the downloader and killing its running transfers.
   final AnimeRepository Function() _repository;
   final DownloadPreferences Function() _readPreferences;
   final AppLocalizations Function() _localize;
+  final DownloadEnvironment _environment;
+
+  /// An injected resolver, used by the engine tests; production reads the
+  /// shared stream resolver through the repository.
+  final Future<List<ResolvedServer>> Function(EpisodeRef ref, {bool refresh})?
+  _resolver;
+  final bool Function() _dataSaverActive;
   final DownloadNotifications _notifications;
   final MediaLibrary _mediaLibrary;
 
-  static const int _storageReserveBytes = 120 * 1024 * 1024;
   static const int _segmentWorkers = 6;
   static const int _mp4Workers = 4;
   static const int _parallelThreshold = 4 * 1024 * 1024;
-  static const int _maxAttempts = 3;
   static const Duration _progressInterval = Duration(milliseconds: 400);
-  /// The shade is redrawn far less often than the page: every update replaces
-  /// a notification, and doing that on each tick makes the bar stutter.
+  static const Duration _stallTimeout = Duration(seconds: 20);
   static const Duration _notifyInterval = Duration(milliseconds: 1200);
   static const Duration _persistInterval = Duration(seconds: 3);
+  static const Duration _conditionInterval = Duration(seconds: 30);
+  static const Duration _storageInterval = Duration(seconds: 15);
 
   final Dio _dio = Dio(
     BaseOptions(
@@ -136,14 +255,20 @@ class HttpDownloadService implements DownloadService {
   );
 
   final Map<String, CancelToken> _tokens = <String, CancelToken>{};
-  final Set<String> _networkPaused = <String>{};
-  StreamSubscription<List<ConnectivityResult>>? _connectivity;
+  /// Items the scheduler is stopping to free a slot; they are not restarted
+  /// until their transfer has actually unwound.
+  final Set<String> _stopping = <String>{};
+  StreamSubscription<void>? _connectivity;
+  Timer? _conditionTimer;
   DateTime _lastPersist = DateTime.fromMillisecondsSinceEpoch(0);
   final Map<String, DateTime> _lastProgress = <String, DateTime>{};
   final Map<String, DateTime> _lastNotify = <String, DateTime>{};
-  bool _wifi = true;
+  final Map<String, DateTime> _lastStorageCheck = <String, DateTime>{};
+  DownloadConditions _conditions = const DownloadConditions();
+  SharedRateLimiter _limiter = SharedRateLimiter(bytesPerSecond: 0);
   bool _disposed = false;
   bool _pumping = false;
+  bool _conditionsReading = false;
 
   @override
   List<DownloadItem> get items => _store.items;
@@ -155,41 +280,51 @@ class HttpDownloadService implements DownloadService {
 
   @override
   Future<void> begin() async {
-    await restore();
+    await _refreshPreferences();
+    await _refreshConditions();
     try {
-      _wifi = _isWifiConnection(await Connectivity().checkConnectivity());
+      _connectivity = _environment.changes.listen((_) {
+        unawaited(_refreshConditions());
+      });
     } on Object {
-      _wifi = true;
+      _connectivity = null;
     }
-    _connectivity = Connectivity().onConnectivityChanged.listen((
-      List<ConnectivityResult> results,
-    ) {
-      final bool wifi = _isWifiConnection(results);
-      if (wifi == _wifi) return;
-      _wifi = wifi;
-      _onNetworkChanged();
+    _conditionTimer?.cancel();
+    _conditionTimer = Timer.periodic(_conditionInterval, (_) {
+      if (_hasActiveWork) unawaited(_refreshConditions());
     });
+    await restore();
   }
 
-  static bool _isWifiConnection(List<ConnectivityResult> results) =>
-      results.contains(ConnectivityResult.wifi) ||
-      results.contains(ConnectivityResult.ethernet);
+  bool get _hasActiveWork =>
+      items.any((DownloadItem item) => item.status.isActive);
+
+  /// Applies a new setting at once: the limit for the running transfers, and
+  /// the gate for everything that waits.
+  Future<void> _refreshPreferences() async {
+    final DownloadPreferences prefs = _prefs;
+    _limiter = SharedRateLimiter(bytesPerSecond: _bytesPerSecond(prefs));
+    if (_disposed) return;
+    await _refreshConditions();
+  }
 
   @override
   Future<void> restore() async {
     final List<DownloadItem> resumed = <DownloadItem>[];
     final bool autoResume = _prefs.autoResume;
     for (final DownloadItem item in _store.items) {
-      final bool interrupted =
-          item.status == DownloadStatus.downloading ||
-          item.status == DownloadStatus.preparing;
-      if (interrupted) {
+      if (item.status.isRunning) {
         resumed.add(
           item.copyWith(
             status: autoResume ? DownloadStatus.queued : DownloadStatus.paused,
             speed: 0,
           ),
         );
+        continue;
+      }
+      // A condition that no longer exists must not hold work back.
+      if (item.status.isWaiting) {
+        resumed.add(item.copyWith(status: DownloadStatus.queued, speed: 0));
         continue;
       }
       if (item.status == DownloadStatus.completed) {
@@ -224,46 +359,51 @@ class HttpDownloadService implements DownloadService {
     }
   }
 
-  void _onNetworkChanged() {
-    if (_disposed) return;
-    if (!_wifi) {
-      if (!_prefs.wifiOnly) {
-        _pump();
+  /// Reads the device once and moves the work between running and waiting.
+  Future<void> _refreshConditions() async {
+    if (_disposed || _conditionsReading) return;
+    _conditionsReading = true;
+    try {
+      final DownloadPreferences prefs = _prefs;
+      final DownloadConditions next = await _environment.read(prefs);
+      _conditions = next;
+      _limiter.bytesPerSecond = _bytesPerSecond(prefs);
+      final DownloadGate gate = next.gate;
+      if (gate.isBlocked) {
+        await _blockEverything(gate);
         return;
       }
-      for (final DownloadItem item in items) {
-        if (item.status == DownloadStatus.downloading ||
-            item.status == DownloadStatus.preparing ||
-            item.status == DownloadStatus.queued) {
-          _networkPaused.add(item.id);
-          _cancelToken(item.id);
-          _mutate(
-            item.id,
-            (DownloadItem value) =>
-                value.copyWith(status: DownloadStatus.waitingForWifi, speed: 0),
-          );
-        }
-      }
-      _notifyFailed(_localize().downloadPausedOffWifi);
-      return;
+      await _releaseWaiting();
+      unawaited(_pump());
+    } finally {
+      _conditionsReading = false;
     }
-    // Back on Wi-Fi: resume only what the network itself paused.
-    final Set<String> ids = <String>{..._networkPaused};
-    _networkPaused.clear();
-    for (final String id in ids) {
-      final DownloadItem? item = _find(id);
-      if (item == null) continue;
-      if (item.status == DownloadStatus.waitingForWifi ||
-          item.status == DownloadStatus.paused) {
-        unawaited(resume(id));
+  }
+
+  Future<void> _blockEverything(DownloadGate gate) async {
+    final DownloadStatus? waiting = gate.waitingStatus;
+    if (waiting == null) return;
+    DiagnosticsLog.instance.event('download', 'gate=${gate.name}');
+    for (final DownloadItem item in <DownloadItem>[...items]) {
+      if (!item.status.isActive) continue;
+      if (item.status == DownloadStatus.downloading ||
+          item.status == DownloadStatus.preparing) {
+        _stopping.add(item.id);
+        _cancelToken(item.id);
       }
+      await _store.put(item.copyWith(status: waiting, speed: 0));
+      _notifyWaiting(item.copyWith(status: waiting), gate);
     }
-    for (final DownloadItem item in items) {
-      if (item.status == DownloadStatus.waitingForWifi) {
-        unawaited(resume(item.id));
-      }
+  }
+
+  /// A lifted condition puts back only what it held: a viewer's own pause is
+  /// never undone.
+  Future<void> _releaseWaiting() async {
+    for (final DownloadItem item in <DownloadItem>[...items]) {
+      if (!item.status.isWaiting) continue;
+      if (_stopping.contains(item.id)) continue;
+      await _store.put(item.copyWith(status: DownloadStatus.queued, speed: 0));
     }
-    _pump();
   }
 
   // -------------------------------------------------------------- requests
@@ -286,13 +426,21 @@ class HttpDownloadService implements DownloadService {
       return DownloadStart.insufficientSpace;
     }
 
-    final DownloadQuality chosen = quality ?? _prefs.quality;
+    final DownloadQuality chosen =
+        quality ??
+        _prefs.cappedByDataSaver(_dataSaverActive());
     final String? name = (fileName ?? '').trim().isEmpty ? null : fileName!.trim();
+    final DateTime now = DateTime.now();
     final DownloadItem item = existing != null
         ? existing.copyWith(
             quality: chosen.resolution,
             height: chosen.height,
             fileName: name,
+            accountScope: _store.scope,
+            enqueuedAt: now,
+            batchStartedAt: now,
+            orderIndex: 0,
+            priority: 0,
           )
         : newDownloadItem(
             anime: anime,
@@ -300,6 +448,8 @@ class HttpDownloadService implements DownloadService {
             quality: chosen.resolution,
             height: chosen.height,
             fileName: name,
+            accountScope: _store.scope,
+            batchStartedAt: now,
           );
     final DownloadItem queued = item.copyWith(
       status: DownloadStatus.queued,
@@ -310,7 +460,7 @@ class HttpDownloadService implements DownloadService {
     await _store.put(queued);
     DiagnosticsLog.instance.event(
       'download',
-      'queued ${queued.id} h=${queued.height}',
+      'queued ${queued.id} h=${queued.height} order=${queued.orderIndex}',
     );
     if (_prefs.notifications) {
       // Android 13+ drops everything until the user has said yes, and the
@@ -355,24 +505,36 @@ class HttpDownloadService implements DownloadService {
     DownloadQuality? quality,
     Map<String, String>? fileNames,
   }) async {
-    for (final Episode episode in episodes) {
+    // One batch keeps the episode order the viewer chose: the first episode
+    // starts first, whatever order the rows happened to be written in.
+    final List<Episode> ordered = <Episode>[...episodes]
+      ..sort((Episode a, Episode b) => a.number.compareTo(b.number));
+    final DateTime batch = DateTime.now();
+    for (int index = 0; index < ordered.length; index++) {
+      final Episode episode = ordered[index];
+      final String id = downloadIdFor(episode.ref);
       await start(
         anime: anime,
         episode: episode,
         quality: quality,
         fileName: fileNames?[episode.ref.opaque],
       );
+      final DownloadItem? item = _find(id);
+      if (item == null) continue;
+      await _store.put(
+        item.copyWith(
+          batchStartedAt: batch,
+          enqueuedAt: batch,
+          orderIndex: index,
+        ),
+      );
     }
+    unawaited(_pump());
   }
 
   Future<bool> _hasStorage() async {
-    try {
-      final double? free = await DiskSpacePlus().getFreeDiskSpace;
-      if (free == null) return true;
-      return free * 1024 * 1024 > _storageReserveBytes;
-    } on Object {
-      return true;
-    }
+    final DownloadConditions conditions = await _environment.read(_prefs);
+    return conditions.hasStorage;
   }
 
   @override
@@ -395,7 +557,8 @@ class HttpDownloadService implements DownloadService {
       _notifications.paused(
         downloadId: paused.id,
         title: paused.anime.title,
-        body: '${l10n.downloadPausedNotification} • ${(paused.progress * 100).clamp(0, 100).round()}%',
+        body:
+            '${l10n.downloadPausedNotification} • ${(paused.progress * 100).clamp(0, 100).round()}%',
         percent: (paused.progress * 100).clamp(0, 100).round(),
         coverUrl: paused.anime.coverUrl,
         resumeLabel: l10n.downloadResume,
@@ -421,10 +584,36 @@ class HttpDownloadService implements DownloadService {
   }
 
   @override
+  Future<void> moveToFront(String id) async {
+    final DownloadItem? item = _find(id);
+    if (item == null) return;
+    final int priority = DownloadQueue.frontPriority(items);
+    await _store.put(item.copyWith(priority: priority));
+    DiagnosticsLog.instance.event('download', 'front ${item.id} p=$priority');
+    unawaited(_pump());
+  }
+
+  @override
+  Future<void> retryAll() async {
+    for (final DownloadItem item in DownloadQueue.ordered(items)) {
+      if (item.status != DownloadStatus.failed) continue;
+      await _store.put(
+        item.copyWith(
+          status: DownloadStatus.queued,
+          speed: 0,
+          failure: null,
+          clearFailure: true,
+        ),
+      );
+    }
+    unawaited(_pump());
+  }
+
+  @override
   Future<void> cancel(String id) async {
     DiagnosticsLog.instance.event('download', 'cancel $id');
     _cancelToken(id);
-    _networkPaused.remove(id);
+    _stopping.remove(id);
     await _removeShared(id);
     await _store.deleteFiles(id);
     await _store.remove(id);
@@ -435,7 +624,7 @@ class HttpDownloadService implements DownloadService {
   Future<void> delete(String id) async {
     DiagnosticsLog.instance.event('download', 'delete $id');
     _cancelToken(id);
-    _networkPaused.remove(id);
+    _stopping.remove(id);
     await _removeShared(id);
     await _store.deleteFiles(id);
     await _store.remove(id);
@@ -507,7 +696,8 @@ class HttpDownloadService implements DownloadService {
 
   @override
   void applyPreferences(DownloadPreferences preferences) {
-    if (!_disposed) _pump();
+    if (_disposed) return;
+    unawaited(_refreshPreferences());
   }
 
   // ---------------------------------------------------------------- engine
@@ -530,122 +720,198 @@ class HttpDownloadService implements DownloadService {
         if (item.id == id) change(item) else item,
     ];
     _store.commit(next);
-    _persistIfDue(id);
   }
 
-  void _persistIfDue(String id, {bool force = false}) {
+  /// Writes the durable row, throttled except when a resume point was earned.
+  Future<void> _persist(String id, {bool force = false}) async {
     final DateTime now = DateTime.now();
     if (!force && now.difference(_lastPersist) < _persistInterval) return;
     _lastPersist = now;
     final DownloadItem? item = _find(id);
-    if (item != null) unawaited(_store.put(item));
+    if (item != null) await _store.put(item);
   }
 
+  /// The scheduler step: stop the transfers above the limit, then start the
+  /// first waiting items in queue order.
   Future<void> _pump() async {
     if (_disposed || _pumping) return;
     _pumping = true;
     try {
-      while (!_disposed) {
-        final DownloadPreferences prefs = _prefs;
-        if (prefs.wifiOnly && !_wifi) {
-          for (final DownloadItem item in items) {
-            if (item.status == DownloadStatus.queued) {
-              _mutate(
-                item.id,
-                (DownloadItem value) =>
-                    value.copyWith(status: DownloadStatus.waitingForWifi),
-              );
-            }
-          }
-          return;
-        }
-        final int active = items
-            .where(
-              (DownloadItem item) => item.status == DownloadStatus.downloading,
-            )
-            .length;
-        if (active >= prefs.concurrentDownloads.clamp(1, 3)) return;
-        DownloadItem? next;
-        for (final DownloadItem item in items) {
-          if (item.status == DownloadStatus.queued) {
-            next = item;
-            break;
-          }
-        }
-        if (next == null) return;
-        await _store.put(next.copyWith(status: DownloadStatus.downloading));
-        unawaited(_run(next.id));
+      final DownloadGate gate = _conditions.gate;
+      if (gate.isBlocked) {
+        // A blocked device still shows every item with the reason it waits.
+        await _blockEverything(gate);
+        return;
+      }
+      final QueuePlan plan = DownloadQueue.plan(
+        items: items,
+        limit: _prefs.concurrentDownloads,
+        canStart: (DownloadItem item) => !_stopping.contains(item.id),
+      );
+      for (final String id in plan.stop) {
+        await _releaseSlot(id);
+      }
+      for (final String id in plan.start) {
+        if (_disposed) return;
+        final DownloadItem? item = _find(id);
+        if (item == null || item.status != DownloadStatus.queued) continue;
+        await _store.put(
+          item.copyWith(status: DownloadStatus.preparing, speed: 0),
+        );
+        unawaited(_run(id));
       }
     } finally {
       _pumping = false;
     }
   }
 
-  Future<void> _run(String id) async {
+  /// Takes a transfer off the wire to honour a lower limit. Its bytes stay on
+  /// disk and it goes back to the waiting queue.
+  Future<void> _releaseSlot(String id) async {
     final DownloadItem? item = _find(id);
-    if (item == null) {
+    if (item == null) return;
+    _stopping.add(id);
+    _cancelToken(id);
+    await _store.put(item.copyWith(status: DownloadStatus.queued, speed: 0));
+    DiagnosticsLog.instance.event('download', 'slot released ${item.id}');
+  }
+
+  Future<void> _run(String id) async {
+    final DownloadItem? initial = _find(id);
+    if (initial == null) {
+      _stopping.remove(id);
       _pump();
       return;
     }
     final CancelToken token = CancelToken();
     _tokens[id] = token;
+    final RetryPolicy retry = RetryPolicy();
+    bool refreshed = false;
 
     try {
-      _mutate(
-        id,
-        (DownloadItem value) =>
-            value.copyWith(status: DownloadStatus.preparing, speed: 0),
-      );
-      var attempt = 0;
       while (true) {
         try {
-          await _resolve(item, token);
-          break;
+          await _resolve(id, token, refresh: refreshed);
+          return;
         } on _Cancelled {
-          rethrow;
+          return;
+        } on _Waiting catch (waiting) {
+          await _enterWaiting(id, waiting.gate);
+          return;
+        } on _Expired {
+          if (refreshed) throw _Unsupported();
+          refreshed = true;
+          DiagnosticsLog.instance.event('download', 'expired $id reresolve');
         } on _Unsupported {
-          rethrow;
-        } on Object {
-          attempt++;
-          if (token.isCancelled) throw _Cancelled();
-          if (attempt >= _maxAttempts) rethrow;
-          await Future<void>.delayed(Duration(seconds: 2 * attempt));
-          if (token.isCancelled) throw _Cancelled();
+          await _fail(id, _localize().downloadUnavailable);
+          return;
+        } on Object catch (error, stack) {
+          if (token.isCancelled || _disposed) return;
+          DiagnosticsLog.instance.error('download', error, stack);
+          if (_isNetworkCondition(error)) {
+            await _enterWaiting(id, DownloadGate.offline);
+            return;
+          }
+          if (retry.exhausted) {
+            await _fail(id, _localize().downloadFailed);
+            return;
+          }
+          final Duration delay = retry.registerFailure();
+          DiagnosticsLog.instance.event(
+            'download',
+            'retry $id attempt=${retry.attempts} in=${delay.inMilliseconds}ms',
+          );
+          await _sleep(delay, token);
+          if (token.isCancelled || _disposed) return;
         }
-      }
-    } on _Cancelled {
-      // The pause or cancel path already stored the new state.
-    } on _Unsupported {
-      await _store.put(
-        item.copyWith(
-          status: DownloadStatus.failed,
-          speed: 0,
-          failure: _localize().downloadUnavailable,
-        ),
-      );
-      _notifyFailed(_localize().downloadFailed, item: item);
-    } on Object catch (error, stack) {
-      DiagnosticsLog.instance.error('download', error, stack);
-      if (_find(id)?.status == DownloadStatus.downloading) {
-        await _store.put(
-          item.copyWith(
-            status: DownloadStatus.failed,
-            speed: 0,
-            failure: _localize().downloadFailed,
-          ),
-        );
-        _notifyFailed(_localize().downloadFailed, item: item);
       }
     } finally {
       _tokens.remove(id);
-      if (!_disposed) _pump();
+      _stopping.remove(id);
+      if (!_disposed) unawaited(_pump());
     }
   }
 
+  Future<void> _sleep(Duration delay, CancelToken token) async {
+    final int step = 200;
+    int waited = 0;
+    while (waited < delay.inMilliseconds) {
+      if (token.isCancelled) return;
+      await Future<void>.delayed(Duration(milliseconds: step));
+      waited += step;
+    }
+  }
+
+  /// A lost or very weak connection: the transfer waits and keeps its bytes.
+  Future<void> _enterWaiting(String id, DownloadGate gate) async {
+    final DownloadItem? item = _find(id);
+    if (item == null || item.status.isFinished) return;
+    final DownloadStatus status =
+        gate.waitingStatus ??
+        (gate == DownloadGate.none
+            ? DownloadStatus.waitingForNetwork
+            : DownloadStatus.waitingForNetwork);
+    final DownloadItem waiting = item.copyWith(status: status, speed: 0);
+    await _store.put(waiting);
+    DiagnosticsLog.instance.event(
+      'download',
+      'waiting ${item.id} reason=${gate.name}',
+    );
+    _notifyWaiting(waiting, gate);
+  }
+
+  Future<void> _fail(String id, String reason) async {
+    final DownloadItem? item = _find(id);
+    if (item == null) return;
+    if (item.status.isFinished) return;
+    final DownloadItem failed = item.copyWith(
+      status: DownloadStatus.failed,
+      speed: 0,
+      failure: reason,
+    );
+    await _store.put(failed);
+    DiagnosticsLog.instance.event('download', 'failed ${item.id}');
+    _notifyFailed(reason, item: failed);
+  }
+
+  static bool _isNetworkCondition(Object error) {
+    if (error is TimeoutException) return true;
+    if (error is SocketException) return true;
+    if (error is DioException) {
+      final DioExceptionType type = error.type;
+      if (type == DioExceptionType.connectionError ||
+          type == DioExceptionType.connectionTimeout ||
+          type == DioExceptionType.receiveTimeout ||
+          type == DioExceptionType.sendTimeout) {
+        return true;
+      }
+      final int status = error.response?.statusCode ?? 0;
+      return status == 0;
+    }
+    return false;
+  }
+
+  static bool _isExpired(Object error) {
+    if (error is! DioException) return false;
+    final int status = error.response?.statusCode ?? 0;
+    return status == 401 || status == 403 || status == 410;
+  }
+
+  static bool _alwaysOff() => false;
+
   /// Walks the verified servers in order and downloads the first stream that
   /// works.
-  Future<void> _resolve(DownloadItem item, CancelToken token) async {
-    final List<ResolvedServer> servers = await _resolved(item.episodeRef);
+  Future<void> _resolve(
+    String id,
+    CancelToken token, {
+    required bool refresh,
+  }) async {
+    final DownloadItem? item = _find(id);
+    if (item == null) throw _Cancelled();
+    final List<ResolvedServer> servers = await _resolved(
+      item.episodeRef,
+      refresh: refresh,
+    );
     if (servers.isEmpty) throw _Unsupported();
 
     final DownloadPreferences prefs = _prefs;
@@ -677,7 +943,9 @@ class HttpDownloadService implements DownloadService {
       return byQuality != 0 ? byQuality : a.position.compareTo(b.position);
     });
 
-    for (final ({int position, ResolvedStream stream}) candidate in candidates) {
+    _Expired? expired;
+    for (final ({int position, ResolvedStream stream}) candidate
+        in candidates) {
       final ResolvedStream stream = candidate.stream;
       if (token.isCancelled) throw _Cancelled();
       if (stream.url.isEmpty) continue;
@@ -692,21 +960,42 @@ class HttpDownloadService implements DownloadService {
         return;
       } on _Cancelled {
         rethrow;
+      } on _Waiting {
+        rethrow;
+      } on _Expired catch (error) {
+        expired = error;
+      } on DioException catch (error) {
+        if (token.isCancelled) throw _Cancelled();
+        if (_isExpired(error)) {
+          expired = _Expired();
+          continue;
+        }
+        if (_isNetworkCondition(error)) throw _Waiting(DownloadGate.offline);
+        _log('stream', error);
       } on Object catch (error) {
         if (token.isCancelled) throw _Cancelled();
+        if (_isNetworkCondition(error)) throw _Waiting(DownloadGate.offline);
         _log('stream', error);
         // This stream cannot be fetched; try the next one.
       }
     }
+    if (expired != null) throw expired;
     throw _Unsupported();
   }
 
   /// The verified streams of an episode, with the raw mirrors as a fallback so
   /// a strict probe never blocks a download that would otherwise work.
-  Future<List<ResolvedServer>> _resolved(EpisodeRef ref) async {
+  Future<List<ResolvedServer>> _resolved(
+    EpisodeRef ref, {
+    bool refresh = false,
+  }) async {
+    final Future<List<ResolvedServer>> Function(EpisodeRef, {bool refresh})?
+    resolver = _resolver;
+    if (resolver != null) return resolver(ref, refresh: refresh);
     try {
       final List<ResolvedServer> resolved = await _repository().resolvedServers(
         ref,
+        refresh: refresh,
       );
       if (resolved.isNotEmpty) return resolved;
     } on Object catch (error) {
@@ -752,73 +1041,54 @@ class HttpDownloadService implements DownloadService {
   ) async {
     final Directory folder = _store.folderFor(item.id);
     await folder.create(recursive: true);
-    final File part = File('${folder.path}/video.part');
     final File target = File('${folder.path}/video.mp4');
+    final int total = stream.length;
 
-    int existing = await part.exists() ? await part.length() : 0;
-    final bool canSplit =
-        stream.supportsRanges && stream.length >= _parallelThreshold;
-
-    // A ranged transfer keeps a full-length file with holes in it, so its size
-    // says nothing about how much arrived: after a pause the file could only
-    // be appended past the end, and the episode finished broken. Such a part
-    // is thrown away and fetched again, while a single-connection transfer
-    // resumes from the byte it stopped at.
-    if (canSplit && existing > 0 && existing != stream.length) {
-      try {
-        await part.delete();
-      } on Object {
-        // A file held by the previous attempt is replaced by the split write.
-      }
-      existing = 0;
+    if (stream.supportsRanges && total >= _parallelThreshold) {
+      await _downloadChunks(stream, folder, target, item, token, total);
+      return;
     }
-
-    final bool split = canSplit && existing == 0;
-
-    if (existing > 0 && stream.length > 0 && existing == stream.length) {
-      // Everything arrived before the pause; only the rename is left.
-    } else if (split) {
-      await _downloadSplit(stream, part, item, token);
-    } else {
-      await _downloadSingle(stream, part, item, token, existing);
-    }
-
-    if (token.isCancelled) throw _Cancelled();
-    try {
-      if (await target.exists()) await target.delete();
-      await part.rename(target.path);
-    } on FileSystemException {
-      await target.writeAsBytes(await part.readAsBytes(), flush: true);
-      if (await part.exists()) await part.delete();
-    }
-
-    final int size = await target.length();
-    await _complete(item, target.path, size, size, stream.quality);
+    await _downloadSingle(stream, folder, target, item, token);
   }
 
-  /// A fresh transfer over several connections, each owning one byte range.
-  Future<void> _downloadSplit(
+  /// One file per byte range, so a pause or a kill never loses a finished
+  /// range: the ranges that are not complete are the only ones fetched again.
+  Future<void> _downloadChunks(
     ResolvedStream stream,
-    File part,
+    Directory folder,
+    File target,
     DownloadItem item,
     CancelToken token,
+    int total,
   ) async {
-    final int total = stream.length;
-    final int workers = math.max(
-      1,
-      math.min(_mp4Workers, total ~/ (2 * 1024 * 1024)),
+    final List<ByteRange> ranges = planChunks(
+      total: total,
+      workers: _mp4Workers,
     );
-    final int chunk = (total / workers).ceil();
+    Mp4Resume? state = Mp4Resume.fromJson(item.resume);
+    final bool reusable = state != null &&
+        state.matches(
+          length: total,
+          chunkCount: ranges.length,
+          etag: stream.etag,
+          lastModified: stream.lastModified,
+        );
+    if (!reusable) {
+      state = Mp4Resume(
+        length: total,
+        chunkCount: ranges.length,
+        etag: stream.etag,
+        lastModified: stream.lastModified,
+      );
+      await _clearFolder(folder);
+      await _saveResume(item.id, state.toJson(), force: true);
+    }
+    final Mp4Resume plan = state;
 
-    final RandomAccessFile handle = await part.open(mode: FileMode.write);
-    await handle.truncate(total);
-    await handle.close();
-
-    int downloaded = 0;
+    int downloaded = plan.doneBytes;
     final Stopwatch clock = Stopwatch()..start();
     Duration lastReport = Duration.zero;
     int windowBytes = 0;
-    final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
 
     final Timer reporter = Timer.periodic(_progressInterval, (Timer _) {
       final Duration elapsed = clock.elapsed;
@@ -838,88 +1108,301 @@ class HttpDownloadService implements DownloadService {
     });
 
     try {
-      final List<Future<void>> workers_ = <Future<void>>[];
-      for (int index = 0; index < workers; index++) {
-        final int start = index * chunk;
-        final int end = math.min(total, start + chunk) - 1;
-        if (start > end) break;
-        workers_.add(
-          _downloadRange(
+      final List<Future<void>> workers = <Future<void>>[];
+      for (int index = 0; index < ranges.length; index++) {
+        if (plan.done.contains(index)) continue;
+        workers.add(
+          _runChunk(
             stream: stream,
-            part: part,
-            start: start,
-            end: end,
+            folder: folder,
+            index: index,
+            range: ranges[index],
             token: token,
-            limiter: limiter,
             onBytes: (int bytes) {
               downloaded += bytes;
               windowBytes += bytes;
             },
+            onDone: () async {
+              final Mp4Resume next = (_find(item.id)?.resume == null
+                      ? plan
+                      : Mp4Resume.fromJson(_find(item.id)!.resume)!)
+                  .withChunk(index);
+              await _saveResume(item.id, next.toJson(), force: true);
+            },
           ),
         );
       }
-      await Future.wait(workers_, eagerError: true);
+      await Future.wait(workers, eagerError: true);
     } finally {
       reporter.cancel();
     }
 
-    final int size = await part.length();
-    if (size < total) throw _Unsupported();
-    _logSpeed('mp4-split', total, clock.elapsed, workers);
+    if (token.isCancelled) throw _Cancelled();
+    // Integrity before the file is published: every range must have exactly
+    // the bytes it was asked for, or only that range is fetched again.
+    await _verifyChunks(ranges, folder, stream, item, token);
+    await _concatChunks(folder, ranges, target);
+
+    final int size = await target.length();
+    if (size != total) throw _Unsupported();
+    await _saveResume(item.id, null, clear: true, force: true);
+    await _complete(item, target.path, size, size, stream.quality);
+    _logSpeed('mp4-chunks', total, clock.elapsed, ranges.length);
   }
 
-  Future<void> _downloadRange({
+  Future<void> _runChunk({
     required ResolvedStream stream,
-    required File part,
-    required int start,
-    required int end,
+    required Directory folder,
+    required int index,
+    required ByteRange range,
     required CancelToken token,
-    required _RateLimiter limiter,
     required void Function(int bytes) onBytes,
+    required Future<void> Function() onDone,
   }) async {
+    final File part = File(
+      '${folder.path}/chunk_${index.toString().padLeft(3, '0')}.part',
+    );
+    int existing = 0;
+    try {
+      if (await part.exists()) existing = await part.length();
+    } on Object {
+      existing = 0;
+    }
+    final int expected = range.length;
+    if (existing >= expected) {
+      onBytes(expected);
+      await onDone();
+      return;
+    }
+    if (existing > expected) {
+      await part.delete();
+      existing = 0;
+    }
+
+    final int from = range.start + existing;
+    final Map<String, String> headers = <String, String>{
+      ...stream.headers,
+      ...rangedHeaders(
+        range: ByteRange(from, range.end),
+        etag: stream.etag,
+        lastModified: stream.lastModified,
+      ),
+    };
+
     final Response<ResponseBody> response = await _dio.get<ResponseBody>(
       stream.url,
       options: Options(
         responseType: ResponseType.stream,
-        headers: <String, String>{
-          ...stream.headers,
-          HttpHeaders.rangeHeader: 'bytes=$start-$end',
-        },
-        validateStatus: (int? status) =>
-            status != null && (status == 200 || status == 206),
+        headers: headers,
+        validateStatus: (int? status) => status != null && status < 500,
       ),
       cancelToken: token,
     );
     final int status = response.statusCode ?? 0;
-    // A server that ignores the range would write the whole file at every
-    // offset, so the split is abandoned and the single path takes over.
-    if (status != 206 && start != 0) throw _Unsupported();
+    if (status >= 400) {
+      if (status == 401 || status == 403 || status == 410) throw _Expired();
+      throw _Unsupported();
+    }
 
-    final RandomAccessFile handle = await part.open(mode: FileMode.write);
-    try {
-      await handle.setPosition(start);
-      await for (final List<int> chunk in response.data!.stream) {
-        if (token.isCancelled) throw _Cancelled();
-        await handle.writeFrom(chunk);
-        onBytes(chunk.length);
-        await limiter.account(chunk.length);
+    // 206 appends exactly where the chunk stopped. A 200 means the host sent
+    // the whole file: the chunk is rewritten from its first byte, so the bytes
+    // before it are skipped here instead of being stored twice.
+    final bool append = existing > 0 && status == 206;
+    if (!append && existing > 0) {
+      try {
+        await part.delete();
+      } on Object {
+        // Replaced by the write below.
       }
+      existing = 0;
+    }
+    final int skip = status == 200 ? range.start : 0;
+    final IOSink sink = part.openWrite(
+      mode: append ? FileMode.append : FileMode.write,
+    );
+    int written = existing;
+    int seen = 0;
+    try {
+      await for (final List<int> chunk in response.data!.stream.timeout(
+        _stallTimeout,
+      )) {
+        if (token.isCancelled) throw _Cancelled();
+        List<int> bytes = chunk;
+        if (skip > 0 && seen < skip) {
+          final int drop = math.min(skip - seen, bytes.length);
+          seen += drop;
+          bytes = bytes.sublist(drop);
+          if (bytes.isEmpty) continue;
+        } else {
+          seen += bytes.length;
+        }
+        final int room = expected - written;
+        if (room <= 0) break;
+        final List<int> take = bytes.length > room
+            ? bytes.sublist(0, room)
+            : bytes;
+        sink.add(take);
+        written += take.length;
+        onBytes(take.length);
+        await _limiter.account(take.length);
+      }
+      await sink.flush();
     } finally {
-      await handle.close();
+      await sink.close();
+    }
+    onDone();
+  }
+
+  Future<void> _verifyChunks(
+    List<ByteRange> ranges,
+    Directory folder,
+    ResolvedStream stream,
+    DownloadItem item,
+    CancelToken token,
+  ) async {
+    for (int index = 0; index < ranges.length; index++) {
+      if (token.isCancelled) throw _Cancelled();
+      final File part = File(
+        '${folder.path}/chunk_${index.toString().padLeft(3, '0')}.part',
+      );
+      int size = 0;
+      try {
+        if (await part.exists()) size = await part.length();
+      } on Object {
+        size = 0;
+      }
+      if (size == ranges[index].length) continue;
+      // A short or missing range is fetched again alone.
+      DiagnosticsLog.instance.event(
+        'download',
+        'chunk repair ${item.id} i=$index size=$size',
+      );
+      try {
+        if (await part.exists()) await part.delete();
+      } on Object {
+        // The ranged write replaces it.
+      }
+      await _runChunk(
+        stream: stream,
+        folder: folder,
+        index: index,
+        range: ranges[index],
+        token: token,
+        onBytes: (int _) {},
+        onDone: () async {},
+      );
     }
   }
 
-  /// One connection, resuming where the previous attempt stopped.
+  Future<void> _concatChunks(
+    Directory folder,
+    List<ByteRange> ranges,
+    File target,
+  ) async {
+    final File temp = File('${target.path}.part');
+    if (await temp.exists()) await temp.delete();
+    final IOSink sink = temp.openWrite();
+    try {
+      for (int index = 0; index < ranges.length; index++) {
+        final File part = File(
+          '${folder.path}/chunk_${index.toString().padLeft(3, '0')}.part',
+        );
+        await for (final List<int> chunk in part.openRead()) {
+          sink.add(chunk);
+        }
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+    if (await target.exists()) await target.delete();
+    await temp.rename(target.path);
+    await _clearChunks(folder);
+  }
+
+  Future<void> _clearChunks(Directory folder) async {
+    try {
+      await for (final FileSystemEntity entity in folder.list()) {
+        if (entity is File && entity.path.endsWith('.part')) {
+          try {
+            await entity.delete();
+          } on Object {
+            // A file still held by the platform is cleaned next time.
+          }
+        }
+      }
+    } on Object {
+      // A missing folder has nothing to clean.
+    }
+  }
+
+  Future<void> _clearFolder(Directory folder) async {
+    try {
+      await for (final FileSystemEntity entity in folder.list()) {
+        try {
+          await entity.delete(recursive: true);
+        } on Object {
+          // Ignore a file held by the previous attempt.
+        }
+      }
+    } on Object {
+      // A missing folder has nothing to clean.
+    }
+  }
+
+  /// One connection, resuming where the previous attempt stopped, and only
+  /// when the host still publishes the same file.
   Future<void> _downloadSingle(
     ResolvedStream stream,
-    File part,
+    Directory folder,
+    File target,
     DownloadItem item,
     CancelToken token,
-    int existing,
   ) async {
+    // A previous attempt, a cancel or a cleaner may have removed the folder;
+    // the transfer recreates it instead of failing the episode.
+    await folder.create(recursive: true);
+    final File part = File('${folder.path}/video.part');
+    final Map<String, Object?> resume = item.resume ?? const <String, Object?>{};
+    final String? savedEtag = resume['etag'] as String?;
+    final String? savedModified = resume['lastModified'] as String?;
+    final bool validatorsChanged =
+        (savedEtag != null && stream.etag != null && savedEtag != stream.etag) ||
+        (savedModified != null &&
+            stream.lastModified != null &&
+            savedModified != stream.lastModified);
+
+    int existing = 0;
+    try {
+      if (await part.exists()) existing = await part.length();
+    } on Object {
+      existing = 0;
+    }
+    if (validatorsChanged || (stream.length > 0 && existing > stream.length)) {
+      try {
+        await part.delete();
+      } on Object {
+        // Replaced by the write below.
+      }
+      existing = 0;
+    }
+    if (stream.length > 0 && existing == stream.length) {
+      try {
+        if (await target.exists()) await target.delete();
+        await part.rename(target.path);
+      } on Object {
+        // The rename is retried by the next start.
+      }
+      final int size = await target.length();
+      await _complete(item, target.path, size, size, stream.quality);
+      return;
+    }
+
     final Map<String, String> headers = <String, String>{
       ...stream.headers,
-      if (existing > 0) HttpHeaders.rangeHeader: 'bytes=$existing-',
+      if (existing > 0) 'Range': 'bytes=$existing-',
+      if (existing > 0 && (stream.etag ?? stream.lastModified) != null)
+        'If-Range': stream.etag ?? stream.lastModified!,
     };
 
     final Response<ResponseBody> response = await _dio.get<ResponseBody>(
@@ -933,7 +1416,10 @@ class HttpDownloadService implements DownloadService {
     );
 
     final int status = response.statusCode ?? 0;
-    if (status >= 400) throw _Unsupported();
+    if (status >= 400) {
+      if (status == 401 || status == 403 || status == 410) throw _Expired();
+      throw _Unsupported();
+    }
 
     bool append = existing > 0 && status == 206;
     if (!append) existing = 0;
@@ -945,7 +1431,6 @@ class HttpDownloadService implements DownloadService {
         0;
     final int total = existing + length;
 
-    final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
     final Stopwatch clock = Stopwatch()..start();
     int downloaded = existing;
     int windowBytes = 0;
@@ -955,12 +1440,14 @@ class HttpDownloadService implements DownloadService {
       mode: append ? FileMode.append : FileMode.write,
     );
     try {
-      await for (final List<int> chunk in response.data!.stream) {
+      await for (final List<int> chunk in response.data!.stream.timeout(
+        _stallTimeout,
+      )) {
         if (token.isCancelled) throw _Cancelled();
         sink.add(chunk);
         downloaded += chunk.length;
         windowBytes += chunk.length;
-        await limiter.account(chunk.length);
+        await _limiter.account(chunk.length);
 
         final Duration elapsed = clock.elapsed;
         final Duration delta = elapsed - windowStart;
@@ -977,12 +1464,46 @@ class HttpDownloadService implements DownloadService {
             speed: speed,
             quality: stream.quality,
           );
+          await _checkStorage(item.id);
         }
       }
       await sink.flush();
     } finally {
       await sink.close();
     }
+
+    if (token.isCancelled) throw _Cancelled();
+    await _saveResume(
+      item.id,
+      <String, Object?>{
+        'kind': 'mp4-single',
+        'etag': stream.etag,
+        'lastModified': stream.lastModified,
+        'length': stream.length,
+      },
+      force: true,
+    );
+
+    // The transfer can end with fewer bytes than promised; the length is the
+    // only proof of a complete file.
+    final int size = await part.length();
+    if (stream.length > 0 && size != stream.length) {
+      DiagnosticsLog.instance.event(
+        'download',
+        'short ${item.id} size=$size want=${stream.length}',
+      );
+      throw _Unsupported();
+    }
+    try {
+      if (await target.exists()) await target.delete();
+      await part.rename(target.path);
+    } on FileSystemException {
+      await target.writeAsBytes(await part.readAsBytes(), flush: true);
+      if (await part.exists()) await part.delete();
+    }
+    await _saveResume(item.id, null, clear: true, force: true);
+    final int finalSize = await target.length();
+    await _complete(item, target.path, finalSize, finalSize, stream.quality);
     _logSpeed('mp4-single', downloaded, clock.elapsed, 1);
   }
 
@@ -1015,64 +1536,91 @@ class HttpDownloadService implements DownloadService {
 
     final Directory folder = _store.folderFor(item.id);
     await folder.create(recursive: true);
-    // A resumed HLS download starts from a clean folder.
-    await for (final FileSystemEntity entity in folder.list()) {
-      try {
-        await entity.delete(recursive: true);
-      } on Object {
-        // Ignore a file held by the previous attempt.
-      }
+
+    // The manifest identity is the playlist itself, never its address: a
+    // resumed episode fetches only the segments it does not already hold.
+    final String playlistId = stableId(text);
+    final int count = media.segments.length;
+    HlsResume? resume = HlsResume.fromJson(item.resume);
+    if (resume == null ||
+        !resume.matches(playlistId: playlistId, segmentCount: count)) {
+      await _clearFolder(folder);
+      resume = HlsResume(playlistId: playlistId, segmentCount: count);
+      await _saveResume(item.id, resume.toJson(), force: true);
     }
+    HlsResume state = resume;
 
     final List<String> keyFiles = <String>[];
     for (int index = 0; index < media.keys.length; index++) {
       if (token.isCancelled) throw _Cancelled();
       final String name = 'key_$index.bin';
-      await _file(
-        media.keys[index].uri,
-        File('${folder.path}/$name'),
-        stream.headers,
-        token,
-      );
+      final File keyFile = File('${folder.path}/$name');
+      if (!await keyFile.exists()) {
+        await _file(media.keys[index].uri, keyFile, stream.headers, token);
+      }
       keyFiles.add(name);
     }
 
     String? initFile;
     if (media.initSegment != null) {
       initFile = 'init.mp4';
-      await _file(
-        media.initSegment!,
-        File('${folder.path}/$initFile'),
-        stream.headers,
-        token,
-      );
+      final File init = File('${folder.path}/$initFile');
+      if (!await init.exists()) {
+        await _file(media.initSegment!, init, stream.headers, token);
+      }
     }
 
-    final int count = media.segments.length;
-    final List<String> names = List<String>.filled(count, '');
-    int completed = 0;
-    int bytes = 0;
+    // Anything the manifest no longer lists, or that arrived short, is
+    // fetched again; every other segment is kept.
+    for (final int index in <int>[...state.done]) {
+      final File file = File('${folder.path}/${_segmentName(index)}');
+      final int expected = state.sizes[index] ?? 0;
+      final int size = await file.exists() ? await file.length() : 0;
+      if (size == 0 || (expected > 0 && size != expected)) {
+        state = HlsResume(
+          playlistId: state.playlistId,
+          segmentCount: state.segmentCount,
+          sizes: state.sizes,
+          done: <int>{...state.done}..remove(index),
+          bytes: math.max(0, state.bytes - expected),
+        );
+      }
+    }
+
+    int completed = state.done.length;
+    int bytes = state.bytes;
     final Stopwatch clock = Stopwatch()..start();
     Duration lastReport = Duration.zero;
-    final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
+    final List<int> pending = state.pending;
     int next = 0;
 
     Future<void> worker() async {
       while (true) {
-        final int slot = next++;
-        if (slot >= count) return;
+        if (next >= pending.length) return;
+        final int slot = pending[next++];
         if (token.isCancelled) throw _Cancelled();
-        final String name = 'seg_${slot.toString().padLeft(5, '0')}.ts';
+        final String name = _segmentName(slot);
+        final File file = File('${folder.path}/$name');
         final int size = await _file(
           media.segments[slot],
-          File('${folder.path}/$name'),
+          file,
           stream.headers,
           token,
-          limiter: limiter,
         );
-        names[slot] = name;
+        if (size <= 0) throw _Unsupported();
+        final HlsResume updated = state.withSegment(slot, size);
+        state = updated;
         bytes += size;
         completed++;
+        await _saveResume(
+          item.id,
+          updated.toJson(),
+          force: true,
+          segmentsDone: completed,
+          downloaded: bytes,
+        );
+        await _checkStorage(item.id);
+
         final Duration now = clock.elapsed;
         if (now - lastReport >= _progressInterval) {
           lastReport = now;
@@ -1089,15 +1637,22 @@ class HttpDownloadService implements DownloadService {
     }
 
     final List<Future<void>> workers = <Future<void>>[
-      for (int index = 0; index < math.min(_segmentWorkers, count); index++)
+      for (int index = 0; index < math.min(_segmentWorkers, pending.length); index++)
         worker(),
     ];
     await Future.wait(workers);
 
     if (token.isCancelled) throw _Cancelled();
-    if (names.any((String name) => name.isEmpty)) throw _Unsupported();
+    if (state.done.length != count) {
+      // A segment vanished between the resume and the merge; the next start
+      // fetches exactly those.
+      throw _Unsupported();
+    }
     _logSpeed('hls-segments', bytes, clock.elapsed, _segmentWorkers);
 
+    final List<String> names = <String>[
+      for (int index = 0; index < count; index++) _segmentName(index),
+    ];
     final bool merged = await _mergeHls(
       folder: folder,
       media: media,
@@ -1107,7 +1662,10 @@ class HttpDownloadService implements DownloadService {
       item: item,
       quality: quality,
     );
-    if (merged) return;
+    if (merged) {
+      await _saveResume(item.id, null, clear: true, force: true);
+      return;
+    }
 
     // Merging is declined for this stream: keep the self-contained playlist.
     final String playlist = buildLocalPlaylist(
@@ -1122,6 +1680,9 @@ class HttpDownloadService implements DownloadService {
     final int total = await _folderBytes(folder);
     await _complete(item, index.path, total, total, quality);
   }
+
+  static String _segmentName(int index) =>
+      'seg_${index.toString().padLeft(5, '0')}.ts';
 
   /// Decrypts and concatenates the segments into one file; the platform does
   /// the work off the interface thread.
@@ -1202,43 +1763,44 @@ class HttpDownloadService implements DownloadService {
     Uri uri,
     File target,
     Map<String, String> headers,
-    CancelToken token, {
-    _RateLimiter? limiter,
-  }) async {
-    Object? lastError;
-    for (int attempt = 0; attempt < _maxAttempts; attempt++) {
-      try {
-        final Response<ResponseBody> response = await _dio.get<ResponseBody>(
-          uri.toString(),
-          options: Options(
-            responseType: ResponseType.stream,
-            headers: headers,
-            validateStatus: (int? status) => status != null && status < 400,
-          ),
-          cancelToken: token,
-        );
-        final IOSink sink = target.openWrite();
-        int written = 0;
-        try {
-          await for (final List<int> chunk in response.data!.stream) {
-            if (token.isCancelled) throw _Cancelled();
-            sink.add(chunk);
-            written += chunk.length;
-            if (limiter != null) await limiter.account(chunk.length);
-          }
-        } finally {
-          await sink.close();
-        }
-        return written;
-      } on _Cancelled {
-        rethrow;
-      } on Object catch (error) {
-        lastError = error;
-        if (token.isCancelled) throw _Cancelled();
-        await Future<void>.delayed(Duration(milliseconds: 300 * (attempt + 1)));
-      }
+    CancelToken token,
+  ) async {
+    final Response<ResponseBody> response = await _dio.get<ResponseBody>(
+      uri.toString(),
+      options: Options(
+        responseType: ResponseType.stream,
+        headers: headers,
+        validateStatus: (int? status) => status != null && status < 500,
+      ),
+      cancelToken: token,
+    );
+    final int status = response.statusCode ?? 0;
+    if (status >= 400) {
+      if (status == 401 || status == 403 || status == 410) throw _Expired();
+      throw _Unsupported();
     }
-    throw lastError ?? _Unsupported();
+    // A segment is written apart and published only when it fully arrived, so
+    // a broken transfer can never look like a finished segment.
+    final File part = File('${target.path}.part');
+    final IOSink sink = part.openWrite();
+    int written = 0;
+    try {
+      await for (final List<int> chunk in response.data!.stream.timeout(
+        _stallTimeout,
+      )) {
+        if (token.isCancelled) throw _Cancelled();
+        sink.add(chunk);
+        written += chunk.length;
+        await _limiter.account(chunk.length);
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+    if (token.isCancelled) throw _Cancelled();
+    if (await target.exists()) await target.delete();
+    await part.rename(target.path);
+    return written;
   }
 
   Future<int> _folderBytes(Directory folder) async {
@@ -1260,6 +1822,42 @@ class HttpDownloadService implements DownloadService {
     return (prefs.maxSpeedMbps * 1024 * 1024 / 8).round();
   }
 
+  /// Storage is checked while the transfer runs, not only before it starts:
+  /// the disk can fill under a long episode. The environment is the single
+  /// source of the device state, so the rule cannot drift between steps.
+  Future<void> _checkStorage(String id) async {
+    final DateTime now = DateTime.now();
+    final DateTime? last = _lastStorageCheck[id];
+    if (last != null && now.difference(last) < _storageInterval) return;
+    _lastStorageCheck[id] = now;
+    await _refreshConditions();
+    if (_conditions.gate == DownloadGate.storage) {
+      throw _Waiting(DownloadGate.storage);
+    }
+  }
+
+  Future<void> _saveResume(
+    String id,
+    Map<String, Object?>? resume, {
+    bool clear = false,
+    bool force = false,
+    int? segmentsDone,
+    int? downloaded,
+  }) async {
+    final DownloadItem? item = _find(id);
+    if (item == null) return;
+    _mutate(
+      id,
+      (DownloadItem value) => value.copyWith(
+        resume: resume,
+        clearResume: clear,
+        segmentsDone: segmentsDone,
+        downloadedBytes: downloaded,
+      ),
+    );
+    await _persist(id, force: force);
+  }
+
   void _progress({
     required DownloadItem item,
     required double fraction,
@@ -1274,11 +1872,7 @@ class HttpDownloadService implements DownloadService {
     _lastProgress[item.id] = now;
 
     final DownloadItem? current = _find(item.id);
-    if (current == null ||
-        (current.status != DownloadStatus.downloading &&
-            current.status != DownloadStatus.preparing)) {
-      return;
-    }
+    if (current == null || !current.status.isRunning) return;
 
     _mutate(
       item.id,
@@ -1464,6 +2058,30 @@ class HttpDownloadService implements DownloadService {
     }
   }
 
+  void _notifyWaiting(DownloadItem item, DownloadGate gate) {
+    if (!_prefs.notifications) return;
+    final AppLocalizations l10n = _localize();
+    final String body = switch (gate) {
+      DownloadGate.offline => l10n.downloadWaitingConnection,
+      DownloadGate.wifiOnly => l10n.downloadWaitingWifi,
+      DownloadGate.chargingOnly => l10n.downloadWaitingCharging,
+      DownloadGate.lowBattery => l10n.downloadWaitingBattery,
+      DownloadGate.storage => l10n.downloadWaitingStorage,
+      DownloadGate.none => l10n.downloadWaitingConnection,
+    };
+    unawaited(
+      _notifications.waiting(
+        downloadId: item.id,
+        title: item.anime.title,
+        body: '${_episodeLabel(item)} • $body',
+        percent: (item.progress * 100).clamp(0, 100).round(),
+        coverUrl: item.anime.coverUrl,
+        resumeLabel: l10n.downloadResume,
+        cancelLabel: l10n.downloadCancel,
+      ),
+    );
+  }
+
   void _notifyFailed(String body, {DownloadItem? item}) {
     final AppLocalizations l10n = _localize();
     if (item != null && _prefs.notifications) {
@@ -1489,11 +2107,11 @@ class HttpDownloadService implements DownloadService {
     );
   }
 
-
   @override
   void dispose() {
     _disposed = true;
     _connectivity?.cancel();
+    _conditionTimer?.cancel();
     for (final CancelToken token in _tokens.values) {
       token.cancel();
     }
@@ -1522,26 +2140,5 @@ class HttpDownloadService implements DownloadService {
       '($bytes bytes, ${seconds.toStringAsFixed(1)}s, '
       '$connections connections)',
     );
-  }
-}
-
-/// A simple token-bucket style limiter: it waits whenever the transfer runs
-/// ahead of the configured bytes per second.
-class _RateLimiter {
-  _RateLimiter(this.bytesPerSecond);
-
-  final int bytesPerSecond;
-  final Stopwatch _clock = Stopwatch();
-  int _bytes = 0;
-
-  Future<void> account(int chunk) async {
-    if (bytesPerSecond <= 0) return;
-    if (!_clock.isRunning) _clock.start();
-    _bytes += chunk;
-    final int expected = (_bytes / bytesPerSecond * 1000000).round();
-    final int ahead = expected - _clock.elapsedMicroseconds;
-    if (ahead > 5000) {
-      await Future<void>.delayed(Duration(microseconds: ahead));
-    }
   }
 }

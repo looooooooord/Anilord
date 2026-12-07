@@ -73,6 +73,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.1"
+  battery_plus:
+    dependency: "direct main"
+    description:
+      name: battery_plus
+      sha256: "49f75523cd5461a44202d67c5e1c73b790f16a822475b6f116d50714cd64a0ab"
+      url: "https://pub.dev"
+    source: hosted
+    version: "7.1.2"
+  battery_plus_platform_interface:
+    dependency: transitive
+    description:
+      name: battery_plus_platform_interface
+      sha256: e8342c0f32de4b1dfd0223114b6785e48e579bfc398da9471c9179b907fa4910
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.1"
   boolean_selector:
     dependency: transitive
     description:
@@ -258,7 +274,7 @@ packages:
     source: hosted
     version: "3.4.1"
   dbus:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
       name: dbus
       sha256: fe6b46eae35441227e9e750656d06a4f40c230fe96e4390da7d7ebc69a60f0b3
@@ -1674,6 +1690,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
+  upower:
+    dependency: "direct overridden"
+    description:
+      name: upower
+      sha256: "229224ca060aaa6984a01808ce071112f2bd85826eda6d0b8360c9ae3db189ee"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.8.0"
   uri_parser:
     dependency: transitive
     description:

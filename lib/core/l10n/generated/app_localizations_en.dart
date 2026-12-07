@@ -2310,4 +2310,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get okay => 'OK';
+
+  @override
+  String get downloadWaitingConnection => 'Waiting for connection';
+
+  @override
+  String get downloadWaitingCharging => 'Waiting for the charger';
+
+  @override
+  String get downloadWaitingBattery => 'Battery is low';
+
+  @override
+  String get downloadWaitingStorage => 'Storage is full';
+
+  @override
+  String get downloadStartNow => 'Start now';
+
+  @override
+  String get downloadRetryAll => 'Retry all';
+
+  @override
+  String downloadQueuePosition(int position) {
+    return 'Waiting · $position';
+  }
+
+  @override
+  String get settingsDownloadAutoResume =>
+      'Resume automatically when the connection returns';
+
+  @override
+  String get settingsDownloadChargingOnly => 'Download while charging only';
+
+  @override
+  String get settingsDownloadLowBattery =>
+      'Pause downloads when the battery is low';
 }

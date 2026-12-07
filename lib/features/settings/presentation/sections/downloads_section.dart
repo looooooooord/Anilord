@@ -250,6 +250,27 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(autoResume: value)),
         ),
+        SettingsSwitchRow(
+          icon: PhosphorIconsRegular.arrowsClockwise,
+          title: l10n.settingsDownloadAutoResume,
+          value: prefs.autoResumeOnReconnect,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(autoResumeOnReconnect: value)),
+        ),
+        SettingsSwitchRow(
+          icon: PhosphorIconsRegular.plug,
+          title: l10n.settingsDownloadChargingOnly,
+          value: prefs.chargingOnly,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(chargingOnly: value)),
+        ),
+        SettingsSwitchRow(
+          icon: PhosphorIconsRegular.batteryLow,
+          title: l10n.settingsDownloadLowBattery,
+          value: prefs.pauseOnLowBattery,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(pauseOnLowBattery: value)),
+        ),
         SettingsRow(
           icon: PhosphorIconsRegular.hardDrives,
           title: l10n.settingsStorageUsed,

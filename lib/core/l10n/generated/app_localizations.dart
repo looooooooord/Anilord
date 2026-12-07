@@ -4147,6 +4147,66 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'حسناً'**
   String get okay;
+
+  /// No description provided for @downloadWaitingConnection.
+  ///
+  /// In ar, this message translates to:
+  /// **'بانتظار الاتصال'**
+  String get downloadWaitingConnection;
+
+  /// No description provided for @downloadWaitingCharging.
+  ///
+  /// In ar, this message translates to:
+  /// **'بانتظار الشحن'**
+  String get downloadWaitingCharging;
+
+  /// No description provided for @downloadWaitingBattery.
+  ///
+  /// In ar, this message translates to:
+  /// **'البطارية منخفضة'**
+  String get downloadWaitingBattery;
+
+  /// No description provided for @downloadWaitingStorage.
+  ///
+  /// In ar, this message translates to:
+  /// **'المساحة ممتلئة'**
+  String get downloadWaitingStorage;
+
+  /// No description provided for @downloadStartNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابدأ الآن'**
+  String get downloadStartNow;
+
+  /// No description provided for @downloadRetryAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة محاولة الكل'**
+  String get downloadRetryAll;
+
+  /// No description provided for @downloadQueuePosition.
+  ///
+  /// In ar, this message translates to:
+  /// **'في الانتظار · {position}'**
+  String downloadQueuePosition(int position);
+
+  /// No description provided for @settingsDownloadAutoResume.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف تلقائي عند عودة الاتصال'**
+  String get settingsDownloadAutoResume;
+
+  /// No description provided for @settingsDownloadChargingOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنزيل أثناء الشحن فقط'**
+  String get settingsDownloadChargingOnly;
+
+  /// No description provided for @settingsDownloadLowBattery.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف التنزيل عند انخفاض البطارية'**
+  String get settingsDownloadLowBattery;
 }
 
 class _AppLocalizationsDelegate

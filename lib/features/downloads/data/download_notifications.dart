@@ -74,6 +74,30 @@ class DownloadNotifications {
     );
   }
 
+  /// A transfer that waits for a condition to lift. It looks like a paused
+  /// task, because both continue from the same place.
+  Future<void> waiting({
+    required String downloadId,
+    required String title,
+    required String body,
+    required int percent,
+    String coverUrl = '',
+    String resumeLabel = '',
+    String cancelLabel = '',
+  }) {
+    return NotificationService.instance.showDownloadProgress(
+      id: _idOf(downloadId),
+      downloadId: downloadId,
+      title: title,
+      body: body,
+      progress: percent,
+      coverUrl: coverUrl,
+      paused: true,
+      resumeLabel: resumeLabel,
+      cancelLabel: cancelLabel,
+    );
+  }
+
   Future<void> failed({
     required String downloadId,
     required String title,

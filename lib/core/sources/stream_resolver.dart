@@ -24,6 +24,8 @@ class ResolvedStream {
     this.contentType = '',
     this.length = 0,
     this.supportsRanges = false,
+    this.etag,
+    this.lastModified,
   });
 
   final String url;
@@ -34,6 +36,11 @@ class ResolvedStream {
   final String contentType;
   final int length;
   final bool supportsRanges;
+
+  /// The validators the host published, so a resumed transfer can prove the
+  /// file did not change under it.
+  final String? etag;
+  final String? lastModified;
 
   int get qualityRank {
     final String? digits = RegExp(r'\d+').firstMatch(quality)?.group(0);
@@ -60,6 +67,8 @@ class ResolvedStream {
     contentType: contentType,
     length: length,
     supportsRanges: supportsRanges,
+    etag: etag,
+    lastModified: lastModified,
   );
 }
 
@@ -333,6 +342,8 @@ class StreamResolver {
       contentType: type,
       length: length,
       supportsRanges: supportsRanges,
+      etag: response.headers.value('etag'),
+      lastModified: response.headers.value('last-modified'),
     );
   }
 

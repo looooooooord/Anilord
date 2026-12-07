@@ -15,12 +15,17 @@ Map<String, Object?> _asMap(Object? value) => value is Map
 /// Persists every download in one Hive box and keeps a live list for the
 /// interface. Files live beside the box under a neutral root folder.
 class DownloadStore {
-  DownloadStore(this._box, this.root) {
+  DownloadStore(this._box, this.root, {this.scope = ''}) {
     _items = _read();
     _watch = _box.watch().listen((BoxEvent event) => _reloadFromBox());
   }
 
   final Box<dynamic> _box;
+
+  /// The signed-in account. A task belongs to exactly one account, and the
+  /// list this store publishes never contains another account's work: the
+  /// rows stay on disk for when that account comes back.
+  final String scope;
 
   /// `<app files>/downloads`, holding one neutral folder per episode.
   final Directory root;
@@ -44,11 +49,20 @@ class DownloadStore {
     for (final Object? value in _box.values) {
       if (value is! Map) continue;
       try {
-        result.add(DownloadItem.fromJson(_asMap(value)));
+        final DownloadItem item = DownloadItem.fromJson(_asMap(value));
+        // A row written before the scope existed belongs to whoever is here
+        // now; it is adopted the first time it is read.
+        if (item.accountScope.isEmpty) {
+          result.add(item.copyWith(accountScope: scope));
+          continue;
+        }
+        if (item.accountScope != scope) continue;
+        result.add(item);
       } on Object {
         // A damaged entry is skipped rather than breaking the page.
       }
     }
+    // The page reads newest first; the scheduler orders the queue itself.
     result.sort(
       (DownloadItem a, DownloadItem b) =>
           (b.createdAt ?? DateTime(2000)).compareTo(

@@ -1099,5 +1099,22 @@
     }
   },
   "deviceRevokedTitle": "You were signed out of this device",
-  "okay": "OK"
+  "okay": "OK",
+  "downloadWaitingConnection": "Waiting for connection",
+    "downloadWaitingCharging": "Waiting for the charger",
+    "downloadWaitingBattery": "Battery is low",
+    "downloadWaitingStorage": "Storage is full",
+    "downloadStartNow": "Start now",
+    "downloadRetryAll": "Retry all",
+    "downloadQueuePosition": "Waiting · {position}",
+    "@downloadQueuePosition": {
+      "placeholders": {
+        "position": {
+          "type": "int"
+        }
+      }
+    },
+    "settingsDownloadAutoResume": "Resume automatically when the connection returns",
+    "settingsDownloadChargingOnly": "Download while charging only",
+    "settingsDownloadLowBattery": "Pause downloads when the battery is low"
 }

@@ -132,14 +132,35 @@ class DownloadStateIcon extends StatelessWidget {
           track: track,
         ),
       ),
-      DownloadStatus.waitingForWifi => _tap(
+      DownloadStatus.waitingForWifi => _waiting(
         tooltip: waitingTooltip,
         onTap: onTap,
-        child: Icon(
-          PhosphorIconsRegular.wifiSlash,
-          size: size * 0.5,
-          color: base,
-        ),
+        glyph: PhosphorIconsRegular.wifiSlash,
+        base: base,
+      ),
+      DownloadStatus.waitingForNetwork => _waiting(
+        tooltip: waitingTooltip,
+        onTap: onTap,
+        glyph: PhosphorIconsRegular.cloudSlash,
+        base: base,
+      ),
+      DownloadStatus.waitingForCharging => _waiting(
+        tooltip: waitingTooltip,
+        onTap: onTap,
+        glyph: PhosphorIconsRegular.plug,
+        base: base,
+      ),
+      DownloadStatus.waitingForBattery => _waiting(
+        tooltip: waitingTooltip,
+        onTap: onTap,
+        glyph: PhosphorIconsRegular.batteryLow,
+        base: base,
+      ),
+      DownloadStatus.waitingForStorage => _waiting(
+        tooltip: waitingTooltip,
+        onTap: onTap,
+        glyph: PhosphorIconsRegular.hardDrives,
+        base: base,
       ),
       DownloadStatus.completed => _button(
         icon: PhosphorIconsFill.checkCircle,
@@ -199,6 +220,21 @@ class DownloadStateIcon extends StatelessWidget {
       constraints: BoxConstraints.tightFor(width: size, height: size),
       iconSize: size * 0.53,
       icon: Icon(icon, color: color),
+    );
+  }
+
+  /// A waiting mark is a dash with the reason drawn beside it: the ring would
+  /// suggest bytes are moving, and they are not.
+  Widget _waiting({
+    required String? tooltip,
+    required IconData glyph,
+    required Color base,
+    VoidCallback? onTap,
+  }) {
+    return _tap(
+      tooltip: tooltip,
+      onTap: onTap,
+      child: Icon(glyph, size: size * 0.5, color: base),
     );
   }
 

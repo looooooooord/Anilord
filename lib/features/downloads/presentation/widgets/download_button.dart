@@ -52,6 +52,10 @@ class DownloadButton extends ConsumerWidget {
       case DownloadStatus.queued:
         return () => showActiveDownloadSheet(context, ref, item);
       case DownloadStatus.waitingForWifi:
+      case DownloadStatus.waitingForNetwork:
+      case DownloadStatus.waitingForCharging:
+      case DownloadStatus.waitingForBattery:
+      case DownloadStatus.waitingForStorage:
         return () => showDownloadItemSheet(context, ref, item);
       case DownloadStatus.paused:
         return () async {

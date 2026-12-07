@@ -124,7 +124,7 @@ Future<void> showActiveDownloadSheet(
   );
 }
 
-/// Shown for a paused or queued item.
+/// Shown for a paused, queued or waiting item.
 Future<void> showDownloadItemSheet(
   BuildContext context,
   WidgetRef ref,
@@ -146,6 +146,18 @@ Future<void> showDownloadItemSheet(
           );
         },
       ),
+      if (item.status == DownloadStatus.queued || item.status.isWaiting)
+        _option(
+          context,
+          icon: PhosphorIconsRegular.arrowLineUp,
+          label: l10n.downloadStartNow,
+          onTap: () {
+            Navigator.of(context).pop();
+            unawaited(
+              _serviceOf(ref).then((DownloadService s) => s.moveToFront(item.id)),
+            );
+          },
+        ),
       _option(
         context,
         icon: PhosphorIconsRegular.trash,

@@ -10,6 +10,7 @@ import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/providers.dart';
@@ -64,6 +65,7 @@ final downloadStoreFutureProvider = FutureProvider<DownloadStore>((ref) async {
   final DownloadStore store = DownloadStore(
     Hive.box<dynamic>(_downloadsBoxName),
     root,
+    scope: ref.read(sessionScopeProvider).id,
   );
   ref.onDispose(store.dispose);
   return store;
@@ -88,6 +90,9 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
     repository: () => repository,
     preferences: () => ref.read(downloadPreferencesProvider),
     localize: () => lookupAppLocalizations(ref.read(localeControllerProvider)),
+    // The data saver lowers the default rendition of every new download; the
+    // choice is read live so a change applies to the next episode at once.
+    dataSaverActive: () => ref.read(dataSaverActiveProvider),
   );
   await service.begin();
   ref.listen<DownloadPreferences>(downloadPreferencesProvider, (

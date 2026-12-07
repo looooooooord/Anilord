@@ -44,6 +44,9 @@ class DownloadPreferences {
     this.showInGallery = true,
     this.notifications = true,
     this.autoResume = true,
+    this.autoResumeOnReconnect = true,
+    this.chargingOnly = false,
+    this.pauseOnLowBattery = true,
   });
 
   /// The preferred resolution; [fallbackQuality] is used when it is missing.
@@ -68,6 +71,20 @@ class DownloadPreferences {
   /// Whether queued work picks itself up again after a restart.
   final bool autoResume;
 
+  /// Whether a transfer paused by a lost connection resumes when it returns.
+  final bool autoResumeOnReconnect;
+
+  /// Only download while the charger is connected.
+  final bool chargingOnly;
+
+  /// Pause every transfer below 15% unless the charger is connected.
+  final bool pauseOnLowBattery;
+
+  /// The largest rendition the data saver allows, when it is active.
+  DownloadQuality cappedByDataSaver(bool active) => active && quality.height > 480
+      ? DownloadQuality.p480
+      : quality;
+
   DownloadPreferences copyWith({
     DownloadQuality? quality,
     DownloadQuality? fallbackQuality,
@@ -78,6 +95,9 @@ class DownloadPreferences {
     bool? showInGallery,
     bool? notifications,
     bool? autoResume,
+    bool? autoResumeOnReconnect,
+    bool? chargingOnly,
+    bool? pauseOnLowBattery,
   }) {
     return DownloadPreferences(
       quality: quality ?? this.quality,
@@ -89,6 +109,10 @@ class DownloadPreferences {
       showInGallery: showInGallery ?? this.showInGallery,
       notifications: notifications ?? this.notifications,
       autoResume: autoResume ?? this.autoResume,
+      autoResumeOnReconnect:
+          autoResumeOnReconnect ?? this.autoResumeOnReconnect,
+      chargingOnly: chargingOnly ?? this.chargingOnly,
+      pauseOnLowBattery: pauseOnLowBattery ?? this.pauseOnLowBattery,
     );
   }
 
@@ -102,6 +126,9 @@ class DownloadPreferences {
     'showInGallery': showInGallery,
     'notifications': notifications,
     'autoResume': autoResume,
+    'autoResumeOnReconnect': autoResumeOnReconnect,
+    'chargingOnly': chargingOnly,
+    'pauseOnLowBattery': pauseOnLowBattery,
   };
 
   static DownloadPreferences fromJson(Map<String, Object?> json) {
@@ -117,6 +144,10 @@ class DownloadPreferences {
       showInGallery: json['showInGallery'] as bool? ?? true,
       notifications: json['notifications'] as bool? ?? true,
       autoResume: json['autoResume'] as bool? ?? true,
+      autoResumeOnReconnect:
+          json['autoResumeOnReconnect'] as bool? ?? true,
+      chargingOnly: json['chargingOnly'] as bool? ?? false,
+      pauseOnLowBattery: json['pauseOnLowBattery'] as bool? ?? true,
     );
   }
 }

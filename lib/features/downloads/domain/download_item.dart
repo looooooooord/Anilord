@@ -5,31 +5,60 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 
 /// Where an episode download stands.
+///
+/// The four waiting states are not failures: each one names the condition that
+/// will lift by itself, so the scheduler can resume the same transfer with the
+/// bytes it already has.
 enum DownloadStatus {
   queued,
   preparing,
   downloading,
   paused,
+  waitingForNetwork,
   waitingForWifi,
+  waitingForCharging,
+  waitingForBattery,
+  waitingForStorage,
   completed,
   failed,
   cancelled,
 }
 
 extension DownloadStatusX on DownloadStatus {
+  /// Work the viewer asked for and did not cancel, including everything that
+  /// waits for a condition to lift.
   bool get isActive =>
       this == DownloadStatus.queued ||
       this == DownloadStatus.preparing ||
       this == DownloadStatus.downloading ||
-      this == DownloadStatus.waitingForWifi;
+      this == DownloadStatus.waitingForNetwork ||
+      this == DownloadStatus.waitingForWifi ||
+      this == DownloadStatus.waitingForCharging ||
+      this == DownloadStatus.waitingForBattery ||
+      this == DownloadStatus.waitingForStorage;
+
+  bool get isWaiting =>
+      this == DownloadStatus.waitingForNetwork ||
+      this == DownloadStatus.waitingForWifi ||
+      this == DownloadStatus.waitingForCharging ||
+      this == DownloadStatus.waitingForBattery ||
+      this == DownloadStatus.waitingForStorage;
 
   bool get isFinished =>
       this == DownloadStatus.completed ||
       this == DownloadStatus.failed ||
       this == DownloadStatus.cancelled;
+
+  /// Whether the transfer is alive right now.
+  bool get isRunning =>
+      this == DownloadStatus.preparing || this == DownloadStatus.downloading;
 }
 
-/// One downloaded (or downloading) episode, persisted across restarts.
+/// Everything about one download that survives the process.
+///
+/// The files themselves live in a neutral folder named after [id]; the queue
+/// position, the verified resume information and the account that asked for
+/// the episode are all persisted beside them.
 @immutable
 class DownloadItem {
   const DownloadItem({
@@ -50,6 +79,14 @@ class DownloadItem {
     this.sharedUri,
     this.createdAt,
     this.failure,
+    this.enqueuedAt,
+    this.batchStartedAt,
+    this.orderIndex = 0,
+    this.priority = 0,
+    this.accountScope = '',
+    this.segmentsDone = 0,
+    this.segmentCount = 0,
+    this.resume,
   });
 
   /// A stable, neutral handle for the files of this episode.
@@ -88,6 +125,29 @@ class DownloadItem {
   /// A neutral failure label, never a technical message.
   final String? failure;
 
+  /// When the viewer asked for it, and when its batch arrived. Ordering never
+  /// depends on the order the storage returned the rows in.
+  final DateTime? enqueuedAt;
+  final DateTime? batchStartedAt;
+
+  /// The place inside the batch (0 for the first episode of a range).
+  final int orderIndex;
+
+  /// Above zero puts the item in front without touching the rest.
+  final int priority;
+
+  /// The signed-in account this task belongs to; empty only for rows written
+  /// before the field existed, which the store adopts on first read.
+  final String accountScope;
+
+  /// HLS segment progress, for the waiting badges.
+  final int segmentsDone;
+  final int segmentCount;
+
+  /// The verified resume information (ETag, last-modified, completed chunks,
+  /// finished segments, playlist identity). Internal values only.
+  final Map<String, Object?>? resume;
+
   bool get isCompleted => status == DownloadStatus.completed;
 
   DownloadItem copyWith({
@@ -104,6 +164,16 @@ class DownloadItem {
     DateTime? createdAt,
     String? failure,
     bool clearFailure = false,
+    DateTime? enqueuedAt,
+    DateTime? batchStartedAt,
+    int? orderIndex,
+    int? priority,
+    String? accountScope,
+    int? segmentsDone,
+    int? segmentCount,
+    Map<String, Object?>? resume,
+    bool clearResume = false,
+    bool clearFilePath = false,
   }) {
     return DownloadItem(
       id: id,
@@ -119,10 +189,18 @@ class DownloadItem {
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       totalBytes: totalBytes ?? this.totalBytes,
       speed: speed ?? this.speed,
-      localPath: localPath ?? this.localPath,
+      localPath: clearFilePath ? null : (localPath ?? this.localPath),
       sharedUri: sharedUri ?? this.sharedUri,
       createdAt: createdAt ?? this.createdAt,
       failure: clearFailure ? null : (failure ?? this.failure),
+      enqueuedAt: enqueuedAt ?? this.enqueuedAt,
+      batchStartedAt: batchStartedAt ?? this.batchStartedAt,
+      orderIndex: orderIndex ?? this.orderIndex,
+      priority: priority ?? this.priority,
+      accountScope: accountScope ?? this.accountScope,
+      segmentsDone: segmentsDone ?? this.segmentsDone,
+      segmentCount: segmentCount ?? this.segmentCount,
+      resume: clearResume ? null : (resume ?? this.resume),
     );
   }
 
@@ -143,6 +221,14 @@ class DownloadItem {
     'sharedUri': sharedUri,
     'createdAt': createdAt?.toIso8601String(),
     'failure': failure,
+    'enqueuedAt': enqueuedAt?.toIso8601String(),
+    'batchStartedAt': batchStartedAt?.toIso8601String(),
+    'orderIndex': orderIndex,
+    'priority': priority,
+    'accountScope': accountScope,
+    'segmentsDone': segmentsDone,
+    'segmentCount': segmentCount,
+    'resume': resume,
   };
 
   static DownloadItem fromJson(Map<String, Object?> json) {
@@ -151,6 +237,7 @@ class DownloadItem {
         ? EpisodeRef.fromJson(rawEpisode.cast<String, Object?>())
         : const EpisodeRef(sourceId: '', animeKey: '', key: '');
     final Object? rawAnime = json['anime'];
+    final Object? rawResume = json['resume'];
     return DownloadItem(
       id: json['id'] as String? ?? downloadIdFor(episodeRef),
       anime: rawAnime is Map
@@ -178,6 +265,20 @@ class DownloadItem {
       sharedUri: json['sharedUri'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       failure: json['failure'] as String?,
+      enqueuedAt: DateTime.tryParse(json['enqueuedAt'] as String? ?? ''),
+      batchStartedAt: DateTime.tryParse(json['batchStartedAt'] as String? ?? ''),
+      orderIndex: (json['orderIndex'] as num?)?.toInt() ?? 0,
+      priority: (json['priority'] as num?)?.toInt() ?? 0,
+      accountScope: json['accountScope'] as String? ?? '',
+      segmentsDone: (json['segmentsDone'] as num?)?.toInt() ?? 0,
+      segmentCount: (json['segmentCount'] as num?)?.toInt() ?? 0,
+      resume: rawResume is Map
+          ? <String, Object?>{
+              for (final MapEntry<Object?, Object?> entry
+                  in rawResume.entries)
+                entry.key.toString(): entry.value,
+            }
+          : null,
     );
   }
 }
@@ -200,7 +301,11 @@ DownloadItem newDownloadItem({
   required String quality,
   int height = 0,
   String? fileName,
+  String accountScope = '',
+  DateTime? batchStartedAt,
+  int orderIndex = 0,
 }) {
+  final DateTime now = DateTime.now();
   return DownloadItem(
     id: downloadIdFor(episode.ref),
     anime: anime,
@@ -211,7 +316,11 @@ DownloadItem newDownloadItem({
     status: DownloadStatus.queued,
     height: height,
     fileName: fileName,
-    createdAt: DateTime.now(),
+    createdAt: now,
+    enqueuedAt: now,
+    batchStartedAt: batchStartedAt,
+    orderIndex: orderIndex,
+    accountScope: accountScope,
   );
 }
 

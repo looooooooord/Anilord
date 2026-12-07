@@ -21,6 +21,7 @@ import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:anilord/features/downloads/domain/download_queue.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:anilord/features/settings/data/cache_manager.dart';
 
@@ -176,15 +177,14 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     );
 
     final bool anyActive = active.any(
-      (DownloadItem item) =>
-          item.status == DownloadStatus.downloading ||
-          item.status == DownloadStatus.preparing ||
-          item.status == DownloadStatus.queued,
+      (DownloadItem item) => item.status.isRunning || item.status.isWaiting,
     );
     final bool anyPaused = active.any(
       (DownloadItem item) =>
-          item.status == DownloadStatus.paused ||
-          item.status == DownloadStatus.waitingForWifi,
+          item.status == DownloadStatus.paused || item.status.isWaiting,
+    );
+    final bool anyFailed = active.any(
+      (DownloadItem item) => item.status == DownloadStatus.failed,
     );
 
     return PopScope(
@@ -250,6 +250,17 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       },
                       tooltip: l10n.downloadsResumeAll,
                       icon: const Icon(PhosphorIconsRegular.playCircle),
+                    ),
+                  if (anyFailed)
+                    IconButton(
+                      onPressed: () async {
+                        final DownloadService service = await ref.read(
+                          downloadServiceProvider.future,
+                        );
+                        await service.retryAll();
+                      },
+                      tooltip: l10n.downloadRetryAll,
+                      icon: const Icon(PhosphorIconsRegular.arrowClockwise),
                     ),
                 ],
               ),
@@ -564,7 +575,7 @@ class _ActiveRow extends ConsumerWidget {
               Text(
                 failed
                     ? (item.failure ?? l10n.downloadFailed)
-                    : _statusLine(context, l10n, running),
+                    : _statusLine(context, ref, l10n, running),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelSmall?.copyWith(
@@ -605,14 +616,29 @@ class _ActiveRow extends ConsumerWidget {
 
   String _statusLine(
     BuildContext context,
+    WidgetRef ref,
     AppLocalizations l10n,
     bool running,
   ) {
     if (item.status == DownloadStatus.paused) return l10n.downloadPaused;
-    if (item.status == DownloadStatus.queued) return l10n.downloadQueued;
+    if (item.status == DownloadStatus.queued) {
+      final List<DownloadItem> items =
+          ref.watch(downloadItemsProvider).asData?.value ??
+          const <DownloadItem>[];
+      final int position = DownloadQueue.positionOf(item, items);
+      return position > 0
+          ? l10n.downloadQueuePosition(position)
+          : l10n.downloadQueued;
+    }
     if (item.status == DownloadStatus.preparing) return l10n.downloadPreparing;
-    if (item.status == DownloadStatus.waitingForWifi) {
-      return l10n.downloadWaitingWifi;
+    if (item.status.isWaiting) {
+      return switch (item.status) {
+        DownloadStatus.waitingForNetwork => l10n.downloadWaitingConnection,
+        DownloadStatus.waitingForCharging => l10n.downloadWaitingCharging,
+        DownloadStatus.waitingForBattery => l10n.downloadWaitingBattery,
+        DownloadStatus.waitingForStorage => l10n.downloadWaitingStorage,
+        _ => l10n.downloadWaitingWifi,
+      };
     }
     if (item.status == DownloadStatus.cancelled) return l10n.downloadFailed;
     final String done = formatBytes(context, item.downloadedBytes);

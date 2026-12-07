@@ -1179,5 +1179,22 @@
     }
   },
   "deviceRevokedTitle": "تم تسجيل خروجك من هذا الجهاز",
-  "okay": "حسناً"
+  "okay": "حسناً",
+  "downloadWaitingConnection": "بانتظار الاتصال",
+    "downloadWaitingCharging": "بانتظار الشحن",
+    "downloadWaitingBattery": "البطارية منخفضة",
+    "downloadWaitingStorage": "المساحة ممتلئة",
+    "downloadStartNow": "ابدأ الآن",
+    "downloadRetryAll": "إعادة محاولة الكل",
+    "downloadQueuePosition": "في الانتظار · {position}",
+    "@downloadQueuePosition": {
+      "placeholders": {
+        "position": {
+          "type": "int"
+        }
+      }
+    },
+    "settingsDownloadAutoResume": "استئناف تلقائي عند عودة الاتصال",
+    "settingsDownloadChargingOnly": "التنزيل أثناء الشحن فقط",
+    "settingsDownloadLowBattery": "إيقاف التنزيل عند انخفاض البطارية"
 }
