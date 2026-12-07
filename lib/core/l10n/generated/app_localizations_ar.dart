@@ -892,6 +892,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSkipIntro => 'زر تخطّي المقدمة';
 
   @override
+  String get settingsTitleCard => 'بطاقة عنوان الحلقة';
+
+  @override
+  String get nextPlayNow => 'تشغيل الآن';
+
+  @override
+  String get nightFilterTitle => 'فلتر ليلي';
+
+  @override
+  String get nightFilterStrength => 'الشدة';
+
+  @override
   String get settingsResume => 'الاستئناف من آخر موضع';
 
   @override

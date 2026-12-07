@@ -877,6 +877,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSkipIntro => 'Skip intro button';
 
   @override
+  String get settingsTitleCard => 'Episode title card';
+
+  @override
+  String get nextPlayNow => 'Play now';
+
+  @override
+  String get nightFilterTitle => 'Night filter';
+
+  @override
+  String get nightFilterStrength => 'Strength';
+
+  @override
   String get settingsResume => 'Resume from last position';
 
   @override

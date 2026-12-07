@@ -1634,6 +1634,30 @@ abstract class AppLocalizations {
   /// **'زر تخطّي المقدمة'**
   String get settingsSkipIntro;
 
+  /// No description provided for @settingsTitleCard.
+  ///
+  /// In ar, this message translates to:
+  /// **'بطاقة عنوان الحلقة'**
+  String get settingsTitleCard;
+
+  /// No description provided for @nextPlayNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تشغيل الآن'**
+  String get nextPlayNow;
+
+  /// No description provided for @nightFilterTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'فلتر ليلي'**
+  String get nightFilterTitle;
+
+  /// No description provided for @nightFilterStrength.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشدة'**
+  String get nightFilterStrength;
+
   /// No description provided for @settingsResume.
   ///
   /// In ar, this message translates to:

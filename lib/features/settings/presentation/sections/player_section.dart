@@ -141,6 +141,13 @@ class PlayerSection extends ConsumerWidget {
               controller.update(prefs.copyWith(skipIntro: value)),
         ),
         SettingsSwitchRow(
+          icon: PhosphorIconsRegular.cardholder,
+          title: l10n.settingsTitleCard,
+          value: prefs.titleCard,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(titleCard: value)),
+        ),
+        SettingsSwitchRow(
           icon: PhosphorIconsRegular.playCircle,
           title: l10n.settingsResume,
           value: prefs.resume,

@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:percent_indicator/percent_indicator.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
@@ -30,6 +31,7 @@ import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
 import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
@@ -43,7 +45,10 @@ import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:anilord/features/player/data/device_status.dart';
 import 'package:anilord/features/player/domain/player_clock.dart';
+import 'package:anilord/features/player/domain/boost_gesture.dart';
+import 'package:anilord/features/player/domain/night_filter.dart';
 import 'package:anilord/features/player/domain/player_memory.dart';
+import 'package:anilord/features/player/domain/title_card.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
 import 'package:anilord/features/player/presentation/widgets/player_panels.dart';
 import 'package:anilord/features/player/presentation/widgets/player_status_clock.dart';
@@ -140,7 +145,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Timer? _resumeTimer;
 
   List<Episode> _episodes = const <Episode>[];
-  bool _nextDismissed = false;
+
+  /// Episodes whose next-episode card was dismissed in this session.
+  final Set<String> _nextDismissedRefs = <String>{};
+
+  /// The title card: once per episode, for the opening seconds only.
+  bool _titleCardShown = false;
+  bool _titleCardDone = false;
+  Timer? _titleCardTimer;
 
   /// The skip-intro pill: shown at most eight seconds at a time, only inside
   /// the first three minutes and never again once it was used this episode.
@@ -151,6 +163,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   double _speed = 1;
   double _boostFrom = 1;
   bool _boosting = false;
+  int _boostMultiple = 2;
+  BoostGesture? _boostGesture;
   Duration? _sleep;
   Timer? _sleepTimer;
   bool _sleepAtEnd = false;
@@ -327,6 +341,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _levelTimer?.cancel();
     _doubleTimer?.cancel();
     _introTimer?.cancel();
+    _titleCardTimer?.cancel();
+    _boostGesture?.dispose();
     _endsTimer?.cancel();
     _saveTimer?.cancel();
     _statsFlushTimer?.cancel();
@@ -821,6 +837,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       setState(() => _ready = true);
       _armStall();
     }
+    // The title card belongs to a fresh start: a viewer resuming a minute in
+    // never sees it.
+    if (shouldShowTitleCard(
+      enabled: _prefs.titleCard,
+      isMovie: _isMovie,
+      shown: _titleCardDone,
+      position: value,
+    )) {
+      _showTitleCard();
+    }
+  }
+
+  void _showTitleCard() {
+    _titleCardDone = true;
+    _titleCardTimer?.cancel();
+    setState(() => _titleCardShown = true);
+    _titleCardTimer = Timer(const Duration(milliseconds: 2200), () {
+      if (mounted) setState(() => _titleCardShown = false);
+    });
   }
 
   void _onDuration(Duration value) {
@@ -1019,7 +1054,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _resumeHandled = false;
     _saved = ref.read(watchProgressRepositoryProvider).progress(episode.ref);
     _watchedMarked = false;
-    _nextDismissed = false;
+    _titleCardDone = false;
+    _titleCardShown = false;
+    _titleCardTimer?.cancel();
     _introUsed = false;
     _introShownAt = null;
     _introTimer?.cancel();
@@ -1525,7 +1562,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _onVerticalStart(DragStartDetails details) {
-    if (_locked || !_prefs.gestures) return;
+    if (_locked || !_prefs.gestures || _boosting) return;
     _drag = Axis.vertical;
     _dragStart = details.localPosition;
     final double width = MediaQuery.sizeOf(context).width;
@@ -1594,16 +1631,35 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _onLongPress() {
     if (_locked || !_prefs.gestures) return;
     _boostFrom = _speed;
+    _boostMultiple = 2;
     _boosting = true;
-    _player.setRate(2);
     HapticFeedback.lightImpact();
+    _boostGesture?.dispose();
+    _boostGesture = BoostGesture(
+      onChanged: (BoostSpeed speed) {
+        if (!mounted) return;
+        if (speed == BoostSpeed.none) return;
+        setState(() => _boostMultiple = speed == BoostSpeed.triple ? 3 : 2);
+        unawaited(_player.setRate(_boostFrom * _boostMultiple));
+      },
+    )..start();
+    unawaited(_player.setRate(_boostFrom * 2));
     setState(() {});
+  }
+
+  /// Dragging while holding up goes to 3×, dragging back down returns to 2×.
+  void _onLongPressMove(LongPressMoveUpdateDetails details) {
+    if (!_boosting) return;
+    _boostGesture?.drag(details.offsetFromOrigin.dy);
   }
 
   void _onLongPressEnd(LongPressEndDetails details) {
     if (!_boosting) return;
+    _boostGesture?.end();
+    _boostGesture?.dispose();
+    _boostGesture = null;
     _boosting = false;
-    _player.setRate(_boostFrom);
+    unawaited(_player.setRate(_boostFrom));
     setState(() {});
   }
 
@@ -1658,7 +1714,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _duration > Duration.zero &&
         (_duration - _position) <= const Duration(seconds: 30) &&
         next != null &&
-        !_nextDismissed;
+        !_nextDismissedRefs.contains(_episodeRef.opaque);
     final double remaining = (_duration - _position).inMilliseconds / 1000;
 
     return PopScope(
@@ -1694,6 +1750,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
             _gestureLayer(),
+            // A warm wash above the picture, below every control: one plain
+            // rectangle, no filter and no save layer.
+            if (prefs.nightFilter > 0)
+              IgnorePointer(
+                child: AnimatedContainer(
+                  duration: motionDuration(
+                    context,
+                    const Duration(milliseconds: 200),
+                  ),
+                  curve: AppCurves.standard,
+                  color: nightFilterColor(prefs.nightFilter),
+                ),
+              ),
             if (_loading)
               const Center(
                 child: SizedBox(
@@ -1716,6 +1785,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 remainingSeconds: remaining.ceil(),
                 prefs: prefs,
               ),
+            if (!_loading && _error == null && !_isMovie)
+              _titleCard(l10n, title, number),
             if (_locked && _lockHint)
               Center(
                 child: _RoundIcon(
@@ -1750,6 +1821,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           onDoubleTapDown: _onDoubleTapDown,
           onDoubleTap: _onDoubleTap,
           onLongPress: _onLongPress,
+          onLongPressMoveUpdate: _onLongPressMove,
           onLongPressEnd: _onLongPressEnd,
           onVerticalDragStart: _onVerticalStart,
           onVerticalDragUpdate: _onVerticalUpdate,
@@ -2027,6 +2099,78 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
+  /// The episode's name, briefly, over the opening seconds.
+  Widget _titleCard(AppLocalizations l10n, String title, int number) {
+    final ThemeData theme = Theme.of(context);
+    final AppNumbers numbers = appNumbersOf(context);
+    final String? episodeTitle = _currentEpisode?.title?.trim();
+    final String line = episodeTitle == null || episodeTitle.isEmpty
+        ? numbers.text(l10n.episodeBadge(number))
+        : '${numbers.text(l10n.episodeBadge(number))} • $episodeTitle';
+    final Duration fade = motionDuration(
+      context,
+      const Duration(milliseconds: 300),
+    );
+
+    return PositionedDirectional(
+      start: AppSpacing.md,
+      bottom: 88,
+      child: IgnorePointer(
+        child: AnimatedSlide(
+          offset: _titleCardShown ? Offset.zero : const Offset(0, 0.12),
+          duration: fade,
+          curve: AppCurves.standard,
+          child: AnimatedOpacity(
+            opacity: _titleCardShown ? 1 : 0,
+            duration: fade,
+            curve: AppCurves.standard,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 320),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.sm,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: AppRadii.largeShape,
+                gradient: LinearGradient(
+                  colors: <Color>[
+                    Colors.black.withValues(alpha: 0.62),
+                    Colors.black.withValues(alpha: 0.10),
+                  ],
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.75),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _playButton() {
     return SizedBox(
       width: 64,
@@ -2100,6 +2244,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               position: _position,
               duration: _duration,
               buffer: _buffer,
+              intro: _currentStream?.introRange,
               activeColor: scheme.primary,
               onSeek: _seekTo,
               bubbleBuilder: (Duration value) => _format(value),
@@ -2244,6 +2389,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
+  /// The next episode, thirty seconds out: its picture, its number and name,
+  /// its length, and — when auto-play is on — the ten second countdown that
+  /// plays it. Dismissing it is remembered for that episode.
   Widget _nextCard(
     AppLocalizations l10n,
     Episode next,
@@ -2252,99 +2400,148 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   ) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
+    final AppNumbers numbers = appNumbersOf(context);
     final String image = next.thumbnailUrl ?? (_launch?.anime.coverUrl ?? '');
+    final int countdown = remainingSeconds.clamp(0, 10);
+    final double ring = ((10 - countdown) / 10).clamp(0.0, 1.0);
+    final String? nextTitle = next.title?.trim();
+    final Duration? nextDuration = next.duration;
+    final double scale =
+        MediaQuery.sizeOf(context).width >= 900 ? 1.15 : 1.0;
 
-    return Container(
-      width: 240,
-      padding: const EdgeInsets.all(AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: AppRadii.largeShape,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.all(Radius.circular(AppRadii.small)),
-                child: SizedBox(
-                  width: 64,
-                  height: 36,
-                  child: image.isEmpty
-                      ? ColoredBox(color: scheme.surfaceContainerHighest)
-                      : Image.network(image, fit: BoxFit.cover),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.nextEpisodeTitle,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Colors.white70,
-                      ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: motionDuration(context, const Duration(milliseconds: 300)),
+      curve: AppCurves.standard,
+      builder: (BuildContext context, double value, Widget? child) {
+        return Transform.translate(
+          offset: Offset(0, (1 - value) * 34),
+          child: child,
+        );
+      },
+      child: Container(
+        width: 268 * scale,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.62),
+          borderRadius: AppRadii.largeShape,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: image.isEmpty
+                  ? ColoredBox(color: scheme.surfaceContainerHighest)
+                  : Image.network(
+                      image,
+                      fit: BoxFit.cover,
+                      errorBuilder:
+                          (
+                            BuildContext context,
+                            Object error,
+                            StackTrace? stack,
+                          ) => ColoredBox(color: scheme.surfaceContainerHighest),
                     ),
-                    Text(
-                      l10n.episodeBadge(next.number),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => unawaited(_switchEpisode(next)),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 34),
-                    padding: EdgeInsets.zero,
-                    textStyle: theme.textTheme.labelMedium,
-                  ),
-                  child: Text(
-                    prefs.autoPlayNext ? l10n.nextEpisodeTitle : l10n.play,
-                  ),
-                ),
-              ),
-              if (prefs.autoPlayNext)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpacing.xs,
-                  ),
-                  child: Text(
-                    '${remainingSeconds}s',
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    l10n.nextEpisodeTitle,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: Colors.white70,
                     ),
                   ),
-                ),
-              TextButton(
-                onPressed: () => setState(() => _nextDismissed = true),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: AppSpacing.xs,
+                  Text(
+                    numbers.text(l10n.episodeBadge(next.number)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  textStyle: theme.textTheme.labelSmall,
-                ),
-                child: Text(l10n.cancel),
+                  if (nextTitle != null && nextTitle.isNotEmpty)
+                    Text(
+                      nextTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: Colors.white70,
+                      ),
+                    ),
+                  if (nextDuration != null)
+                    Text(
+                      numbers.duration(nextDuration),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white54,
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    children: <Widget>[
+                      if (prefs.autoPlayNext)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: AppSpacing.sm,
+                          ),
+                          child: CircularPercentIndicator(
+                            radius: 15 * scale,
+                            lineWidth: 2.5,
+                            percent: ring,
+                            circularStrokeCap: CircularStrokeCap.round,
+                            progressColor: scheme.primary,
+                            backgroundColor: Colors.white24,
+                            center: Text(
+                              numbers.text(countdown.toString()),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => unawaited(_switchEpisode(next)),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 34),
+                            padding: EdgeInsets.zero,
+                            textStyle: theme.textTheme.labelMedium,
+                          ),
+                          child: Text(
+                            prefs.autoPlayNext
+                                ? l10n.nextPlayNow
+                                : l10n.play,
+                          ),
+                        ),
+                      ),
+                      if (prefs.autoPlayNext)
+                        TextButton(
+                          onPressed: () => setState(
+                            () => _nextDismissedRefs.add(_episodeRef.opaque),
+                          ),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 34),
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: AppSpacing.xs,
+                            ),
+                            textStyle: theme.textTheme.labelSmall,
+                          ),
+                          child: Text(l10n.cancel),
+                        ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2447,7 +2644,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             borderRadius: AppRadii.pillShape,
           ),
           child: Text(
-            '2×',
+            appNumbersOf(context).text('$_boostMultiple×'),
             style: theme.textTheme.labelMedium?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w700,
@@ -2665,6 +2862,34 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 ],
               ),
+            PlayerPanelSection(
+              title: l10n.nightFilterTitle,
+              children: <Widget>[
+                PlayerPanelOption(
+                  label: l10n.nightFilterStrength,
+                  selected: _prefs.nightFilter > 0,
+                  onTap: () {
+                    final int next = _prefs.nightFilter > 0 ? 0 : 40;
+                    unawaited(
+                      ref
+                          .read(playerPreferencesProvider.notifier)
+                          .update(_prefs.copyWith(nightFilter: next)),
+                    );
+                  },
+                ),
+                Slider(
+                  value: _prefs.nightFilter.toDouble(),
+                  max: 100,
+                  divisions: 20,
+                  activeColor: Theme.of(context).colorScheme.primary,
+                  onChanged: (double value) => unawaited(
+                    ref
+                        .read(playerPreferencesProvider.notifier)
+                        .update(_prefs.copyWith(nightFilter: value.round())),
+                  ),
+                ),
+              ],
+            ),
             PlayerPanelOption(
               label: l10n.playerMemoryReset,
               selected: false,
@@ -2921,11 +3146,15 @@ class _SeekBar extends StatefulWidget {
     required this.activeColor,
     required this.onSeek,
     required this.bubbleBuilder,
+    this.intro,
   });
 
   final Duration position;
   final Duration duration;
   final Duration buffer;
+
+  /// The intro the source published, when it published one.
+  final ({Duration start, Duration end})? intro;
   final Color activeColor;
   final ValueChanged<Duration> onSeek;
   final String Function(Duration value) bubbleBuilder;
@@ -2950,6 +3179,35 @@ class _SeekBarState extends State<_SeekBar> {
       _dragging = true;
       _fraction = fraction;
     });
+  }
+
+  /// A quiet segment over the intro range, only when the source published it.
+  Widget _introMarker(
+    double width,
+    Duration duration,
+    ({Duration start, Duration end}) intro,
+  ) {
+    if (duration.inMilliseconds <= 0) return const SizedBox.shrink();
+    final double start = (intro.start.inMilliseconds / duration.inMilliseconds)
+        .clamp(0.0, 1.0);
+    final double end = (intro.end.inMilliseconds / duration.inMilliseconds)
+        .clamp(0.0, 1.0);
+    if (end <= start) return const SizedBox.shrink();
+    return Positioned(
+      left: start * width,
+      width: (end - start) * width,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        child: Container(
+          height: 3,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.22),
+            borderRadius: AppRadii.pillShape,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -3004,6 +3262,8 @@ class _SeekBarState extends State<_SeekBar> {
                     ),
                   ),
                 ),
+                if (widget.intro != null)
+                  _introMarker(width, widget.duration, widget.intro!),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FractionallySizedBox(

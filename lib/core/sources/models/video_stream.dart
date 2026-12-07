@@ -39,6 +39,8 @@ class VideoStream {
     required this.format,
     this.headers = const <String, String>{},
     this.subtitles = const <VideoSubtitle>[],
+    this.introStart,
+    this.introEnd,
   });
 
   final String url;
@@ -50,6 +52,21 @@ class VideoStream {
   /// Headers the media host requires (referer, origin, user agent).
   final Map<String, String> headers;
   final List<VideoSubtitle> subtitles;
+
+  /// Where the opening credits run, when the source publishes it. Never
+  /// guessed: a source that says nothing leaves both null and the seek bar
+  /// draws no marker.
+  final Duration? introStart;
+  final Duration? introEnd;
+
+  /// The published intro range, or null when there is no usable one.
+  ({Duration start, Duration end})? get introRange {
+    final Duration? start = introStart;
+    final Duration? end = introEnd;
+    if (start == null || end == null) return null;
+    if (end <= start) return null;
+    return (start: start, end: end);
+  }
 
   /// Number of pixels the quality label advertises, `0` when it names none.
   int get qualityRank => rankOf(quality);
@@ -76,6 +93,8 @@ class VideoStream {
     'format': format.name,
     'headers': headers,
     'subtitles': [for (final subtitle in subtitles) subtitle.toJson()],
+    'introStart': introStart?.inMilliseconds,
+    'introEnd': introEnd?.inMilliseconds,
   };
 
   static VideoStream fromJson(Map<String, Object?> json) => VideoStream(
@@ -93,6 +112,12 @@ class VideoStream {
       for (final item in (json['subtitles'] as List? ?? const <Object?>[]))
         if (item is Map) VideoSubtitle.fromJson(item.cast<String, Object?>()),
     ],
+    introStart: json['introStart'] is num
+        ? Duration(milliseconds: (json['introStart'] as num).toInt())
+        : null,
+    introEnd: json['introEnd'] is num
+        ? Duration(milliseconds: (json['introEnd'] as num).toInt())
+        : null,
   );
 
   @override

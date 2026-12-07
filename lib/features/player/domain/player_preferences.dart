@@ -22,6 +22,8 @@ class PlayerPreferences {
     this.subtitleColor = 0xFFFFFFFF,
     this.subtitleBackground = 1,
     this.gestures = true,
+    this.titleCard = true,
+    this.nightFilter = 0,
   });
 
   /// Preferred quality, `null` for the highest available.
@@ -40,6 +42,12 @@ class PlayerPreferences {
   /// Subtitle background: 0 none, 1 semi-transparent, 2 solid.
   final int subtitleBackground;
   final bool gestures;
+
+  /// The episode title card at the start of an episode. Synced.
+  final bool titleCard;
+
+  /// The warm night filter strength, 0–100. Device-level, never synced.
+  final int nightFilter;
 
   double get subtitleFontSize => switch (subtitleSize) {
     0 => 22,
@@ -65,6 +73,8 @@ class PlayerPreferences {
     int? subtitleColor,
     int? subtitleBackground,
     bool? gestures,
+    bool? titleCard,
+    int? nightFilter,
   }) {
     return PlayerPreferences(
       quality: quality ?? this.quality,
@@ -78,6 +88,8 @@ class PlayerPreferences {
       subtitleColor: subtitleColor ?? this.subtitleColor,
       subtitleBackground: subtitleBackground ?? this.subtitleBackground,
       gestures: gestures ?? this.gestures,
+      titleCard: titleCard ?? this.titleCard,
+      nightFilter: nightFilter ?? this.nightFilter,
     );
   }
 
@@ -94,6 +106,8 @@ class PlayerPreferences {
     subtitleColor: subtitleColor,
     subtitleBackground: subtitleBackground,
     gestures: gestures,
+    titleCard: titleCard,
+    nightFilter: nightFilter,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -108,6 +122,8 @@ class PlayerPreferences {
     'subtitleColor': subtitleColor,
     'subtitleBackground': subtitleBackground,
     'gestures': gestures,
+    'titleCard': titleCard,
+    'nightFilter': nightFilter,
   };
 
   static PlayerPreferences fromJson(Map<String, Object?> json) {
@@ -127,6 +143,8 @@ class PlayerPreferences {
           ? (background ? 1 : 0)
           : (background as num?)?.toInt() ?? 1,
       gestures: json['gestures'] as bool? ?? true,
+      titleCard: json['titleCard'] as bool? ?? true,
+      nightFilter: (json['nightFilter'] as num?)?.toInt() ?? 0,
     );
   }
 }
