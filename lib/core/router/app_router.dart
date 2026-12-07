@@ -17,6 +17,7 @@ import 'package:anilord/features/auth/presentation/profile_completion_host.dart'
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
 import 'package:anilord/features/details/presentation/anime_details_screen.dart';
+import 'package:anilord/features/devices/presentation/devices_screen.dart';
 import 'package:anilord/features/downloads/presentation/downloads_screen.dart';
 import 'package:anilord/features/explore/presentation/explore_screen.dart';
 import 'package:anilord/features/latest/presentation/latest_screen.dart';
@@ -80,6 +81,7 @@ abstract final class AppRoutes {
   static const String settings = '/settings';
   static const String watchStats = '/stats';
   static const String profile = '/profile';
+  static const String devices = '/devices';
   static const String notifications = '/notifications';
   static const String setup = '/setup';
   static const String privacy = '/privacy';
@@ -222,6 +224,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.profile,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _fadeTransition(state, const ProfileScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.devices,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const DevicesScreen()),
       ),
       GoRoute(
         path: AppRoutes.watchStats,

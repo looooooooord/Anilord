@@ -40,6 +40,8 @@ abstract final class AccountDataPurge {
     'sources.',
     'downloads.',
     'system.',
+    // The device id is this install's, not the account's.
+    'device.',
   ];
 
   static bool isDeviceLevelKey(String key) {

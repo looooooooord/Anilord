@@ -657,6 +657,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SyncStatusTile(),
                   SettingsRow(
+                    icon: PhosphorIconsRegular.devices,
+                    title: l10n.devicesTitle,
+                    onTap: () => context.push(AppRoutes.devices),
+                  ),
+                  SettingsRow(
                     icon: PhosphorIconsRegular.signOut,
                     title: l10n.signOutAction,
                     destructive: true,

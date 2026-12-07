@@ -2244,6 +2244,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get completionReady => 'All set';
 
   @override
+  String get devicesTitle => 'My devices';
+
+  @override
+  String get thisDevice => 'This device';
+
+  @override
+  String lastActiveAt(String time) {
+    return 'Last active: $time';
+  }
+
+  @override
+  String get devicesEmpty => 'No other devices on this account';
+
+  @override
+  String get deviceSignedOut => 'Signed out';
+
+  @override
+  String get devicesError => 'Couldn\'t load your devices';
+
+  @override
+  String get signOutOthers => 'Sign out of all other devices';
+
+  @override
+  String get signOutDeviceTitle => 'Sign out of this device?';
+
+  @override
+  String get signOutDeviceBody =>
+      'The session on this device ends immediately.';
+
+  @override
+  String get signOutOthersTitle => 'Sign out of the other devices?';
+
+  @override
+  String get signOutOthersBody =>
+      'Every other device on this account will be signed out.';
+
+  @override
   String cooldownNextDate(String date) {
     return 'You can change it on $date';
   }

@@ -2266,6 +2266,42 @@ class AppLocalizationsAr extends AppLocalizations {
   String get completionReady => 'كل شيء جاهز';
 
   @override
+  String get devicesTitle => 'أجهزتي';
+
+  @override
+  String get thisDevice => 'هذا الجهاز';
+
+  @override
+  String lastActiveAt(String time) {
+    return 'آخر نشاط: $time';
+  }
+
+  @override
+  String get devicesEmpty => 'لا توجد أجهزة أخرى على هذا الحساب';
+
+  @override
+  String get deviceSignedOut => 'تم تسجيل الخروج';
+
+  @override
+  String get devicesError => 'تعذّر تحميل الأجهزة';
+
+  @override
+  String get signOutOthers => 'تسجيل الخروج من كل الأجهزة الأخرى';
+
+  @override
+  String get signOutDeviceTitle => 'تسجيل الخروج من هذا الجهاز؟';
+
+  @override
+  String get signOutDeviceBody => 'ستنتهي الجلسة على هذا الجهاز فوراً.';
+
+  @override
+  String get signOutOthersTitle => 'تسجيل الخروج من بقية الأجهزة؟';
+
+  @override
+  String get signOutOthersBody =>
+      'ستنتهي جلسات كل الأجهزة الأخرى على هذا الحساب.';
+
+  @override
   String cooldownNextDate(String date) {
     return 'يمكنك التغيير في $date';
   }

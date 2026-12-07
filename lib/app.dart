@@ -27,6 +27,8 @@ import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
+import 'package:anilord/features/devices/data/device_providers.dart';
+import 'package:anilord/features/devices/data/device_session.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/auth/data/account_guard.dart';
@@ -57,6 +59,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       ref.read(sourceConfigProvider.notifier).refreshIfStale();
       // A long background can hide a deletion: ask the server directly once.
       unawaited(_guard?.verifyNow() ?? Future<void>.value());
+      unawaited(_deviceSession?.resume() ?? Future<void>.value());
       // Back in the foreground: anything the outbox could not send while the
       // app was away goes now, so the other device catches up at once.
       unawaited(ref.read(syncServiceProvider).flushOutbox());
@@ -121,6 +124,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   }
 
   AccountGuard? _guard;
+  DeviceSession? _deviceSession;
   Timer? _noticeRetry;
 
   /// Watches the account's document only while the app is inside it.
@@ -132,10 +136,23 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     if (!watchable) {
       _guard?.stop();
       _guard = null;
+      _deviceSession?.stop();
+      _deviceSession = null;
       return;
     }
     if (_guard?.uid == user.id) return;
     _guard?.stop();
+    _deviceSession?.stop();
+    _deviceSession = DeviceSession(
+      repository: ref.read(deviceRepositoryProvider),
+      uid: user.id,
+      onRevoked: () {
+        accountNotice.value = AccountNotice.deviceRevoked;
+        unawaited(
+          ref.read(authControllerProvider.notifier).handleAccountRevoked(),
+        );
+      },
+    )..start();
     _guard = AccountGuard(
       firestore: FirebaseFirestore.instance,
       uid: user.id,
@@ -181,6 +198,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     accountNotice.removeListener(_showAccountNotice);
     _noticeRetry?.cancel();
     _guard?.stop();
+    _deviceSession?.stop();
     _lifecycle.dispose();
     notificationIntent.removeListener(_openNotification);
     downloadNotificationIntent.removeListener(_applyDownloadIntent);

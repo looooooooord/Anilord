@@ -4028,6 +4028,72 @@ abstract class AppLocalizations {
   /// **'كل شيء جاهز'**
   String get completionReady;
 
+  /// No description provided for @devicesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أجهزتي'**
+  String get devicesTitle;
+
+  /// No description provided for @thisDevice.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الجهاز'**
+  String get thisDevice;
+
+  /// No description provided for @lastActiveAt.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر نشاط: {time}'**
+  String lastActiveAt(String time);
+
+  /// No description provided for @devicesEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد أجهزة أخرى على هذا الحساب'**
+  String get devicesEmpty;
+
+  /// No description provided for @deviceSignedOut.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تسجيل الخروج'**
+  String get deviceSignedOut;
+
+  /// No description provided for @devicesError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الأجهزة'**
+  String get devicesError;
+
+  /// No description provided for @signOutOthers.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج من كل الأجهزة الأخرى'**
+  String get signOutOthers;
+
+  /// No description provided for @signOutDeviceTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج من هذا الجهاز؟'**
+  String get signOutDeviceTitle;
+
+  /// No description provided for @signOutDeviceBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستنتهي الجلسة على هذا الجهاز فوراً.'**
+  String get signOutDeviceBody;
+
+  /// No description provided for @signOutOthersTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج من بقية الأجهزة؟'**
+  String get signOutOthersTitle;
+
+  /// No description provided for @signOutOthersBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستنتهي جلسات كل الأجهزة الأخرى على هذا الحساب.'**
+  String get signOutOthersBody;
+
   /// No description provided for @cooldownNextDate.
   ///
   /// In ar, this message translates to:

@@ -647,6 +647,66 @@ describe('every synced payload the writer produces is accepted', () => {
   }
 });
 
+describe('devices on the account', () => {
+  const device = (overrides = {}) => ({
+    name: 'Pixel 9',
+    platform: 'android',
+    appVersion: '1.4.1',
+    createdAt: serverTimestamp(),
+    lastActiveAt: serverTimestamp(),
+    revoked: false,
+    ...overrides,
+  });
+  const path = (id = 'device-1234') => `users/alice/devices/${id}`;
+
+  it('lets the owner register a device', async () => {
+    await assertSucceeds(setDoc(doc(aliceDb(), path()), device()));
+    await assertSucceeds(getDoc(doc(aliceDb(), path())));
+    await assertSucceeds(getDocs(collection(aliceDb(), 'users/alice/devices')));
+  });
+
+  it('denies another account and an anonymous reader', async () => {
+    await assertSucceeds(setDoc(doc(aliceDb(), path()), device()));
+    await assertFails(getDoc(doc(bobDb(), path())));
+    await assertFails(setDoc(doc(bobDb(), path('device-9999')), device()));
+    await assertFails(getDoc(doc(anonymous().firestore(), path())));
+  });
+
+  it('refuses a long name, an extra field, and a client clock', async () => {
+    await assertFails(
+      setDoc(doc(aliceDb(), path()), device({ name: 'x'.repeat(81) })),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), path()), device({ extra: true })),
+    );
+    await assertFails(
+      setDoc(
+        doc(aliceDb(), path()),
+        device({ createdAt: Timestamp.fromDate(new Date()) }),
+      ),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb(), path()), device({ revoked: true })),
+    );
+  });
+
+  it('lets the owner revoke any device without rewriting its stamp', async () => {
+    await assertSucceeds(setDoc(doc(aliceDb(), path()), device()));
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), path()), { revoked: true }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), path()), {
+        revoked: false,
+        lastActiveAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb(), path()), { name: 'Renamed' }),
+    );
+  });
+});
+
 describe('everything else stays closed', () => {
   it('denies any other collection', async () => {
     const db = aliceDb();

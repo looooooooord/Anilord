@@ -61,6 +61,11 @@ service cloud.firestore {
                   && value.matches('.*[a-z0-9]$')));
     }
 
+    function deviceKeys() {
+      return ['name', 'platform', 'appVersion', 'createdAt', 'lastActiveAt',
+              'revoked'];
+    }
+
     function userKeys() {
       return ['displayName', 'username', 'email', 'birthDate', 'age',
               'country', 'preferredLanguage', 'providers', 'syncEnabled',
@@ -208,16 +213,49 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    // The account's devices. A device may sign out another one by setting
+    // `revoked: true` on its document; everything else about a device is
+    // fixed once it has registered.
+    match /users/{uid}/devices/{deviceId} {
+      allow get, list, delete: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(deviceKeys())
+          && request.resource.data.keys().hasAll(deviceKeys())
+          && validString(request.resource.data.name, 1, 80)
+          && validString(request.resource.data.platform, 1, 20)
+          && validString(request.resource.data.appVersion, 1, 40)
+          && request.resource.data.revoked is bool
+          && request.resource.data.revoked == false
+          && atServerTime(request.resource.data.createdAt)
+          && request.resource.data.lastActiveAt == request.time
+          && deviceId.size() >= 8
+          && deviceId.size() <= 64;
+
+      allow update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(deviceKeys())
+          && request.resource.data.name == resource.data.name
+          && request.resource.data.platform == resource.data.platform
+          && request.resource.data.appVersion == resource.data.appVersion
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.revoked is bool
+          && (request.resource.data.lastActiveAt == request.time
+              || request.resource.data.lastActiveAt
+                   == resource.data.lastActiveAt);
+    }
+
     // Synced library, progress, settings, statistics and everything else the
     // account keeps in the cloud: owner-only and verified-only.
     match /users/{uid}/{subcollection}/{docId} {
       allow get, list: if isOwner(uid)
           && isVerified()
-          && subcollection != 'meta';
+          && subcollection != 'meta'
+          && subcollection != 'devices';
 
       allow create, update: if isOwner(uid)
           && isVerified()
           && subcollection != 'meta'
+          && subcollection != 'devices'
           && request.resource.data.size() <= 50
           && (!('updatedAt' in request.resource.data)
               || request.resource.data.updatedAt is timestamp
@@ -227,7 +265,10 @@ service cloud.firestore {
           && (!('schemaVersion' in request.resource.data)
               || request.resource.data.schemaVersion is int);
 
-      allow delete: if isOwner(uid) && isVerified() && subcollection != 'meta';
+      allow delete: if isOwner(uid)
+          && isVerified()
+          && subcollection != 'meta'
+          && subcollection != 'devices';
     }
 
     // One document per address, written when the account is made, so a

@@ -1139,6 +1139,24 @@
   "permanentFieldsConfirm": "أؤكد أن تاريخ الميلاد والدولة صحيحان ولا يمكن تغييرهما لاحقاً",
   "completionSaving": "جارٍ الحفظ…",
   "completionReady": "كل شيء جاهز",
+  "devicesTitle": "أجهزتي",
+  "thisDevice": "هذا الجهاز",
+  "lastActiveAt": "آخر نشاط: {time}",
+  "@lastActiveAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesEmpty": "لا توجد أجهزة أخرى على هذا الحساب",
+  "deviceSignedOut": "تم تسجيل الخروج",
+  "devicesError": "تعذّر تحميل الأجهزة",
+  "signOutOthers": "تسجيل الخروج من كل الأجهزة الأخرى",
+  "signOutDeviceTitle": "تسجيل الخروج من هذا الجهاز؟",
+  "signOutDeviceBody": "ستنتهي الجلسة على هذا الجهاز فوراً.",
+  "signOutOthersTitle": "تسجيل الخروج من بقية الأجهزة؟",
+  "signOutOthersBody": "ستنتهي جلسات كل الأجهزة الأخرى على هذا الحساب.",
   "cooldownNextDate": "يمكنك التغيير في {date}",
   "@cooldownNextDate": {
     "placeholders": {

@@ -16,6 +16,7 @@ import 'package:anilord/features/auth/domain/account_verification.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/features/devices/data/device_providers.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -87,6 +88,21 @@ class AuthController extends AsyncNotifier<AppUser?> {
         _intentionalSignOut = true;
         await _revokeSession();
         return null;
+      }
+      // A device signed out from another phone also leaves at launch, with no
+      // popup. Offline answers `null` and keeps the session.
+      try {
+        final bool? revoked = await ref
+            .read(deviceRepositoryProvider)
+            .ownRevokedOnServer(user.id);
+        if (revoked == true) {
+          DiagnosticsLog.instance.event('devices', 'revoked before launch');
+          _intentionalSignOut = true;
+          await _revokeSession();
+          return null;
+        }
+      } on Object catch (error) {
+        DiagnosticsLog.instance.error('devices', error);
       }
     }
     return user;

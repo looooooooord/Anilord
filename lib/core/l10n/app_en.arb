@@ -1059,6 +1059,24 @@
   "permanentFieldsConfirm": "I confirm the birth date and country are correct and cannot be changed later",
   "completionSaving": "Saving…",
   "completionReady": "All set",
+  "devicesTitle": "My devices",
+  "thisDevice": "This device",
+  "lastActiveAt": "Last active: {time}",
+  "@lastActiveAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesEmpty": "No other devices on this account",
+  "deviceSignedOut": "Signed out",
+  "devicesError": "Couldn't load your devices",
+  "signOutOthers": "Sign out of all other devices",
+  "signOutDeviceTitle": "Sign out of this device?",
+  "signOutDeviceBody": "The session on this device ends immediately.",
+  "signOutOthersTitle": "Sign out of the other devices?",
+  "signOutOthersBody": "Every other device on this account will be signed out.",
   "cooldownNextDate": "You can change it on {date}",
   "@cooldownNextDate": {
     "placeholders": {
