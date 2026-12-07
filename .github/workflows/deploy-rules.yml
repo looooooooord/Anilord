@@ -40,7 +40,11 @@ jobs:
           printf '%s' "${FIREBASE_SERVICE_ACCOUNT}" > "${RUNNER_TEMP}/service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=${RUNNER_TEMP}/service-account.json" >> "${GITHUB_ENV}"
 
+      # The project comes from .firebaserc, the same file the app's
+      # google-services.json must match; hard-coding it here let the two drift
+      # apart and the rules were deployed to a project the app never reads.
+      - name: Show the target project
+        run: node -p "'Deploying to ' + require('./.firebaserc').projects.default"
+
       - name: Deploy rules and indexes
-        env:
-          PROJECT_ID: anilord-app
-        run: firebase deploy --only firestore:rules,firestore:indexes --project "${PROJECT_ID}" --non-interactive
+        run: firebase deploy --only firestore:rules,firestore:indexes --non-interactive

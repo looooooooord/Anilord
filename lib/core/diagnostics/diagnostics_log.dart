@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -9,6 +10,11 @@ import 'package:path_provider/path_provider.dart';
 /// It is a ring buffer in a file of at most [maxBytes], it is always written —
 /// release builds included — and it only ever holds internal ids, states and
 /// durations: never a title, a source name, a domain or a URL.
+/// The Firebase code behind a failure (`permission-denied`, `unavailable`,
+/// `failed-precondition`), or null for anything else.
+String? firebaseErrorCode(Object error) =>
+    error is FirebaseException ? error.code : null;
+
 class DiagnosticsLog {
   DiagnosticsLog._();
 
@@ -56,11 +62,15 @@ class DiagnosticsLog {
     _write('[${_clock()}] [$scope] $message');
   }
 
-  /// A failure with the type and the stack, never the raw payload.
+  /// A failure with the type, the Firebase code and the stack, never the raw
+  /// payload. The code is the part that names the cause: `permission-denied`
+  /// from the rules looks exactly like an empty account without it.
   void error(String scope, Object error, [StackTrace? stack]) {
     final StringBuffer line = StringBuffer(
       '[${_clock()}] [$scope] error ${error.runtimeType}',
     );
+    final String? code = firebaseErrorCode(error);
+    if (code != null) line.write(' ($code)');
     if (stack != null) line.write('\n$stack');
     _write(line.toString());
   }

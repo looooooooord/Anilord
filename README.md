@@ -203,8 +203,9 @@ Two ways, both manual:
 1. **Workflow (recommended)** — Actions → *Deploy Firestore rules* → *Run
    workflow*. It deploys `firestore.rules` and `firestore.indexes.json` with
    `firebase-tools` using the `FIREBASE_SERVICE_ACCOUNT` repository secret. The
-   project id is the constant in `.firebaserc` (`anilord-app`; edit it if your
-   project differs).
+   project id is the default in `.firebaserc` (`anilord281474`, the project in
+   `android/app/google-services.json`). The `rules` job fails if those two ever
+   name different projects: rules deployed anywhere else never reach the app.
 2. **Console paste** — copy `firestore.rules` into Firebase Console → Firestore
    Database → Rules and click **Publish**; paste `firestore.indexes.json` under
    the Indexes tab if it is non-empty.
@@ -212,7 +213,8 @@ Two ways, both manual:
 One-time secret setup for the workflow:
 
 1. Google Cloud Console → IAM & Admin → Service accounts → create (or pick) a
-   service account with the *Firebase Rules Admin* role.
+   service account **in the `anilord281474` project** with the *Firebase Rules
+   Admin* role.
 2. Keys → Add key → JSON, and download the file.
 3. GitHub → Settings → Secrets and variables → Actions → New repository secret
    named `FIREBASE_SERVICE_ACCOUNT`, and paste the whole JSON file as its value.

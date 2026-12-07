@@ -34,6 +34,22 @@ jobs:
         working-directory: firestore-tests
         run: npm ci
 
+      # The rules only matter on the project the app really talks to. This
+      # pair drifted once (the app used one project, every deploy targeted
+      # another), which silently left the live rules months behind.
+      - name: Check the app and the rules target one project
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          app = json.load(open('android/app/google-services.json'))
+          app_project = app['project_info']['project_id']
+          rules_project = json.load(open('.firebaserc'))['projects']['default']
+          if app_project != rules_project:
+              print(f"::error::google-services.json uses {app_project} but .firebaserc deploys to {rules_project}; the app would never see these rules.")
+              sys.exit(1)
+          print(f"Both use {app_project}")
+          PY
+
       - name: Run the rules tests against the emulator
         env:
           JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}

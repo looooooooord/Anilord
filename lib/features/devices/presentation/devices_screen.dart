@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -153,7 +154,10 @@ class DevicesView extends StatelessWidget {
 
     return devices.when(
       loading: () => const _DevicesSkeleton(),
-      error: (Object error, StackTrace stack) => _ErrorState(onRetry: onRetry),
+      // The reason is shown, not swallowed: a rules refusal and a lost
+      // connection looked exactly the same as an account with no devices.
+      error: (Object error, StackTrace stack) =>
+          _ErrorState(onRetry: onRetry, code: firebaseErrorCode(error)),
       data: (List<DeviceRecord> items) {
         if (items.isEmpty) {
           return Center(
@@ -386,9 +390,10 @@ class _DevicesSkeleton extends StatelessWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.onRetry});
+  const _ErrorState({required this.onRetry, this.code});
 
   final VoidCallback onRetry;
+  final String? code;
 
   @override
   Widget build(BuildContext context) {
@@ -414,6 +419,16 @@ class _ErrorState extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
             ),
+            if (code != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                code!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             TextButton(onPressed: onRetry, child: Text(l10n.syncRetry)),
           ],
