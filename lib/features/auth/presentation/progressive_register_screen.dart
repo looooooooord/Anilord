@@ -86,6 +86,9 @@ class _ProgressiveRegisterScreenState
   int? _birthDay;
   String? _countryCode;
 
+  Timer? _emailTimer;
+  bool _emailTaken = false;
+
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _passwordCtrl = TextEditingController();
   final TextEditingController _confirmCtrl = TextEditingController();
@@ -147,6 +150,7 @@ class _ProgressiveRegisterScreenState
 
   @override
   void dispose() {
+    _emailTimer?.cancel();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
@@ -202,6 +206,10 @@ class _ProgressiveRegisterScreenState
         final String? error = validateEmail(l10n, _emailCtrl.text);
         if (error != null) {
           _showError(error);
+          return;
+        }
+        if (_emailTaken) {
+          _showError(l10n.registerEmailTaken);
           return;
         }
         _email = _emailCtrl.text.trim();
@@ -274,6 +282,35 @@ class _ProgressiveRegisterScreenState
     return valid ? null : l10n.authPasswordTooShort;
   }
 
+  /// Asks the backend whether the address already has an account, so the
+  /// email step can say so before the flow goes any further.
+  void _onEmailChanged(String value) {
+    _emailTimer?.cancel();
+    final String email = value.trim();
+    final String typed = email.toLowerCase();
+    if (_emailTaken && typed != _email.trim().toLowerCase()) {
+      setState(() => _emailTaken = false);
+    }
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    if (validateEmail(l10n, email) != null) return;
+    _emailTimer = Timer(const Duration(milliseconds: 500), () async {
+      if (!mounted) return;
+      bool taken;
+      try {
+        taken = await ref
+            .read(authControllerProvider.notifier)
+            .isEmailRegistered(email);
+      } catch (_) {
+        // An unreachable check never blocks the flow: the creation itself
+        // still refuses an address that is already taken.
+        taken = false;
+      }
+      if (!mounted) return;
+      if (_emailCtrl.text.trim().toLowerCase() != typed) return;
+      setState(() => _emailTaken = taken);
+    });
+  }
+
   Future<void> _createAccount(AppLocalizations l10n) async {
     setState(() => _busy = true);
     try {
@@ -298,7 +335,10 @@ class _ProgressiveRegisterScreenState
             failure,
             numbers: appNumbersOf(context),
           ));
-      if (failure is AuthEmailInUseFailure) _goTo(_emailStep);
+      if (failure is AuthEmailInUseFailure) {
+        setState(() => _emailTaken = true);
+        _goTo(_emailStep);
+      }
     } catch (_) {
       _showError(l10n.authErrorUnknown);
     } finally {
@@ -773,18 +813,55 @@ class _ProgressiveRegisterScreenState
   ) {
     switch (_step) {
       case _emailStep:
-        return AuthTextField(
-          controller: _emailCtrl,
-          focusNode: _emailFocus,
-          label: l10n.labelEmail,
-          icon: PhosphorIconsRegular.envelopeSimple,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autofillHints: const <String>[AutofillHints.email],
-          enabled: !_busy,
-          nextFocus: _passwordFocus,
-          validator: (String? value) => validateEmail(l10n, value),
-          onChanged: (_) => setState(() {}),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            AuthTextField(
+              controller: _emailCtrl,
+              focusNode: _emailFocus,
+              label: l10n.labelEmail,
+              icon: PhosphorIconsRegular.envelopeSimple,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const <String>[AutofillHints.email],
+              enabled: !_busy,
+              nextFocus: _passwordFocus,
+              validator: (String? value) => validateEmail(l10n, value),
+              onChanged: _onEmailChanged,
+            ),
+            if (_emailTaken)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      PhosphorIconsRegular.info,
+                      size: 14,
+                      color: scheme.error,
+                    ),
+                    const SizedBox(width: AppSpacing.xxs),
+                    Expanded(
+                      child: Text(
+                        l10n.registerEmailTaken,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (_emailTaken && !widget.inSheet)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => context.go(AppRoutes.signIn),
+                  child: Text(l10n.signInAction),
+                ),
+              ),
+          ],
         );
       case _passwordStep:
         return Column(

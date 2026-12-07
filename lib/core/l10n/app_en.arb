@@ -81,6 +81,7 @@
   "registerEmailInUseResumeTitle": "An unfinished registration?",
   "registerEmailInUseResumeBody": "Sign in with the same address and password to pick up the remaining steps.",
   "registerResumeAction": "Sign in to finish it",
+  "registerEmailTaken": "This email already has an account. Sign in instead of creating a new one.",
   "authErrorUsernameTaken": "That username is taken.",
   "usernameChecking": "checking…",
   "usernameAvailable": "available",

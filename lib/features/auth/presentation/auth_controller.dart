@@ -228,6 +228,10 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<bool> checkUsernameAvailable(String username) =>
       _repository.checkUsernameAvailable(username);
 
+  /// Whether the address already belongs to an account.
+  Future<bool> isEmailRegistered(String email) =>
+      _repository.isEmailRegistered(email);
+
   Future<AppUser> updateProfile({
     required String displayName,
     required String username,

@@ -446,6 +446,12 @@ abstract class AppLocalizations {
   /// **'سجّل دخولك لإكماله'**
   String get registerResumeAction;
 
+  /// No description provided for @registerEmailTaken.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا البريد مسجل بالفعل. سجّل الدخول إلى حسابك بدلاً من إنشاء حساب جديد.'**
+  String get registerEmailTaken;
+
   /// No description provided for @authErrorUsernameTaken.
   ///
   /// In ar, this message translates to:

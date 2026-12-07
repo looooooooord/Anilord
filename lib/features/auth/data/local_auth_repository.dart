@@ -150,6 +150,15 @@ class LocalAuthRepository implements AuthRepository {
   Future<bool> checkUsernameAvailable(String username) async => true;
 
   @override
+  Future<bool> isEmailRegistered(String email) async {
+    final String normalized = email.trim().toLowerCase();
+    if (normalized.isEmpty) return false;
+    return _readAccounts().any(
+      (_LocalAccount account) => account.email == normalized,
+    );
+  }
+
+  @override
   Future<void> sendPasswordReset(String email) async {
     await _wait(_resetLatency);
   }

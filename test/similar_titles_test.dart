@@ -16,8 +16,10 @@ AnimeSummary _anime(
   String title, {
   List<String> genres = const <String>[],
   double? rating,
+  String? key,
+  String source = 'fake',
 }) => AnimeSummary(
-  ref: AnimeRef(sourceId: 'fake', key: title),
+  ref: AnimeRef(sourceId: source, key: key ?? title),
   title: title,
   coverUrl: '',
   genres: genres,
@@ -25,12 +27,15 @@ AnimeSummary _anime(
 );
 
 class _Source implements AnimeSource {
-  _Source(this.items);
+  _Source(this.items, {this.found = const <AnimeSummary>[], this.id = 'fake'});
 
   final List<AnimeSummary> items;
 
+  /// What this catalogue answers when it is asked for a name.
+  final List<AnimeSummary> found;
+
   @override
-  String get id => 'fake';
+  final String id;
 
   @override
   FilterCapabilities get filterCapabilities =>
@@ -49,7 +54,7 @@ class _Source implements AnimeSource {
     String query,
     AnimeFilters filters,
     int page,
-  ) async => const PagedResult<AnimeSummary>.empty();
+  ) async => PagedResult<AnimeSummary>(items: found, hasNextPage: false);
 
   @override
   Future<AnimeDetails> getDetails(AnimeRef ref) async => AnimeDetails(
@@ -129,6 +134,85 @@ void main() {
       isNot(contains('Naruto Special')),
     );
     expect(related.length, 2);
+  });
+
+  test('a catalogue is asked for the work, and only real matches come back', () async {
+    final AnimeSummary subject = _anime(
+      'ون بيس',
+      genres: <String>['Action', 'Adventure'],
+    );
+    final AnimeSummary secondSeason = _anime(
+      'ون بيس الموسم الثاني',
+      genres: <String>['Action', 'Adventure'],
+      rating: 8.1,
+    );
+    final AnimeSummary unrelated = _anime(
+      'فيلم رومانسي',
+      genres: <String>['Romance', 'Comedy'],
+      rating: 9.9,
+    );
+    final AnimeSummary oneSharedTag = _anime(
+      'عمل آخر',
+      genres: <String>['Action', 'Sports', 'School'],
+      rating: 9.5,
+    );
+    final AnimeRepository repository = AnimeRepository(
+      sources: <AnimeSource>[
+        _Source(
+          <AnimeSummary>[subject],
+          found: <AnimeSummary>[secondSeason, unrelated, oneSharedTag],
+        ),
+      ],
+      gate: () => ContentGate.open,
+    );
+
+    final List<AnimeSummary> related = await repository.similarTitles(subject);
+    expect(related.first.title, 'ون بيس الموسم الثاني');
+    expect(
+      related.map((AnimeSummary item) => item.title),
+      isNot(contains('فيلم رومانسي')),
+      reason: 'nothing in common',
+    );
+    expect(
+      related.map((AnimeSummary item) => item.title),
+      isNot(contains('عمل آخر')),
+      reason: 'one shared tag out of four is not enough',
+    );
+  });
+
+  test('the same work from two catalogues is one suggestion', () async {
+    final AnimeSummary subject = _anime(
+      'Naruto',
+      genres: <String>['Action', 'Adventure'],
+    );
+    final AnimeSummary here = _anime(
+      'Naruto Season 2',
+      genres: <String>['Action', 'Adventure'],
+      key: 'here',
+    );
+    final AnimeSummary there = _anime(
+      'Naruto Season 2',
+      genres: <String>['Action', 'Adventure'],
+      key: 'there',
+      source: 'other',
+    );
+    final AnimeRepository repository = AnimeRepository(
+      sources: <AnimeSource>[
+        _Source(<AnimeSummary>[subject], found: <AnimeSummary>[here]),
+        _Source(
+          <AnimeSummary>[],
+          found: <AnimeSummary>[there],
+          id: 'other',
+        ),
+      ],
+      gate: () => ContentGate.open,
+    );
+
+    final List<AnimeSummary> related = await repository.similarTitles(subject);
+    expect(
+      related.where((AnimeSummary item) => item.title == 'Naruto Season 2'),
+      hasLength(1),
+    );
   });
 
   test('the list is bounded', () async {

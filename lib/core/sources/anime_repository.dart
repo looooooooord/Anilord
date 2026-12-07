@@ -254,53 +254,193 @@ class AnimeRepository {
   }
 
   /// Titles that belong with [subject] when its own catalogue published no
-  /// related list: same title stem first (another season of the same work),
-  /// then the works that share the most genres.
+  /// related list: another season of the same work first, then the works whose
+  /// name and genres are closest to it.
+  ///
+  /// The pool is the featured shelf plus what every catalogue itself answers
+  /// for the work's name — the other seasons of a show only exist behind that
+  /// search, and the featured shelf alone gave every page the same handful of
+  /// popular titles.
   Future<List<AnimeSummary>> similarTitles(
     AnimeSummary subject, {
     int limit = 10,
   }) async {
-    final List<AnimeSummary> pool;
-    try {
-      pool = (await featured()).items;
-    } on Object {
-      return const <AnimeSummary>[];
+    final List<AnimeSummary> pool = <AnimeSummary>[];
+    final Set<String> seenRefs = <String>{};
+    void collect(Iterable<AnimeSummary> items) {
+      for (final AnimeSummary item in items) {
+        if (item.ref == subject.ref) continue;
+        if (!gate.allows(genres: item.genres, title: item.title)) continue;
+        if (!seenRefs.add(item.ref.opaque)) continue;
+        pool.add(item);
+      }
     }
+
+    final String query = _similarQuery(subject.title);
+    final List<Future<void>> reads = <Future<void>>[
+      () async {
+        try {
+          collect((await featured()).items);
+        } on Object {
+          // One catalogue that cannot answer leaves the rest to the others.
+        }
+      }(),
+      if (query.isNotEmpty)
+        for (final AnimeSource source in sources)
+          _searchFor(source, query, collect),
+    ];
+    // The shelf is a nicety on a details page: the slowest catalogue never
+    // holds it back.
+    await Future.wait(reads).timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => const <void>[],
+    );
+
     final String stem = _titleStem(subject.title);
     final Set<String> genres = subject.genres
         .map(normalizeContentWord)
         .where((String genre) => genre.isNotEmpty)
         .toSet();
-    final List<({AnimeSummary item, int score})> ranked =
-        <({AnimeSummary item, int score})>[];
+    final List<({AnimeSummary item, double score})> ranked =
+        <({AnimeSummary item, double score})>[];
     for (final AnimeSummary item in pool) {
-      if (item.ref == subject.ref) continue;
-      if (!gate.allows(genres: item.genres, title: item.title)) continue;
-      var score = 0;
-      if (stem.isNotEmpty && _titleStem(item.title) == stem) score += 4;
-      score += item.genres
+      final bool sameWork = stem.isNotEmpty && _titleStem(item.title) == stem;
+      final double title = sameWork
+          ? 1
+          : _titleSimilarity(subject.title, item.title);
+      final Set<String> itemGenres = item.genres
           .map(normalizeContentWord)
-          .where(genres.contains)
-          .length;
-      if (score == 0) continue;
-      ranked.add((item: item, score: score));
+          .where((String genre) => genre.isNotEmpty)
+          .toSet();
+      final int shared = itemGenres.intersection(genres).length;
+      final int union = itemGenres.union(genres).length;
+      final double genre = union == 0 ? 0 : shared / union;
+      // One shared tag out of many is not a suggestion: the work has to read
+      // like the same name, or share a real part of its genres.
+      if (!sameWork && title < 0.34 && genre < 0.34) continue;
+      ranked.add((
+        item: item,
+        score: (sameWork ? 3.0 : 0.0) +
+            title * 3 +
+            genre * 3 +
+            (item.rating ?? 0) / 100,
+      ));
     }
-    ranked.sort((({AnimeSummary item, int score}) a, ({AnimeSummary item, int score}) b) {
+    ranked.sort((
+      ({AnimeSummary item, double score}) a,
+      ({AnimeSummary item, double score}) b,
+    ) {
       final int byScore = b.score.compareTo(a.score);
       if (byScore != 0) return byScore;
       return (b.item.rating ?? 0).compareTo(a.item.rating ?? 0);
     });
-    return <AnimeSummary>[
-      for (final ({AnimeSummary item, int score}) row in ranked.take(limit))
-        row.item,
-    ];
+
+    final List<AnimeSummary> shelf = <AnimeSummary>[];
+    final Set<String> titles = <String>{};
+    for (final ({AnimeSummary item, double score}) row in ranked) {
+      // The same title listed by two catalogues is one suggestion.
+      if (!titles.add(normalizeContentWord(row.item.title))) continue;
+      shelf.add(row.item);
+      if (shelf.length >= limit) break;
+    }
+    return shelf;
   }
 
-  /// The title without its season or part markers, in the normalized shape,
-  /// so «الجزء الثاني» and «Season 2» of one work meet.
-  static String _titleStem(String title) => normalizeContentWord(title)
-      .replaceAll(RegExp('[0-9]+'), '')
-      .replaceAll(RegExp('(season|part|موسمالثاني|موسمالاول|الجزء|الموسم)'), '');
+  /// What to ask a catalogue for when looking for the work's other seasons:
+  /// its name without the season marker.
+  static String _similarQuery(String title) {
+    final List<String> words = <String>[];
+    for (final String part in title.split(_wordSplit)) {
+      if (part.isEmpty) continue;
+      if (_seasonWords.contains(normalizeContentWord(part))) continue;
+      if (RegExp('^[0-9]+\$').hasMatch(part)) continue;
+      words.add(part);
+    }
+    return words.take(6).join(' ');
+  }
+
+  /// One catalogue's own answer for the work's name.
+  Future<void> _searchFor(
+    AnimeSource source,
+    String query,
+    void Function(Iterable<AnimeSummary>) collect,
+  ) async {
+    final PagedResult<AnimeSummary>? result = await _attempt(
+      source,
+      () => source.search(query, const AnimeFilters(), 0),
+      'similar',
+    );
+    if (result != null) collect(result.items);
+  }
+
+  /// The words of a title without its season or part markers, in the
+  /// normalized shape, so «الجزء الثاني» and «Season 2» of one work meet.
+  static String _titleStem(String title) {
+    final List<String> words = _titleWords(title).toList()..sort();
+    return words.join(' ');
+  }
+
+  /// How much two titles read as one name: the share of their words they have
+  /// in common, with the season markers already removed.
+  static double _titleSimilarity(String a, String b) {
+    if (normalizeContentWord(a) == normalizeContentWord(b)) return 1;
+    final Set<String> wordsA = _titleWords(a);
+    final Set<String> wordsB = _titleWords(b);
+    if (wordsA.isEmpty || wordsB.isEmpty) return 0;
+    final int shared = wordsA.intersection(wordsB).length;
+    if (shared == 0) return 0;
+    return shared / (wordsA.length + wordsB.length - shared);
+  }
+
+  static Set<String> _titleWords(String title) {
+    final Set<String> words = <String>{};
+    for (final String part in title.split(_wordSplit)) {
+      final String word = normalizeContentWord(part);
+      if (word.isEmpty) continue;
+      if (_seasonWords.contains(word)) continue;
+      if (RegExp('^[0-9]+\$').hasMatch(word)) continue;
+      words.add(word);
+    }
+    return words;
+  }
+
+  static final RegExp _wordSplit = RegExp(
+    r'[^a-z0-9\u0621-\u064A\u0660-\u0669]+',
+  );
+
+  /// The markers of a season, part or finale, in their normalized shape.
+  static const Set<String> _seasonWords = <String>{
+    'season',
+    'seasons',
+    'part',
+    'parts',
+    'cour',
+    'final',
+    'الموسم',
+    'موسم',
+    'الجزء',
+    'جزء',
+    'الاول',
+    'الاولي',
+    'الثاني',
+    'الثانيه',
+    'الثالث',
+    'الثالثه',
+    'الرابع',
+    'الرابعه',
+    'الخامس',
+    'الخامسه',
+    'السادس',
+    'السابع',
+    'السابعه',
+    'الثامن',
+    'التاسع',
+    'العاشر',
+    'الاخير',
+    'الاخيره',
+    'النهائي',
+    'النهائيه',
+  };
 
   /// Reads the episodes of [ref] from its own catalogue.
   Future<List<Episode>> episodes(AnimeRef ref) async {

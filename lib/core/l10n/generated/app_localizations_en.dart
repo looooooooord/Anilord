@@ -216,6 +216,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registerResumeAction => 'Sign in to finish it';
 
   @override
+  String get registerEmailTaken =>
+      'This email already has an account. Sign in instead of creating a new one.';
+
+  @override
   String get authErrorUsernameTaken => 'That username is taken.';
 
   @override

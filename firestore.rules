@@ -197,6 +197,29 @@ service cloud.firestore {
       allow delete: if isOwner(uid) && isVerified() && subcollection != 'meta';
     }
 
+    // One document per address, written when the account is made, so a
+    // sign-up can say the account already exists before creating anything.
+    // Only existence is readable — the document carries nothing a stranger
+    // could use — and listing is closed so addresses cannot be enumerated.
+    match /emails/{email} {
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if signedIn()
+          && email.size() >= 5
+          && email.size() <= 320
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.keys().hasAll(['uid', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && atServerTime(request.resource.data.createdAt);
+
+      // Freed on account deletion, by the owner only.
+      allow delete: if signedIn()
+          && resource.data.uid == request.auth.uid;
+
+      allow update: if false;
+    }
+
     // One document per handle. Listing is closed so the collection can never
     // be enumerated; a handle is claimed once, owned, and never updated.
     match /usernames/{username} {

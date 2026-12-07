@@ -132,7 +132,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         case AccountState.guest:
           // A guest may open the auth screens to turn the session into an
           // account, keeping the library and the progress on the device.
-          return onAuth ? AppRoutes.latest : null;
+          return null;
         case AccountState.authenticatedUnverified:
           // The first missing step comes first: a registration left after the
           // account was created resumes at the profile instead of dropping the

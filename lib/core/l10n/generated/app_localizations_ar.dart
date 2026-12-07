@@ -226,6 +226,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get registerResumeAction => 'سجّل دخولك لإكماله';
 
   @override
+  String get registerEmailTaken =>
+      'هذا البريد مسجل بالفعل. سجّل الدخول إلى حسابك بدلاً من إنشاء حساب جديد.';
+
+  @override
   String get authErrorUsernameTaken => 'اسم المستخدم هذا محجوز.';
 
   @override

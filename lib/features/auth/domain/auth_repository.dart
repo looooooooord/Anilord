@@ -57,6 +57,10 @@ abstract interface class AuthRepository {
   /// Whether [username] is free to claim.
   Future<bool> checkUsernameAvailable(String username);
 
+  /// Whether an account already uses [email]. A sign-up can then say so on
+  /// the field instead of waiting for the creation to be refused.
+  Future<bool> isEmailRegistered(String email);
+
   /// Updates the signed-in account's profile. A null [avatarUrl] keeps the
   /// current photo, [clearAvatar] removes it.
   Future<AppUser> updateProfile({

@@ -282,9 +282,25 @@ class FirebaseAuthRepository implements AuthRepository {
       }
       await user.sendEmailVerification();
       final String normalizedUsername = username.trim().toLowerCase();
+      final String normalizedEmail = email.trim().toLowerCase();
       final bool complete =
           displayName.trim().isNotEmpty && normalizedUsername.isNotEmpty;
       await _firestore.runTransaction((Transaction transaction) async {
+        // The address mirror is what a sign-up reads to say the account is
+        // already there. An older document for the same address is left as it
+        // is: Firebase itself guarantees the address is unique.
+        if (normalizedEmail.isNotEmpty) {
+          final DocumentReference<Map<String, dynamic>> emailRef =
+              _firestore.collection('emails').doc(normalizedEmail);
+          final DocumentSnapshot<Map<String, dynamic>> existingEmail =
+              await transaction.get(emailRef);
+          if (!existingEmail.exists) {
+            transaction.set(emailRef, <String, Object?>{
+              'uid': user.uid,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          }
+        }
         if (normalizedUsername.isNotEmpty) {
           final DocumentReference<Map<String, dynamic>> usernameRef =
               _firestore.collection('usernames').doc(normalizedUsername);
@@ -350,7 +366,20 @@ class FirebaseAuthRepository implements AuthRepository {
       final DocumentSnapshot<Map<String, dynamic>> snap = await userRef.get();
       if (!snap.exists) {
         final String username = await _uniqueUsername(user);
+        final String normalizedEmail = (user.email ?? '').trim().toLowerCase();
         await _firestore.runTransaction((Transaction transaction) async {
+          if (normalizedEmail.isNotEmpty) {
+            final DocumentReference<Map<String, dynamic>> emailRef =
+                _firestore.collection('emails').doc(normalizedEmail);
+            final DocumentSnapshot<Map<String, dynamic>> existingEmail =
+                await transaction.get(emailRef);
+            if (!existingEmail.exists) {
+              transaction.set(emailRef, <String, Object?>{
+                'uid': user.uid,
+                'createdAt': FieldValue.serverTimestamp(),
+              });
+            }
+          }
           transaction.set(userRef, <String, Object?>{
             'displayName': user.displayName ?? '',
             'username': username,
@@ -473,6 +502,22 @@ class FirebaseAuthRepository implements AuthRepository {
       throw _mapAuthError(error);
     } catch (_) {
       throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<bool> isEmailRegistered(String email) async {
+    final String normalized = email.trim().toLowerCase();
+    if (normalized.isEmpty) return false;
+    try {
+      // One document per address, written when the account is made. An
+      // unreachable mirror never blocks a sign-up: the creation itself still
+      // refuses a taken address.
+      final DocumentSnapshot<Map<String, dynamic>> snap =
+          await _firestore.collection('emails').doc(normalized).get();
+      return snap.exists;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -794,6 +839,10 @@ class FirebaseAuthRepository implements AuthRepository {
       await _deleteSubcollections(firebaseUser.uid);
       if (username != null && username.isNotEmpty) {
         await _firestore.collection('usernames').doc(username).delete();
+      }
+      final String email = (firebaseUser.email ?? '').trim().toLowerCase();
+      if (email.isNotEmpty) {
+        await _firestore.collection('emails').doc(email).delete();
       }
       await _firestore.collection('users').doc(firebaseUser.uid).delete();
       await firebaseUser.delete();

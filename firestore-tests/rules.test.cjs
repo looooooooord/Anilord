@@ -302,6 +302,50 @@ describe('usernames/{username} claims', () => {
   });
 });
 
+describe('emails/{email} address claims', () => {
+  const claim = (db, uid = 'alice', email = 'alice@example.com') =>
+    setDoc(doc(db, `emails/${email}`), {
+      uid,
+      createdAt: serverTimestamp(),
+    });
+
+  it('lets a signed-in account claim its own address', async () => {
+    await assertSucceeds(claim(aliceDb()));
+  });
+
+  it('answers whether an address is taken without listing the collection', async () => {
+    await assertSucceeds(claim(aliceDb()));
+    await assertSucceeds(
+      getDoc(doc(anonymous().firestore(), 'emails/alice@example.com')),
+    );
+    await assertFails(
+      getDocs(collection(anonymous().firestore(), 'emails')),
+    );
+  });
+
+  it('refuses a claim for another account and a client clock', async () => {
+    await assertFails(claim(bobDb(), 'alice'));
+    await assertFails(
+      setDoc(doc(aliceDb(), 'emails/alice@example.com'), {
+        uid: 'alice',
+        createdAt: Timestamp.fromDate(new Date()),
+      }),
+    );
+    await assertSucceeds(claim(aliceDb()));
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'emails/alice@example.com'), {
+        uid: 'alice',
+      }),
+    );
+  });
+
+  it('only lets its owner delete a claim', async () => {
+    await assertSucceeds(claim(aliceDb()));
+    await assertFails(deleteDoc(doc(bobDb(), 'emails/alice@example.com')));
+    await assertSucceeds(deleteDoc(doc(aliceDb(), 'emails/alice@example.com')));
+  });
+});
+
 describe('email verification gate', () => {
   it('lets an unverified account create the profile and handle', async () => {
     await assertSucceeds(
