@@ -20,7 +20,6 @@ import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
-import 'package:anilord/core/widgets/glass_top_bar.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
@@ -50,8 +49,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   final ValueNotifier<double> _offset = ValueNotifier<double>(0);
   final ValueNotifier<bool> _deep = ValueNotifier<bool>(false);
   ScrollTopHandle? _handle;
-  bool _glass = false;
-  double _heroHeight = 480;
   final Set<String> _entered = <String>{};
 
   /// Episodes whose background read finished, so their placeholder rows can
@@ -113,8 +110,9 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     );
   }
 
-  /// The hero owns the top of the page: the glass bar only appears once the
-  /// page has scrolled it away.
+  /// Feeds the hero's parallax and the scroll-to-top handle. The page has no
+  /// bar of its own: the hero and the section header already say where the
+  /// reader is.
   void _onScroll() {
     if (!_scroll.hasClients) return;
     final double offset = _scroll.offset;
@@ -122,8 +120,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     if (_scroll.position.hasViewportDimension) {
       _deep.value = offset > _scroll.position.viewportDimension * 1.5;
     }
-    final bool glass = offset > _heroHeight - 84;
-    if (glass != _glass) setState(() => _glass = glass);
   }
 
   /// Rebuilds for every page or item the paged controller reports.
@@ -140,7 +136,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     if (pageKey == 0) {
       // Every batch lands in the list the moment it arrives, so this page adds
       // nothing of its own; resolving it is what ends the first load.
-      await _readFirstPage(replace: false);
+      await _readFirstPage();
       return const <LatestEpisode>[];
     }
 
@@ -245,38 +241,69 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
 
   /// Pull to refresh: the cards and the hero stay where they are while the
   /// newest page is read again, then swap in one step when it lands.
+  ///
+  /// The saved page of the previous session is skipped here — replaying it is
+  /// why a pull used to leave the feed exactly as it was.
   Future<void> _refresh() async {
     ref.invalidate(featuredBatchesProvider);
     _more = true;
     try {
-      await _readFirstPage(replace: true);
+      await _readFreshPage();
     } on Object {
       // A failed refresh keeps what is already on screen.
     }
   }
 
-  /// Subscribes to the live batches. The first answer either starts the list
-  /// or replaces it, and every later batch is appended in arrival order.
+  /// Reads the whole first page from the catalogues, then swaps it in once.
+  ///
+  /// Every catalogue answers separately, so replacing on the first answer
+  /// dropped the cards of the catalogues that were still reading and put them
+  /// back a moment later. They are gathered first and shown together; a slow
+  /// catalogue is bounded by [timeout], and anything that arrives after it is
+  /// appended to the list as usual.
+  Future<void> _readFreshPage() async {
+    final AnimeRepository repository = ref.read(animeRepositoryProvider);
+    final List<LatestEpisode> collected = <LatestEpisode>[];
+    final Set<String> known = <String>{};
+    final Completer<void> done = Completer<void>();
+    unawaited(_batch?.cancel());
+    _batch = repository.latestBatches(fresh: true).listen(
+      (PagedResult<LatestEpisode> batch) {
+        _more = batch.hasNextPage;
+        for (final LatestEpisode item in batch.items) {
+          if (known.add(item.episodeRef.opaque)) collected.add(item);
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!done.isCompleted) done.completeError(error, stack);
+      },
+      onDone: () {
+        if (!done.isCompleted) done.complete();
+      },
+    );
+    try {
+      await done.future.timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      if (collected.isEmpty) rethrow;
+    }
+    if (!mounted || collected.isEmpty) return;
+    _showFirstPage(collected);
+  }
+
+  /// Subscribes to the live batches. The first answer starts the list and every
+  /// later batch is appended in arrival order.
   ///
   /// The previous subscription is dropped without waiting for it: a read that
   /// never finishes cancelling must not hold up the next one.
-  Future<void> _readFirstPage({required bool replace}) async {
+  Future<void> _readFirstPage() async {
     final AnimeRepository repository = ref.read(animeRepositoryProvider);
     final Completer<void> first = Completer<void>();
     unawaited(_batch?.cancel());
     _batch = repository.latestBatches().listen(
       (PagedResult<LatestEpisode> batch) {
         _more = batch.hasNextPage;
-        if (!first.isCompleted && batch.items.isNotEmpty) {
-          if (replace) {
-            _showFirstPage(batch.items);
-          } else {
-            _appendBatch(batch.items);
-          }
-          first.complete();
-          return;
-        }
         _appendBatch(batch.items);
+        if (!first.isCompleted && batch.items.isNotEmpty) first.complete();
       },
       onError: (Object error, StackTrace stack) {
         if (!first.isCompleted) first.completeError(error, stack);
@@ -344,43 +371,26 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       featuredBatchesProvider,
     );
 
-    _heroHeight = (MediaQuery.sizeOf(context).height * 0.6).clamp(
-      420.0,
-      600.0,
-    );
     final bool loading =
         _controller.value.pages.isEmpty && _controller.value.error == null;
 
     return Scaffold(
-      body: Stack(
-        children: <Widget>[
-          AnimatedSwitcher(
-            duration: motionDuration(
-              context,
-              const Duration(milliseconds: 300),
-            ),
-            switchInCurve: Curves.easeOut,
-            switchOutCurve: Curves.easeIn,
-            child: loading
-                ? KeyedSubtree(
-                    key: const ValueKey<String>('latest-skeleton'),
-                    child: _skeletonView(featured, l10n, scheme),
-                  )
-                : KeyedSubtree(
-                    key: const ValueKey<String>('latest-content'),
-                    child: _contentView(featured, l10n, scheme),
-                  ),
-          ),
-          PositionedDirectional(
-            top: 0,
-            start: 0,
-            end: 0,
-            child: GlassTopBar(
-              title: l10n.latestEpisodesSection,
-              visible: _glass,
-            ),
-          ),
-        ],
+      body: AnimatedSwitcher(
+        duration: motionDuration(
+          context,
+          const Duration(milliseconds: 300),
+        ),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        child: loading
+            ? KeyedSubtree(
+                key: const ValueKey<String>('latest-skeleton'),
+                child: _skeletonView(featured, l10n, scheme),
+              )
+            : KeyedSubtree(
+                key: const ValueKey<String>('latest-content'),
+                child: _contentView(featured, l10n, scheme),
+              ),
       ),
     );
   }

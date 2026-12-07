@@ -45,6 +45,10 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// sync starts so nothing of the previous one is written or read.
   Future<void>? _transition;
 
+  /// The wipe in flight, so a sign-in and the session stream never remove the
+  /// same data twice at once.
+  Future<void>? _wiping;
+
   @override
   Future<AppUser?> build() async {
     final AuthRepository repository = ref.watch(authRepositoryProvider);
@@ -117,10 +121,14 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<void> _enterSession(SessionScope next) async {
     final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
     final String? stored = preferences.getString(StorageKeys.sessionScope);
-    final bool foreign = next.isAccount && stored != null && stored != next.id;
+    // Only a scope that still names an account can belong to somebody else.
+    // A guest session never stores one, and turning a guest into an account is
+    // a continuation: the guest's library becomes the account's library.
+    final bool storedAccount = stored != null && stored.startsWith('user:');
+    final bool foreign = next.isAccount && storedAccount && stored != next.id;
     // An account's data left on a device that now has no session was never
     // cleaned: the app was killed mid sign-out, or the account was disabled.
-    final bool leftover = !next.isAccount && !next.isGuest && stored != null;
+    final bool leftover = !next.isAccount && storedAccount;
     if (foreign || leftover) {
       await _wipeAccountData();
     }
@@ -360,8 +368,22 @@ class AuthController extends AsyncNotifier<AppUser?> {
     }
   }
 
-  /// Removes every record of the current account from the device.
-  Future<void> _wipeAccountData() async {
+  /// Removes every record of the current account from the device, once.
+  ///
+  /// Two paths can ask for it in the same moment (the session stream and the
+  /// sign-in call). They share the work instead of clearing boxes underneath
+  /// each other while a screen is reading them.
+  Future<void> _wipeAccountData() {
+    final Future<void>? running = _wiping;
+    if (running != null) return running;
+    final Future<void> run = _wipeAccountDataNow();
+    _wiping = run;
+    return run.whenComplete(() {
+      if (identical(_wiping, run)) _wiping = null;
+    });
+  }
+
+  Future<void> _wipeAccountDataNow() async {
     try {
       await NotificationService.instance.cancelAll();
     } catch (_) {}

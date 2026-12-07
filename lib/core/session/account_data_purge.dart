@@ -58,27 +58,22 @@ abstract final class AccountDataPurge {
     }
   }
 
-  /// Empties, deletes and recreates the user-data boxes.
+  /// Empties the user-data boxes in place.
   ///
-  /// Reopening them keeps every repository that reads a box synchronously
-  /// working; the scope change that follows rebuilds those repositories, so
-  /// none of them keeps a handle on the box that was deleted.
+  /// The boxes used to be closed, deleted from disk and reopened. That left
+  /// every repository still holding a handle on a closed box, and the first
+  /// read after a sign-out — a list rebuilding, a last flush — threw
+  /// «Box has already been closed» and took the screen down with it. Emptying
+  /// the box removes exactly the same data and keeps the handle valid.
   static Future<void> wipeBoxes() async {
     for (final String name in boxes) {
       try {
-        if (Hive.isBoxOpen(name)) {
-          final Box<dynamic> box = Hive.box<dynamic>(name);
-          await box.clear();
-          await box.close();
-        }
-        await Hive.deleteBoxFromDisk(name);
+        final Box<dynamic> box = Hive.isBoxOpen(name)
+            ? Hive.box<dynamic>(name)
+            : await Hive.openBox<dynamic>(name);
+        await box.clear();
       } on Object {
-        // A box that is already gone needs no work.
-      }
-      try {
-        await Hive.openBox<dynamic>(name);
-      } on Object {
-        // The owning repository reports a missing box through its own state.
+        // A box that cannot be emptied holds nothing this session can read.
       }
     }
   }

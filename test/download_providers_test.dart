@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
@@ -14,8 +16,13 @@ void main() {
   late Directory dir;
   late Box<dynamic> box;
   late DownloadStore store;
+  late SharedPreferences preferences;
 
   setUp(() async {
+    // The page list follows the reader's content kinds, which live in the
+    // preference store.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    preferences = await SharedPreferences.getInstance();
     dir = await Directory.systemTemp.createTemp('downloads_provider_test');
     Hive.init(dir.path);
     box = await Hive.openBox<dynamic>('downloads');
@@ -51,6 +58,7 @@ void main() {
   test('the page list follows the store, without asking the downloader', () async {
     final ProviderContainer container = ProviderContainer(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
         downloadStoreFutureProvider.overrideWith((Ref ref) async => store),
       ],
     );
@@ -80,6 +88,7 @@ void main() {
   test('a later change reaches a listener that stayed attached', () async {
     final ProviderContainer container = ProviderContainer(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
         downloadStoreFutureProvider.overrideWith((Ref ref) async => store),
       ],
     );

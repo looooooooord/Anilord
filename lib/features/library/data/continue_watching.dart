@@ -79,22 +79,22 @@ class ContinueWatchingController
     if (progress.hasError && progress.asData == null) {
       throw progress.error!;
     }
-    final Set<String> visible = ref.watch(visibleSourceIdsProvider);
+    final ContentPreferences kinds = ref.watch(contentPreferencesProvider);
     // The shelf stores no genres, so the gate falls back to the title words it
     // already has; a toggle rebuilds the shelf through this watch.
     ref.watch(contentGateProvider);
-    return _compose(progress.asData?.value ?? const <WatchProgress>[], visible);
+    return _compose(progress.asData?.value ?? const <WatchProgress>[], kinds);
   }
 
   List<ContinueWatchingEntry> _compose(
     List<WatchProgress> progress,
-    Set<String> visible,
+    ContentPreferences kinds,
   ) {
     final ContentGate gate = ref.read(contentGateProvider);
     final Map<String, WatchProgress> latest = <String, WatchProgress>{};
     for (final WatchProgress item in progress) {
       if (_hidden.contains(item.animeRef.opaque)) continue;
-      if (!visible.contains(item.animeRef.sourceId)) continue;
+      if (kinds.hidesSource(item.animeRef.sourceId)) continue;
       if (!gate.allows(genres: const <String>[], title: item.animeTitle)) {
         continue;
       }
@@ -146,7 +146,9 @@ class ContinueWatchingController
     await _persistHidden();
     await Future<void>.delayed(AppDurations.fast);
     if (_disposed) return;
-    state = AsyncData(_compose(_current(), ref.read(visibleSourceIdsProvider)));
+    state = AsyncData(
+      _compose(_current(), ref.read(contentPreferencesProvider)),
+    );
   }
 
   /// Puts a removed anime back on the shelf, for the «تراجع» toast.
@@ -156,7 +158,7 @@ class ContinueWatchingController
     _hidden = <String>{..._hidden}..remove(key);
     if (!_disposed) {
       state = AsyncData(
-        _compose(_current(), ref.read(visibleSourceIdsProvider)),
+        _compose(_current(), ref.read(contentPreferencesProvider)),
       );
     }
     await _persistHidden();

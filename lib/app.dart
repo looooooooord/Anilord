@@ -48,7 +48,12 @@ class AnilordApp extends ConsumerStatefulWidget {
 
 class _AnilordAppState extends ConsumerState<AnilordApp> {
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
-    onResume: () => ref.read(sourceConfigProvider.notifier).refreshIfStale(),
+    onResume: () {
+      ref.read(sourceConfigProvider.notifier).refreshIfStale();
+      // Back in the foreground: anything the outbox could not send while the
+      // app was away goes now, so the other device catches up at once.
+      unawaited(ref.read(syncServiceProvider).flushOutbox());
+    },
     onPause: () {
       unawaited(ref.read(syncServiceProvider).flushProgress());
       unawaited(ref.read(syncServiceProvider).flushStats());

@@ -40,6 +40,18 @@ class ContentPreferences {
 
   bool get isEmpty => kinds.isEmpty;
 
+  /// Whether [sourceId] belongs to a content kind the reader turned off.
+  ///
+  /// Only the catalogues behind a kind are ever hidden: a title saved from a
+  /// catalogue that is not one of them keeps showing, so the choice never
+  /// empties a library of works it does not describe.
+  bool hidesSource(String sourceId) {
+    for (final ContentKind kind in ContentKind.values) {
+      if (kind.sourceId == sourceId) return !kinds.contains(kind);
+    }
+    return false;
+  }
+
   ContentPreferences copyWith({Set<ContentKind>? kinds}) =>
       ContentPreferences(kinds: kinds ?? this.kinds);
 

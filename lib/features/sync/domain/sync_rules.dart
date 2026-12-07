@@ -7,22 +7,28 @@ const int kSyncSchemaVersion = 1;
 /// At most this many writes per batch (the Firestore limit is 500).
 const int kSyncBatchLimit = 500;
 
-/// Library and profile writes wait for the burst to settle.
-const Duration kLibraryDebounce = Duration(milliseconds: 1500);
+/// Library and profile writes wait only for the burst to settle.
+///
+/// It used to be 1.5 s, which is a visible lag on the other device; the write
+/// is still coalesced (and compared with what was already sent), so a burst of
+/// changes costs one document per title either way.
+const Duration kLibraryDebounce = Duration(milliseconds: 300);
 
-/// Progress may be written at most once a minute while playing; pause, an
-/// episode change, exit and backgrounding flush it immediately.
-const Duration kProgressMinInterval = Duration(seconds: 60);
+/// Progress is written almost immediately while playing, paced only enough to
+/// stay below one write per five-second save tick of the player. Pause, an
+/// episode change, exit and backgrounding still flush it immediately.
+const Duration kProgressMinInterval = Duration(seconds: 6);
 
-/// Statistics move at most every five minutes, plus on backgrounding.
-const Duration kStatsMinInterval = Duration(minutes: 5);
+/// Statistics follow a short pace, plus the immediate flush on backgrounding.
+const Duration kStatsMinInterval = Duration(seconds: 20);
 
 /// Tombstones are kept this long so a removal reaches every device before it
 /// is cleaned up.
 const Duration kTombstoneTtl = Duration(days: 30);
 
 /// Above this many writes a day, the service widens its batching and only
-/// flushes on pause/exit.
+/// flushes on pause/exit. One account watching all day, with the progress and
+/// statistics paces above, stays around a tenth of it.
 const int kDailyWriteBudget = 4000;
 
 /// A removal marker: kept instead of hard-deleting, so another device cannot

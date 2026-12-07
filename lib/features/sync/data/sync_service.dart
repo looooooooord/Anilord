@@ -149,7 +149,15 @@ class SyncService {
   }
 
   /// Starts syncing for [uid]. A no-op when [enabled] is false.
+  ///
+  /// Calling it again for the account it is already attached to changes
+  /// nothing: a profile update re-emits the session, and tearing the listeners
+  /// down to rebuild them re-read every collection for no reason.
   Future<void> attach(String uid, {required bool enabled}) async {
+    if (_enabled && _uid == uid) {
+      status.value = enabled ? SyncStatus.synced : SyncStatus.off;
+      return;
+    }
     await detach();
     _uid = uid;
     _enabled = enabled;
@@ -197,7 +205,7 @@ class SyncService {
             : kProgressMinInterval - now.difference(last);
         _progressTimer?.cancel();
         _progressTimer = Timer(
-          wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
+          wait.isNegative ? Duration.zero : wait,
           () => unawaited(_pushProgressNow()),
         );
       },
@@ -214,7 +222,7 @@ class SyncService {
               : kStatsMinInterval - now.difference(last);
           _statsTimer?.cancel();
           _statsTimer = Timer(
-            wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
+            wait.isNegative ? Duration.zero : wait,
             () => unawaited(_pushStatsNow()),
           );
         },
@@ -228,8 +236,11 @@ class SyncService {
     // Settings: pull first, then poll the local store (there is no change
     // stream) and push only the keys that changed since the last exchange.
     await _pullSettings();
+    // There is no change stream for the preference store, so the exported
+    // keys are compared twice a second. The comparison is in memory; a
+    // document is only written when a value really differs.
     _settingsTimer = Timer.periodic(
-      const Duration(seconds: 2),
+      const Duration(milliseconds: 500),
       (_) => unawaited(_pushSettingsIfChanged()),
     );
 
@@ -514,7 +525,13 @@ class SyncService {
           await _progress.importRemote(remote);
         } else if (progressNeedsImport(local, remote)) {
           await _progress.importRemote(mergeProgress(local, remote));
+        } else {
+          continue;
         }
+        // The document is already the account's: the local stream that follows
+        // this write must not send it straight back. A merge that went further
+        // than the remote still differs from this payload, so it still travels.
+        _sentProgress[doc.id] = canonical(data);
       }
     } catch (_) {
       // Best-effort.
@@ -879,7 +896,9 @@ class SyncService {
   // -------------------------------------------------------------- helpers
 
   void _suppressLocal() {
-    _suppressLocalUntil = DateTime.now().add(const Duration(seconds: 2));
+    // Long enough for the local stream to report the write that was just
+    // applied, short enough that a real change right after it still travels.
+    _suppressLocalUntil = DateTime.now().add(const Duration(milliseconds: 800));
   }
 
   static DateTime? _date(Object? value) {

@@ -89,13 +89,24 @@ class AnimeRepository {
   Future<PagedResult<LatestEpisode>> latestEpisodes() =>
       _latest.load(next: false);
 
+  /// The ids of the catalogues this repository actually reads. Anything from
+  /// another id is a leftover of a configuration the reader has since turned
+  /// off, and must never reach a surface.
+  Set<String> get _readableSourceIds => <String>{
+    for (final AnimeSource source in _sources) source.id,
+  };
+
   /// The newest episodes, emitted once per catalogue the moment it answers.
   ///
   /// The first page saved by the previous session is emitted before any
   /// request, then replaced by the live answer, so the list paints at once.
-  Stream<PagedResult<LatestEpisode>> latestBatches() async* {
-    final PagedResult<LatestEpisode>? cached = await cachedLatest();
-    if (cached != null) yield cached;
+  /// A refresh passes [fresh], which skips that saved page: a pull to refresh
+  /// has to read the catalogues, not replay yesterday's answer.
+  Stream<PagedResult<LatestEpisode>> latestBatches({bool fresh = false}) async* {
+    if (!fresh) {
+      final PagedResult<LatestEpisode>? cached = await cachedLatest();
+      if (cached != null) yield cached;
+    }
     yield* _latest.batches(
       onFirstPage: (PagedResult<LatestEpisode> snapshot) =>
           _feedCache.write('latest', <Map<String, Object?>>[
@@ -109,8 +120,10 @@ class AnimeRepository {
     final rows = await _feedCache.read('latest');
     if (rows == null || rows.isEmpty) return null;
     final List<LatestEpisode> items = <LatestEpisode>[];
+    final Set<String> readable = _readableSourceIds;
     for (final row in rows) {
       final LatestEpisode item = LatestEpisode.fromJson(row);
+      if (!readable.contains(item.animeRef.sourceId)) continue;
       if (gate.allows(genres: item.genres, title: item.animeTitle)) {
         items.add(item);
       }
@@ -142,10 +155,15 @@ class AnimeRepository {
   Future<PagedResult<AnimeSummary>?> cachedFeatured() async {
     final rows = await _feedCache.read('featured');
     if (rows == null || rows.isEmpty) return null;
+    final Set<String> readable = _readableSourceIds;
+    final List<AnimeSummary> items = <AnimeSummary>[];
+    for (final row in rows) {
+      final AnimeSummary item = AnimeSummary.fromJson(row);
+      if (!readable.contains(item.ref.sourceId)) continue;
+      items.add(item);
+    }
     return PagedResult<AnimeSummary>(
-      items: gate.filter(<AnimeSummary>[
-        for (final row in rows) AnimeSummary.fromJson(row),
-      ]),
+      items: gate.filter(items),
       hasNextPage: true,
     );
   }
@@ -623,16 +641,52 @@ class _Feed<T extends Object> {
   }
 
   PagedResult<T> _snapshot() {
-    final items = latest && _allDated() ? _sortByDate() : _interleave();
+    // The first page is the one the reader sees first: it is ordered by
+    // release date across every catalogue. Once a later page has been read
+    // the cards already on screen keep their order and the new ones are
+    // appended, so nothing moves under the finger.
+    final bool firstPageOnly =
+        _cursors.values.every((int cursor) => cursor <= 0);
+    final items = latest && firstPageOnly ? _sortedByDate() : _interleave();
     return PagedResult<T>(items: items, hasNextPage: _hasMoreAny);
   }
 
-  bool _allDated() {
-    final dateOf = this.dateOf;
-    if (dateOf == null) return false;
-    final items = <T>[for (final list in _lists.values) ...list];
-    if (items.isEmpty) return false;
-    return items.every((item) => dateOf(item) != null);
+  /// The merged list by release date, newest first.
+  ///
+  /// One catalogue that publishes no date used to disable the order for the
+  /// whole feed, which put its oldest episodes above titles released today.
+  /// An undated episode now sits after the dated ones, keeping its catalogue
+  /// order, so a dateless source can never push its back catalogue to the top.
+  List<T> _sortedByDate() {
+    final DateTime? Function(T item)? dateOf = this.dateOf;
+    final List<T> ordered = _interleave();
+    if (dateOf == null) return ordered;
+    bool anyDated = false;
+    final List<({int position, DateTime? date, T item})> entries =
+        <({int position, DateTime? date, T item})>[];
+    for (int index = 0; index < ordered.length; index++) {
+      final T item = ordered[index];
+      final DateTime? date = dateOf(item);
+      if (date != null) anyDated = true;
+      entries.add((position: index, date: date, item: item));
+    }
+    if (!anyDated) return ordered;
+    entries.sort((
+      ({int position, DateTime? date, T item}) a,
+      ({int position, DateTime? date, T item}) b,
+    ) {
+      final DateTime? left = a.date;
+      final DateTime? right = b.date;
+      if (left == null && right == null) {
+        return a.position.compareTo(b.position);
+      }
+      if (left == null) return 1;
+      if (right == null) return -1;
+      final int byDate = right.compareTo(left);
+      if (byDate != 0) return byDate;
+      return a.position.compareTo(b.position);
+    });
+    return <T>[for (final entry in entries) entry.item];
   }
 
   List<T> _interleave() {
@@ -650,22 +704,5 @@ class _Feed<T extends Object> {
       index++;
     }
     return output;
-  }
-
-  List<T> _sortByDate() {
-    final dateOf = this.dateOf!;
-    final entries = <({int position, DateTime date, T item})>[];
-    var position = 0;
-    for (final item in _interleave()) {
-      final date = dateOf(item);
-      if (date == null) continue;
-      entries.add((position: position++, date: date, item: item));
-    }
-    entries.sort((a, b) {
-      final byDate = b.date.compareTo(a.date);
-      if (byDate != 0) return byDate;
-      return a.position.compareTo(b.position);
-    });
-    return <T>[for (final entry in entries) entry.item];
   }
 }
