@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/features/privacy/domain/incognito.dart';
 
 /// The last queries the user submitted, newest first, capped at ten.
 class RecentSearchesController extends Notifier<List<String>> {
@@ -31,7 +32,7 @@ class RecentSearchesController extends Notifier<List<String>> {
   /// Saves a submitted query; a duplicate moves to the top.
   Future<void> record(String raw) async {
     final String query = raw.trim();
-    if (query.isEmpty) return;
+    if (query.isEmpty || HistoryRecorder.blocked()) return;
     final List<String> next = <String>[
       query,
       for (final String item in state)
@@ -50,6 +51,12 @@ class RecentSearchesController extends Notifier<List<String>> {
   Future<void> clear() async {
     await _write(const <String>[]);
   }
+
+  /// Puts the list back exactly as it was, for the «تراجع» toast.
+  Future<void> restore(List<String> values) => _write(values);
+
+  /// Everything stored right now, for a clear that can be undone.
+  List<String> get snapshot => state;
 }
 
 final recentSearchesProvider =

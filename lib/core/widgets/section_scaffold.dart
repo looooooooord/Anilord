@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/features/privacy/presentation/privacy_section.dart';
+
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 
 /// A tab screen: a clean surface with a single, large title in a modern app
@@ -13,7 +15,10 @@ class SectionScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: const <Widget>[IncognitoIndicator()],
+      ),
       body: Padding(
         padding: EdgeInsetsDirectional.only(
           bottom: FloatingNavBar.reservedHeight(context),

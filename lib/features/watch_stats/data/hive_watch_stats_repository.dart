@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:hive_ce/hive.dart';
 
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_repository.dart';
 
@@ -51,7 +52,7 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
     required String coverUrl,
     required List<String> genres,
   }) async {
-    if (seconds <= 0) return;
+    if (seconds <= 0 || HistoryRecorder.blocked()) return;
     final DateTime day = DateTime(at.year, at.month, at.day);
     final String key = _dayKey(day);
     final DailyWatchStats existing =

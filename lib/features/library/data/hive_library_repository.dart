@@ -6,6 +6,7 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
+import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
 
 Map<String, Object?> _asMap(Object? value) => value is Map
@@ -95,8 +96,12 @@ class HiveLibraryRepository implements LibraryRepository {
   }
 
   @override
-  Future<void> markWatching(AnimeSummary anime) =>
-      add(anime, LibrarySection.watching);
+  Future<void> markWatching(AnimeSummary anime) async {
+    // The move to «أُشاهده» is a side effect of watching, so incognito stops
+    // it; adding a title by hand still works.
+    if (HistoryRecorder.blocked()) return;
+    await add(anime, LibrarySection.watching);
+  }
 
   void _listen() {
     _watch?.cancel();

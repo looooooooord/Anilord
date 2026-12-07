@@ -1148,5 +1148,15 @@
         "type": "int"
       }
     }
-  }
+  },
+  "incognitoMode": "Incognito mode",
+  "incognitoBody": "Nothing is recorded while it is on",
+  "incognitoOn": "Incognito is on",
+  "incognitoOff": "Turn off incognito",
+  "clearRecentSearches": "Clear recent searches",
+  "clearContinueWatching": "Clear continue watching",
+  "privacyClearTitle": "Clear this history?",
+  "privacyClearBody": "It is hidden from this device; clearing can be undone.",
+  "privacyCleared": "Cleared",
+  "clearAction": "Clear"
 }

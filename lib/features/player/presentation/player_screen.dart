@@ -48,6 +48,7 @@ import 'package:anilord/features/player/domain/player_clock.dart';
 import 'package:anilord/features/player/domain/boost_gesture.dart';
 import 'package:anilord/features/player/domain/night_filter.dart';
 import 'package:anilord/features/player/domain/player_lifecycle.dart';
+import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/player/domain/player_memory.dart';
 import 'package:anilord/features/player/domain/title_card.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
@@ -2091,6 +2092,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             tooltip: l10n.sleepActiveTooltip,
                             icon: Icon(
                               PhosphorIconsRegular.moonStars,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        if (ref.watch(incognitoProvider))
+                          IconButton(
+                            onPressed: () => ref
+                                .read(incognitoProvider.notifier)
+                                .set(false),
+                            tooltip: l10n.incognitoOff,
+                            icon: Icon(
+                              PhosphorIconsRegular.eyeSlash,
                               color: theme.colorScheme.primary,
                             ),
                           ),

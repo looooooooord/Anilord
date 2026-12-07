@@ -54,6 +54,9 @@ abstract final class StorageKeys {
   static const String serverHealth = 'sources.serverHealth';
   static const String randomHistory = 'explore.randomHistory';
 
+  /// Incognito mode: device-level, never synced.
+  static const String incognito = 'privacy.incognito';
+
   /// Device-level: the tab restored after the splash.
   static const String lastTabRestored = 'appearance.lastTabRestored';
 

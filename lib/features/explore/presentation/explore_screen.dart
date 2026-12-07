@@ -31,6 +31,7 @@ import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/nav_bar_bottom_inset.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
+import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/explore/presentation/widgets/empty_search_result.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
@@ -600,7 +601,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final List<String> recent = ref.watch(recentSearchesProvider);
-    if (recent.isEmpty) return const SizedBox.shrink();
+    // Incognito hides the list, it does not delete it.
+    if (recent.isEmpty || ref.watch(incognitoProvider)) {
+      return const SizedBox.shrink();
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

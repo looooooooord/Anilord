@@ -2393,4 +2393,35 @@ class AppLocalizationsAr extends AppLocalizations {
   String movieRemaining(int minutes) {
     return 'متبقٍ $minutes د';
   }
+
+  @override
+  String get incognitoMode => 'وضع التخفي';
+
+  @override
+  String get incognitoBody => 'لا يُسجَّل شيء أثناء تفعيله';
+
+  @override
+  String get incognitoOn => 'وضع التخفي مفعّل';
+
+  @override
+  String get incognitoOff => 'إيقاف وضع التخفي';
+
+  @override
+  String get clearRecentSearches => 'مسح عمليات البحث الأخيرة';
+
+  @override
+  String get clearContinueWatching => 'مسح تابع المشاهدة';
+
+  @override
+  String get privacyClearTitle => 'مسح السجل؟';
+
+  @override
+  String get privacyClearBody =>
+      'يُخفى هذا من هذا الجهاز، ويمكن استعادته بعد المسح.';
+
+  @override
+  String get privacyCleared => 'تم المسح';
+
+  @override
+  String get clearAction => 'مسح';
 }

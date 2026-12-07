@@ -1228,5 +1228,15 @@
         "type": "int"
       }
     }
-  }
+  },
+  "incognitoMode": "وضع التخفي",
+  "incognitoBody": "لا يُسجَّل شيء أثناء تفعيله",
+  "incognitoOn": "وضع التخفي مفعّل",
+  "incognitoOff": "إيقاف وضع التخفي",
+  "clearRecentSearches": "مسح عمليات البحث الأخيرة",
+  "clearContinueWatching": "مسح تابع المشاهدة",
+  "privacyClearTitle": "مسح السجل؟",
+  "privacyClearBody": "يُخفى هذا من هذا الجهاز، ويمكن استعادته بعد المسح.",
+  "privacyCleared": "تم المسح",
+  "clearAction": "مسح"
 }

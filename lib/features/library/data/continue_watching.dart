@@ -7,6 +7,7 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
@@ -73,6 +74,9 @@ class ContinueWatchingController
     _disposed = false;
     ref.onDispose(() => _disposed = true);
     _hidden = _readHidden();
+    // While incognito the shelf is hidden, never deleted, and comes straight
+    // back when the switch is turned off.
+    if (ref.watch(incognitoProvider)) return const <ContinueWatchingEntry>[];
     final AsyncValue<List<WatchProgress>> progress = ref.watch(
       watchProgressProvider,
     );
@@ -149,6 +153,35 @@ class ContinueWatchingController
     state = AsyncData(
       _compose(_current(), ref.read(contentPreferencesProvider)),
     );
+  }
+
+  /// Hides the whole shelf; the returned handles bring it back for «تراجع».
+  Future<List<AnimeRef>> clearAll() async {
+    final List<ContinueWatchingEntry> current =
+        state.asData?.value ?? const <ContinueWatchingEntry>[];
+    final List<AnimeRef> refs = <AnimeRef>[
+      for (final ContinueWatchingEntry entry in current) entry.animeRef,
+    ];
+    if (refs.isEmpty) return refs;
+    _hidden = <String>{..._hidden, for (final AnimeRef ref in refs) ref.opaque};
+    state = const AsyncData(<ContinueWatchingEntry>[]);
+    await _persistHidden();
+    return refs;
+  }
+
+  /// Puts the cleared shelf back, honouring any item hidden before the clear.
+  Future<void> restoreAll(List<AnimeRef> refs) async {
+    if (refs.isEmpty) return;
+    _hidden = <String>{..._hidden};
+    for (final AnimeRef ref in refs) {
+      _hidden.remove(ref.opaque);
+    }
+    if (!_disposed) {
+      state = AsyncData(
+        _compose(_current(), ref.read(contentPreferencesProvider)),
+      );
+    }
+    await _persistHidden();
   }
 
   /// Puts a removed anime back on the shelf, for the «تراجع» toast.

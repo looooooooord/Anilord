@@ -21,6 +21,7 @@ import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
 import 'package:anilord/core/images/cover_art.dart';
+import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
@@ -78,6 +79,10 @@ Future<void> main() async {
   await _warmBottomLayer();
   await openDownloadStorage();
   await openCoverArtStorage();
+  // The gate answers before any provider is read.
+  IncognitoGate.setActive(
+    preferences.getBool(StorageKeys.incognito) ?? false,
+  );
   await openLibraryStorage();
   await openWatchStatsStorage();
   try {

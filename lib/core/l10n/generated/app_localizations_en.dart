@@ -2374,4 +2374,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String movieRemaining(int minutes) {
     return '$minutes min left';
   }
+
+  @override
+  String get incognitoMode => 'Incognito mode';
+
+  @override
+  String get incognitoBody => 'Nothing is recorded while it is on';
+
+  @override
+  String get incognitoOn => 'Incognito is on';
+
+  @override
+  String get incognitoOff => 'Turn off incognito';
+
+  @override
+  String get clearRecentSearches => 'Clear recent searches';
+
+  @override
+  String get clearContinueWatching => 'Clear continue watching';
+
+  @override
+  String get privacyClearTitle => 'Clear this history?';
+
+  @override
+  String get privacyClearBody =>
+      'It is hidden from this device; clearing can be undone.';
+
+  @override
+  String get privacyCleared => 'Cleared';
+
+  @override
+  String get clearAction => 'Clear';
 }

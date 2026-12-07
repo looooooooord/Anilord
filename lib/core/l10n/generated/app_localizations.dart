@@ -4255,6 +4255,66 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'متبقٍ {minutes} د'**
   String movieRemaining(int minutes);
+
+  /// No description provided for @incognitoMode.
+  ///
+  /// In ar, this message translates to:
+  /// **'وضع التخفي'**
+  String get incognitoMode;
+
+  /// No description provided for @incognitoBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يُسجَّل شيء أثناء تفعيله'**
+  String get incognitoBody;
+
+  /// No description provided for @incognitoOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'وضع التخفي مفعّل'**
+  String get incognitoOn;
+
+  /// No description provided for @incognitoOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف وضع التخفي'**
+  String get incognitoOff;
+
+  /// No description provided for @clearRecentSearches.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح عمليات البحث الأخيرة'**
+  String get clearRecentSearches;
+
+  /// No description provided for @clearContinueWatching.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح تابع المشاهدة'**
+  String get clearContinueWatching;
+
+  /// No description provided for @privacyClearTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح السجل؟'**
+  String get privacyClearTitle;
+
+  /// No description provided for @privacyClearBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُخفى هذا من هذا الجهاز، ويمكن استعادته بعد المسح.'**
+  String get privacyClearBody;
+
+  /// No description provided for @privacyCleared.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم المسح'**
+  String get privacyCleared;
+
+  /// No description provided for @clearAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح'**
+  String get clearAction;
 }
 
 class _AppLocalizationsDelegate

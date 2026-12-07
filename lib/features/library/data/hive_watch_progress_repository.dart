@@ -5,6 +5,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:anilord/features/privacy/domain/incognito.dart';
 
 Map<String, Object?> _asMap(Object? value) => value is Map
     ? value.map<String, Object?>(
@@ -85,17 +86,21 @@ class HiveWatchProgressRepository implements WatchProgressRepository {
 
   @override
   Future<void> importRemote(WatchProgress progress) async {
-    await _box.put(progress.episodeRef.opaque, progress.toJson());
-    _emit();
+    await HistoryRecorder.guard(() async {
+      await _box.put(progress.episodeRef.opaque, progress.toJson());
+      _emit();
+    });
   }
 
   @override
   Future<void> save(WatchProgress progress) async {
-    await _box.put(
-      progress.episodeRef.opaque,
-      progress.copyWith(updatedAt: DateTime.now()).toJson(),
-    );
-    _emit();
+    await HistoryRecorder.guard(() async {
+      await _box.put(
+        progress.episodeRef.opaque,
+        progress.copyWith(updatedAt: DateTime.now()).toJson(),
+      );
+      _emit();
+    });
   }
 
   @override
@@ -107,6 +112,7 @@ class HiveWatchProgressRepository implements WatchProgressRepository {
       _mark(episodeRef, isWatched: false);
 
   Future<void> _mark(EpisodeRef episodeRef, {required bool isWatched}) async {
+    if (HistoryRecorder.blocked()) return;
     final WatchProgress? existing = progress(episodeRef);
     final WatchProgress updated = existing != null
         ? existing.copyWith(isWatched: isWatched, updatedAt: DateTime.now())
