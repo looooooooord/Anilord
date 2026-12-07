@@ -1101,22 +1101,52 @@
   "deviceRevokedTitle": "You were signed out of this device",
   "okay": "OK",
   "downloadWaitingConnection": "Waiting for connection",
-    "downloadWaitingCharging": "Waiting for the charger",
-    "downloadWaitingBattery": "Battery is low",
-    "downloadWaitingStorage": "Storage is full",
-    "downloadStartNow": "Start now",
-    "downloadRetryAll": "Retry all",
-    "downloadQueuePosition": "Waiting · {position}",
-    "@downloadQueuePosition": {
-      "placeholders": {
-        "position": {
-          "type": "int"
-        }
+  "downloadWaitingCharging": "Waiting for the charger",
+  "downloadWaitingBattery": "Battery is low",
+  "downloadWaitingStorage": "Storage is full",
+  "downloadStartNow": "Start now",
+  "downloadRetryAll": "Retry all",
+  "downloadQueuePosition": "Waiting · {position}",
+  "@downloadQueuePosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
       }
-    },
-    "settingsDownloadAutoResume": "Resume automatically when the connection returns",
-    "settingsDownloadChargingOnly": "Download while charging only",
-    "settingsDownloadLowBattery": "Pause downloads when the battery is low",
+    }
+  },
+  "settingsDownloadAutoResume": "Resume automatically when the connection returns",
+  "settingsDownloadChargingOnly": "Download while charging only",
+  "settingsDownloadLowBattery": "Pause downloads when the battery is low",
   "settingsSmartServer": "Smart server",
-    "settingsAutoQuality": "Automatic quality"
+  "settingsAutoQuality": "Automatic quality",
+  "movieBadge": "Movie",
+  "watchMovie": "Watch the movie",
+  "continueMovie": "Continue the movie",
+  "movieRuntimeHours": "{hours} h {minutes} min",
+  "@movieRuntimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "movieRuntimeMinutes": "{minutes} min",
+  "@movieRuntimeMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "movieRemaining": "{minutes} min left",
+  "@movieRemaining": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  }
 }

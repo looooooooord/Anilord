@@ -2350,4 +2350,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAutoQuality => 'Automatic quality';
+
+  @override
+  String get movieBadge => 'Movie';
+
+  @override
+  String get watchMovie => 'Watch the movie';
+
+  @override
+  String get continueMovie => 'Continue the movie';
+
+  @override
+  String movieRuntimeHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String movieRuntimeMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String movieRemaining(int minutes) {
+    return '$minutes min left';
+  }
 }

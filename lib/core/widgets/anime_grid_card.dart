@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/movie_work.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
@@ -88,6 +91,12 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
                         compact: true,
                       ),
                     ),
+                    if (isMovieWork(anime))
+                      PositionedDirectional(
+                        top: AppSpacing.xs,
+                        end: AppSpacing.xs,
+                        child: _MoviePill(label: AppLocalizations.of(context).movieBadge),
+                      ),
                     if (anime.rating != null)
                       PositionedDirectional(
                         start: 0,
@@ -133,6 +142,46 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The small «فيلم» mark that tells a poster apart from a series.
+class _MoviePill extends StatelessWidget {
+  const _MoviePill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.86),
+        borderRadius: AppRadii.pillShape,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            PhosphorIconsRegular.filmSlate,
+            size: 9,
+            color: scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+              height: 1.2,
+            ),
+          ),
+        ],
       ),
     );
   }

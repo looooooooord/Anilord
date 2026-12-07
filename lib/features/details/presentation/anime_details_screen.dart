@@ -25,6 +25,7 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/core/sources/models/movie_work.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -200,6 +201,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     }
 
     final AnimeSummary summary = details.summary;
+    final bool movie = isMovieWork(summary);
     final List<WatchProgress> progresses =
         <WatchProgress>[
           for (final WatchProgress item in progress)
@@ -270,30 +272,33 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                   ),
                   if (franchise.length > 1)
                     _franchiseChips(summary, franchise, l10n),
-                  _episodesHeader(episodes.length, visible, summary, l10n),
-                  if (rangeCount > 1)
-                    _ranges(chronological, activeRange, rangeCount, l10n),
-                  if (episodes.length > 24)
-                    _jumpControl(l10n),
-                  if (episodes.isEmpty && episodesAsync.isLoading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                      child: _EpisodeSkeletonList(),
-                    )
-                  else
-                    for (final Episode episode in visible)
-                      _episodeTile(
-                        episode,
-                        summary,
-                        progresses,
-                        l10n,
-                        last:
-                            summary.status == AnimeStatus.completed &&
-                            episode.number ==
-                                (details.totalEpisodes ??
-                                    chronological.last.number),
-                        focused: _highlightNumber == episode.number,
-                      ),
+                  // A film has no episodes, so none of the shelf's controls
+                  // exist on its page at all.
+                  if (!movie) ...<Widget>[
+                    _episodesHeader(episodes.length, visible, summary, l10n),
+                    if (rangeCount > 1)
+                      _ranges(chronological, activeRange, rangeCount, l10n),
+                    if (episodes.length > 24) _jumpControl(l10n),
+                    if (episodes.isEmpty && episodesAsync.isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                        child: _EpisodeSkeletonList(),
+                      )
+                    else
+                      for (final Episode episode in visible)
+                        _episodeTile(
+                          episode,
+                          summary,
+                          progresses,
+                          l10n,
+                          last:
+                              summary.status == AnimeStatus.completed &&
+                              episode.number ==
+                                  (details.totalEpisodes ??
+                                      chronological.last.number),
+                          focused: _highlightNumber == episode.number,
+                        ),
+                  ],
                   if (details.related.isNotEmpty) _related(details, l10n),
                   SizedBox(
                     height:
@@ -581,10 +586,14 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final double ratio = MediaQuery.devicePixelRatioOf(context);
     final AppNumbers numbers = ref.watch(appNumbersProvider);
 
+    final bool movie = isMovieWork(summary);
+    final Duration? runtime = details?.episodeDuration;
     final List<String> meta = <String>[
       if (summary.year != null) numbers.integer(summary.year!),
       if (summary.type != AnimeType.unknown) _typeLabel(l10n, summary.type),
-      if (details?.totalEpisodes != null)
+      if (movie && runtime != null)
+        movieRuntimeLabel(l10n, numbers, runtime)
+      else if (!movie && details?.totalEpisodes != null)
         numbers.text(l10n.episodeCountLabel(details!.totalEpisodes!)),
     ];
 
@@ -711,14 +720,17 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     AppLocalizations l10n,
   ) {
     final ThemeData theme = Theme.of(context);
+    final bool movie = isMovieWork(summary);
     final String label = plan == null
-        ? l10n.watchNow
+        ? (movie ? l10n.watchMovie : l10n.watchNow)
         : ref
               .watch(appNumbersProvider)
               .text(
-                plan.started
-                    ? l10n.continueWatching(plan.number)
-                    : l10n.watchNow,
+                movie
+                    ? (plan.started ? l10n.continueMovie : l10n.watchMovie)
+                    : (plan.started
+                          ? l10n.continueWatching(plan.number)
+                          : l10n.watchNow),
               );
 
     return ValueListenableBuilder<bool>(
@@ -802,9 +814,13 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
         ? null
         : _fractionOf(progresses, plan.ref);
     final bool continued = plan?.started ?? false;
-    final String label = continued && plan != null
-        ? l10n.continueWatching(plan.number)
-        : l10n.watchNow;
+    final bool movie = isMovieWork(summary);
+    final AppNumbers numbers = ref.watch(appNumbersProvider);
+    final String label = movie
+        ? (continued ? l10n.continueMovie : l10n.watchMovie)
+        : (continued && plan != null
+              ? l10n.continueWatching(plan.number)
+              : l10n.watchNow);
 
     final Widget button = FilledButton(
       key: _primaryKey,
@@ -847,6 +863,20 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 color: scheme.onPrimary,
               ),
             ),
+            if (movie && details.episodeDuration != null) ...[
+              const SizedBox(height: 3),
+              Text(
+                movieRemainingLabel(
+                  l10n,
+                  numbers,
+                  details.episodeDuration!,
+                  fraction,
+                ),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onPrimary.withValues(alpha: 0.82),
+                ),
+              ),
+            ],
           ],
         ],
       ),
@@ -894,12 +924,15 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           _RoundAction(
             tooltip: l10n.downloadAction,
             icon: PhosphorIconsRegular.downloadSimple,
-            onPressed: () => showEpisodeDownloadMenu(
-              context,
-              summary,
-              episodes,
-              plan?.number,
-            ),
+            onPressed: () {
+              if (movie) {
+                if (episodes.isNotEmpty) {
+                  showMovieDownloadMenu(context, summary, episodes.first);
+                }
+                return;
+              }
+              showEpisodeDownloadMenu(context, summary, episodes, plan?.number);
+            },
           ),
           const SizedBox(width: AppSpacing.xs),
           _RoundAction(

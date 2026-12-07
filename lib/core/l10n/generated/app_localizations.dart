@@ -4219,6 +4219,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الجودة التلقائية'**
   String get settingsAutoQuality;
+
+  /// No description provided for @movieBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'فيلم'**
+  String get movieBadge;
+
+  /// No description provided for @watchMovie.
+  ///
+  /// In ar, this message translates to:
+  /// **'شاهد الفيلم'**
+  String get watchMovie;
+
+  /// No description provided for @continueMovie.
+  ///
+  /// In ar, this message translates to:
+  /// **'تابع الفيلم'**
+  String get continueMovie;
+
+  /// No description provided for @movieRuntimeHours.
+  ///
+  /// In ar, this message translates to:
+  /// **'{hours} س {minutes} د'**
+  String movieRuntimeHours(int hours, int minutes);
+
+  /// No description provided for @movieRuntimeMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'{minutes} د'**
+  String movieRuntimeMinutes(int minutes);
+
+  /// No description provided for @movieRemaining.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقٍ {minutes} د'**
+  String movieRemaining(int minutes);
 }
 
 class _AppLocalizationsDelegate

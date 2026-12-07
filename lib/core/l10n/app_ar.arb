@@ -1181,22 +1181,52 @@
   "deviceRevokedTitle": "تم تسجيل خروجك من هذا الجهاز",
   "okay": "حسناً",
   "downloadWaitingConnection": "بانتظار الاتصال",
-    "downloadWaitingCharging": "بانتظار الشحن",
-    "downloadWaitingBattery": "البطارية منخفضة",
-    "downloadWaitingStorage": "المساحة ممتلئة",
-    "downloadStartNow": "ابدأ الآن",
-    "downloadRetryAll": "إعادة محاولة الكل",
-    "downloadQueuePosition": "في الانتظار · {position}",
-    "@downloadQueuePosition": {
-      "placeholders": {
-        "position": {
-          "type": "int"
-        }
+  "downloadWaitingCharging": "بانتظار الشحن",
+  "downloadWaitingBattery": "البطارية منخفضة",
+  "downloadWaitingStorage": "المساحة ممتلئة",
+  "downloadStartNow": "ابدأ الآن",
+  "downloadRetryAll": "إعادة محاولة الكل",
+  "downloadQueuePosition": "في الانتظار · {position}",
+  "@downloadQueuePosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
       }
-    },
-    "settingsDownloadAutoResume": "استئناف تلقائي عند عودة الاتصال",
-    "settingsDownloadChargingOnly": "التنزيل أثناء الشحن فقط",
-    "settingsDownloadLowBattery": "إيقاف التنزيل عند انخفاض البطارية",
+    }
+  },
+  "settingsDownloadAutoResume": "استئناف تلقائي عند عودة الاتصال",
+  "settingsDownloadChargingOnly": "التنزيل أثناء الشحن فقط",
+  "settingsDownloadLowBattery": "إيقاف التنزيل عند انخفاض البطارية",
   "settingsSmartServer": "السيرفر الذكي",
-    "settingsAutoQuality": "الجودة التلقائية"
+  "settingsAutoQuality": "الجودة التلقائية",
+  "movieBadge": "فيلم",
+  "watchMovie": "شاهد الفيلم",
+  "continueMovie": "تابع الفيلم",
+  "movieRuntimeHours": "{hours} س {minutes} د",
+  "@movieRuntimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "movieRuntimeMinutes": "{minutes} د",
+  "@movieRuntimeMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "movieRemaining": "متبقٍ {minutes} د",
+  "@movieRemaining": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  }
 }

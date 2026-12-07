@@ -2369,4 +2369,28 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsAutoQuality => 'الجودة التلقائية';
+
+  @override
+  String get movieBadge => 'فيلم';
+
+  @override
+  String get watchMovie => 'شاهد الفيلم';
+
+  @override
+  String get continueMovie => 'تابع الفيلم';
+
+  @override
+  String movieRuntimeHours(int hours, int minutes) {
+    return '$hours س $minutes د';
+  }
+
+  @override
+  String movieRuntimeMinutes(int minutes) {
+    return '$minutes د';
+  }
+
+  @override
+  String movieRemaining(int minutes) {
+    return 'متبقٍ $minutes د';
+  }
 }

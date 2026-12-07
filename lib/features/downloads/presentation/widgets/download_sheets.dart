@@ -283,6 +283,14 @@ Future<void> showEpisodeDownloadMenu(
   unawaited(_enqueue(context, anime, remaining.take(pick).toList()));
 }
 
+/// A film has one file, so it goes straight to its download options instead of
+/// an episode picker.
+Future<void> showMovieDownloadMenu(
+  BuildContext context,
+  AnimeSummary anime,
+  Episode episode,
+) => _enqueue(context, anime, <Episode>[episode]);
+
 /// Confirms and starts the whole visible range of episodes.
 Future<void> showDownloadAllRange(
   BuildContext context,
