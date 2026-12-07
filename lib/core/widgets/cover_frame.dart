@@ -30,18 +30,10 @@ class CoverFrame extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final Color? accent = ref.watch(coverAccentProvider(url)).value;
     final Color? soft = accent == null
         ? null
         : CoverPalette.soft(accent, theme.brightness);
-    final Color? placeholder = soft == null
-        ? null
-        : Color.alphaBlend(
-            soft.withValues(alpha: 0.22),
-            scheme.surfaceContainerHighest,
-          );
-
     final Widget frame = AppNetworkImage(
       url: url,
       width: width,
@@ -49,7 +41,6 @@ class CoverFrame extends ConsumerWidget {
       radius: radius,
       cacheWidth: cacheWidth,
       cacheHeight: cacheHeight,
-      placeholderColor: placeholder,
     );
     if (!glow || soft == null) return frame;
 

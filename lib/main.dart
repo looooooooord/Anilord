@@ -20,6 +20,7 @@ import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
+import 'package:anilord/core/images/cover_art.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
@@ -76,6 +77,7 @@ Future<void> main() async {
   await Hive.initFlutter();
   await _warmBottomLayer();
   await openDownloadStorage();
+  await openCoverArtStorage();
   await openLibraryStorage();
   await openWatchStatsStorage();
   try {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/settings/data_saver.dart';
+import 'package:anilord/core/widgets/cover_placeholder.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
 /// Every network image in the app: a soft fade-in, a calm surface block while
@@ -91,12 +92,16 @@ class AppNetworkImage extends ConsumerWidget {
         fadeInDuration: fadeIn
             ? const Duration(milliseconds: 250)
             : Duration.zero,
-        placeholder: (BuildContext context, String url) =>
-            _ImageBlock(
-              width: width,
-              height: height,
-              color: placeholderColor,
-            ),
+        placeholder: (BuildContext context, String url) => placeholderColor !=
+                null
+            ? _ImageBlock(
+                width: width,
+                height: height,
+                color: placeholderColor,
+              )
+            // The cover's own soft tint, then its colours, then neutral: a
+            // placeholder that is never an empty box.
+            : CoverPlaceholder(url: url, width: width, height: height),
         errorWidget: (BuildContext context, String url, Object error) =>
             _ImageBlock(
               width: width,
