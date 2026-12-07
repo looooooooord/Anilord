@@ -28,6 +28,7 @@ import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart'
 import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
+import 'package:anilord/features/sync/presentation/sync_status_tile.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
@@ -551,6 +552,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           onChanged: _setSync,
                         ),
                   ),
+                  const SyncStatusTile(),
                   SettingsRow(
                     icon: PhosphorIconsRegular.signOut,
                     title: l10n.signOutAction,
@@ -1309,6 +1311,8 @@ String syncStatusText(AppLocalizations l10n, AppUser user, SyncStatus status) {
       return l10n.syncStatusSynced;
     case SyncStatus.offline:
       return l10n.syncStatusOffline;
+    case SyncStatus.error:
+      return l10n.syncStatusError;
   }
 }
 

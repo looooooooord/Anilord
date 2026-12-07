@@ -1117,6 +1117,18 @@
   "thisWeek": "هذا الأسبوع",
   "trySearch": "جرّب",
   "accountDeletedTitle": "تم حذف هذا الحساب",
+  "diagnosticsSyncTitle": "حالة المزامنة",
+  "syncNow": "مزامنة الآن",
+  "syncRetry": "إعادة المحاولة",
+  "syncStatusSyncedAt": "تمت المزامنة · {time}",
+  "@syncStatusSyncedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncStatusError": "تعذّرت المزامنة",
   "deviceRevokedTitle": "تم تسجيل خروجك من هذا الجهاز",
   "okay": "حسناً"
 }

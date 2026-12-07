@@ -30,6 +30,7 @@ import 'package:anilord/core/widgets/system_ui_frame.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/auth/data/account_guard.dart';
+import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
@@ -91,7 +92,14 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     ) {
       final AppUser? user = next.asData?.value;
       _watchAccount(user);
-      if (user == null || user.isGuest || !user.syncEnabled) {
+      // The rules only accept sync data from a verified, complete account;
+      // attaching earlier meant the first pulls and writes were refused and
+      // looked like an empty account.
+      final bool syncable = user != null &&
+          !user.isGuest &&
+          user.syncEnabled &&
+          accountStateOf(user) == AccountState.complete;
+      if (!syncable) {
         unawaited(ref.read(syncServiceProvider).detach());
         return;
       }

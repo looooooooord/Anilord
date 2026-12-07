@@ -3938,6 +3938,36 @@ abstract class AppLocalizations {
   /// **'تم حذف هذا الحساب'**
   String get accountDeletedTitle;
 
+  /// No description provided for @diagnosticsSyncTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حالة المزامنة'**
+  String get diagnosticsSyncTitle;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'مزامنة الآن'**
+  String get syncNow;
+
+  /// No description provided for @syncRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get syncRetry;
+
+  /// No description provided for @syncStatusSyncedAt.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت المزامنة · {time}'**
+  String syncStatusSyncedAt(String time);
+
+  /// No description provided for @syncStatusError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّرت المزامنة'**
+  String get syncStatusError;
+
   /// No description provided for @deviceRevokedTitle.
   ///
   /// In ar, this message translates to:

@@ -249,4 +249,61 @@ void main() {
 
     expect(service.documentsWritten, baseline + 1);
   });
+
+  test('the inspector reports the listener, pulls and pushes', () async {
+    await service.attach('u1', enabled: true);
+    final Map<String, SyncCollectionInfo> info = service.inspectorSnapshot();
+    expect(service.isAllowed, isTrue);
+    expect(info['library']!.listener, 'attached');
+    expect(info['library']!.lastPushAt, isNotNull);
+    expect(info['settings']!.lastPullAt, isNotNull);
+  });
+
+  test('a removal on one device removes the item on the other in seconds',
+      () async {
+    final FakeFirebaseFirestore firestore = FakeFirebaseFirestore();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final _MemoryLibrary libraryA = _MemoryLibrary(<LibraryEntry>[
+      _entry('a', at: DateTime.utc(2026, 1, 1)),
+      _entry('b', at: DateTime.utc(2026, 1, 1)),
+    ]);
+    final _MemoryLibrary libraryB = _MemoryLibrary(<LibraryEntry>[]);
+    final _MemoryProgress progressA = _MemoryProgress();
+    final _MemoryProgress progressB = _MemoryProgress();
+    final SyncService a = SyncService(
+      firestore: firestore,
+      library: libraryA,
+      progress: progressA,
+      preferences: prefs,
+    );
+    final SyncService b = SyncService(
+      firestore: firestore,
+      library: libraryB,
+      progress: progressB,
+      preferences: prefs,
+    );
+    addTearDown(() async {
+      await a.detach();
+      await b.detach();
+      libraryA.dispose();
+      libraryB.dispose();
+      progressA.dispose();
+      progressB.dispose();
+    });
+
+    await a.attach('u2', enabled: true);
+    await b.attach('u2', enabled: true);
+    expect(libraryB.entry(_anime('b').ref), isNotNull);
+
+    await libraryA.remove(_anime('b').ref);
+    // Debounce on A, a server round trip, then the listener on B.
+    await Future<void>.delayed(const Duration(seconds: 3));
+
+    expect(
+      libraryB.entry(_anime('b').ref),
+      isNull,
+      reason: 'the tombstone reached the second device and the live store',
+    );
+    expect(libraryB.entry(_anime('a').ref), isNotNull);
+  });
 }

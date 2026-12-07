@@ -459,6 +459,105 @@ describe('reports', () => {
   });
 });
 
+// ---------------------------------------------------------------- fixtures
+//
+// These are the exact shapes the sync writer produces. If a writer payload
+// and a rule ever disagree, this suite fails instead of the app failing
+// silently in the field.
+
+describe('every synced payload the writer produces is accepted', () => {
+  const ref = { sourceId: 's1', key: 'k1', path: '/a' };
+  const episodeRef = {
+    sourceId: 's1',
+    animeKey: 'k1',
+    key: 'e1',
+    animePath: '/a',
+  };
+
+  const payloads = {
+    library: {
+      animeRef: ref,
+      snapshot: {
+        sourceId: 's1',
+        key: 'k1',
+        path: '/a',
+        title: 'A title',
+        coverUrl: 'https://example.com/c.jpg',
+      },
+      section: 'watching',
+      addedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      schemaVersion: 1,
+    },
+    'library tombstone': {
+      deleted: true,
+      updatedAt: serverTimestamp(),
+      schemaVersion: 1,
+      animeRef: ref,
+    },
+    progress: {
+      animeRef: ref,
+      episodeRef,
+      episodeNumber: 3,
+      positionMs: 1000,
+      durationMs: 1400000,
+      isWatched: false,
+      updatedAt: new Date().toISOString(),
+      animeTitle: 'A title',
+      coverUrl: 'https://example.com/c.jpg',
+      nextEpisodeRef: episodeRef,
+      nextEpisodeNumber: 4,
+      schemaVersion: 1,
+    },
+    stats: {
+      date: new Date().toISOString(),
+      watchedSeconds: 120,
+      episodes: 2,
+      animeSeconds: {
+        k1: {
+          animeRef: ref,
+          title: 'A title',
+          coverUrl: 'https://example.com/c.jpg',
+          seconds: 120,
+        },
+      },
+      genreSeconds: { action: 120 },
+      hourSeconds: Array.from({ length: 24 }, () => 0),
+      schemaVersion: 1,
+    },
+    settings: {
+      values: {
+        'settings.textScale': 1.0,
+        'appearance.themeMode': 'dark',
+        'content.kinds': ['anime'],
+        'library.hidden': ['k1'],
+      },
+      schemaVersion: 1,
+      updatedAt: serverTimestamp(),
+    },
+  };
+
+  for (const [name, payload] of Object.entries(payloads)) {
+    const collection = name.startsWith('library')
+      ? 'library'
+      : name;
+    const id = name === 'settings' ? 'app' : 'one';
+    it('accepts the ' + name + ' payload for a verified owner', async () => {
+      const db = aliceDb();
+      await assertSucceeds(
+        setDoc(doc(db, `users/alice/${collection}/${id}`), payload),
+      );
+    });
+
+    it('refuses the ' + name + ' payload from an unverified account', async () => {
+      const db = unverified().firestore();
+      await assertFails(
+        setDoc(doc(db, `users/carol/${collection}/${id}`), payload),
+      );
+    });
+  }
+});
+
 describe('everything else stays closed', () => {
   it('denies any other collection', async () => {
     const db = aliceDb();

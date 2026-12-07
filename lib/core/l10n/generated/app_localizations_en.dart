@@ -2196,6 +2196,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountDeletedTitle => 'This account was deleted';
 
   @override
+  String get diagnosticsSyncTitle => 'Sync inspector';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncRetry => 'Retry';
+
+  @override
+  String syncStatusSyncedAt(String time) {
+    return 'Synced · $time';
+  }
+
+  @override
+  String get syncStatusError => 'Sync failed';
+
+  @override
   String get deviceRevokedTitle => 'You were signed out of this device';
 
   @override

@@ -7,6 +7,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
@@ -16,7 +17,29 @@ import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_repository.dart';
 
 /// The live state shown under the sync switch.
-enum SyncStatus { off, syncing, synced, offline }
+enum SyncStatus { off, syncing, synced, offline, error }
+
+/// What one synced collection is doing right now. The hidden diagnostics
+/// export prints one line per collection so a silent failure is impossible.
+class SyncCollectionInfo {
+  const SyncCollectionInfo({
+    this.lastPushAt,
+    this.lastPullAt,
+    this.outboxSize = 0,
+    this.deadLetters = 0,
+    this.lastError,
+    this.listener = 'detached',
+  });
+
+  final DateTime? lastPushAt;
+  final DateTime? lastPullAt;
+  final int outboxSize;
+  final int deadLetters;
+
+  /// The last failure with its Firestore code and the exact document path.
+  final String? lastError;
+  final String listener;
+}
 
 /// One document write, kept together with the operation kind so a failed write
 /// can wait in the outbox and be retried later.
@@ -43,6 +66,14 @@ class _DocWrite {
   }
 }
 
+/// The live bookkeeping of one collection: what the inspector prints.
+class _CollectionState {
+  DateTime? lastPushAt;
+  DateTime? lastPullAt;
+  String? lastError;
+  String listener = 'detached';
+}
+
 /// Keeps the local library, progress, statistics and settings in step with
 /// Firestore for a verified, complete account.
 ///
@@ -59,7 +90,10 @@ class SyncService {
     required this._preferences,
     this._stats,
     this._onSettingsApplied,
-  }) {
+    Future<void> Function()? tokenReady,
+  })  // A named parameter cannot be private.
+      // ignore: prefer_initializing_formals
+      : _tokenReady = tokenReady {
     _budget = SyncWriteBudget(
       read: (String key) => _preferences.getInt(key) ?? 0,
       write: (String key, int value) {
@@ -74,6 +108,10 @@ class SyncService {
   final SharedPreferences _preferences;
   final WatchStatsRepository? _stats;
   final void Function()? _onSettingsApplied;
+
+  /// Waits for a usable auth token before listeners are attached, so the first
+  /// snapshot is not refused with `permission-denied`.
+  final Future<void> Function()? _tokenReady;
   late final SyncWriteBudget _budget;
 
   static const String _outboxKey = 'sync_outbox';
@@ -82,6 +120,28 @@ class SyncService {
   /// The live status of this service, read by the profile screen.
   final ValueNotifier<SyncStatus> status =
       ValueNotifier<SyncStatus>(SyncStatus.off);
+
+  /// The last moment the account was fully in step with the server.
+  final ValueNotifier<DateTime?> lastSyncedAt = ValueNotifier<DateTime?>(null);
+
+  /// The last failure, shown with its document path in the sync status.
+  final ValueNotifier<String?> lastError = ValueNotifier<String?>(null);
+
+  static const List<String> _inspectorCollections = <String>[
+    'library',
+    'progress',
+    'stats',
+    'settings',
+    'searches',
+    'profile',
+    'devices',
+  ];
+
+  final Map<String, _CollectionState> _collections =
+      <String, _CollectionState>{};
+
+  _CollectionState _state(String collection) =>
+      _collections.putIfAbsent(collection, _CollectionState.new);
 
   /// How many documents this service has actually committed. A launch that
   /// finds nothing new must not move this number.
@@ -131,14 +191,60 @@ class SyncService {
 
   /// Whether writes are still waiting in the outbox. The sign-out warning asks
   /// this before the account's local data is removed.
-  bool get hasPendingWrites {
-    final String? raw = _preferences.getString(_outboxKey);
-    if (raw == null || raw.isEmpty) return false;
-    try {
-      final Object? decoded = jsonDecode(raw);
-      return decoded is List && decoded.isNotEmpty;
-    } on FormatException {
-      return false;
+  bool get hasPendingWrites =>
+      _readOutbox().any((Map<String, Object?> item) => item['dead'] != true);
+
+  /// The full state of every collection, for the hidden diagnostics export.
+  Map<String, SyncCollectionInfo> inspectorSnapshot() {
+    final List<Map<String, Object?>> outbox = _readOutbox();
+    int outboxFor(String collection) => outbox
+        .where(
+          (Map<String, Object?> item) =>
+              item['collection'] == collection && item['dead'] != true,
+        )
+        .length;
+    int deadFor(String collection) => outbox
+        .where(
+          (Map<String, Object?> item) =>
+              item['collection'] == collection && item['dead'] == true,
+        )
+        .length;
+    return <String, SyncCollectionInfo>{
+      for (final String name in _inspectorCollections)
+        name: SyncCollectionInfo(
+          lastPushAt: _state(name).lastPushAt,
+          lastPullAt: _state(name).lastPullAt,
+          outboxSize: outboxFor(name),
+          deadLetters: deadFor(name),
+          lastError: _state(name).lastError,
+          listener: _ready ? _state(name).listener : 'detached',
+        ),
+    };
+  }
+
+  /// Whether sync is allowed at all: attached to a verified, complete account
+  /// with the switch on. The inspector prints this alongside the rest.
+  bool get isAllowed => _ready;
+
+  /// One line per collection, written into the diagnostics log before the
+  /// file is exported.
+  Future<void> logInspector(String Function(DateTime? at) formatTime) async {
+    final Map<String, SyncCollectionInfo> info = inspectorSnapshot();
+    DiagnosticsLog.instance.event(
+      'sync',
+      'allowed=$isAllowed status=${status.value.name} '
+      'outbox=${info.values.fold<int>(0, (int sum, SyncCollectionInfo c) => sum + c.outboxSize)} '
+      'dead=${info.values.fold<int>(0, (int sum, SyncCollectionInfo c) => sum + c.deadLetters)}',
+    );
+    for (final MapEntry<String, SyncCollectionInfo> entry in info.entries) {
+      final SyncCollectionInfo value = entry.value;
+      DiagnosticsLog.instance.event(
+        'sync',
+        '${entry.key} push=${formatTime(value.lastPushAt)} '
+        'pull=${formatTime(value.lastPullAt)} outbox=${value.outboxSize} '
+        'dead=${value.deadLetters} listener=${value.listener} '
+        'error=${value.lastError ?? 'none'}',
+      );
     }
   }
 
@@ -167,29 +273,69 @@ class SyncService {
     }
     status.value = SyncStatus.syncing;
 
+    // Listeners can receive a snapshot before the token that carries the
+    // verified claim is in place; that first snapshot is then refused and the
+    // collection looks empty. Wait for a token once, before attaching.
+    try {
+      await _tokenReady?.call();
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('sync', error);
+    }
+
     final String base = 'users/$uid';
 
     _remoteLibrarySub = _firestore
         .collection('$base/library')
         .snapshots()
-        .listen(_onRemoteLibrary, onError: (_) {});
+        .listen(
+          _onRemoteLibrary,
+          onError: (Object error) => _onListenerError('library', error),
+        );
     _remoteProgressSub = _firestore
         .collection('$base/progress')
         .snapshots()
-        .listen(_onRemoteProgress, onError: (_) {});
+        .listen(
+          _onRemoteProgress,
+          onError: (Object error) => _onListenerError('progress', error),
+        );
     _remoteStatsSub = _firestore
         .collection('$base/stats')
         .snapshots()
-        .listen(_onRemoteStats, onError: (_) {});
+        .listen(
+          _onRemoteStats,
+          onError: (Object error) => _onListenerError('stats', error),
+        );
     _remoteSettingsSub = _firestore
         .collection('$base/settings')
         .doc('app')
         .snapshots()
-        .listen(_onRemoteSettings, onError: (_) {});
+        .listen(
+          _onRemoteSettings,
+          onError: (Object error) => _onListenerError('settings', error),
+        );
+    for (final String name in <String>[
+      'library',
+      'progress',
+      'stats',
+      'settings',
+    ]) {
+      _state(name).listener = 'attached';
+    }
 
     _localLibrarySub = _library.watchAll().listen((List<LibraryEntry> entries) {
       if (!_ready || !_localWritesAllowed) return;
       _libraryTimer?.cancel();
+      // A removal is a tombstone the other devices are waiting for: send it
+      // now instead of holding it for the burst debounce.
+      final Set<String> current = entries
+          .map((LibraryEntry entry) => entry.animeRef.opaque)
+          .toSet();
+      final bool removed =
+          _knownLibrary.keys.any((String id) => !current.contains(id));
+      if (removed) {
+        unawaited(_pushLibraryNow());
+        return;
+      }
       _libraryTimer = Timer(kLibraryDebounce, () {
         unawaited(_pushLibraryNow());
       });
@@ -240,7 +386,7 @@ class SyncService {
     // keys are compared twice a second. The comparison is in memory; a
     // document is only written when a value really differs.
     _settingsTimer = Timer.periodic(
-      const Duration(milliseconds: 500),
+      const Duration(seconds: 1),
       (_) => unawaited(_pushSettingsIfChanged()),
     );
 
@@ -252,7 +398,46 @@ class SyncService {
     unawaited(_pushStatsNow());
     await flushOutbox();
     unawaited(_cleanupTombstones());
-    if (_ready) status.value = SyncStatus.synced;
+    if (_ready) _markSynced();
+  }
+
+  void _markSynced() {
+    status.value = SyncStatus.synced;
+    lastSyncedAt.value = DateTime.now();
+    lastError.value = null;
+  }
+
+  void _onListenerError(String collection, Object error) {
+    _state(collection)
+      ..listener = 'error'
+      ..lastError = _describeError(error, 'users/$_uid/$collection');
+    lastError.value = _state(collection).lastError;
+    status.value = _isNetworkError(error) ? SyncStatus.offline : SyncStatus.error;
+    DiagnosticsLog.instance.error('sync-$collection', error);
+  }
+
+  /// A failure with its Firestore code and the exact path. Never silent.
+  void _recordError(String collection, Object error, String path) {
+    final String message = _describeError(error, path);
+    _state(collection).lastError = message;
+    lastError.value = message;
+    DiagnosticsLog.instance.event('sync', 'write failed $message');
+  }
+
+  String _describeError(Object error, String path) {
+    if (error is FirebaseException) {
+      return '${error.code} $path';
+    }
+    return '${error.runtimeType} $path';
+  }
+
+  static bool _isNetworkError(Object error) {
+    if (error is FirebaseException) {
+      return error.code == 'unavailable' ||
+          error.code == 'deadline-exceeded' ||
+          error.code == 'network-request-failed';
+    }
+    return false;
   }
 
   Future<void> detach() async {
@@ -293,6 +478,8 @@ class SyncService {
     _settingsBaseline.clear();
     _lastProgressPush = null;
     _lastStatsPush = null;
+    _collections.clear();
+    lastError.value = null;
     _applyingRemote = false;
     _suppressLocalUntil = null;
     _uid = null;
@@ -421,6 +608,9 @@ class SyncService {
       for (final String id in gone)
         _DocWrite(id, <String, Object?>{
           ...tombstone(now),
+          // Server time, not this device's clock: a wrong clock must never
+          // outlive another device's newer value.
+          'updatedAt': kServerTimestampMarker,
           'animeRef': _knownLibrary[id]!.toJson(),
         }),
     ];
@@ -447,6 +637,7 @@ class SyncService {
 
   Future<void> _onRemoteLibrary(QuerySnapshot<Map<String, dynamic>> snap) async {
     if (!_ready) return;
+    _state('library').lastPullAt = DateTime.now();
     _applyingRemote = true;
     try {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
@@ -514,6 +705,7 @@ class SyncService {
     QuerySnapshot<Map<String, dynamic>> snap,
   ) async {
     if (!_ready) return;
+    _state('progress').lastPullAt = DateTime.now();
     _applyingRemote = true;
     try {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
@@ -574,6 +766,7 @@ class SyncService {
   Future<void> _onRemoteStats(QuerySnapshot<Map<String, dynamic>> snap) async {
     final WatchStatsRepository? stats = _stats;
     if (!_ready || stats == null) return;
+    _state('stats').lastPullAt = DateTime.now();
     _applyingRemote = true;
     try {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
@@ -627,6 +820,7 @@ class SyncService {
     DocumentSnapshot<Map<String, dynamic>> snap,
   ) async {
     if (!_ready) return;
+    _state('settings').lastPullAt = DateTime.now();
     await _applySettings(snap.data());
   }
 
@@ -679,9 +873,12 @@ class SyncService {
       );
       _budget.record();
       _settingsBaseline.addAll(changed);
-      status.value = SyncStatus.synced;
-    } catch (_) {
-      status.value = SyncStatus.offline;
+      _state('settings').lastPushAt = DateTime.now();
+      _markSynced();
+    } catch (error) {
+      _recordError('settings', error, 'users/$uid/settings/app');
+      status.value =
+          _isNetworkError(error) ? SyncStatus.offline : SyncStatus.error;
     }
   }
 
@@ -729,16 +926,21 @@ class SyncService {
         for (final _DocWrite write in chunk) {
           batch.set(
             _firestore.collection('users/$uid/$collection').doc(write.id),
-            write.data,
+            _docPayload(write.data),
             SetOptions(merge: true),
           );
         }
         await batch.commit();
         documentsWritten += chunk.length;
         _budget.record(cost: chunk.length);
-      } catch (_) {
+        _state(collection).lastPushAt = DateTime.now();
+      } catch (error) {
         failed = true;
-        status.value = SyncStatus.offline;
+        final String path =
+            'users/$uid/$collection/${chunk.first.id}';
+        _recordError(collection, error, path);
+        status.value =
+            _isNetworkError(error) ? SyncStatus.offline : SyncStatus.error;
         if (!fromOutbox) {
           for (final _DocWrite write in chunk) {
             _enqueue(collection, write);
@@ -746,7 +948,7 @@ class SyncService {
         }
       }
     }
-    if (!failed) status.value = SyncStatus.synced;
+    if (!failed) _markSynced();
     return !failed;
   }
 
@@ -781,6 +983,11 @@ class SyncService {
     return <Map<String, Object?>>[];
   }
 
+  /// A write that keeps failing (a rules mismatch, a deleted owner) stops
+  /// blocking the rest: after this many attempts it is parked as a dead
+  /// letter, visible in the status and retryable on demand.
+  static const int _deadLetterThreshold = 5;
+
   /// Retries the outbox with exponential backoff; called on start and on
   /// reconnect, and again on its own timer while it still has work.
   Future<void> flushOutbox() async {
@@ -791,49 +998,116 @@ class SyncService {
       _outboxAttempts = 0;
       return;
     }
-    final Map<String, List<_DocWrite>> byCollection =
-        <String, List<_DocWrite>>{};
-    for (final Map<String, Object?> item in queue) {
+    final Map<String, List<int>> byCollection = <String, List<int>>{};
+    for (int i = 0; i < queue.length; i++) {
+      final Map<String, Object?> item = queue[i];
       final Object? collection = item['collection'];
-      final _DocWrite? write = _DocWrite.fromJson(item);
-      if (collection is! String || write == null) continue;
-      byCollection.putIfAbsent(collection, () => <_DocWrite>[]).add(write);
+      if (item['dead'] == true || collection is! String) continue;
+      if (_DocWrite.fromJson(item) == null) continue;
+      byCollection.putIfAbsent(collection, () => <int>[]).add(i);
     }
     final Set<String> done = <String>{};
-    bool failed = false;
-    for (final MapEntry<String, List<_DocWrite>> entry in byCollection.entries) {
-      for (final List<_DocWrite> chunk in chunked(entry.value)) {
+    final Set<int> failed = <int>{};
+    for (final MapEntry<String, List<int>> entry in byCollection.entries) {
+      for (final List<int> chunk in chunked(entry.value)) {
         try {
           final WriteBatch batch = _firestore.batch();
-          for (final _DocWrite write in chunk) {
+          for (final int index in chunk) {
+            final _DocWrite? write = _DocWrite.fromJson(queue[index]);
+            if (write == null) continue;
             batch.set(
               _firestore.collection('users/$uid/${entry.key}').doc(write.id),
-              write.data,
+              _docPayload(write.data),
               SetOptions(merge: true),
             );
           }
           await batch.commit();
           _budget.record(cost: chunk.length);
-          for (final _DocWrite write in chunk) {
-            done.add('${entry.key}/${write.id}');
+          _state(entry.key).lastPushAt = DateTime.now();
+          for (final int index in chunk) {
+            done.add('${entry.key}/${queue[index]['id']}');
           }
-        } catch (_) {
-          failed = true;
-          status.value = SyncStatus.offline;
+        } catch (error) {
+          failed.addAll(chunk);
+          final Object? firstId = queue[chunk.first]['id'];
+          _recordError(
+            entry.key,
+            error,
+            'users/$uid/${entry.key}/$firstId',
+          );
+          status.value =
+              _isNetworkError(error) ? SyncStatus.offline : SyncStatus.error;
         }
       }
     }
-    final List<Map<String, Object?>> remaining = <Map<String, Object?>>[
-      for (final Map<String, Object?> item in queue)
-        if (!done.contains('${item['collection']}/${item['id']}')) item,
-    ];
+    final List<Map<String, Object?>> remaining = <Map<String, Object?>>[];
+    bool retryableLeft = false;
+    int deadCount = 0;
+    for (int i = 0; i < queue.length; i++) {
+      final Map<String, Object?> item = queue[i];
+      if (done.contains('${item['collection']}/${item['id']}')) continue;
+      if (item['dead'] == true) {
+        remaining.add(item);
+        deadCount++;
+        continue;
+      }
+      if (failed.contains(i)) {
+        final int attempts = ((item['attempts'] as num?)?.toInt() ?? 0) + 1;
+        final bool dead = attempts >= _deadLetterThreshold;
+        if (dead) {
+          deadCount++;
+        } else {
+          retryableLeft = true;
+        }
+        remaining.add(<String, Object?>{
+          ...item,
+          'attempts': attempts,
+          if (dead) 'dead': true,
+        });
+      } else {
+        remaining.add(item);
+      }
+    }
     await _preferences.setString(_outboxKey, jsonEncode(remaining));
     if (remaining.isEmpty) {
       _outboxAttempts = 0;
-      status.value = SyncStatus.synced;
-    } else if (failed) {
+      _markSynced();
+    } else if (retryableLeft) {
       _scheduleOutboxRetry();
+    } else if (deadCount > 0) {
+      status.value = SyncStatus.error;
+      lastError.value = '$deadCount dead-lettered';
     }
+  }
+
+  /// Puts every dead letter back in line; the status action calls this.
+  Future<void> retryDeadLetters() async {
+    final List<Map<String, Object?>> queue = _readOutbox();
+    if (!queue.any((Map<String, Object?> item) => item['dead'] == true)) {
+      await flushOutbox();
+      return;
+    }
+    final List<Map<String, Object?>> reset = <Map<String, Object?>>[
+      for (final Map<String, Object?> item in queue)
+        if (item['dead'] == true)
+          <String, Object?>{...item}
+            ..remove('dead')
+            ..remove('attempts')
+        else
+          item,
+    ];
+    await _preferences.setString(_outboxKey, jsonEncode(reset));
+    _outboxAttempts = 0;
+    await flushOutbox();
+  }
+
+  /// A full reconcile: drop the listeners and re-read everything this account
+  /// keeps, which is what the «sync now» action promises.
+  Future<void> reconcile() async {
+    final String? uid = _uid;
+    if (uid == null || !_enabled) return;
+    await detach();
+    await attach(uid, enabled: true);
   }
 
   void _scheduleOutboxRetry() {
@@ -911,6 +1185,18 @@ class SyncService {
       }
     }
     return null;
+  }
+
+  /// Turns the outbox's plain-JSON server-time marker into a real sentinel.
+  static Map<String, Object?> _docPayload(Map<String, Object?> data) {
+    final Object? updatedAt = data['updatedAt'];
+    if (updatedAt is Map && updatedAt['__serverTimestamp'] == true) {
+      return <String, Object?>{
+        ...data,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+    }
+    return data;
   }
 
   static Map<String, Object?> _plain(Map<String, dynamic> data) =>

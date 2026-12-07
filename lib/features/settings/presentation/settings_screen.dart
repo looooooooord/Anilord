@@ -11,6 +11,7 @@ import 'package:anilord/features/settings/presentation/sections/content_section.
 import 'package:anilord/features/settings/presentation/sections/notifications_section.dart';
 import 'package:anilord/features/settings/presentation/sections/player_section.dart';
 import 'package:anilord/features/settings/presentation/widgets/profile_header.dart';
+import 'package:anilord/features/sync/presentation/sync_status_tile.dart';
 import 'package:anilord/features/watch_stats/presentation/watch_stats_quick_glance.dart';
 
 /// The settings tab: the profile first, then the five groups of choices and
@@ -36,6 +37,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           children: <Widget>[
             const ProfileHeader(),
+            const SyncStatusTile(),
             const SizedBox(height: AppSpacing.md),
             const WatchStatsQuickGlance(),
             Padding(

@@ -488,6 +488,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<void> _syncFor(AppUser? user) async {
     if (user == null || user.isGuest) return;
     if (!user.syncEnabled) return;
+    // The rules refuse sync data until the address is verified and the profile
+    // complete; attaching earlier only produced silent permission failures.
+    if (!user.emailVerified || !user.profileComplete) return;
     // Never start the new account's sync before the previous one is wiped.
     final Future<void>? transition = _transition;
     if (transition != null) {

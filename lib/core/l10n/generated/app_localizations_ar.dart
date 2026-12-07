@@ -2218,6 +2218,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get accountDeletedTitle => 'تم حذف هذا الحساب';
 
   @override
+  String get diagnosticsSyncTitle => 'حالة المزامنة';
+
+  @override
+  String get syncNow => 'مزامنة الآن';
+
+  @override
+  String get syncRetry => 'إعادة المحاولة';
+
+  @override
+  String syncStatusSyncedAt(String time) {
+    return 'تمت المزامنة · $time';
+  }
+
+  @override
+  String get syncStatusError => 'تعذّرت المزامنة';
+
+  @override
   String get deviceRevokedTitle => 'تم تسجيل خروجك من هذا الجهاز';
 
   @override

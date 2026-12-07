@@ -1037,6 +1037,18 @@
   "thisWeek": "This week",
   "trySearch": "Try",
   "accountDeletedTitle": "This account was deleted",
+  "diagnosticsSyncTitle": "Sync inspector",
+  "syncNow": "Sync now",
+  "syncRetry": "Retry",
+  "syncStatusSyncedAt": "Synced · {time}",
+  "@syncStatusSyncedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncStatusError": "Sync failed",
   "deviceRevokedTitle": "You were signed out of this device",
   "okay": "OK"
 }

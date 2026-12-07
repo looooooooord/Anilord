@@ -12,15 +12,14 @@ const int kSyncBatchLimit = 500;
 /// It used to be 1.5 s, which is a visible lag on the other device; the write
 /// is still coalesced (and compared with what was already sent), so a burst of
 /// changes costs one document per title either way.
-const Duration kLibraryDebounce = Duration(milliseconds: 300);
+const Duration kLibraryDebounce = Duration(seconds: 1);
 
-/// Progress is written almost immediately while playing, paced only enough to
-/// stay below one write per five-second save tick of the player. Pause, an
-/// episode change, exit and backgrounding still flush it immediately.
-const Duration kProgressMinInterval = Duration(seconds: 6);
+/// Progress is written at most once a minute while playing. Pause, an episode
+/// change, exit and backgrounding still flush it immediately.
+const Duration kProgressMinInterval = Duration(seconds: 60);
 
 /// Statistics follow a short pace, plus the immediate flush on backgrounding.
-const Duration kStatsMinInterval = Duration(seconds: 20);
+const Duration kStatsMinInterval = Duration(minutes: 5);
 
 /// Tombstones are kept this long so a removal reaches every device before it
 /// is cleaned up.
@@ -30,6 +29,12 @@ const Duration kTombstoneTtl = Duration(days: 30);
 /// flushes on pause/exit. One account watching all day, with the progress and
 /// statistics paces above, stays around a tenth of it.
 const int kDailyWriteBudget = 4000;
+
+/// A marker the writer turns into `FieldValue.serverTimestamp()` at write
+/// time. It keeps tombstones on server time while the outbox stays plain JSON.
+const Map<String, Object?> kServerTimestampMarker = <String, Object?>{
+  '__serverTimestamp': true,
+};
 
 /// A removal marker: kept instead of hard-deleting, so another device cannot
 /// bring the entry back.
