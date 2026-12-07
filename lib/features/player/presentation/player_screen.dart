@@ -47,6 +47,7 @@ import 'package:anilord/features/player/data/device_status.dart';
 import 'package:anilord/features/player/domain/player_clock.dart';
 import 'package:anilord/features/player/domain/boost_gesture.dart';
 import 'package:anilord/features/player/domain/night_filter.dart';
+import 'package:anilord/features/player/domain/player_lifecycle.dart';
 import 'package:anilord/features/player/domain/player_memory.dart';
 import 'package:anilord/features/player/domain/title_card.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
@@ -204,10 +205,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   DateTime? _statsTick;
   bool _statsCounting = false;
   bool _inPip = false;
+  bool _pipEntered = false;
+  bool _appForeground = true;
+  StreamSubscription<PiPStatus>? _pipWatch;
   Timer? _statsFlushTimer;
   Timer? _saveTimer;
 
   late final ScreenBrightness _brightnessApi = ScreenBrightness();
+
+  /// The one owner of the native player: it creates it, pauses it when the
+  /// app leaves the foreground outside PiP, and disposes it with the same
+  /// order on every exit path.
+  late final PlayerLifecycleController _lifecycle = PlayerLifecycleController(
+    create: _createEngine,
+    saveProgress: () => _saveProgress(force: true),
+    releasePlatform: _releasePlatform,
+  );
 
   AnimeRef get _animeRef => _episodeRef.anime;
   PlayerPreferences get _prefs => ref.read(playerPreferencesProvider);
@@ -266,12 +279,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
     });
 
-    _start();
+    unawaited(_start());
   }
 
   /// Everything the player needs, in a block that can fail without taking the
   /// whole route (and the app's orientation) down with it.
-  void _start() {
+  Future<void> _start() async {
     try {
       final GoRouterState route = GoRouterState.of(context);
       _episodeRef =
@@ -291,10 +304,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         (_) => _refreshEndTime(),
       );
 
-      final Player created = Player();
-      _playerInstance = created;
+      await _lifecycle.acquire(reason: 'episode');
+      final Player? created = _playerInstance;
+      if (created == null || !mounted) return;
       _video = VideoController(created);
       _debugMpv(created);
+      _watchPip();
       _fatal = false;
       _listen();
       _setupAudio();
@@ -319,6 +334,57 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _restoreSystemUi();
     }
     if (mounted) setState(() {});
+  }
+
+  /// Builds the media_kit player behind the lifecycle controller.
+  PlayerAudioEngine _createEngine() {
+    final Player created = Player();
+    _playerInstance = created;
+    return _MediaKitAudioEngine(created);
+  }
+
+  /// Wakelock and system chrome, restored whatever path left the player.
+  Future<void> _releasePlatform() async {
+    try {
+      await WakelockPlus.disable();
+    } on Object {
+      // The wakelock is released with the process anyway.
+    }
+    _restoreSystemUi();
+  }
+
+  /// Watches the real PiP state. Leaving PiP back into the app keeps the
+  /// player; a window closed with its own button while the app is away stops
+  /// and disposes it.
+  void _watchPip() {
+    _pipWatch?.cancel();
+    try {
+      _pipWatch = Floating().pipStatusStream.listen((PiPStatus status) {
+        final bool enabled = status == PiPStatus.enabled;
+        if (enabled) {
+          _pipEntered = true;
+          unawaited(
+            _lifecycle.pipStatus(enabled: true, appInForeground: _appForeground),
+          );
+          return;
+        }
+        if (!_pipEntered) return;
+        _pipEntered = false;
+        // The status flips before the app is resumed when the viewer taps the
+        // window, so the verdict waits for the lifecycle to settle.
+        Timer(const Duration(milliseconds: 700), () {
+          if (!mounted || _appForeground) return;
+          unawaited(
+            _lifecycle.pipStatus(
+              enabled: false,
+              appInForeground: _appForeground,
+            ),
+          );
+        });
+      });
+    } on Object {
+      _pipWatch = null;
+    }
   }
 
   /// Portrait and the normal system chrome, whatever path left the player.
@@ -352,11 +418,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     _interruptions?.cancel();
     _noisy?.cancel();
-    _saveProgress();
-    unawaited(_deleteAfterWatch());
-    _playerInstance?.dispose();
+    _pipWatch?.cancel();
     _playerInstance = null;
-    WakelockPlus.disable();
+    // One owner tears the player down: save the position, stop, dispose and
+    // release the wakelock. The chain outlives this widget, so the audio is
+    // silent even when the route went away before the last frame.
+    unawaited(
+      _lifecycle
+          .release(PlayerExitReason.popped)
+          .then((void _) => _deleteAfterWatch()),
+    );
     unawaited(_brightnessApi.resetApplicationScreenBrightness());
     // Restored here and again by the router guard, so an error, a replaced
     // route or a restored process can never leave the app in landscape.
@@ -403,11 +474,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         AudioInterruptionEvent event,
       ) {
         if (event.begin && event.type != AudioInterruptionType.duck) {
-          _player.pause();
+          unawaited(_lifecycle.pauseFor('audioFocusLost'));
         }
       });
       _noisy = session.becomingNoisyEventStream.listen((void _) {
-        _player.pause();
+        unawaited(_lifecycle.pauseFor('headphonesUnplugged'));
       });
     } on Object {
       // Audio focus stays with the platform defaults.
@@ -1004,7 +1075,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           _fatal = false;
                           _loading = true;
                         });
-                        _start();
+                        unawaited(_start());
                       },
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 44),
@@ -1144,6 +1215,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appForeground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       if (_inPip && _playing) {
@@ -1154,18 +1226,64 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _statsTick = null;
       }
       _saveProgress();
+      // Outside PiP the audio never continues in the background: it pauses at
+      // once, and it pauses when PiP was requested but never came up.
+      unawaited(_pauseInBackground());
     }
     if (state == AppLifecycleState.inactive && _playing && _prefs.autoPip) {
-      _inPip = true;
-      unawaited(Floating().enable(const ImmediatePiP()));
+      unawaited(_autoEnterPip());
     }
     if (state == AppLifecycleState.resumed) {
       _inPip = false;
+      _pipEntered = false;
+      unawaited(_lifecycle.appForegrounded());
       if (_playing) {
         _statsTick = DateTime.now();
         _statsCounting = true;
       }
       WakelockPlus.enable();
+    }
+    if (state == AppLifecycleState.detached) {
+      unawaited(_lifecycle.release(PlayerExitReason.processDetached));
+    }
+  }
+
+  Future<void> _pauseInBackground() async {
+    bool inPip = false;
+    if (_inPip) inPip = await _pipConfirmed();
+    await _lifecycle.appBackgrounded(inPip: inPip && _playing);
+  }
+
+  /// The platform's own answer, polled for a moment because the small window
+  /// takes a beat to appear after it is requested.
+  Future<bool> _pipConfirmed() async {
+    try {
+      final Floating floating = Floating();
+      for (int attempt = 0; attempt < 5; attempt++) {
+        if (await floating.pipStatus == PiPStatus.enabled) return true;
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
+    } on Object {
+      return false;
+    }
+    return false;
+  }
+
+  /// Requests PiP for the automatic path; the flag only says a window is
+  /// really showing once the platform confirms it.
+  Future<void> _autoEnterPip() async {
+    _inPip = true;
+    try {
+      final Floating floating = Floating();
+      if (!await floating.isPipAvailable) {
+        _inPip = false;
+        return;
+      }
+      await floating.enable(const ImmediatePiP());
+      _pipEntered = true;
+    } on Object {
+      _inPip = false;
+      _pipEntered = false;
     }
   }
 
@@ -1177,9 +1295,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (!await floating.isPipAvailable) return;
       _inPip = true;
       await floating.enable(const ImmediatePiP());
+      _pipEntered = true;
     } on Object {
       // The device does not support PiP.
+      _inPip = false;
     }
+    if (mounted) setState(() {});
   }
 
   // --------------------------------------------------------------- overlay
@@ -3345,4 +3466,21 @@ class _SeekBarState extends State<_SeekBar> {
       },
     );
   }
+}
+
+/// media_kit's player behind the lifecycle controller, so the teardown order
+/// (save, stop, dispose) is the same everywhere and is proven by a fake.
+class _MediaKitAudioEngine implements PlayerAudioEngine {
+  _MediaKitAudioEngine(this._player);
+
+  final Player _player;
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> stop() => _player.stop();
+
+  @override
+  Future<void> dispose() => _player.dispose();
 }
