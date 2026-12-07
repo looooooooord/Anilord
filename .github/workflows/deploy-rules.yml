@@ -85,6 +85,17 @@ jobs:
           NODE
           echo "Marked firestore.googleapis.com as enabled for ${FIREBASE_PROJECT}"
 
+      # A key from another project authenticates fine but cannot touch this
+      # project's rules, which reads as a bare 403 from the rules API.
+      - name: Check the service account belongs to the project
+        run: |
+          sa_project="$(node -p "JSON.parse(require('fs').readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8')).project_id")"
+          echo "Service account project: ${sa_project}"
+          if [ "${sa_project}" != "${FIREBASE_PROJECT}" ]; then
+            echo "::error::The service account belongs to ${sa_project} but the rules deploy to ${FIREBASE_PROJECT}. Create the key in ${FIREBASE_PROJECT} and replace FIREBASE_SERVICE_ACCOUNT." >&2
+            exit 1
+          fi
+
       # Indexes stay out of this job: firestore.indexes.json is empty, and that
       # target needs Firestore Admin permission the rules account may not have.
       - name: Deploy rules
