@@ -140,6 +140,16 @@
   "filtersApply": "Apply",
   "backLabel": "Back",
   "shareAction": "Share",
+  "shareAsText": "Share as text",
+  "shareAsImage": "Share as image",
+  "sharePreparing": "Preparing the image…",
+  "shareFailed": "Could not create the image. Try again.",
+  "seasonChip": "Season {number}",
+  "finalEpisodeTag": "Final",
+  "jumpToEpisode": "Go to episode",
+  "episodeNumberField": "Episode number",
+  "jumpEpisodeMissing": "There is no episode with that number.",
+  "goAction": "Go",
   "shareText": "Watch {title} on Anilord",
   "@shareText": {
     "placeholders": {

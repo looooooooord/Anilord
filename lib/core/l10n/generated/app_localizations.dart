@@ -716,6 +716,66 @@ abstract class AppLocalizations {
   /// **'مشاركة'**
   String get shareAction;
 
+  /// No description provided for @shareAsText.
+  ///
+  /// In ar, this message translates to:
+  /// **'مشاركة كنص'**
+  String get shareAsText;
+
+  /// No description provided for @shareAsImage.
+  ///
+  /// In ar, this message translates to:
+  /// **'مشاركة كصورة'**
+  String get shareAsImage;
+
+  /// No description provided for @sharePreparing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ تجهيز الصورة…'**
+  String get sharePreparing;
+
+  /// No description provided for @shareFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر إنشاء الصورة. حاول مجددًا.'**
+  String get shareFailed;
+
+  /// No description provided for @seasonChip.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموسم {number}'**
+  String seasonChip(Object number);
+
+  /// No description provided for @finalEpisodeTag.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأخيرة'**
+  String get finalEpisodeTag;
+
+  /// No description provided for @jumpToEpisode.
+  ///
+  /// In ar, this message translates to:
+  /// **'اذهب إلى حلقة'**
+  String get jumpToEpisode;
+
+  /// No description provided for @episodeNumberField.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الحلقة'**
+  String get episodeNumberField;
+
+  /// No description provided for @jumpEpisodeMissing.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد حلقة بهذا الرقم.'**
+  String get jumpEpisodeMissing;
+
+  /// No description provided for @goAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتقال'**
+  String get goAction;
+
   /// No description provided for @shareText.
   ///
   /// In ar, this message translates to:

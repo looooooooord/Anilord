@@ -24,6 +24,7 @@ dependencies:
   html: ^0.15.7
   infinite_scroll_pagination: ^6.0.0
   intl: ^0.20.3
+  material_color_utilities: ^0.13.0
   phosphor_icons: ^3.0.1
   shared_preferences: ^2.5.6
   skeletonizer: ^3.0.0

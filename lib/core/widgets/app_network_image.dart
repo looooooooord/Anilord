@@ -20,6 +20,7 @@ class AppNetworkImage extends ConsumerWidget {
     this.cacheHeight,
     this.fadeIn = true,
     this.alignment = Alignment.center,
+    this.placeholderColor,
     super.key,
   });
 
@@ -36,6 +37,10 @@ class AppNetworkImage extends ConsumerWidget {
   final int? cacheHeight;
   final bool fadeIn;
   final Alignment alignment;
+
+  /// The block shown while the picture loads; the artwork's own soft tint
+  /// when the caller has one, the neutral surface otherwise.
+  final Color? placeholderColor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -87,9 +92,18 @@ class AppNetworkImage extends ConsumerWidget {
             ? const Duration(milliseconds: 250)
             : Duration.zero,
         placeholder: (BuildContext context, String url) =>
-            _ImageBlock(width: width, height: height),
+            _ImageBlock(
+              width: width,
+              height: height,
+              color: placeholderColor,
+            ),
         errorWidget: (BuildContext context, String url, Object error) =>
-            _ImageBlock(width: width, height: height, failed: true),
+            _ImageBlock(
+              width: width,
+              height: height,
+              failed: true,
+              color: placeholderColor,
+            ),
       )),
     );
   }
@@ -97,11 +111,17 @@ class AppNetworkImage extends ConsumerWidget {
 
 /// The calm surface block used while an image loads or after it fails.
 class _ImageBlock extends StatelessWidget {
-  const _ImageBlock({this.width, this.height, this.failed = false});
+  const _ImageBlock({
+    this.width,
+    this.height,
+    this.failed = false,
+    this.color,
+  });
 
   final double? width;
   final double? height;
   final bool failed;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +130,7 @@ class _ImageBlock extends StatelessWidget {
       width: width,
       height: height,
       child: ColoredBox(
-        color: scheme.surfaceContainerHighest,
+        color: color ?? scheme.surfaceContainerHighest,
         child: failed
             ? Center(
                 child: Icon(

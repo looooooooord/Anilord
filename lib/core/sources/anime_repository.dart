@@ -17,6 +17,7 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/sources/support/feed_cache.dart';
 import 'package:anilord/core/sources/support/source_timing.dart';
+import 'package:anilord/core/sources/title_affinity.dart';
 
 /// The single entry point the interface uses for every catalogue.
 ///
@@ -277,6 +278,7 @@ class AnimeRepository {
     }
 
     final String query = _similarQuery(subject.title);
+    final String stem = TitleAffinity.stem(subject.title);
     final List<Future<void>> reads = <Future<void>>[
       () async {
         try {
@@ -296,7 +298,6 @@ class AnimeRepository {
       onTimeout: () => const <void>[],
     );
 
-    final String stem = _titleStem(subject.title);
     final Set<String> genres = subject.genres
         .map(normalizeContentWord)
         .where((String genre) => genre.isNotEmpty)
@@ -304,10 +305,11 @@ class AnimeRepository {
     final List<({AnimeSummary item, double score})> ranked =
         <({AnimeSummary item, double score})>[];
     for (final AnimeSummary item in pool) {
-      final bool sameWork = stem.isNotEmpty && _titleStem(item.title) == stem;
+      final bool sameWork =
+          stem.isNotEmpty && TitleAffinity.stem(item.title) == stem;
       final double title = sameWork
           ? 1
-          : _titleSimilarity(subject.title, item.title);
+          : TitleAffinity.similarity(subject.title, item.title);
       final Set<String> itemGenres = item.genres
           .map(normalizeContentWord)
           .where((String genre) => genre.isNotEmpty)
@@ -351,9 +353,10 @@ class AnimeRepository {
   static String _similarQuery(String title) {
     final List<String> words = <String>[];
     for (final String part in title.split(_wordSplit)) {
-      if (part.isEmpty) continue;
-      if (_seasonWords.contains(normalizeContentWord(part))) continue;
-      if (RegExp('^[0-9]+\$').hasMatch(part)) continue;
+      final String word = normalizeContentWord(part);
+      if (word.isEmpty) continue;
+      if (TitleAffinity.seasonMarkers.contains(word)) continue;
+      if (RegExp(r'^[0-9]+$').hasMatch(word)) continue;
       words.add(part);
     }
     return words.take(6).join(' ');
@@ -373,74 +376,9 @@ class AnimeRepository {
     if (result != null) collect(result.items);
   }
 
-  /// The words of a title without its season or part markers, in the
-  /// normalized shape, so «الجزء الثاني» and «Season 2» of one work meet.
-  static String _titleStem(String title) {
-    final List<String> words = _titleWords(title).toList()..sort();
-    return words.join(' ');
-  }
-
-  /// How much two titles read as one name: the share of their words they have
-  /// in common, with the season markers already removed.
-  static double _titleSimilarity(String a, String b) {
-    if (normalizeContentWord(a) == normalizeContentWord(b)) return 1;
-    final Set<String> wordsA = _titleWords(a);
-    final Set<String> wordsB = _titleWords(b);
-    if (wordsA.isEmpty || wordsB.isEmpty) return 0;
-    final int shared = wordsA.intersection(wordsB).length;
-    if (shared == 0) return 0;
-    return shared / (wordsA.length + wordsB.length - shared);
-  }
-
-  static Set<String> _titleWords(String title) {
-    final Set<String> words = <String>{};
-    for (final String part in title.split(_wordSplit)) {
-      final String word = normalizeContentWord(part);
-      if (word.isEmpty) continue;
-      if (_seasonWords.contains(word)) continue;
-      if (RegExp('^[0-9]+\$').hasMatch(word)) continue;
-      words.add(word);
-    }
-    return words;
-  }
-
   static final RegExp _wordSplit = RegExp(
     r'[^a-z0-9\u0621-\u064A\u0660-\u0669]+',
   );
-
-  /// The markers of a season, part or finale, in their normalized shape.
-  static const Set<String> _seasonWords = <String>{
-    'season',
-    'seasons',
-    'part',
-    'parts',
-    'cour',
-    'final',
-    'الموسم',
-    'موسم',
-    'الجزء',
-    'جزء',
-    'الاول',
-    'الاولي',
-    'الثاني',
-    'الثانيه',
-    'الثالث',
-    'الثالثه',
-    'الرابع',
-    'الرابعه',
-    'الخامس',
-    'الخامسه',
-    'السادس',
-    'السابع',
-    'السابعه',
-    'الثامن',
-    'التاسع',
-    'العاشر',
-    'الاخير',
-    'الاخيره',
-    'النهائي',
-    'النهائيه',
-  };
 
   /// Reads the episodes of [ref] from its own catalogue.
   Future<List<Episode>> episodes(AnimeRef ref) async {

@@ -358,6 +358,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareAction => 'Share';
 
   @override
+  String get shareAsText => 'Share as text';
+
+  @override
+  String get shareAsImage => 'Share as image';
+
+  @override
+  String get sharePreparing => 'Preparing the image…';
+
+  @override
+  String get shareFailed => 'Could not create the image. Try again.';
+
+  @override
+  String seasonChip(Object number) {
+    return 'Season $number';
+  }
+
+  @override
+  String get finalEpisodeTag => 'Final';
+
+  @override
+  String get jumpToEpisode => 'Go to episode';
+
+  @override
+  String get episodeNumberField => 'Episode number';
+
+  @override
+  String get jumpEpisodeMissing => 'There is no episode with that number.';
+
+  @override
+  String get goAction => 'Go';
+
+  @override
   String shareText(String title) {
     return 'Watch $title on Anilord';
   }

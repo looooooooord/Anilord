@@ -7,11 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/format/episode_number.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/widgets/cover_frame.dart';
+import 'package:anilord/features/details/domain/franchise.dart';
+import 'package:anilord/features/details/presentation/widgets/poster_viewer.dart';
+import 'package:anilord/features/details/presentation/widgets/share_sheet.dart';
+import 'package:anilord/features/library/presentation/widgets/library_morph_icon.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -68,6 +73,14 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
   bool _ascending = true;
   int? _rangeIndex;
 
+  /// True while the main action button is scrolled behind the top bar.
+  final ValueNotifier<bool> _watchOut = ValueNotifier<bool>(false);
+  final GlobalKey _primaryKey = GlobalKey();
+  final GlobalKey _focusKey = GlobalKey();
+  int? _highlightNumber;
+  Timer? _highlightTimer;
+  List<Episode> _chronological = const <Episode>[];
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +91,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
   void dispose() {
     _scroll.dispose();
     _collapsed.dispose();
+    _watchOut.dispose();
+    _highlightTimer?.cancel();
     super.dispose();
   }
 
@@ -86,6 +101,15 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final double threshold =
         MediaQuery.sizeOf(context).height * 0.35 - kToolbarHeight - 40;
     _collapsed.value = _scroll.offset > threshold;
+
+    final BuildContext? primary = _primaryKey.currentContext;
+    final RenderBox? box = primary?.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      final double top = box.localToGlobal(Offset.zero).dy;
+      final double barBottom =
+          MediaQuery.paddingOf(context).top + kToolbarHeight;
+      _watchOut.value = top + box.size.height < barBottom - 4;
+    }
   }
 
   AnimeRef? get _ref {
@@ -188,6 +212,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final _WatchPlan? plan = _plan(episodes, progresses);
     final List<Episode> chronological = <Episode>[...episodes]
       ..sort((Episode a, Episode b) => a.number.compareTo(b.number));
+    _chronological = chronological;
+    final List<FranchiseEntry> franchise = franchiseOf(summary, details.related);
     final int rangeCount = chronological.isEmpty
         ? 0
         : (chronological.length / _episodesPerRange).ceil();
@@ -208,6 +234,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
 
     return _shell(
       summary: summary,
+      watchAction: _watchAction(plan, summary, l10n),
       header: _identity(summary, details),
       sliver: SliverToBoxAdapter(
         child: Column(
@@ -241,9 +268,13 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       ),
                     ),
                   ),
+                  if (franchise.length > 1)
+                    _franchiseChips(summary, franchise, l10n),
                   _episodesHeader(episodes.length, visible, summary, l10n),
                   if (rangeCount > 1)
                     _ranges(chronological, activeRange, rangeCount, l10n),
+                  if (episodes.length > 24)
+                    _jumpControl(l10n),
                   if (episodes.isEmpty && episodesAsync.isLoading)
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -251,7 +282,18 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                     )
                   else
                     for (final Episode episode in visible)
-                      _episodeTile(episode, summary, progresses, l10n),
+                      _episodeTile(
+                        episode,
+                        summary,
+                        progresses,
+                        l10n,
+                        last:
+                            summary.status == AnimeStatus.completed &&
+                            episode.number ==
+                                (details.totalEpisodes ??
+                                    chronological.last.number),
+                        focused: _highlightNumber == episode.number,
+                      ),
                   if (details.related.isNotEmpty) _related(details, l10n),
                   SizedBox(
                     height:
@@ -463,6 +505,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     required AnimeSummary summary,
     required Widget sliver,
     Widget? header,
+    Widget? watchAction,
   }) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
@@ -505,6 +548,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               ),
         ),
         actions: <Widget>[
+          ?watchAction,
           IconButton(
             onPressed: () {
               showModalBottomSheet<void>(
@@ -559,15 +603,23 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               borderRadius: AppRadii.largeShape,
               boxShadow: AppShadows.raised(theme.brightness),
             ),
-            child: Hero(
-              tag: 'hero-poster:${summary.ref.opaque}',
-              child: AppNetworkImage(
+            child: GestureDetector(
+              onTap: () => showPoster(
+                context,
                 url: summary.coverUrl,
-                width: _posterWidth,
-                height: _posterHeight,
-                radius: AppRadii.large,
-                cacheWidth: (_posterWidth * ratio).round(),
-                cacheHeight: (_posterHeight * ratio).round(),
+                tag: 'hero-poster:${summary.ref.opaque}',
+              ),
+              child: Hero(
+                tag: 'hero-poster:${summary.ref.opaque}',
+                child: CoverFrame(
+                  url: summary.coverUrl,
+                  width: _posterWidth,
+                  height: _posterHeight,
+                  radius: AppRadii.large,
+                  cacheWidth: (_posterWidth * ratio).round(),
+                  cacheHeight: (_posterHeight * ratio).round(),
+                  glow: true,
+                ),
               ),
             ),
           ),
@@ -651,6 +703,90 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
   }
 
+  /// The compact form of the main action, in the top bar while the big button
+  /// is out of view.
+  Widget _watchAction(
+    _WatchPlan? plan,
+    AnimeSummary summary,
+    AppLocalizations l10n,
+  ) {
+    final ThemeData theme = Theme.of(context);
+    final String label = plan == null
+        ? l10n.watchNow
+        : ref
+              .watch(appNumbersProvider)
+              .text(
+                plan.started
+                    ? l10n.continueWatching(plan.number)
+                    : l10n.watchNow,
+              );
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: _watchOut,
+      builder: (BuildContext context, bool out, Widget? child) {
+        return AnimatedSwitcher(
+          duration: motionDuration(context, AppDurations.fast),
+          switchInCurve: AppCurves.standard,
+          switchOutCurve: AppCurves.standard,
+          transitionBuilder: (Widget child, Animation<double> animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, -0.4),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: !out || plan == null
+              ? const SizedBox.shrink(key: ValueKey<String>('watch-hidden'))
+              : Padding(
+                  key: const ValueKey<String>('watch-pill'),
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+                  child: FilledButton(
+                    onPressed: () => context.push(
+                      '/watch/${plan.ref.opaque}',
+                      extra: PlayerLaunch(
+                        anime: summary,
+                        episodeRef: plan.ref,
+                      ),
+                    ),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadii.pillShape,
+                      ),
+                      textStyle: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const Icon(PhosphorIconsFill.play, size: 13),
+                        const SizedBox(width: 4),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 116),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
   Widget _actions(
     AnimeSummary summary,
     AnimeDetails details,
@@ -671,6 +807,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
         : l10n.watchNow;
 
     final Widget button = FilledButton(
+      key: _primaryKey,
       onPressed: plan == null
           ? null
           : () => context.push(
@@ -738,9 +875,14 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           const SizedBox(width: AppSpacing.sm),
           _RoundAction(
             tooltip: l10n.librarySheetTitle,
-            icon: entry == null
-                ? PhosphorIconsRegular.bookmarkSimple
-                : entry.section.activeIcon,
+            iconWidget: LibraryMorphIcon(
+              active: entry != null,
+              activeIcon:
+                  entry?.section.activeIcon ??
+                  PhosphorIconsRegular.bookmarkSimple,
+              size: 22,
+              inactiveColor: scheme.onSurfaceVariant,
+            ),
             active: entry != null,
             onPressed: () async {
               final blocked = await showGuestAccountPrompt(context, ref);
@@ -763,7 +905,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           _RoundAction(
             tooltip: l10n.shareAction,
             icon: PhosphorIconsRegular.shareNetwork,
-            onPressed: () => _share(summary, l10n),
+            onPressed: () => showShareSheet(
+              context,
+              summary: summary,
+              details: details,
+            ),
           ),
         ],
       ),
@@ -814,7 +960,13 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
 
   Widget _synopsis(String synopsis, AppLocalizations l10n) {
     final ThemeData theme = Theme.of(context);
-    final bool long = synopsis.length > 140;
+    final ColorScheme scheme = theme.colorScheme;
+    final TextStyle? style = theme.textTheme.bodyMedium?.copyWith(
+      height: 1.55,
+      color: scheme.onSurfaceVariant,
+    );
+    // Ask the text itself whether it is cut, rather than trusting a length.
+    final bool truncated = !_expandedSynopsis && _isTruncated(synopsis, style);
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -826,23 +978,47 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AnimatedSize(
-            duration: AppDurations.normal,
-            curve: AppCurves.standard,
-            alignment: AlignmentDirectional.topStart,
-            child: Text(
-              synopsis,
-              maxLines: _expandedSynopsis ? null : 3,
-              overflow: _expandedSynopsis
-                  ? TextOverflow.visible
-                  : TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                height: 1.55,
-                color: theme.colorScheme.onSurfaceVariant,
+          Stack(
+            children: <Widget>[
+              AnimatedSize(
+                duration: AppDurations.normal,
+                curve: AppCurves.standard,
+                alignment: AlignmentDirectional.topStart,
+                child: Text(
+                  synopsis,
+                  maxLines: _expandedSynopsis ? null : 3,
+                  overflow: _expandedSynopsis
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  style: style,
+                ),
               ),
-            ),
+              if (truncated)
+                PositionedDirectional(
+                  start: 0,
+                  end: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: 26,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: <Color>[
+                            scheme.surface.withValues(alpha: 0),
+                            scheme.surface.withValues(alpha: 0.92),
+                            scheme.surface,
+                          ],
+                          stops: const <double>[0, 0.6, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-          if (long)
+          if (truncated || _expandedSynopsis)
             TextButton(
               onPressed: () =>
                   setState(() => _expandedSynopsis = !_expandedSynopsis),
@@ -996,6 +1172,20 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
   }
 
+  /// Whether the collapsed synopsis really runs past its three lines.
+  bool _isTruncated(String synopsis, TextStyle? style) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: synopsis, style: style),
+      maxLines: 3,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout(maxWidth: MediaQuery.sizeOf(context).width - AppSpacing.md * 2);
+    final bool exceeded = painter.didExceedMaxLines;
+    painter.dispose();
+    return exceeded;
+  }
+
   Widget _ranges(
     List<Episode> chronological,
     int activeRange,
@@ -1048,12 +1238,149 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
   }
 
+  /// The seasons of this work, when it has any: the current one in red, the
+  /// rest quiet. Choosing another season replaces this page.
+  Widget _franchiseChips(
+    AnimeSummary summary,
+    List<FranchiseEntry> entries,
+    AppLocalizations l10n,
+  ) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        itemCount: entries.length,
+        separatorBuilder: (BuildContext context, int index) =>
+            const SizedBox(width: AppSpacing.xs),
+        itemBuilder: (BuildContext context, int index) {
+          final FranchiseEntry entry = entries[index];
+          final bool selected = entry.anime.ref == summary.ref;
+          return ChoiceChip(
+            label: Text(_franchiseLabel(entry, l10n)),
+            selected: selected,
+            showCheckmark: false,
+            selectedColor: scheme.primary,
+            backgroundColor: Colors.transparent,
+            side: BorderSide(
+              color: selected ? Colors.transparent : scheme.outlineVariant,
+            ),
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadii.pillShape,
+            ),
+            visualDensity: VisualDensity.compact,
+            labelStyle: theme.textTheme.labelSmall?.copyWith(
+              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            ),
+            onSelected: (_) {
+              if (selected) return;
+              context.pushReplacement(
+                '/anime/${entry.anime.ref.opaque}',
+                extra: entry.anime,
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  String _franchiseLabel(FranchiseEntry entry, AppLocalizations l10n) {
+    final String season = ref
+        .read(appNumbersProvider)
+        .text(l10n.seasonChip(entry.season));
+    return switch (entry.anime.type) {
+      AnimeType.movie => l10n.typeMovie,
+      AnimeType.ova => l10n.typeOva,
+      AnimeType.special => l10n.typeSpecial,
+      _ => season,
+    };
+  }
+
+  Widget _jumpControl(AppLocalizations l10n) {
+    final ThemeData theme = Theme.of(context);
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          0,
+          AppSpacing.sm,
+          0,
+        ),
+        child: TextButton.icon(
+          onPressed: _openJumpSheet,
+          icon: const Icon(PhosphorIconsRegular.arrowBendDownRight, size: 16),
+          label: Text(l10n.jumpToEpisode),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.xs,
+            ),
+            minimumSize: const Size(0, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+            textStyle: theme.textTheme.labelMedium,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openJumpSheet() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final Set<int> known = <int>{
+      for (final Episode episode in _chronological) episode.number,
+    };
+    final int? number = await AppSheets.raw<int>(
+      context,
+      builder: (BuildContext sheetContext) => _JumpSheet(
+        known: known,
+        l10n: l10n,
+        numbers: ref.read(appNumbersProvider),
+      ),
+    );
+    if (number == null || !mounted) return;
+    _jumpTo(number);
+  }
+
+  void _jumpTo(int number) {
+    final int index = _chronological.indexWhere(
+      (Episode episode) => episode.number == number,
+    );
+    if (index < 0) return;
+    setState(() {
+      _rangeIndex = index ~/ _episodesPerRange;
+      _ascending = true;
+      _highlightNumber = number;
+    });
+    _highlightTimer?.cancel();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final BuildContext? target = _focusKey.currentContext;
+      if (target == null || !target.mounted) return;
+      await Scrollable.ensureVisible(
+        target,
+        duration: motionDuration(context, const Duration(milliseconds: 420)),
+        curve: AppCurves.standard,
+        alignment: 0.3,
+      );
+    });
+    _highlightTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _highlightNumber = null);
+    });
+  }
+
   Widget _episodeTile(
     Episode episode,
     AnimeSummary summary,
     List<WatchProgress> progresses,
-    AppLocalizations l10n,
-  ) {
+    AppLocalizations l10n, {
+    bool last = false,
+    bool focused = false,
+  }) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final double ratio = MediaQuery.devicePixelRatioOf(context);
@@ -1066,7 +1393,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       }
     }
     final bool started = current != null && !current.isWatched;
-    final bool highlighted = started;
+    final bool highlighted = started || focused;
     final String url = episode.thumbnailUrl ?? summary.coverUrl;
 
     final Widget thumbnail = ClipRRect(
@@ -1149,6 +1476,26 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                           ),
                         ),
                       ),
+                      if (last) ...[
+                        const SizedBox(width: AppSpacing.xxs),
+                        Container(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest,
+                            borderRadius: AppRadii.pillShape,
+                          ),
+                          child: Text(
+                            l10n.finalEpisodeTag,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                       if (current?.isWatched ?? false) ...[
                         const SizedBox(width: AppSpacing.xxs),
                         const Icon(
@@ -1193,13 +1540,16 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     if (!highlighted) return tile;
 
     return Container(
+      key: focused ? _focusKey : null,
       margin: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
         vertical: 2,
       ),
       decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.06),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.6)),
+        color: scheme.primary.withValues(alpha: focused ? 0.10 : 0.06),
+        border: Border.all(
+          color: scheme.primary.withValues(alpha: focused ? 0.7 : 0.6),
+        ),
         borderRadius: AppRadii.largeShape,
       ),
       child: tile,
@@ -1292,14 +1642,6 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
   }
 
-  Future<void> _share(AnimeSummary summary, AppLocalizations l10n) async {
-    final AppNumbers numbers = ref.read(appNumbersProvider);
-    await SharePlus.instance.share(
-      ShareParams(
-        text: numbers.text(l10n.shareText(isolatedTitle(summary.title))),
-      ),
-    );
-  }
 
   static String _typeLabel(AppLocalizations l10n, AnimeType type) =>
       switch (type) {
@@ -1388,13 +1730,15 @@ class _BackButton extends StatelessWidget {
 class _RoundAction extends StatelessWidget {
   const _RoundAction({
     required this.tooltip,
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.onPressed,
     this.active = false,
   });
 
   final String tooltip;
-  final IconData icon;
+  final IconData? icon;
+  final Widget? iconWidget;
   final VoidCallback onPressed;
   final bool active;
 
@@ -1413,11 +1757,13 @@ class _RoundAction extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             customBorder: const CircleBorder(),
-            child: Icon(
-              icon,
-              size: 22,
-              color: active ? scheme.primary : scheme.onSurfaceVariant,
-            ),
+            child:
+                iconWidget ??
+                Icon(
+                  icon,
+                  size: 22,
+                  color: active ? scheme.primary : scheme.onSurfaceVariant,
+                ),
           ),
         ),
       ),
@@ -1724,6 +2070,102 @@ class _DetailsSkeleton extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Asks for an episode number and answers with it, or null.
+class _JumpSheet extends StatefulWidget {
+  const _JumpSheet({
+    required this.known,
+    required this.l10n,
+    required this.numbers,
+  });
+
+  final Set<int> known;
+  final AppLocalizations l10n;
+  final AppNumbers numbers;
+
+  @override
+  State<_JumpSheet> createState() => _JumpSheetState();
+}
+
+class _JumpSheetState extends State<_JumpSheet> {
+  final TextEditingController _controller = TextEditingController();
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final int? number = parseEpisodeNumber(_controller.text);
+    if (number == null || !widget.known.contains(number)) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop(number);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(
+              width: 32,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.outlineVariant,
+                borderRadius: AppRadii.pillShape,
+              ),
+            ),
+            Text(
+              widget.l10n.jumpToEpisode,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.go,
+              onChanged: (_) {
+                if (_invalid) setState(() => _invalid = false);
+              },
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: widget.l10n.episodeNumberField,
+                errorText: _invalid ? widget.l10n.jumpEpisodeMissing : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.medium),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(onPressed: _submit, child: Text(widget.l10n.goAction)),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+        ),
       ),
     );
   }

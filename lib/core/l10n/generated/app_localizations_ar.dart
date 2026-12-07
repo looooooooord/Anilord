@@ -366,6 +366,38 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareAction => 'مشاركة';
 
   @override
+  String get shareAsText => 'مشاركة كنص';
+
+  @override
+  String get shareAsImage => 'مشاركة كصورة';
+
+  @override
+  String get sharePreparing => 'جارٍ تجهيز الصورة…';
+
+  @override
+  String get shareFailed => 'تعذر إنشاء الصورة. حاول مجددًا.';
+
+  @override
+  String seasonChip(Object number) {
+    return 'الموسم $number';
+  }
+
+  @override
+  String get finalEpisodeTag => 'الأخيرة';
+
+  @override
+  String get jumpToEpisode => 'اذهب إلى حلقة';
+
+  @override
+  String get episodeNumberField => 'رقم الحلقة';
+
+  @override
+  String get jumpEpisodeMissing => 'لا توجد حلقة بهذا الرقم.';
+
+  @override
+  String get goAction => 'انتقال';
+
+  @override
   String shareText(String title) {
     return 'شاهد $title على Anilord';
   }

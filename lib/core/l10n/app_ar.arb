@@ -140,6 +140,16 @@
   "filtersApply": "تطبيق",
   "backLabel": "رجوع",
   "shareAction": "مشاركة",
+  "shareAsText": "مشاركة كنص",
+  "shareAsImage": "مشاركة كصورة",
+  "sharePreparing": "جارٍ تجهيز الصورة…",
+  "shareFailed": "تعذر إنشاء الصورة. حاول مجددًا.",
+  "seasonChip": "الموسم {number}",
+  "finalEpisodeTag": "الأخيرة",
+  "jumpToEpisode": "اذهب إلى حلقة",
+  "episodeNumberField": "رقم الحلقة",
+  "jumpEpisodeMissing": "لا توجد حلقة بهذا الرقم.",
+  "goAction": "انتقال",
   "shareText": "شاهد {title} على Anilord",
   "@shareText": {
     "placeholders": {
