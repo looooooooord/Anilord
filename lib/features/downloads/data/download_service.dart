@@ -16,6 +16,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/server_health.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
@@ -203,6 +204,9 @@ class HttpDownloadService implements DownloadService {
     required DownloadPreferences Function() preferences,
     required AppLocalizations Function() localize,
     DownloadEnvironment? environment,
+    ServerHealth? health,
+    bool Function()? smartServer,
+    void Function()? onHealthChanged,
     Future<List<ResolvedServer>> Function(EpisodeRef ref, {bool refresh})?
     resolver,
     bool Function()? dataSaverActive,
@@ -213,6 +217,9 @@ class HttpDownloadService implements DownloadService {
        _readPreferences = preferences,
        _localize = localize, // ignore: prefer_initializing_formals
        _environment = environment ?? DeviceDownloadEnvironment(),
+       _health = health, // ignore: prefer_initializing_formals
+       _smartServer = smartServer ?? _alwaysOn,
+       _onHealthChanged = onHealthChanged, // ignore: prefer_initializing_formals
        _resolver = resolver, // ignore: prefer_initializing_formals
        _dataSaverActive = dataSaverActive ?? _alwaysOff,
        _notifications = notifications, // ignore: prefer_initializing_formals
@@ -226,6 +233,11 @@ class HttpDownloadService implements DownloadService {
   final DownloadPreferences Function() _readPreferences;
   final AppLocalizations Function() _localize;
   final DownloadEnvironment _environment;
+
+  /// What this device learned about the servers; shared with the player.
+  final ServerHealth? _health;
+  final bool Function() _smartServer;
+  final void Function()? _onHealthChanged;
 
   /// An injected resolver, used by the engine tests; production reads the
   /// shared stream resolver through the repository.
@@ -957,6 +969,7 @@ class HttpDownloadService implements DownloadService {
         } else {
           await _downloadMp4(stream, item, token);
         }
+        _recordOutcome(_ownerOf(servers, stream), ok: true);
         return;
       } on _Cancelled {
         rethrow;
@@ -972,10 +985,12 @@ class HttpDownloadService implements DownloadService {
         }
         if (_isNetworkCondition(error)) throw _Waiting(DownloadGate.offline);
         _log('stream', error);
+        _recordOutcome(_ownerOf(servers, stream), ok: false);
       } on Object catch (error) {
         if (token.isCancelled) throw _Cancelled();
         if (_isNetworkCondition(error)) throw _Waiting(DownloadGate.offline);
         _log('stream', error);
+        _recordOutcome(_ownerOf(servers, stream), ok: false);
         // This stream cannot be fetched; try the next one.
       }
     }
@@ -997,13 +1012,13 @@ class HttpDownloadService implements DownloadService {
         ref,
         refresh: refresh,
       );
-      if (resolved.isNotEmpty) return resolved;
+      if (resolved.isNotEmpty) return _ranked(resolved, ref.sourceId);
     } on Object catch (error) {
       _log('resolve', error);
     }
-    final List<VideoServer> servers = await _repository().servers(ref);
-    return <ResolvedServer>[
-      for (final VideoServer server in servers)
+    final List<VideoServer> raw = await _repository().servers(ref);
+    final List<ResolvedServer> servers = <ResolvedServer>[
+      for (final VideoServer server in raw)
         ResolvedServer(
           streams: <ResolvedStream>[
             for (final VideoStream stream in server.streams)
@@ -1017,7 +1032,69 @@ class HttpDownloadService implements DownloadService {
           ],
         ),
     ];
+    return _ranked(servers, ref.sourceId);
   }
+
+  /// The mirror a rendition belongs to, for the health model.
+  static ResolvedServer _ownerOf(
+    List<ResolvedServer> servers,
+    ResolvedStream stream,
+  ) {
+    for (final ResolvedServer server in servers) {
+      if (server.streams.contains(stream)) return server;
+    }
+    return servers.first;
+  }
+
+  /// The smart-server order: the same ranking the player uses, learned from
+  /// this device's own downloads, Wi-Fi and mobile kept apart.
+  List<ResolvedServer> _ranked(List<ResolvedServer> servers, String sourceId) {
+    final ServerHealth? health = _health;
+    if (health == null || !_smartServer()) return servers;
+    return health.rank<ResolvedServer>(
+      servers: servers,
+      sourceId: sourceId,
+      network: NetworkKind.of(
+        onWifi: _conditions.onWifi,
+        online: _conditions.online,
+      ),
+      idOf: _serverIdOf,
+    );
+  }
+
+  /// A neutral identity for a mirror: no host reaches the model.
+  static String _serverIdOf(ResolvedServer server) {
+    for (final ResolvedStream stream in server.streams) {
+      final String host = Uri.tryParse(stream.url)?.host ?? '';
+      if (host.isNotEmpty) return stableId(host);
+    }
+    return 'unknown';
+  }
+
+  void _recordOutcome(ResolvedServer server, {required bool ok}) {
+    final ServerHealth? health = _health;
+    if (health == null) return;
+    final NetworkKind network = NetworkKind.of(
+      onWifi: _conditions.onWifi,
+      online: _conditions.online,
+    );
+    if (ok) {
+      health.recordSuccess(
+        sourceId: '',
+        serverId: _serverIdOf(server),
+        network: network,
+      );
+    } else {
+      health.recordFailure(
+        sourceId: '',
+        serverId: _serverIdOf(server),
+        network: network,
+      );
+    }
+    _onHealthChanged?.call();
+  }
+
+  static bool _alwaysOn() => true;
 
   static int _distance(ResolvedStream stream, List<int> wanted) {
     final int rank = stream.qualityRank;

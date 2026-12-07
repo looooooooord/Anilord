@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:disk_space_plus/disk_space_plus.dart';
@@ -14,11 +15,15 @@ import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/sources/server_health.dart';
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/downloads/data/download_probe.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
+import 'package:anilord/features/player/domain/player_preferences.dart';
 
 const String _downloadsBoxName = 'downloads';
 const String _downloadsFolder = 'media';
@@ -71,6 +76,16 @@ final downloadStoreFutureProvider = FutureProvider<DownloadStore>((ref) async {
   return store;
 });
 
+/// What this phone learned about each server. Device-level, never synced.
+final serverHealthProvider = Provider<ServerHealth>((ref) {
+  ref.keepAlive();
+  return ServerHealth.decode(
+    ref
+        .read(sharedPreferencesProvider)
+        .getString(StorageKeys.serverHealth),
+  );
+});
+
 final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
   ref.keepAlive();
   final DownloadStore store = await ref.watch(
@@ -93,6 +108,18 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
     // The data saver lowers the default rendition of every new download; the
     // choice is read live so a change applies to the next episode at once.
     dataSaverActive: () => ref.read(dataSaverActiveProvider),
+    health: ref.read(serverHealthProvider),
+    smartServer: () => ref.read(playerPreferencesProvider).smartServer,
+    onHealthChanged: () {
+      unawaited(
+        ref
+            .read(sharedPreferencesProvider)
+            .setString(
+              StorageKeys.serverHealth,
+              ref.read(serverHealthProvider).encode(),
+            ),
+      );
+    },
   );
   await service.begin();
   ref.listen<DownloadPreferences>(downloadPreferencesProvider, (

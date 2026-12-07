@@ -24,6 +24,8 @@ class PlayerPreferences {
     this.gestures = true,
     this.titleCard = true,
     this.nightFilter = 0,
+    this.smartServer = true,
+    this.autoQuality = true,
   });
 
   /// Preferred quality, `null` for the highest available.
@@ -48,6 +50,12 @@ class PlayerPreferences {
 
   /// The warm night filter strength, 0–100. Device-level, never synced.
   final int nightFilter;
+
+  /// Rank the episode's servers by what this device learned about them.
+  final bool smartServer;
+
+  /// Pick and adapt the rendition from the measured throughput.
+  final bool autoQuality;
 
   double get subtitleFontSize => switch (subtitleSize) {
     0 => 22,
@@ -75,6 +83,8 @@ class PlayerPreferences {
     bool? gestures,
     bool? titleCard,
     int? nightFilter,
+    bool? smartServer,
+    bool? autoQuality,
   }) {
     return PlayerPreferences(
       quality: quality ?? this.quality,
@@ -90,6 +100,8 @@ class PlayerPreferences {
       gestures: gestures ?? this.gestures,
       titleCard: titleCard ?? this.titleCard,
       nightFilter: nightFilter ?? this.nightFilter,
+      smartServer: smartServer ?? this.smartServer,
+      autoQuality: autoQuality ?? this.autoQuality,
     );
   }
 
@@ -108,6 +120,8 @@ class PlayerPreferences {
     gestures: gestures,
     titleCard: titleCard,
     nightFilter: nightFilter,
+    smartServer: smartServer,
+    autoQuality: autoQuality,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -124,6 +138,8 @@ class PlayerPreferences {
     'gestures': gestures,
     'titleCard': titleCard,
     'nightFilter': nightFilter,
+    'smartServer': smartServer,
+    'autoQuality': autoQuality,
   };
 
   static PlayerPreferences fromJson(Map<String, Object?> json) {
@@ -145,6 +161,8 @@ class PlayerPreferences {
       gestures: json['gestures'] as bool? ?? true,
       titleCard: json['titleCard'] as bool? ?? true,
       nightFilter: (json['nightFilter'] as num?)?.toInt() ?? 0,
+      smartServer: json['smartServer'] as bool? ?? true,
+      autoQuality: json['autoQuality'] as bool? ?? true,
     );
   }
 }

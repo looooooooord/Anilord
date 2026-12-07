@@ -4207,6 +4207,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إيقاف التنزيل عند انخفاض البطارية'**
   String get settingsDownloadLowBattery;
+
+  /// No description provided for @settingsSmartServer.
+  ///
+  /// In ar, this message translates to:
+  /// **'السيرفر الذكي'**
+  String get settingsSmartServer;
+
+  /// No description provided for @settingsAutoQuality.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجودة التلقائية'**
+  String get settingsAutoQuality;
 }
 
 class _AppLocalizationsDelegate

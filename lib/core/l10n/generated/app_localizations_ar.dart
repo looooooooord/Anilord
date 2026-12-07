@@ -2363,4 +2363,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsDownloadLowBattery => 'إيقاف التنزيل عند انخفاض البطارية';
+
+  @override
+  String get settingsSmartServer => 'السيرفر الذكي';
+
+  @override
+  String get settingsAutoQuality => 'الجودة التلقائية';
 }

@@ -2344,4 +2344,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsDownloadLowBattery =>
       'Pause downloads when the battery is low';
+
+  @override
+  String get settingsSmartServer => 'Smart server';
+
+  @override
+  String get settingsAutoQuality => 'Automatic quality';
 }

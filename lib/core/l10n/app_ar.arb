@@ -1196,5 +1196,7 @@
     },
     "settingsDownloadAutoResume": "استئناف تلقائي عند عودة الاتصال",
     "settingsDownloadChargingOnly": "التنزيل أثناء الشحن فقط",
-    "settingsDownloadLowBattery": "إيقاف التنزيل عند انخفاض البطارية"
+    "settingsDownloadLowBattery": "إيقاف التنزيل عند انخفاض البطارية",
+  "settingsSmartServer": "السيرفر الذكي",
+    "settingsAutoQuality": "الجودة التلقائية"
 }

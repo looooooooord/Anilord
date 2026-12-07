@@ -1116,5 +1116,7 @@
     },
     "settingsDownloadAutoResume": "Resume automatically when the connection returns",
     "settingsDownloadChargingOnly": "Download while charging only",
-    "settingsDownloadLowBattery": "Pause downloads when the battery is low"
+    "settingsDownloadLowBattery": "Pause downloads when the battery is low",
+  "settingsSmartServer": "Smart server",
+    "settingsAutoQuality": "Automatic quality"
 }

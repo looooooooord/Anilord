@@ -49,6 +49,9 @@ abstract final class StorageKeys {
   static const String updateDismissedVersion = 'app.updateDismissed';
 
   static const String dataSaverMode = 'settings.dataSaverMode';
+
+  /// Device-level: what this phone learned about each server.
+  static const String serverHealth = 'sources.serverHealth';
   static const String randomHistory = 'explore.randomHistory';
 
   /// Device-level: the tab restored after the splash.
