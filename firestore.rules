@@ -101,10 +101,23 @@ service cloud.firestore {
              ).data.uid == request.auth.uid;
     }
 
+    // A brand-new Google account: the profile was never completed and no name
+    // or handle was ever changed. The one save that completes it is allowed
+    // even when the person adjusts the name and handle Google suggested; the
+    // cooldown only starts once the profile exists.
+    function firstGoogleProfile() {
+      return resource.data.get('profileComplete', true) == false
+          && resource.data.get('providers', []) is list
+          && 'google' in resource.data.get('providers', [])
+          && !('usernameChangedAt' in resource.data)
+          && !('displayNameChangedAt' in resource.data);
+    }
+
     // One username change per 7 days, enforced here and in the client.
     function usernameCooldown() {
       return !('username' in request.resource.data)
               || request.resource.data.username == resource.data.get('username', '')
+              || firstGoogleProfile()
               || (request.resource.data.usernameChangedAt == request.time
                   && (!('usernameChangedAt' in resource.data)
                       || resource.data.usernameChangedAt <= request.time - duration.value(7, 'd')));
@@ -124,6 +137,7 @@ service cloud.firestore {
       return !('displayName' in request.resource.data)
               || request.resource.data.displayName
                    == resource.data.get('displayName', '')
+              || firstGoogleProfile()
               || (request.resource.data.displayNameChangedAt == request.time
                   && (!('displayNameChangedAt' in resource.data)
                       || resource.data.displayNameChangedAt

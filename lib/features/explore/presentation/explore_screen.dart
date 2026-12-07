@@ -963,7 +963,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   Widget _dismissKeyboard(Widget child) {
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification notification) {
-        if (notification is ScrollUpdateNotification) {
+        // Only a real focus change is worth a rebuild; this runs on every
+        // scroll frame while the field is open.
+        if (notification is ScrollUpdateNotification &&
+            _searchFocus.hasFocus) {
           _searchFocus.unfocus();
         }
         return false;

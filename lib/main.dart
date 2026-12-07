@@ -58,6 +58,11 @@ Future<void> main() async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
+  // Covers are small; a bounded image cache keeps a long scroll from holding
+  // whole posters in memory until the process is killed.
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 400
+    ..maximumSizeBytes = 80 << 20;
   await Firebase.initializeApp();
   // A sign-out that could not finish its cache wipe retries here, before any
   // screen can read a document of the previous account.

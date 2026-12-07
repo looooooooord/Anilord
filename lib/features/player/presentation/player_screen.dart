@@ -100,6 +100,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     key: '1',
   );
   bool _fatal = false;
+
+  /// True from the first line of `dispose`: the async start must never leave
+  /// a player running behind a screen that is already gone.
+  bool _disposed = false;
   PlayerLaunch? _launch;
 
   final List<StreamSubscription<Object?>> _subscriptions =
@@ -307,7 +311,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
       await _lifecycle.acquire(reason: 'episode');
       final Player? created = _playerInstance;
-      if (created == null || !mounted) return;
+      if (_disposed || !mounted) {
+        // The route was left while the engine was being created. It would
+        // otherwise play invisibly: release the one that was just made.
+        await _lifecycle.release(PlayerExitReason.routeReplaced);
+        return;
+      }
+      if (created == null) return;
       _video = VideoController(created);
       _debugMpv(created);
       _watchPip();
@@ -398,6 +408,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   @override
   void dispose() {
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _hideTimer?.cancel();
     _lockTimer?.cancel();
@@ -428,6 +439,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _lifecycle
           .release(PlayerExitReason.popped)
           .then((void _) => _deleteAfterWatch()),
+    );
+    // A wedged platform call earlier in the release queue must never leave the
+    // episode audible after the screen closed: if the player is still alive a
+    // moment later, silence it directly.
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 700))
+          .then((void _) => _lifecycle.forceSilence()),
     );
     unawaited(_brightnessApi.resetApplicationScreenBrightness());
     // Restored here and again by the router guard, so an error, a replaced

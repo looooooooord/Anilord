@@ -92,28 +92,16 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     ref.listen<AsyncValue<AppUser?>>(authControllerProvider, (
       AsyncValue<AppUser?>? previous,
       AsyncValue<AppUser?> next,
-    ) {
-      final AppUser? user = next.asData?.value;
-      _watchAccount(user);
-      // The rules only accept sync data from a verified, complete account;
-      // attaching earlier meant the first pulls and writes were refused and
-      // looked like an empty account.
-      final bool syncable = user != null &&
-          !user.isGuest &&
-          user.syncEnabled &&
-          accountStateOf(user) == AccountState.complete;
-      if (!syncable) {
-        unawaited(ref.read(syncServiceProvider).detach());
-        return;
-      }
-      unawaited(
-        ref.read(syncServiceProvider).attach(user.id, enabled: true),
-      );
-    });
+    ) => _applySession(next.asData?.value));
     accountNotice.addListener(_showAccountNotice);
     notificationIntent.addListener(_openNotification);
     downloadNotificationIntent.addListener(_applyDownloadIntent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A cold start with an existing session never emits on the listener
+      // above, which left sync and the device registration switched off until
+      // something changed the account: another phone then showed nothing and
+      // the devices list stayed empty. Apply the session already in hand.
+      _applySession(ref.read(authControllerProvider).asData?.value);
       _openNotification();
       // Warms the downloader so interrupted episodes resume on start-up.
       ref.read(downloadServiceProvider);
@@ -127,12 +115,31 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   DeviceSession? _deviceSession;
   Timer? _noticeRetry;
 
+  /// Everything tied to the current session: the account watcher, the device
+  /// registration and the sync service. Called for every session, including
+  /// the one a cold start already has.
+  void _applySession(AppUser? user) {
+    _watchAccount(user);
+    // The rules only accept sync data from a verified, complete account;
+    // attaching earlier meant the first pulls and writes were refused and
+    // looked like an empty account.
+    final bool syncable = user != null &&
+        !user.isGuest &&
+        user.syncEnabled &&
+        accountStateOf(user) == AccountState.complete;
+    if (!syncable) {
+      unawaited(ref.read(syncServiceProvider).detach());
+      return;
+    }
+    unawaited(ref.read(syncServiceProvider).attach(user.id, enabled: true));
+  }
+
   /// Watches the account's document only while the app is inside it.
   void _watchAccount(AppUser? user) {
-    final bool watchable = user != null &&
-        !user.isGuest &&
-        user.emailVerified &&
-        user.profileComplete;
+    // A device belongs to any signed-in account, verified or not: the rules
+    // let the owner manage its own devices, and a phone that only appears
+    // after verification was missing from the list for the whole registration.
+    final bool watchable = user != null && !user.isGuest;
     if (!watchable) {
       _guard?.stop();
       _guard = null;

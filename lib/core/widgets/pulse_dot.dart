@@ -53,10 +53,19 @@ abstract final class PulseTicker {
 /// A small green dot with a soft scale-and-opacity pulse, driven by the one
 /// shared ticker above. Static under reduce-motion.
 class PulseDot extends StatefulWidget {
-  const PulseDot({required this.color, this.size = 7, super.key});
+  const PulseDot({
+    required this.color,
+    this.size = 7,
+    this.animate = true,
+    super.key,
+  });
 
   final Color color;
   final double size;
+
+  /// A list holds many dots; a running ticker behind each one repaints the
+  /// whole row every frame. Cards pass `false` and keep a still dot.
+  final bool animate;
 
   @override
   State<PulseDot> createState() => _PulseDotState();
@@ -68,7 +77,18 @@ class _PulseDotState extends State<PulseDot> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(PulseDot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animate != widget.animate) _sync();
+  }
+
+  void _sync() {
     final bool shouldRun =
+        widget.animate &&
         TickerMode.valuesOf(context).enabled &&
         !prefersReducedMotion(context);
     if (shouldRun == _attached) return;

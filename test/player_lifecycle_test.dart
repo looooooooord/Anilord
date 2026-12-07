@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anilord/features/player/domain/player_lifecycle.dart';
@@ -197,6 +199,47 @@ void main() {
 
       expect(calls, <String>['stop1', 'dispose1', 'platform']);
       expect(controller.livePlayers, 0);
+    });
+
+    test('a save that never answers cannot keep the audio alive', () async {
+      final List<String> calls = <String>[];
+      final PlayerLifecycleController controller = PlayerLifecycleController(
+        create: () => _FakeEngine(calls, 1),
+        saveProgress: () => Completer<void>().future,
+        releasePlatform: () async => calls.add('platform'),
+        log: (_) {},
+      );
+      await controller.acquire(reason: 'open');
+
+      // The release must finish on its own, well before this bound.
+      await controller
+          .release(PlayerExitReason.popped)
+          .timeout(const Duration(seconds: 5));
+
+      expect(calls, <String>['stop1', 'dispose1', 'platform']);
+      expect(controller.livePlayers, 0);
+    });
+
+    test('forceSilence stops a player whose release is still queued', () async {
+      final List<String> calls = <String>[];
+      final PlayerLifecycleController controller = PlayerLifecycleController(
+        create: () => _FakeEngine(calls, 1),
+        saveProgress: () => Completer<void>().future,
+        releasePlatform: () async => calls.add('platform'),
+        log: (_) {},
+      );
+      await controller.acquire(reason: 'open');
+
+      // A queued release is stuck in its save; the hard stop must still run.
+      final Future<void> queued = controller.release(PlayerExitReason.popped);
+      await controller.forceSilence();
+
+      expect(calls, <String>['stop1', 'dispose1']);
+      expect(controller.livePlayers, 0);
+
+      // The queued release finds nothing to tear down and never disposes twice.
+      await queued.timeout(const Duration(seconds: 5));
+      expect(calls.where((String call) => call == 'dispose1').length, 1);
     });
   });
 }

@@ -143,6 +143,27 @@ class PlayerLifecycleController {
     return _serial<void>(() => _release(reason));
   }
 
+  /// Last-resort silence, outside the serial queue, for when an earlier
+  /// platform call wedged and the queued release cannot run. A released
+  /// player is already gone, so this is a no-op in the normal path.
+  Future<void> forceSilence() async {
+    final PlayerAudioEngine? engine = _engine;
+    if (engine == null) return;
+    _engine = null;
+    _enteredPip = false;
+    log('force-silence');
+    try {
+      await engine.stop();
+    } on Object {
+      // Continue to dispose.
+    }
+    try {
+      await engine.dispose();
+    } on Object {
+      // A disposed native handle is silent.
+    }
+  }
+
   Future<void> _release(PlayerExitReason reason) async {
     final PlayerAudioEngine? engine = _engine;
     if (engine == null) {
@@ -154,7 +175,8 @@ class PlayerLifecycleController {
     _enteredPip = false;
 
     try {
-      await saveProgress();
+      // A storage write that never answers must not keep the audio alive.
+      await saveProgress().timeout(const Duration(seconds: 2));
     } on Object {
       // A failed save must never keep the audio alive.
     }

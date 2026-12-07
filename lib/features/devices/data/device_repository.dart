@@ -96,9 +96,18 @@ class DeviceRepository {
     final DocumentReference<Map<String, dynamic>> ref =
         _firestore.collection('users/$uid/devices').doc(id);
     try {
-      final DocumentSnapshot<Map<String, dynamic>> existing =
-          await ref.get(const GetOptions(source: Source.server));
-      if (existing.exists && existing.data()?['revoked'] != true) {
+      // The server read only tells us whether the document is already there.
+      // When it cannot be reached the write below still registers the device
+      // instead of leaving this account with an empty devices list.
+      DocumentSnapshot<Map<String, dynamic>>? existing;
+      try {
+        existing = await ref.get(const GetOptions(source: Source.server));
+      } on Object catch (error) {
+        DiagnosticsLog.instance.error('devices', error);
+      }
+      if (existing != null &&
+          existing.exists &&
+          existing.data()?['revoked'] != true) {
         await ref.set(
           <String, Object?>{
             'name': name,
@@ -111,21 +120,37 @@ class DeviceRepository {
         );
       } else {
         // A revoked device that signs in again starts with a fresh document.
-        if (existing.exists) {
+        if (existing?.exists == true) {
           try {
             await ref.delete();
           } on Object {
             // The update below still overwrites it.
           }
         }
-        await ref.set(<String, Object?>{
-          'name': name,
-          'platform': platform,
-          'appVersion': appVersion,
-          'createdAt': FieldValue.serverTimestamp(),
-          'lastActiveAt': FieldValue.serverTimestamp(),
-          'revoked': false,
-        });
+        try {
+          await ref.set(<String, Object?>{
+            'name': name,
+            'platform': platform,
+            'appVersion': appVersion,
+            'createdAt': FieldValue.serverTimestamp(),
+            'lastActiveAt': FieldValue.serverTimestamp(),
+            'revoked': false,
+          });
+        } on Object catch (error) {
+          // The document existed after all (the read was offline): createdAt is
+          // immutable, so it is merged instead of created again.
+          DiagnosticsLog.instance.error('devices', error);
+          await ref.set(
+            <String, Object?>{
+              'name': name,
+              'platform': platform,
+              'appVersion': appVersion,
+              'lastActiveAt': FieldValue.serverTimestamp(),
+              'revoked': false,
+            },
+            SetOptions(merge: true),
+          );
+        }
       }
       await _preferences.setString(
         '$_touchKey.$uid',

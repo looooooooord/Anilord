@@ -29,7 +29,6 @@ import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart'
 import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
-import 'package:anilord/features/sync/presentation/sync_status_tile.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
@@ -398,14 +397,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     });
   }
 
-  Future<void> _setSync(bool value) async {
-    await _guard(
-      () => ref
-          .read(authControllerProvider.notifier)
-          .updateDetails(syncEnabled: value),
-    );
-  }
-
   Future<void> _chooseLanguage(String code) async {
     await ref.read(localeControllerProvider.notifier).select(Locale(code));
     // The account's preferred language follows the interface language.
@@ -639,23 +630,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ],
                     ),
                   ),
-                  ValueListenableBuilder<SyncStatus>(
-                    valueListenable: ref.read(syncServiceProvider).status,
-                    builder:
-                        (
-                          BuildContext context,
-                          SyncStatus status,
-                          Widget? child,
-                        ) => SettingsSwitchRow(
-                          icon: PhosphorIconsRegular.arrowsClockwise,
-                          title: l10n.syncLabel,
-                          subtitle: syncStatusText(l10n, user, status),
-                          value: user.syncEnabled,
-                          enabled: !_busy,
-                          onChanged: _setSync,
-                        ),
-                  ),
-                  const SyncStatusTile(),
                   SettingsRow(
                     icon: PhosphorIconsRegular.devices,
                     title: l10n.devicesTitle,

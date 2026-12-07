@@ -174,6 +174,8 @@ void main() {
           loader: _FakeLoader(CoverArt(thumb: _onePixel, colors: <int>[0xFF223344])),
         ),
       );
+      // The artwork is derived after the cover stays on screen a moment.
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
 
       final Image image = tester.widget<Image>(find.byType(Image));
@@ -191,6 +193,7 @@ void main() {
           loader: _FakeLoader(const CoverArt(colors: <int>[0xFF3355AA, 0xFFAA3355])),
         ),
       );
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
 
       expect(find.byType(Image), findsNothing);
@@ -214,6 +217,7 @@ void main() {
           cache: cache,
         ),
       );
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
 
       final Container box = tester.widget<Container>(find.byType(Container));
@@ -240,6 +244,7 @@ void main() {
           loader: loader,
         ),
       );
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       expect(find.byType(Image), findsOneWidget);
       expect(loader.calls, 0);
@@ -255,6 +260,7 @@ void main() {
           loader: _FakeLoader(const CoverArt(colors: <int>[0xFF203040])),
         ),
       );
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       expect(storage.writes, 1);
     });

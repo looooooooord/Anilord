@@ -755,6 +755,55 @@ describe('the exact payload a brand-new Google account writes', () => {
   });
 });
 
+describe('completing a brand-new Google profile', () => {
+  async function googleProfile(db) {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users/alice'), {
+      displayName: 'Alice G',
+      username: 'alice1',
+      email: 'alice@example.com',
+      providers: ['google'],
+      syncEnabled: true,
+      profileComplete: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'usernames/alice1'), {
+      uid: 'alice',
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  }
+
+  it('accepts the chosen name and handle without a cooldown stamp', async () => {
+    await googleProfile(aliceDb());
+    const db = aliceDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'usernames/alice2'), {
+      uid: 'alice',
+      createdAt: serverTimestamp(),
+    });
+    batch.delete(doc(db, 'usernames/alice1'));
+    batch.update(doc(db, 'users/alice'), {
+      displayName: 'Alice A.',
+      username: 'alice2',
+      updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('still requires the new handle to be claimed with the profile', async () => {
+    await googleProfile(aliceDb());
+    const db = aliceDb();
+    await assertFails(
+      updateDoc(doc(db, 'users/alice'), {
+        username: 'alice2',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+
 describe('the birth date and the country are written once', () => {
   const born = (years) =>
     Timestamp.fromDate(new Date(Date.now() - years * YEAR_MS));

@@ -57,6 +57,17 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   bool _more = true;
   bool _prefetching = false;
 
+  /// Enriched copies waiting for one shared frame. A background read per card
+  /// used to rebuild the whole feed once per card; one burst now rebuilds it
+  /// once, which is what kept fast scrolling from freezing.
+  final Map<String, LatestEpisode> _updates = <String, LatestEpisode>{};
+  Timer? _replaceTimer;
+  Timer? _settleTimer;
+
+  /// Only the cards of the first screen animate in. Later pages appear at
+  /// once: a fade per new card while scrolling reads as lag, not polish.
+  static const int _animatedCards = 10;
+
   // The live batch stream of the newest episodes; refreshed on pull instead
   // of waiting for every catalogue to answer before the first card shows.
   StreamSubscription<PagedResult<LatestEpisode>>? _batch;
@@ -88,6 +99,8 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       ref.read(scrollTopHubProvider).unregister(AppTab.latest, handle);
     }
     _batch?.cancel();
+    _replaceTimer?.cancel();
+    _settleTimer?.cancel();
     _controller.removeListener(_rebuild);
     _controller.dispose();
     _scroll.removeListener(_onScroll);
@@ -180,21 +193,36 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
               final bool wasSettled = _settled.contains(key);
               _settled.add(key);
               if (updated != item) {
-                _replace(updated);
+                _queueUpdate(updated);
               } else if (!wasSettled) {
-                setState(() {});
+                _scheduleSettledRebuild();
               }
             })
             .catchError((Object _) {
               if (!mounted) return;
-              setState(() => _settled.add(key));
+              _settled.add(key);
+              _scheduleSettledRebuild();
             }),
       );
     }
   }
 
-  /// Swaps one episode for its enriched copy without moving it.
-  void _replace(LatestEpisode updated) {
+  /// Collects an enriched copy; the list is updated once for the whole burst.
+  void _queueUpdate(LatestEpisode updated) {
+    _updates[updated.episodeRef.opaque] = updated;
+    _replaceTimer ??= Timer(
+      const Duration(milliseconds: 80),
+      _flushUpdates,
+    );
+  }
+
+  /// Swaps every collected episode for its enriched copy in one step.
+  void _flushUpdates() {
+    _replaceTimer = null;
+    if (!mounted || _updates.isEmpty) return;
+    final Map<String, LatestEpisode> batch =
+        Map<String, LatestEpisode>.of(_updates);
+    _updates.clear();
     final PagingState<int, LatestEpisode> state = _controller.value;
     if (state.pages.isEmpty) return;
     var changed = false;
@@ -202,8 +230,9 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     for (final List<LatestEpisode> page in state.pages) {
       final List<LatestEpisode> copy = <LatestEpisode>[];
       for (final LatestEpisode item in page) {
-        if (item.episodeRef.opaque == updated.episodeRef.opaque) {
-          copy.add(updated);
+        final LatestEpisode? next = batch[item.episodeRef.opaque];
+        if (next != null) {
+          copy.add(next);
           changed = true;
         } else {
           copy.add(item);
@@ -217,6 +246,14 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       keys: state.keys.toList(),
       hasNextPage: state.hasNextPage,
     );
+  }
+
+  /// Reveals the placeholders that just settled, once for the whole burst.
+  void _scheduleSettledRebuild() {
+    _settleTimer ??= Timer(const Duration(milliseconds: 80), () {
+      _settleTimer = null;
+      if (mounted) setState(() {});
+    });
   }
 
   /// Asks for the next page a few cards before the end.
@@ -571,7 +608,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   }
 
   Widget _card(BuildContext context, LatestEpisode item, int index) {
-    _prefetchIfNear(index);
     final Widget card = AnimeListCard.episode(
       episode: item,
       pending: !_settled.contains(item.episodeRef.opaque),
@@ -582,12 +618,13 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         unawaited(showLatestEpisodeActions(context, ref, item));
       },
     );
-    final bool isNew = _entered.add(item.episodeRef.opaque);
+    final bool isNew = _entered.length < _animatedCards &&
+        _entered.add(item.episodeRef.opaque);
     if (!isNew) return card;
-    return card
-        .animate()
-        .fadeIn(duration: AppDurations.normal)
-        .slideY(begin: 0.04, curve: AppCurves.standard);
+    return card.animate().fadeIn(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+    );
   }
 }
 

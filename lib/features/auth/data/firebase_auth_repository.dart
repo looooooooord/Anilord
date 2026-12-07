@@ -661,12 +661,15 @@ class FirebaseAuthRepository implements AuthRepository {
           // Avatar moved to meta/avatar; drop the legacy field.
           'avatarUrl': FieldValue.delete(),
         };
-        // The first value set at registration/Google completion does not
-        // start a cooldown; only later changes stamp the clock.
-        if (renaming && !initialProfile) {
+        // A Google account arrives with a name and handle Google suggested.
+        // Changing them while completing the profile is a real change and
+        // must carry its stamp: the rules refuse an unstamped rename, which
+        // is what made the first save look like a failed registration. The
+        // client-side cooldown check above still skips the first completion.
+        if (renaming) {
           updates['usernameChangedAt'] = FieldValue.serverTimestamp();
         }
-        if (renamingName && !initialProfile) {
+        if (renamingName) {
           updates['displayNameChangedAt'] = FieldValue.serverTimestamp();
         }
         transaction.update(userRef, updates);

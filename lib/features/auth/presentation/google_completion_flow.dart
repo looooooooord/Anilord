@@ -435,6 +435,18 @@ class _GoogleCompletionFlowState extends ConsumerState<GoogleCompletionFlow> {
         children: <Widget>[
           Row(
             children: <Widget>[
+              if (_page > 0)
+                IconButton(
+                  onPressed: _saving ? null : () => _goTo(_page - 1),
+                  icon: Icon(
+                    Directionality.of(context) == TextDirection.rtl
+                        ? PhosphorIconsRegular.arrowRight
+                        : PhosphorIconsRegular.arrowLeft,
+                    size: 20,
+                  ),
+                  color: scheme.onSurfaceVariant,
+                  tooltip: l10n.backLabel,
+                ),
               Expanded(
                 child: Text(title, style: theme.textTheme.titleLarge),
               ),

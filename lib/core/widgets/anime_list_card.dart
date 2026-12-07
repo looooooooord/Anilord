@@ -343,7 +343,7 @@ class AnimeStatusPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (status == AnimeStatus.ongoing) ...<Widget>[
-            PulseDot(color: color, size: compact ? 5 : 6),
+            PulseDot(color: color, size: compact ? 5 : 6, animate: false),
             const SizedBox(width: 5),
           ],
           Flexible(

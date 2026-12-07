@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +10,12 @@ import 'package:anilord/core/images/cover_art.dart';
 /// tiny picture scaled up (the upscale itself is the soft blur), then a soft
 /// gradient of its colours, then a calm neutral tint. It is never empty and
 /// never transparent, so a card can never flash a hole.
-class CoverPlaceholder extends ConsumerWidget {
+///
+/// The artwork is derived only after the card has stayed on screen for a
+/// moment. Fast scrolling used to start a download and a disk write for every
+/// cover that flew past; those requests were the bulk of the work that made
+/// the feed freeze.
+class CoverPlaceholder extends ConsumerStatefulWidget {
   const CoverPlaceholder({
     required this.url,
     this.width,
@@ -24,22 +30,62 @@ class CoverPlaceholder extends ConsumerWidget {
   final BorderRadius? borderRadius;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CoverPlaceholder> createState() => _CoverPlaceholderState();
+}
+
+class _CoverPlaceholderState extends ConsumerState<CoverPlaceholder> {
+  static const Duration _settle = Duration(milliseconds: 250);
+
+  Timer? _timer;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(CoverPlaceholder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _ready = false;
+      _schedule();
+    }
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    if (widget.url.isEmpty) return;
+    _timer = Timer(_settle, () {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final CoverArt? art = url.isEmpty
-        ? null
-        : ref.watch(coverArtProvider(url)).value;
+    final CoverArt? art = _ready && widget.url.isNotEmpty
+        ? ref.watch(coverArtProvider(widget.url)).value
+        : null;
     final Widget content = _content(theme, art);
-    if (borderRadius == null) return content;
-    return ClipRRect(borderRadius: borderRadius!, child: content);
+    final BorderRadius? shape = widget.borderRadius;
+    if (shape == null) return content;
+    return ClipRRect(borderRadius: shape, child: content);
   }
 
   Widget _content(ThemeData theme, CoverArt? art) {
     final Uint8List? thumb = art?.thumb;
     if (thumb != null && thumb.isNotEmpty) {
       return SizedBox(
-        width: width,
-        height: height,
+        width: widget.width,
+        height: widget.height,
         child: Image.memory(
           thumb,
           fit: BoxFit.cover,
@@ -71,8 +117,8 @@ class CoverPlaceholder extends ConsumerWidget {
             ),
           ];
     return Container(
-      width: width,
-      height: height,
+      width: widget.width,
+      height: widget.height,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -97,11 +143,17 @@ final coverArtProvider = FutureProvider.autoDispose.family<CoverArt?, String>((
   if (known != null) return known;
   final CoverArt? stored = await cache.read(url);
   if (stored != null) return stored;
+  // A card that scrolled away has nothing to show: drop its turn instead of
+  // downloading a picture nobody will look at.
+  bool disposed = false;
+  ref.onDispose(() => disposed = true);
   // At most two extractions at a time, and only for covers something asked
   // to show.
   while (_extracting >= 2) {
+    if (disposed) return null;
     await Future<void>.delayed(const Duration(milliseconds: 80));
   }
+  if (disposed) return null;
   _extracting++;
   try {
     final CoverArt? art = await ref.watch(coverArtLoaderProvider).load(url);
