@@ -4058,6 +4058,12 @@ abstract class AppLocalizations {
   /// **'تم تسجيل الخروج'**
   String get deviceSignedOut;
 
+  /// No description provided for @copyrightLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'© 2026 أنيلورد'**
+  String get copyrightLabel;
+
   /// No description provided for @devicesError.
   ///
   /// In ar, this message translates to:

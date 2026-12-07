@@ -69,6 +69,14 @@ class _AppFooterState extends ConsumerState<AppFooter> {
               letterSpacing: 0.4,
             ),
           ),
+          const SizedBox(height: 2),
+          Text(
+            l10n.copyrightLabel,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
+          ),
           if (versionText.isNotEmpty) ...<Widget>[
             const SizedBox(height: 2),
             GestureDetector(

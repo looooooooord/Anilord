@@ -2261,6 +2261,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceSignedOut => 'Signed out';
 
   @override
+  String get copyrightLabel => '© 2026 Anilord';
+
+  @override
   String get devicesError => 'Couldn\'t load your devices';
 
   @override

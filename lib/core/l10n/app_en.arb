@@ -1071,6 +1071,7 @@
   },
   "devicesEmpty": "No other devices on this account",
   "deviceSignedOut": "Signed out",
+  "copyrightLabel": "© 2026 Anilord",
   "devicesError": "Couldn't load your devices",
   "signOutOthers": "Sign out of all other devices",
   "signOutDeviceTitle": "Sign out of this device?",

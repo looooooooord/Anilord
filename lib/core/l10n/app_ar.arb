@@ -1151,6 +1151,7 @@
   },
   "devicesEmpty": "لا توجد أجهزة أخرى على هذا الحساب",
   "deviceSignedOut": "تم تسجيل الخروج",
+  "copyrightLabel": "© 2026 أنيلورد",
   "devicesError": "تعذّر تحميل الأجهزة",
   "signOutOthers": "تسجيل الخروج من كل الأجهزة الأخرى",
   "signOutDeviceTitle": "تسجيل الخروج من هذا الجهاز؟",

@@ -11,7 +11,6 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
@@ -45,17 +44,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   void initState() {
     super.initState();
-    // A session that ended elsewhere (deleted account) leaves one notice.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final prefs = ref.read(sharedPreferencesProvider);
-      if (prefs.getBool('auth.sessionEnded') != true) return;
-      unawaited(prefs.setBool('auth.sessionEnded', false));
-      showAuthMessage(
-        context,
-        AppLocalizations.of(context).authSessionEnded,
-      );
-    });
   }
 
   @override

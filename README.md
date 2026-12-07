@@ -7,9 +7,9 @@ offline downloader and a custom video player.
 
 ## Requirements
 
-- Flutter 3.50.1 (stable) with Dart 3.11
-- Android SDK 36, JDK 17
-- No backend, no Firebase project required to run
+- Flutter 3.50.1 (stable) with Dart 3.14
+- Android SDK 36, JDK 21
+- A Firebase project for accounts and cloud sync (the app still runs offline)
 
 ## Setup
 
@@ -55,11 +55,11 @@ Without `KEYSTORE_BASE64` the workflow still builds, signed with the debug key.
 
 ## Releasing
 
-The version lives in `pubspec.yaml` (`version: 1.0.0+1`). After bumping it,
+The version lives in `pubspec.yaml` (`version: 0.1.0+1`). After bumping it,
 commit, then:
 
 ```bash
-git tag v1.0.0
+git tag v0.1.0
 git push origin main --tags
 ```
 

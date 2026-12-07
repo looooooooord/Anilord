@@ -2283,6 +2283,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deviceSignedOut => 'تم تسجيل الخروج';
 
   @override
+  String get copyrightLabel => '© 2026 أنيلورد';
+
+  @override
   String get devicesError => 'تعذّر تحميل الأجهزة';
 
   @override
