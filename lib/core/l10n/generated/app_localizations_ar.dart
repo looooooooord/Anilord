@@ -2235,6 +2235,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncStatusError => 'تعذّرت المزامنة';
 
   @override
+  String get cooldownCanChangeNow => 'يمكنك التغيير الآن';
+
+  @override
+  String cooldownNextDate(String date) {
+    return 'يمكنك التغيير في $date';
+  }
+
+  @override
+  String get unitDay => 'يوم';
+
+  @override
+  String get unitHour => 'ساعة';
+
+  @override
+  String get unitMinute => 'دقيقة';
+
+  @override
+  String get unitSecond => 'ثانية';
+
+  @override
+  String authErrorDisplayNameCooldown(String date) {
+    return 'لا يمكن تغيير الاسم قبل $date.';
+  }
+
+  @override
   String get deviceRevokedTitle => 'تم تسجيل خروجك من هذا الجهاز';
 
   @override

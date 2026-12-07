@@ -75,6 +75,7 @@ abstract interface class AuthRepository {
     required String username,
     String? avatarUrl,
     bool clearAvatar = false,
+    bool initialProfile = false,
   });
 
   /// Saves the optional profile fields edited on the Profile screen.

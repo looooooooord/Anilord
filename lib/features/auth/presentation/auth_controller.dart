@@ -292,12 +292,14 @@ class AuthController extends AsyncNotifier<AppUser?> {
     required String username,
     String? avatarUrl,
     bool clearAvatar = false,
+    bool initialProfile = false,
   }) async {
     final AppUser user = await _repository.updateProfile(
       displayName: displayName,
       username: username,
       avatarUrl: avatarUrl,
       clearAvatar: clearAvatar,
+      initialProfile: initialProfile,
     );
     state = AsyncData(user);
     return user;

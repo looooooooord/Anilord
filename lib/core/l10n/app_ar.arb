@@ -1129,6 +1129,27 @@
     }
   },
   "syncStatusError": "تعذّرت المزامنة",
+  "cooldownCanChangeNow": "يمكنك التغيير الآن",
+  "cooldownNextDate": "يمكنك التغيير في {date}",
+  "@cooldownNextDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "unitDay": "يوم",
+  "unitHour": "ساعة",
+  "unitMinute": "دقيقة",
+  "unitSecond": "ثانية",
+  "authErrorDisplayNameCooldown": "لا يمكن تغيير الاسم قبل {date}.",
+  "@authErrorDisplayNameCooldown": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "deviceRevokedTitle": "تم تسجيل خروجك من هذا الجهاز",
   "okay": "حسناً"
 }

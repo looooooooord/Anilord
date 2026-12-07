@@ -3968,6 +3968,48 @@ abstract class AppLocalizations {
   /// **'تعذّرت المزامنة'**
   String get syncStatusError;
 
+  /// No description provided for @cooldownCanChangeNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكنك التغيير الآن'**
+  String get cooldownCanChangeNow;
+
+  /// No description provided for @cooldownNextDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكنك التغيير في {date}'**
+  String cooldownNextDate(String date);
+
+  /// No description provided for @unitDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوم'**
+  String get unitDay;
+
+  /// No description provided for @unitHour.
+  ///
+  /// In ar, this message translates to:
+  /// **'ساعة'**
+  String get unitHour;
+
+  /// No description provided for @unitMinute.
+  ///
+  /// In ar, this message translates to:
+  /// **'دقيقة'**
+  String get unitMinute;
+
+  /// No description provided for @unitSecond.
+  ///
+  /// In ar, this message translates to:
+  /// **'ثانية'**
+  String get unitSecond;
+
+  /// No description provided for @authErrorDisplayNameCooldown.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن تغيير الاسم قبل {date}.'**
+  String authErrorDisplayNameCooldown(String date);
+
   /// No description provided for @deviceRevokedTitle.
   ///
   /// In ar, this message translates to:

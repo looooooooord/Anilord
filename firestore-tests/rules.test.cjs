@@ -109,6 +109,7 @@ describe('users/{uid} profile document', () => {
     await assertSucceeds(
       updateDoc(doc(db, 'users/alice'), {
         displayName: 'Alice A.',
+        displayNameChangedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       }),
     );
@@ -184,7 +185,7 @@ describe('users/{uid} profile document', () => {
     );
   });
 
-  it('enforces the one-change-per-14-days username cooldown', async () => {
+  it('enforces the one-change-per-7-days username cooldown', async () => {
     await assertSucceeds(
       createProfile(aliceDb(), profile({ username: 'alice1' })),
     );
@@ -196,6 +197,23 @@ describe('users/{uid} profile document', () => {
         usernameChangedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       }),
+    );
+
+    // A forged stamp that claims an old change is refused.
+    await assertFails(
+      writeBatch(aliceDb())
+        .set(doc(aliceDb(), 'usernames/alice3'), {
+          uid: 'alice',
+          createdAt: serverTimestamp(),
+        })
+        .update(doc(aliceDb(), 'users/alice'), {
+          username: 'alice3',
+          usernameChangedAt: Timestamp.fromDate(
+            new Date(Date.now() - 30 * DAY_MS),
+          ),
+          updatedAt: serverTimestamp(),
+        })
+        .commit(),
     );
 
     // Seed a change that happened 15 days ago: the next rename is allowed.
@@ -217,6 +235,77 @@ describe('users/{uid} profile document', () => {
           updatedAt: serverTimestamp(),
         })
         .commit(),
+    );
+  });
+});
+
+describe('the display name changes once per 24 hours', () => {
+  it('allows the first change, then refuses an early one', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        displayName: 'Alice A.',
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        displayName: 'Alice B.',
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('refuses a forged stamp and a stamp edited without a change', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        displayName: 'Forged',
+        displayNameChangedAt: Timestamp.fromDate(
+          new Date(Date.now() - 30 * DAY_MS),
+        ),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        displayName: 'Alice A.',
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('allows the next change after 24 hours', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        displayName: 'Alice A.',
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'users/alice'), {
+        displayNameChangedAt: Timestamp.fromDate(
+          new Date(Date.now() - 25 * 60 * 60 * 1000),
+        ),
+      });
+    });
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        displayName: 'Alice B.',
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
     );
   });
 });

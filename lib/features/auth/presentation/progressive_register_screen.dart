@@ -358,6 +358,9 @@ class _ProgressiveRegisterScreenState
             displayName: _displayName,
             username: _username,
             avatarUrl: _avatarDataUrl,
+            // Completing the profile is the first value, not a change: no
+            // cooldown starts until the user edits it later.
+            initialProfile: true,
           );
       await ref
           .read(authControllerProvider.notifier)

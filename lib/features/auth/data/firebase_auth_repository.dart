@@ -250,6 +250,7 @@ class FirebaseAuthRepository implements AuthRepository {
       preferredLanguage: data?['preferredLanguage'] as String?,
       joinedAt: _asDate(data?['createdAt']),
       usernameChangedAt: _asDate(data?['usernameChangedAt']),
+      displayNameChangedAt: _asDate(data?['displayNameChangedAt']),
       providers: providers.isEmpty
           ? (data?['providers'] is List
               ? (data!['providers'] as List).whereType<String>().toList()
@@ -584,12 +585,12 @@ class FirebaseAuthRepository implements AuthRepository {
     required String username,
     String? avatarUrl,
     bool clearAvatar = false,
+    bool initialProfile = false,
   }) async {
     final User? firebaseUser = _auth.currentUser;
     if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
     try {
       final String normalizedUsername = username.trim().toLowerCase();
-      await firebaseUser.updateDisplayName(displayName.trim());
       final DocumentReference<Map<String, dynamic>> userRef =
           _firestore.collection('users').doc(firebaseUser.uid);
       await _firestore.runTransaction((Transaction transaction) async {
@@ -600,6 +601,20 @@ class FirebaseAuthRepository implements AuthRepository {
         final Map<String, dynamic>? userData = userSnap.data();
         final String? currentUsername = userData?['username'] as String?;
         final DateTime? changedAt = _asDate(userData?['usernameChangedAt']);
+        final String? currentDisplayName =
+            userData?['displayName'] as String?;
+        final DateTime? nameChangedAt =
+            _asDate(userData?['displayNameChangedAt']);
+        final String nextDisplayName = displayName.trim();
+        final bool renamingName = currentDisplayName != null &&
+            currentDisplayName.isNotEmpty &&
+            currentDisplayName != nextDisplayName;
+        if (renamingName && !initialProfile) {
+          final DateTime? next = displayNameChangeAllowedAt(nameChangedAt);
+          if (next != null) {
+            throw AuthDisplayNameCooldownFailure(nextAllowed: next);
+          }
+        }
         final bool renaming = currentUsername != null &&
             currentUsername.isNotEmpty &&
             currentUsername != normalizedUsername;
@@ -646,12 +661,18 @@ class FirebaseAuthRepository implements AuthRepository {
           // Avatar moved to meta/avatar; drop the legacy field.
           'avatarUrl': FieldValue.delete(),
         };
-        if (renaming) {
+        // The first value set at registration/Google completion does not
+        // start a cooldown; only later changes stamp the clock.
+        if (renaming && !initialProfile) {
           updates['usernameChangedAt'] = FieldValue.serverTimestamp();
+        }
+        if (renamingName && !initialProfile) {
+          updates['displayNameChangedAt'] = FieldValue.serverTimestamp();
         }
         transaction.update(userRef, updates);
         // Avatar doc handled outside the transaction below.
       });
+      await firebaseUser.updateDisplayName(displayName.trim());
       // Write/remove the avatar in its own document.
       final DocumentReference<Map<String, dynamic>> avatarRef =
           _firestore.doc('users/${firebaseUser.uid}/meta/avatar');

@@ -23,6 +23,7 @@ import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
+import 'package:anilord/features/profile/presentation/widgets/cooldown_countdown.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
 import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
@@ -100,13 +101,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  Future<void> _guard(Future<void> Function() action) async {
+  Future<void> _guard(
+    Future<void> Function() action, {
+    void Function(AuthFailure failure)? onFailure,
+  }) async {
     if (_busy) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
       await action();
     } on AuthFailure catch (failure) {
+      if (onFailure != null) {
+        if (mounted) onFailure(failure);
+        return;
+      }
       if (mounted) {
         _message(
           authFailureMessage(
@@ -177,24 +185,119 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   // --------------------------------------------------------------- sheets
 
-  Future<void> _editIdentity() async {
+  Future<void> _editDisplayName() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AppUser user = _user;
-    final _Identity? result = await AppSheets.raw<_Identity>(
+    // First value: no cooldown. Every later change waits 24 hours.
+    final DateTime? lockedUntil =
+        displayNameChangeAllowedAt(user.displayNameChangedAt);
+    if (lockedUntil != null) {
+      final bool unlocked = await _showCooldown(
+        title: l10n.displayNameLabel,
+        until: lockedUntil,
+      );
+      if (!unlocked || !mounted) return;
+    }
+    final String? next = await AppSheets.raw<String>(
       context,
-      builder: (BuildContext context) => _IdentitySheet(user: user),
+      builder: (BuildContext context) =>
+          _DisplayNameSheet(current: user.displayName),
     );
-    if (result == null || !mounted) return;
-    await _guard(() async {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateProfile(
-            displayName: result.displayName,
-            username: result.username,
-            avatarUrl: user.avatarUrl,
+    if (next == null || !mounted || next.trim() == user.displayName) return;
+    await _guard(
+      () async {
+        await ref.read(authControllerProvider.notifier).updateProfile(
+              displayName: next,
+              username: user.username ?? '',
+              avatarUrl: user.avatarUrl,
+            );
+        if (mounted) _message(l10n.profileSaved);
+      },
+      onFailure: (AuthFailure failure) {
+        if (failure is AuthDisplayNameCooldownFailure) {
+          unawaited(
+            _showCooldown(
+              title: l10n.displayNameLabel,
+              until: failure.nextAllowed,
+            ),
           );
-      if (mounted) _message(l10n.profileSaved);
-    });
+        } else {
+          _message(
+            authFailureMessage(
+              l10n,
+              failure,
+              numbers: appNumbersOf(context),
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _editUsername() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppUser user = _user;
+    final DateTime? lockedUntil =
+        usernameChangeAllowedAt(user.usernameChangedAt);
+    if (lockedUntil != null) {
+      final bool unlocked = await _showCooldown(
+        title: l10n.usernameLabel,
+        until: lockedUntil,
+      );
+      if (!unlocked || !mounted) return;
+    }
+    final String? next = await AppSheets.raw<String>(
+      context,
+      builder: (BuildContext context) => _UsernameSheet(user: user),
+    );
+    if (next == null ||
+        !mounted ||
+        normalizeUsername(next) == normalizeUsername(user.username ?? '')) {
+      return;
+    }
+    await _guard(
+      () async {
+        await ref.read(authControllerProvider.notifier).updateProfile(
+              displayName: user.displayName,
+              username: next,
+              avatarUrl: user.avatarUrl,
+            );
+        if (mounted) _message(l10n.profileSaved);
+      },
+      onFailure: (AuthFailure failure) {
+        if (failure is AuthUsernameCooldownFailure) {
+          unawaited(
+            _showCooldown(
+              title: l10n.usernameLabel,
+              until: failure.nextAllowed,
+            ),
+          );
+        } else {
+          _message(
+            authFailureMessage(
+              l10n,
+              failure,
+              numbers: appNumbersOf(context),
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  /// The small locked sheet: field name, a lock, the live countdown, the date
+  /// and one confirmation. When the countdown ends the sheet closes itself so
+  /// the editor opens.
+  Future<bool> _showCooldown({
+    required String title,
+    required DateTime until,
+  }) async {
+    final _CooldownDone? done = await AppSheets.raw<_CooldownDone>(
+      context,
+      builder: (BuildContext context) =>
+          _CooldownSheet(title: title, until: until),
+    );
+    return done == _CooldownDone.edit;
   }
 
   Future<void> _editAge() async {
@@ -444,13 +547,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     icon: PhosphorIconsRegular.identificationBadge,
                     title: l10n.displayNameLabel,
                     value: user.displayName,
-                    onTap: _busy ? null : _editIdentity,
+                    onTap: _busy ? null : _editDisplayName,
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.at,
                     title: l10n.usernameLabel,
                     value: user.username == null ? null : '@${user.username}',
-                    onTap: _busy ? null : _editIdentity,
+                    onTap: _busy ? null : _editUsername,
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.envelopeSimple,
@@ -818,57 +921,36 @@ class _AvatarSheet extends StatelessWidget {
   }
 }
 
-/// The name and handle answered by the identity sheet.
-class _Identity {
-  const _Identity(this.displayName, this.username);
+/// The display name alone: its own small floating editor.
+class _DisplayNameSheet extends StatefulWidget {
+  const _DisplayNameSheet({required this.current});
 
-  final String displayName;
-  final String username;
-}
-
-class _IdentitySheet extends ConsumerStatefulWidget {
-  const _IdentitySheet({required this.user});
-
-  final AppUser user;
+  final String current;
 
   @override
-  ConsumerState<_IdentitySheet> createState() => _IdentitySheetState();
+  State<_DisplayNameSheet> createState() => _DisplayNameSheetState();
 }
 
-class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
+class _DisplayNameSheetState extends State<_DisplayNameSheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name = TextEditingController(
-    text: widget.user.displayName,
-  );
-  late final TextEditingController _username = TextEditingController(
-    text: widget.user.username ?? '',
-  );
-  final FocusNode _usernameFocus = FocusNode();
-  late bool _usernameOk = (widget.user.username ?? '').isNotEmpty;
+  late final TextEditingController _name =
+      TextEditingController(text: widget.current);
 
   @override
   void dispose() {
     _name.dispose();
-    _username.dispose();
-    _usernameFocus.dispose();
     super.dispose();
   }
 
-  bool get _canSave => _usernameOk;
-
   void _save() {
-    final FormState? form = _formKey.currentState;
-    if (form == null || !form.validate() || !_canSave) return;
-    if (normalizeUsername(_username.text).isEmpty) return;
-    Navigator.of(context)
-        .pop(_Identity(_name.text.trim(), normalizeUsername(_username.text)));
+    if (_formKey.currentState?.validate() != true) return;
+    Navigator.of(context).pop(_name.text.trim());
   }
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
-
     return Padding(
       padding: EdgeInsetsDirectional.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -887,7 +969,7 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                l10n.editProfile,
+                l10n.displayNameLabel,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
               ),
@@ -896,30 +978,15 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
                 controller: _name,
                 label: l10n.displayNameLabel,
                 icon: PhosphorIconsRegular.user,
-                textInputAction: TextInputAction.next,
-                nextFocus: _usernameFocus,
+                textInputAction: TextInputAction.done,
                 autofillHints: const <String>[AutofillHints.name],
                 validator: (String? value) => validateDisplayName(l10n, value),
                 onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              UsernameField(
-                controller: _username,
-                focusNode: _usernameFocus,
-                initialUsername: widget.user.username,
-                usernameChangedAt: widget.user.usernameChangedAt,
-                label: l10n.usernameLabel,
-                textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _save(),
-                onStatusChanged: (String available) {
-                  if (available.isNotEmpty != _usernameOk) {
-                    setState(() => _usernameOk = available.isNotEmpty);
-                  }
-                },
               ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton(
-                onPressed: _canSave ? _save : null,
+                onPressed: _save,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
                   shape: const RoundedRectangleBorder(
@@ -932,6 +999,167 @@ class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The handle alone: its own small floating editor, with the same live
+/// availability line used everywhere else.
+class _UsernameSheet extends ConsumerStatefulWidget {
+  const _UsernameSheet({required this.user});
+
+  final AppUser user;
+
+  @override
+  ConsumerState<_UsernameSheet> createState() => _UsernameSheetState();
+}
+
+class _UsernameSheetState extends ConsumerState<_UsernameSheet> {
+  late final TextEditingController _username = TextEditingController(
+    text: widget.user.username ?? '',
+  );
+  late bool _usernameOk = (widget.user.username ?? '').isNotEmpty;
+
+  @override
+  void dispose() {
+    _username.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final String value = normalizeUsername(_username.text);
+    if (!_usernameOk || value.isEmpty) return;
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              l10n.usernameLabel,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            UsernameField(
+              controller: _username,
+              initialUsername: widget.user.username,
+              label: l10n.usernameLabel,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _save(),
+              onStatusChanged: (String available) {
+                if (available.isNotEmpty != _usernameOk) {
+                  setState(() => _usernameOk = available.isNotEmpty);
+                }
+              },
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            FilledButton(
+              onPressed: _usernameOk ? _save : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadii.pillShape,
+                ),
+                textStyle: theme.textTheme.labelLarge,
+              ),
+              child: Text(l10n.saveChanges),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What the cooldown sheet answered.
+enum _CooldownDone { edit }
+
+/// The locked field: name, a lock, the live countdown, the next date, and one
+/// confirmation. At zero it closes itself so the editor opens.
+class _CooldownSheet extends StatelessWidget {
+  const _CooldownSheet({required this.title, required this.until});
+
+  final String title;
+  final DateTime until;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final MaterialLocalizations material = MaterialLocalizations.of(context);
+    final DateTime local = until.toLocal();
+    final String next = material.formatMediumDate(local);
+    final String time = material.formatTimeOfDay(
+      TimeOfDay.fromDateTime(local),
+    );
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Icon(
+            PhosphorIconsRegular.lockSimple,
+            size: 22,
+            color: scheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          CooldownCountdown(
+            until: until,
+            onUnlocked: () => Navigator.of(context).pop(_CooldownDone.edit),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.cooldownNextDate('$next · $time'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 46),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            child: Text(l10n.okay),
+          ),
+        ],
       ),
     );
   }

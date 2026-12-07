@@ -248,6 +248,10 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
     final DateTime? nextChange = usernameChangeAllowedAt(
       widget.usernameChangedAt,
     );
+    // «متوفر» is green and «مأخوذ» is red everywhere this field appears.
+    final Color availableColor = theme.brightness == Brightness.dark
+        ? const Color(0xFF5BD68B)
+        : const Color(0xFF1E8E4E);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,7 +299,7 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
                   Icon(
                     PhosphorIconsRegular.check,
                     size: 14,
-                    color: scheme.primary,
+                    color: availableColor,
                   )
                 else if (_status == UsernameStatus.unknown)
                   Icon(
@@ -323,7 +327,7 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
                                     : l10n.usernameTaken),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: _status == UsernameStatus.available
-                          ? scheme.primary
+                          ? availableColor
                           : _status == UsernameStatus.unknown
                               ? scheme.onSurfaceVariant
                               : scheme.error,

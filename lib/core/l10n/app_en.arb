@@ -1049,6 +1049,27 @@
     }
   },
   "syncStatusError": "Sync failed",
+  "cooldownCanChangeNow": "You can change it now",
+  "cooldownNextDate": "You can change it on {date}",
+  "@cooldownNextDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "unitDay": "day",
+  "unitHour": "hour",
+  "unitMinute": "minute",
+  "unitSecond": "second",
+  "authErrorDisplayNameCooldown": "The name can change after {date}.",
+  "@authErrorDisplayNameCooldown": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "deviceRevokedTitle": "You were signed out of this device",
   "okay": "OK"
 }

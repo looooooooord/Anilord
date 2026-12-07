@@ -77,7 +77,17 @@ bool containsBlockedWord(String username) =>
 const int kMinimumAge = 13;
 
 /// One handle change per this window, enforced here and in Firestore rules.
-const Duration kUsernameChangeCooldown = Duration(days: 14);
+const Duration kUsernameChangeCooldown = Duration(days: 7);
+
+/// One display-name change per this window.
+const Duration kDisplayNameChangeCooldown = Duration(hours: 24);
+
+/// The first moment another display name can be chosen, or null when one can.
+DateTime? displayNameChangeAllowedAt(DateTime? changedAt, {DateTime? now}) {
+  if (changedAt == null) return null;
+  final DateTime next = changedAt.add(kDisplayNameChangeCooldown);
+  return next.isAfter(now ?? DateTime.now()) ? next : null;
+}
 
 /// The first moment another handle can be chosen, or null when one can be.
 DateTime? usernameChangeAllowedAt(DateTime? changedAt, {DateTime? now}) {

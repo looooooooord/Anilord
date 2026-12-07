@@ -178,6 +178,7 @@ class LocalAuthRepository implements AuthRepository {
     required String username,
     String? avatarUrl,
     bool clearAvatar = false,
+    bool initialProfile = false,
   }) async {
     await _wait(_profileLatency);
     final AppUser? session = _readSession();
@@ -198,11 +199,32 @@ class LocalAuthRepository implements AuthRepository {
       throw const AuthUsernameTakenFailure();
     }
 
-    final account = accounts[index].copyWith(
-      displayName: displayName.trim(),
+    final _LocalAccount current = accounts[index];
+    final String nextName = displayName.trim();
+    final bool renaming = current.username.isNotEmpty &&
+        current.username != normalizedUsername;
+    final bool renamingName =
+        current.displayName.isNotEmpty && current.displayName != nextName;
+    if (renaming && !initialProfile) {
+      final DateTime? next = usernameChangeAllowedAt(current.usernameChangedAt);
+      if (next != null) throw AuthUsernameCooldownFailure(nextAllowed: next);
+    }
+    if (renamingName && !initialProfile) {
+      final DateTime? next =
+          displayNameChangeAllowedAt(current.displayNameChangedAt);
+      if (next != null) {
+        throw AuthDisplayNameCooldownFailure(nextAllowed: next);
+      }
+    }
+    final DateTime now = DateTime.now();
+    final account = current.copyWith(
+      displayName: nextName,
       username: normalizedUsername,
       avatarUrl: avatarUrl,
       clearAvatar: clearAvatar,
+      usernameChangedAt: renaming && !initialProfile ? now : null,
+      displayNameChangedAt:
+          renamingName && !initialProfile ? now : null,
     );
     accounts[index] = account;
     await _writeAccounts(accounts);
@@ -457,6 +479,8 @@ class _LocalAccount {
     this.countryCode,
     this.preferredLanguage,
     this.joinedAt,
+    this.usernameChangedAt,
+    this.displayNameChangedAt,
     this.providers = const <String>[],
     this.syncEnabled = true,
     this.profileComplete = true,
@@ -472,6 +496,8 @@ class _LocalAccount {
   final String? countryCode;
   final String? preferredLanguage;
   final DateTime? joinedAt;
+  final DateTime? usernameChangedAt;
+  final DateTime? displayNameChangedAt;
   final List<String> providers;
   final bool syncEnabled;
   final bool profileComplete;
@@ -491,6 +517,8 @@ class _LocalAccount {
     bool? syncEnabled,
     List<String>? providers,
     bool? profileComplete,
+    DateTime? usernameChangedAt,
+    DateTime? displayNameChangedAt,
   }) => _LocalAccount(
     id: id,
     displayName: displayName ?? this.displayName,
@@ -502,6 +530,9 @@ class _LocalAccount {
     countryCode: countryCode ?? this.countryCode,
     preferredLanguage: preferredLanguage ?? this.preferredLanguage,
     joinedAt: joinedAt,
+    usernameChangedAt: usernameChangedAt ?? this.usernameChangedAt,
+    displayNameChangedAt:
+        displayNameChangedAt ?? this.displayNameChangedAt,
     providers: providers ?? this.providers,
     syncEnabled: syncEnabled ?? this.syncEnabled,
     profileComplete: profileComplete ?? this.profileComplete,
@@ -517,6 +548,8 @@ class _LocalAccount {
     countryCode: countryCode,
     preferredLanguage: preferredLanguage,
     joinedAt: joinedAt,
+    usernameChangedAt: usernameChangedAt,
+    displayNameChangedAt: displayNameChangedAt,
     providers: providers,
     syncEnabled: syncEnabled,
     profileComplete: profileComplete,
@@ -533,6 +566,8 @@ class _LocalAccount {
     'countryCode': countryCode,
     'preferredLanguage': preferredLanguage,
     'joinedAt': joinedAt?.toIso8601String(),
+    'usernameChangedAt': usernameChangedAt?.toIso8601String(),
+    'displayNameChangedAt': displayNameChangedAt?.toIso8601String(),
     'providers': providers,
     'syncEnabled': syncEnabled,
     'profileComplete': profileComplete,
@@ -549,6 +584,10 @@ class _LocalAccount {
     countryCode: json['countryCode'] as String?,
     preferredLanguage: json['preferredLanguage'] as String?,
     joinedAt: DateTime.tryParse(json['joinedAt'] as String? ?? ''),
+    usernameChangedAt:
+        DateTime.tryParse(json['usernameChangedAt'] as String? ?? ''),
+    displayNameChangedAt:
+        DateTime.tryParse(json['displayNameChangedAt'] as String? ?? ''),
     providers: <String>[
       for (final Object? provider in
           (json['providers'] as List<Object?>?) ?? const <Object?>[])

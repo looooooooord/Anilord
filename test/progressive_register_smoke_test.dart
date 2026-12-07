@@ -37,6 +37,7 @@ class _FakeAuthController extends AuthController {
     required String username,
     String? avatarUrl,
     bool clearAvatar = false,
+    bool initialProfile = false,
   }) async {
     return AppUser(
       id: 'test',

@@ -2213,6 +2213,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncStatusError => 'Sync failed';
 
   @override
+  String get cooldownCanChangeNow => 'You can change it now';
+
+  @override
+  String cooldownNextDate(String date) {
+    return 'You can change it on $date';
+  }
+
+  @override
+  String get unitDay => 'day';
+
+  @override
+  String get unitHour => 'hour';
+
+  @override
+  String get unitMinute => 'minute';
+
+  @override
+  String get unitSecond => 'second';
+
+  @override
+  String authErrorDisplayNameCooldown(String date) {
+    return 'The name can change after $date.';
+  }
+
+  @override
   String get deviceRevokedTitle => 'You were signed out of this device';
 
   @override
