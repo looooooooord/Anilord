@@ -15,6 +15,7 @@ import 'package:anilord/core/session/account_notice.dart';
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/system/launcher_icon.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
@@ -78,9 +79,9 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   void initState() {
     super.initState();
     // Verification and reset emails follow the app language.
-    ref.read(authControllerProvider.notifier).setLanguageCode(
-          ref.read(localeControllerProvider).languageCode,
-        );
+    ref
+        .read(authControllerProvider.notifier)
+        .setLanguageCode(ref.read(localeControllerProvider).languageCode);
     ref.listen<Locale>(localeControllerProvider, (
       Locale? previous,
       Locale next,
@@ -89,10 +90,11 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
           .read(authControllerProvider.notifier)
           .setLanguageCode(next.languageCode);
     });
-    ref.listen<AsyncValue<AppUser?>>(authControllerProvider, (
-      AsyncValue<AppUser?>? previous,
-      AsyncValue<AppUser?> next,
-    ) => _applySession(next.asData?.value));
+    ref.listen<AsyncValue<AppUser?>>(
+      authControllerProvider,
+      (AsyncValue<AppUser?>? previous, AsyncValue<AppUser?> next) =>
+          _applySession(next.asData?.value),
+    );
     accountNotice.addListener(_showAccountNotice);
     notificationIntent.addListener(_openNotification);
     downloadNotificationIntent.addListener(_applyDownloadIntent);
@@ -123,7 +125,8 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     // The rules only accept sync data from a verified, complete account;
     // attaching earlier meant the first pulls and writes were refused and
     // looked like an empty account.
-    final bool syncable = user != null &&
+    final bool syncable =
+        user != null &&
         !user.isGuest &&
         user.syncEnabled &&
         accountStateOf(user) == AccountState.complete;
@@ -163,8 +166,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     _guard = AccountGuard(
       firestore: FirebaseFirestore.instance,
       uid: user.id,
-      verify: () =>
-          ref.read(authControllerProvider.notifier).verifyAccount(),
+      verify: () => ref.read(authControllerProvider.notifier).verifyAccount(),
       onDeleted: () {
         accountNotice.value = AccountNotice.deleted;
         unawaited(
@@ -311,31 +313,34 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       ),
       child: SnapshotBoundary(
         child: MaterialApp.router(
-        debugShowCheckedModeBanner: false,
-        onGenerateTitle: (BuildContext context) =>
-            AppLocalizations.of(context).appName,
-        theme: AppTheme.light,
-        darkTheme: amoled ? AppTheme.black : AppTheme.dark,
-        themeMode: themeMode.themeMode,
-        locale: locale,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: <LocalizationsDelegate<dynamic>>[
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        routerConfig: router,
-        scrollBehavior: const AppScrollBehavior(),
-        builder: (BuildContext context, Widget? child) => SystemUiFrame(
-          child: MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(settings.textScale.factor),
-            ),
-            child: OrientationGuard(
-              router: router,
-              child: AppUpdateGate(child: child ?? const SizedBox.shrink()),
+          debugShowCheckedModeBanner: false,
+          onGenerateTitle: (BuildContext context) =>
+              AppLocalizations.of(context).appName,
+          theme: AppTheme.light,
+          darkTheme: amoled ? AppTheme.black : AppTheme.dark,
+          themeMode: themeMode.themeMode,
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          routerConfig: router,
+          scrollBehavior: const AppScrollBehavior(),
+          builder: (BuildContext context, Widget? child) => LauncherIconSync(
+            themeMode: themeMode,
+            child: SystemUiFrame(
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(settings.textScale.factor),
+                ),
+                child: OrientationGuard(
+                  router: router,
+                  child: AppUpdateGate(child: child ?? const SizedBox.shrink()),
+                ),
+              ),
             ),
           ),
-        ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.ActivityManager
 import android.app.UiModeManager
 import android.content.ContentValues
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -61,6 +62,7 @@ class MainActivity : FlutterActivity() {
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
     private val mediaChannel = "com.anilord.app/media"
+    private val launcherChannel = "com.anilord.app/launcher_icon"
 
     private var permissionResult: MethodChannel.Result? = null
 
@@ -143,6 +145,17 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, launcherChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "current" -> result.success(currentLauncherIcon())
+                    "apply" -> result.success(
+                        applyLauncherIcon(call.argument<String>("mode") ?: "system")
+                    )
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, mediaChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -165,6 +178,52 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+
+    // ---------------------------------------------------------- launcher icon
+
+    /// The three launcher entries are permanent activity aliases; exactly one
+    /// is enabled. Switching them keeps the process alive, so it is only done
+    /// while the app is in the background.
+    private fun aliasName(mode: String): String = packageName + when (mode) {
+        "light" -> ".IconLight"
+        "dark" -> ".IconDark"
+        else -> ".IconSystem"
+    }
+
+    private fun currentLauncherIcon(): String {
+        for (mode in listOf("system", "light", "dark")) {
+            val component = ComponentName(packageName, aliasName(mode))
+            val state = packageManager.getComponentEnabledSetting(component)
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return mode
+        }
+        return "system"
+    }
+
+    private fun applyLauncherIcon(mode: String): String {
+        val target = aliasName(mode)
+        // Enable the new entry before retiring the old ones: the home screen
+        // never has a moment without an icon.
+        setAlias(target, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+        for (other in listOf("system", "light", "dark").map { aliasName(it) }) {
+            if (other != target) {
+                setAlias(other, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+            }
+        }
+        return mode
+    }
+
+    private fun setAlias(name: String, state: Int) {
+        try {
+            packageManager.setComponentEnabledSetting(
+                ComponentName(packageName, name),
+                state,
+                PackageManager.DONT_KILL_APP
+            )
+        } catch (error: Throwable) {
+            // A device that refuses the change keeps the icon it already has.
+        }
     }
 
     // ------------------------------------------------------------ permission
