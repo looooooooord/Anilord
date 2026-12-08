@@ -152,8 +152,10 @@ class _RotatingHintState extends State<RotatingHint> {
   int _index = 0;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The ticker mode is an inherited value: it can only be read once the
+    // dependencies are ready, and it changes when the tab is hidden.
     _sync();
   }
 
@@ -175,7 +177,12 @@ class _RotatingHintState extends State<RotatingHint> {
   void _sync() {
     _timer?.cancel();
     _timer = null;
-    if (!widget.active || widget.hints.length < 2) return;
+    if (!widget.active ||
+        widget.hints.length < 2 ||
+        !TickerMode.valuesOf(context).enabled ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
     _timer = Timer.periodic(const Duration(seconds: 4), (Timer _) {
       if (!mounted) return;
       setState(() => _index = (_index + 1) % widget.hints.length);

@@ -38,6 +38,7 @@ import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/visible_ticker.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
@@ -890,14 +891,16 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       child: Row(
         children: [
           Expanded(
-            child: AvatarGlow(
-              glowColor: scheme.primary,
-              glowRadiusFactor: 0.12,
-              glowCount: 2,
-              duration: const Duration(seconds: 3),
-              repeat: true,
-              animate: !prefersReducedMotion(context),
-              child: button,
+            child: VisibleTicker(
+              child: AvatarGlow(
+                glowColor: scheme.primary,
+                glowRadiusFactor: 0.12,
+                glowCount: 2,
+                duration: const Duration(seconds: 3),
+                repeat: true,
+                animate: !prefersReducedMotion(context),
+                child: button,
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

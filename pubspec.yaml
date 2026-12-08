@@ -65,6 +65,7 @@ dependencies:
   flutter_image_compress: ^2.4.0
   animated_flip_counter: ^0.3.4
   internet_connection_checker_plus: ^3.1.3
+  visibility_detector: ^0.4.0+2
 dev_dependencies:
   flutter_test:
     sdk: flutter

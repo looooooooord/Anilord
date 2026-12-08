@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -63,8 +64,14 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   int _index = 0;
   bool _touching = false;
   bool _visible = true;
+  bool _inView = true;
 
-  bool get _autoplay => widget.items.length > 1 && !_touching && _visible;
+  bool get _autoplay =>
+      widget.items.length > 1 &&
+      !_touching &&
+      _visible &&
+      _inView &&
+      (ModalRoute.of(context)?.isCurrent ?? true);
 
   @override
   void initState() {
@@ -205,7 +212,16 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
         ? item.coverUrl
         : (item.bannerUrl ?? '');
 
-    return SizedBox(
+    return VisibilityDetector(
+      key: const ValueKey<String>('hero-visibility'),
+      onVisibilityChanged: (VisibilityInfo info) {
+        final bool inView = info.visibleFraction > 0.02;
+        if (inView == _inView) return;
+        _inView = inView;
+        // The rotation picks up again from the same slide: nothing jumps.
+        _restart();
+      },
+      child: SizedBox(
       height: height,
       width: double.infinity,
       child: Stack(
@@ -312,6 +328,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
           ),
         ],
       ),
+    ),
     );
   }
 
