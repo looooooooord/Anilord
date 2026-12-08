@@ -2445,4 +2445,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setPasswordTitle => 'Set a password';
+
+  @override
+  String updateSheetTitle(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String updateSizeLabel(String size) {
+    return 'Size $size';
+  }
+
+  @override
+  String get updateAdditionsTitle => "What's new";
+
+  @override
+  String get updateFixesTitle => 'Fixes';
+
+  @override
+  String get updateDownloadingLabel => 'Downloading the update';
+
+  @override
+  String get updateVerifyingLabel => 'Verifying the file';
+
+  @override
+  String get updateInstallingLabel => 'Opening the installer';
+
+  @override
+  String get updatePausedLabel =>
+      'Download paused. You can continue where it stopped.';
+
+  @override
+  String get updateResumeAction => 'Resume';
+
+  @override
+  String get updateCancelAction => 'Cancel';
+
+  @override
+  String get updateRetryAction => 'Retry';
+
+  @override
+  String get updateNoConnection =>
+      'No internet connection. Check your network and try again.';
+
+  @override
+  String get updateLowStorage =>
+      'Not enough free space to finish the download. Free some space and try again.';
+
+  @override
+  String get updateDownloadFailed => "Couldn't download the update. Try again.";
+
+  @override
+  String get updateCorrupted =>
+      'The downloaded file was corrupted and has been deleted. Download it again.';
+
+  @override
+  String get updateInstallBlocked =>
+      'Allow Anilord to install apps in the device settings, then try again.';
+
+  @override
+  String get updateInstallerFailed => "Couldn't open the installer. Try again.";
+
+  @override
+  String get permissionInstallTitle => 'Install apps';
+
+  @override
+  String get permissionInstallBody =>
+      'To install the app updates downloaded inside Anilord.';
 }

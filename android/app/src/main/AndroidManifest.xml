@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Keeps the screen awake while an episode plays. -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Installing an update the app downloads itself. Asked for on its own
+         card in the permission walk, and again before the installer opens if
+         it was skipped then. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Episode alerts on Android 13 and newer. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Long downloads keep running while the app is in the background. -->

@@ -2464,4 +2464,70 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get setPasswordTitle => 'تعيين كلمة مرور';
+
+  @override
+  String updateSheetTitle(String version) {
+    return 'الإصدار $version';
+  }
+
+  @override
+  String updateSizeLabel(String size) {
+    return 'الحجم $size';
+  }
+
+  @override
+  String get updateAdditionsTitle => 'الإضافات';
+
+  @override
+  String get updateFixesTitle => 'الإصلاحات';
+
+  @override
+  String get updateDownloadingLabel => 'جارٍ تنزيل التحديث';
+
+  @override
+  String get updateVerifyingLabel => 'جارٍ التحقق من الملف';
+
+  @override
+  String get updateInstallingLabel => 'جارٍ فتح المثبّت';
+
+  @override
+  String get updatePausedLabel => 'توقّف التنزيل. يمكنك المتابعة من حيث توقف.';
+
+  @override
+  String get updateResumeAction => 'استئناف';
+
+  @override
+  String get updateCancelAction => 'إلغاء';
+
+  @override
+  String get updateRetryAction => 'إعادة المحاولة';
+
+  @override
+  String get updateNoConnection =>
+      'لا يوجد اتصال بالإنترنت. تحقق من الشبكة ثم أعد المحاولة.';
+
+  @override
+  String get updateLowStorage =>
+      'المساحة غير كافية لإتمام التنزيل. أفرغ بعض المساحة ثم أعد المحاولة.';
+
+  @override
+  String get updateDownloadFailed => 'تعذّر تنزيل التحديث. أعد المحاولة.';
+
+  @override
+  String get updateCorrupted =>
+      'الملف المنزّل تالف وتم حذفه. أعد التنزيل.';
+
+  @override
+  String get updateInstallBlocked =>
+      'فعّل «تثبيت التطبيقات» لأنيلورد من إعدادات الجهاز، ثم أعد المحاولة.';
+
+  @override
+  String get updateInstallerFailed => 'تعذّر فتح المثبّت. أعد المحاولة.';
+
+  @override
+  String get permissionInstallTitle => 'تثبيت التطبيقات';
+
+  @override
+  String get permissionInstallBody =>
+      'لتثبيت تحديثات التطبيق التي تُنزَّل من داخل أنيلورد.';
 }

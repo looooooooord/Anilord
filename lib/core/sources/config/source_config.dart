@@ -4,14 +4,17 @@ import 'package:flutter/foundation.dart';
 
 /// Remote configuration endpoint.
 ///
-/// Publish `config/sources.json` of this repository (or any static HTTPS host)
-/// and point this constant at its public URL. The app reads it at start-up and
-/// at most twice a day, so domains can move without shipping a new APK.
+/// The document is published as an asset of the public release channel, never
+/// fetched from the source repository: the source stays private and the app
+/// needs no token. `latest/download` always serves the newest release, so
+/// domains can move without shipping a new APK. The app reads it at start-up
+/// and again when the cached copy is old.
 const String kSourceConfigUrl =
-    'https://raw.githubusercontent.com/lo-oord/Anilord/main/config/sources.json';
+    'https://github.com/lo-oord/Anilord-Releases/releases/latest/download/sources.json';
 
-/// The release page the update sheet opens.
-const String kReleasesUrl = 'https://github.com/lo-oord/Anilord/releases/latest';
+/// The public release page, for anyone who downloads by hand.
+const String kReleasesUrl =
+    'https://github.com/lo-oord/Anilord-Releases/releases/latest';
 
 final RegExp _https = RegExp(r'^https://[^\s]+$');
 final RegExp _semver = RegExp(r'^\d+\.\d+\.\d+$');

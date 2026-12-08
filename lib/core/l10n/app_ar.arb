@@ -1251,5 +1251,38 @@
   "resetSettingsTitle": "إعادة تعيين كل الإعدادات؟",
   "resetSettingsBody": "تعود خيارات المظهر والمشغل والتنزيل والإشعارات إلى وضعها الافتراضي. يبقى حسابك ومكتبتك وتنزيلاتك كما هي.",
   "resetSettingsDone": "تمت إعادة تعيين الإعدادات",
-  "setPasswordTitle": "تعيين كلمة مرور"
+  "setPasswordTitle": "تعيين كلمة مرور",
+  "updateSheetTitle": "الإصدار {version}",
+  "@updateSheetTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateSizeLabel": "الحجم {size}",
+  "@updateSizeLabel": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAdditionsTitle": "الإضافات",
+  "updateFixesTitle": "الإصلاحات",
+  "updateDownloadingLabel": "جارٍ تنزيل التحديث",
+  "updateVerifyingLabel": "جارٍ التحقق من الملف",
+  "updateInstallingLabel": "جارٍ فتح المثبّت",
+  "updatePausedLabel": "توقّف التنزيل. يمكنك المتابعة من حيث توقف.",
+  "updateResumeAction": "استئناف",
+  "updateCancelAction": "إلغاء",
+  "updateRetryAction": "إعادة المحاولة",
+  "updateNoConnection": "لا يوجد اتصال بالإنترنت. تحقق من الشبكة ثم أعد المحاولة.",
+  "updateLowStorage": "المساحة غير كافية لإتمام التنزيل. أفرغ بعض المساحة ثم أعد المحاولة.",
+  "updateDownloadFailed": "تعذّر تنزيل التحديث. أعد المحاولة.",
+  "updateCorrupted": "الملف المنزّل تالف وتم حذفه. أعد التنزيل.",
+  "updateInstallBlocked": "فعّل «تثبيت التطبيقات» لأنيلورد من إعدادات الجهاز، ثم أعد المحاولة.",
+  "updateInstallerFailed": "تعذّر فتح المثبّت. أعد المحاولة.",
+  "permissionInstallTitle": "تثبيت التطبيقات",
+  "permissionInstallBody": "لتثبيت تحديثات التطبيق التي تُنزَّل من داخل أنيلورد."
 }

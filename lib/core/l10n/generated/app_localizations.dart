@@ -4393,6 +4393,63 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set a password'**
   String get setPasswordTitle;
+
+  /// No description provided for @updateSheetTitle.
+  String updateSheetTitle(String version);
+
+  /// No description provided for @updateSizeLabel.
+  String updateSizeLabel(String size);
+
+  /// No description provided for @updateAdditionsTitle.
+  String get updateAdditionsTitle;
+
+  /// No description provided for @updateFixesTitle.
+  String get updateFixesTitle;
+
+  /// No description provided for @updateDownloadingLabel.
+  String get updateDownloadingLabel;
+
+  /// No description provided for @updateVerifyingLabel.
+  String get updateVerifyingLabel;
+
+  /// No description provided for @updateInstallingLabel.
+  String get updateInstallingLabel;
+
+  /// No description provided for @updatePausedLabel.
+  String get updatePausedLabel;
+
+  /// No description provided for @updateResumeAction.
+  String get updateResumeAction;
+
+  /// No description provided for @updateCancelAction.
+  String get updateCancelAction;
+
+  /// No description provided for @updateRetryAction.
+  String get updateRetryAction;
+
+  /// No description provided for @updateNoConnection.
+  String get updateNoConnection;
+
+  /// No description provided for @updateLowStorage.
+  String get updateLowStorage;
+
+  /// No description provided for @updateDownloadFailed.
+  String get updateDownloadFailed;
+
+  /// No description provided for @updateCorrupted.
+  String get updateCorrupted;
+
+  /// No description provided for @updateInstallBlocked.
+  String get updateInstallBlocked;
+
+  /// No description provided for @updateInstallerFailed.
+  String get updateInstallerFailed;
+
+  /// No description provided for @permissionInstallTitle.
+  String get permissionInstallTitle;
+
+  /// No description provided for @permissionInstallBody.
+  String get permissionInstallBody;
 }
 
 class _AppLocalizationsDelegate

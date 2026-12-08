@@ -101,7 +101,8 @@ class _PermissionSheetState extends State<PermissionSheet> {
         _waitingForSettings = false;
         _advance();
       } else if (_step.permission == AppPermission.background ||
-          _step.permission == AppPermission.battery) {
+          _step.permission == AppPermission.battery ||
+          _step.permission == AppPermission.installApps) {
         // The answer lives in the system settings; wait until the user is back.
         _waitingForSettings = true;
       } else {
@@ -125,7 +126,8 @@ class _PermissionSheetState extends State<PermissionSheet> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool opensSettings =
         _step.permission == AppPermission.background ||
-        _step.permission == AppPermission.battery;
+        _step.permission == AppPermission.battery ||
+        _step.permission == AppPermission.installApps;
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -280,6 +282,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
   IconData _icon() => switch (_step.permission) {
     AppPermission.notifications => PhosphorIconsRegular.bell,
     AppPermission.storage => PhosphorIconsRegular.hardDrives,
+    AppPermission.installApps => PhosphorIconsRegular.downloadSimple,
     AppPermission.background => PhosphorIconsRegular.arrowsClockwise,
     AppPermission.battery => PhosphorIconsRegular.batteryCharging,
   };
@@ -287,6 +290,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
   String _title(AppLocalizations l10n) => switch (_step.permission) {
     AppPermission.notifications => l10n.permissionNotificationsTitle,
     AppPermission.storage => l10n.permissionStorageTitle,
+    AppPermission.installApps => l10n.permissionInstallTitle,
     AppPermission.background => l10n.permissionBackgroundTitle,
     AppPermission.battery => l10n.permissionBatteryTitle,
   };
@@ -294,6 +298,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
   String _body(AppLocalizations l10n) => switch (_step.permission) {
     AppPermission.notifications => l10n.permissionNotificationsBody,
     AppPermission.storage => l10n.permissionStorageBody,
+    AppPermission.installApps => l10n.permissionInstallBody,
     AppPermission.background => l10n.permissionBackgroundBody,
     AppPermission.battery => l10n.permissionBatteryBody,
   };

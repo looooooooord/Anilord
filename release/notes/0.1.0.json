@@ -1,0 +1,38 @@
+{
+  "ar": {
+    "additions": [
+      "واجهة عربية أصلية بثلاثة أوضاع: فاتح، داكن، وأسود بالكامل.",
+      "مكتبة شخصية تجمع «أشاهده» و«لاحقاً» و«مكتمل»، وتتزامن فوراً بين أجهزتك.",
+      "تنزيل الحلقات للمشاهدة دون إنترنت، مع ترتيب للتنزيلات وإشعارات تقدّم.",
+      "مشغّل مدمج بإيماءات الصوت والسطوع والتقديم، ويستمر في الخلفية.",
+      "إحصائيات مشاهدة، وإشعارات الحلقات الجديدة، ودعم كامل للعربية والإنجليزية.",
+      "تطبيق يعرض تحديثاته داخل التطبيق: نافذة بما الجديد، وتنزيل بنسبة مئوية، وتثبيت مباشر.",
+      "تسجيل الدخول بالبريد أو بحساب Google، وأجهزة موثوقة يمكن إدارتها من الإعدادات."
+    ],
+    "fixes": [
+      "أصبح لكل هاتف معرّف خاص، فلا تختلط الأجهزة بعد استعادة نسخة احتياطية.",
+      "حذف الحساب يزيل بياناته من كل الأجهزة، مع إعادة المحاولة عند الحاجة.",
+      "التنزيلات تحترم عدد المهام المحدد في الإعدادات وتستأنف بعد الانقطاع.",
+      "يتوقف الصوت قبل حفظ موضع المشاهدة، فلا يستمر بعد الخروج من المشغّل.",
+      "حالة عدم الاتصال واضحة، مع إعادة المحاولة وعرض البيانات المحفوظة."
+    ]
+  },
+  "en": {
+    "additions": [
+      "A native Arabic interface with three appearances: light, dark and pure black.",
+      "A personal library for watching, planned and completed titles, synced instantly across your devices.",
+      "Episode downloads for offline viewing, with a download queue and progress notifications.",
+      "A built-in player with sound, brightness and seek gestures that keeps playing in the background.",
+      "Watch statistics, new-episode alerts, and full Arabic and English support.",
+      "Updates delivered inside the app: what's new, a percentage download and a direct install.",
+      "Email or Google sign-in, with trusted devices you can manage from settings."
+    ],
+    "fixes": [
+      "Every phone now has its own identifier, so devices no longer merge after a backup restore.",
+      "Deleting an account removes its data from every device, retrying when needed.",
+      "Downloads respect the concurrency limit set in settings and resume after a drop.",
+      "Sound stops before the playback position is saved, so it never continues after leaving the player.",
+      "The offline state is clear, with a retry and the saved data still shown."
+    ]
+  }
+}

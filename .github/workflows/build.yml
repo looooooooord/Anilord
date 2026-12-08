@@ -5,6 +5,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the version in pubspec.yaml to the releases repository
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -227,9 +232,9 @@ jobs:
       - name: Rename APKs
         run: |
           cd build/app/outputs/flutter-apk
-          mv app-arm64-v8a-release.apk "Anilord-v${{ steps.version.outputs.version }}-arm64-v8a.apk"
-          mv app-armeabi-v7a-release.apk "Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk"
-          mv app-release.apk "Anilord-v${{ steps.version.outputs.version }}-universal.apk"
+          mv app-arm64-v8a-release.apk "Anilord-${{ steps.version.outputs.version }}-arm64-v8a.apk"
+          mv app-armeabi-v7a-release.apk "Anilord-${{ steps.version.outputs.version }}-armeabi-v7a.apk"
+          mv app-release.apk "Anilord-${{ steps.version.outputs.version }}-universal.apk"
 
       - name: Report the certificate inside the built APKs
         run: |
@@ -269,26 +274,57 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
+      - name: Confirm the three APKs share one version code
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          AAPT="$(find "$SDK/build-tools" -name aapt -type f 2>/dev/null | sort -V | tail -1)"
+          if [ -z "${AAPT}" ]; then
+            echo "::warning::aapt not found; skipping the version code check."
+            exit 0
+          fi
+          CODES=""
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            BADGING="$("$AAPT" dump badging "$apk")"
+            CODE="$(printf '%s\n' "$BADGING" | grep -o "versionCode='[0-9]*'" | head -1 | grep -o '[0-9]*')"
+            if [ -z "${CODE}" ]; then
+              echo "::error::Could not read the version code from $(basename "$apk")."
+              exit 1
+            fi
+            if printf '%s\n' "$BADGING" | grep -q 'application-debuggable'; then
+              echo "::error::$(basename "$apk") is debuggable; a release APK must not be."
+              exit 1
+            fi
+            echo "$(basename "$apk") versionCode=${CODE}"
+            CODES="${CODES} ${CODE}"
+          done
+          UNIQUE="$(printf '%s\n' ${CODES} | sort -u | wc -l)"
+          if [ "${UNIQUE}" -ne 1 ]; then
+            echo "::error::The APKs have different version codes (${CODES}); switching architecture would look like a downgrade."
+            exit 1
+          fi
+          echo "Every APK reports the same version code."
+
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:
-          name: Anilord-v${{ steps.version.outputs.version }}-arm64-v8a
+          name: Anilord-${{ steps.version.outputs.version }}-arm64-v8a
           if-no-files-found: error
-          path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-arm64-v8a.apk
+          path: build/app/outputs/flutter-apk/Anilord-${{ steps.version.outputs.version }}-arm64-v8a.apk
 
       - name: Upload armeabi-v7a APK
         uses: actions/upload-artifact@v7
         with:
-          name: Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a
+          name: Anilord-${{ steps.version.outputs.version }}-armeabi-v7a
           if-no-files-found: error
-          path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk
+          path: build/app/outputs/flutter-apk/Anilord-${{ steps.version.outputs.version }}-armeabi-v7a.apk
 
       - name: Upload universal APK
         uses: actions/upload-artifact@v7
         with:
-          name: Anilord-v${{ steps.version.outputs.version }}-universal
+          name: Anilord-${{ steps.version.outputs.version }}-universal
           if-no-files-found: error
-          path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-universal.apk
+          path: build/app/outputs/flutter-apk/Anilord-${{ steps.version.outputs.version }}-universal.apk
 
       # The obfuscation map, kept so Crashlytics reports from these APKs stay
       # readable. It is never bundled into the APK.
@@ -300,27 +336,124 @@ jobs:
           path: build/symbols/**
 
   release:
-    name: Publish GitHub release
+    name: Publish the release channel
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    env:
+      # The public repository that serves update.json, the README and the
+      # APKs. The source of this repository is never copied there.
+      RELEASES_REPO: lo-oord/Anilord-Releases
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Download APKs
         uses: actions/download-artifact@v6
         with:
           path: apks
           merge-multiple: true
 
-      - name: Create release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+      - name: Resolve the version from the tag and pubspec
+        id: version
         run: |
-          gh release delete "${TAG}" --repo "${GITHUB_REPOSITORY}" --yes 2>/dev/null || true
-          gh release create "${TAG}" apks/*.apk \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "Anilord ${TAG}" \
-            --generate-notes
+          set -euo pipefail
+          PUBSPEC="$(awk '/^version:/ {print $2}' pubspec.yaml)"
+          VERSION="${PUBSPEC%%+*}"
+          CODE="${PUBSPEC##*+}"
+          if [ -z "${VERSION}" ] || [ -z "${CODE}" ] || [ "${VERSION}" = "${PUBSPEC}" ]; then
+            echo "::error::pubspec.yaml must declare version: X.Y.Z+N."
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "${TAG_VERSION}" != "${VERSION}" ]; then
+              echo "::error::Tag ${GITHUB_REF_NAME} does not match the pubspec version ${VERSION}."
+              exit 1
+            fi
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "code=${CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Render update.json and the README
+        run: |
+          set -euo pipefail
+          python3 tools/render_release.py \
+            --version "${{ steps.version.outputs.version }}" \
+            --version-code "${{ steps.version.outputs.code }}" \
+            --notes "release/notes/${{ steps.version.outputs.version }}.json" \
+            --apk-dir apks \
+            --template releases/README.md \
+            --icon assets/branding/icon.png \
+            --screenshots releases/screenshots \
+            --out build/public
+          cp config/sources.json build/public/sources.json
+
+      - name: Stage only the public files
+        run: |
+          set -euo pipefail
+          mkdir -p public
+          cp build/public/README.md public/
+          cp build/public/icon.png public/
+          if [ -d build/public/screenshots ]; then
+            cp -r build/public/screenshots public/
+          fi
+          echo "Staged for the releases repository:"
+          find public -type f | sort
+
+      - name: Push the README and images
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RELEASES_TOKEN}" ]; then
+            echo "::error::RELEASES_TOKEN is not set. Create a fine-grained token with Contents: read and write on ${RELEASES_REPO} and add it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${RELEASES_TOKEN}@github.com/${RELEASES_REPO}.git" published
+          find published -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r public/. published/
+          cd published
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The README and images are unchanged."
+          else
+            git -c user.name="Anilord" -c user.email="releases@users.noreply.github.com" \
+              commit -m "Anilord ${{ steps.version.outputs.version }}"
+            git push origin HEAD:main
+          fi
+
+      - name: Verify the releases repository holds no source
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "https://x-access-token:${RELEASES_TOKEN}@github.com/${RELEASES_REPO}.git" verify
+          UNEXPECTED="$(find verify -mindepth 1 -maxdepth 1 ! -name .git ! -name README.md ! -name icon.png ! -name screenshots -print)"
+          if [ -n "${UNEXPECTED}" ]; then
+            echo "::error::Unexpected files in the releases repository: ${UNEXPECTED}"
+            exit 1
+          fi
+          echo "The releases repository holds only README.md, icon.png and screenshots/."
+
+      - name: Publish the release and its packages
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release delete "${TAG}" --repo "${RELEASES_REPO}" --yes 2>/dev/null || true
+          gh release create "${TAG}" \
+            "apks/Anilord-${VERSION}-arm64-v8a.apk" \
+            "apks/Anilord-${VERSION}-armeabi-v7a.apk" \
+            "apks/Anilord-${VERSION}-universal.apk" \
+            build/public/update.json \
+            build/public/sources.json \
+            --repo "${RELEASES_REPO}" \
+            --title "Anilord ${VERSION}" \
+            --notes-file build/public/release-body.md

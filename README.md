@@ -39,32 +39,77 @@ Release builds run R8 with resource shrinking; keep rules live in
 
 `.github/workflows/build.yml` runs on every push to `main`, on `v*` tags and on
 manual dispatch: it resolves dependencies, regenerates localizations, runs
-`flutter analyze`, builds the arm64-v8a, armeabi-v7a and universal release
-APKs, and uploads each as a workflow artifact.
+`flutter analyze` and `flutter test`, builds the arm64-v8a, armeabi-v7a and
+universal release APKs, and uploads each as a workflow artifact. It also checks
+that the three APKs carry the same `versionCode` and are not debuggable.
 
 Signing secrets (repository → Settings → Secrets and variables → Actions):
 
 | Secret | Purpose |
 | --- | --- |
-| `KEYSTORE_BASE64` | base64 of the upload keystore (`base64 -w0 upload-keystore.jks`) |
+| `KEYSTORE_BASE64` | base64 of the permanent upload keystore (`base64 -w0 upload-keystore.jks`) |
 | `KEYSTORE_PASSWORD` | keystore password |
 | `KEY_ALIAS` | key alias |
 | `KEY_PASSWORD` | key password |
 
-Without `KEYSTORE_BASE64` the workflow still builds, signed with the debug key.
+The same key must sign every release: Android refuses to update an app with a
+different certificate. Keep the keystore out of the repository; it only ever
+exists in the secret and on the runner.
+
+## Private source, public releases
+
+The source of this repository is private. Nothing in the app or in CI fetches
+from it at runtime.
+
+| Repository | Visibility | Holds |
+| --- | --- | --- |
+| `lo-oord/Anilord` | private | the source, the release notes and the README template |
+| `lo-oord/Anilord-Releases` | public | `README.md`, `icon.png`, `screenshots/` and the release assets |
+
+A release is published by the `release` job, which copies only the rendered
+README, the app icon and the screenshots into the public repository, and uploads
+the APKs, `update.json` and `sources.json` as release assets. It refuses to run
+without `RELEASES_TOKEN`, a fine-grained token with **Contents: read and write**
+on `lo-oord/Anilord-Releases` only. The token is never written to a file and
+never reaches the app: the app only reads `releases/latest/download/...`, which
+needs no authentication.
 
 ## Releasing
 
-The version lives in `pubspec.yaml` (`version: 0.1.0+1`). After bumping it,
-commit, then:
+1. Bump `version: X.Y.Z+N` in `pubspec.yaml` (the build number `N` must grow).
+2. Add `release/notes/X.Y.Z.json` with the Arabic and English additions and
+   fixes (see `release/notes/0.1.0.json`).
+3. Commit, push, then either push the tag `vX.Y.Z`, or run the workflow
+   manually with **publish** checked. Publishing a tag first checks that the tag
+   matches the pubspec version.
 
-```bash
-git tag v0.1.0
-git push origin main --tags
-```
+The job publishes `Anilord-X.Y.Z-arm64-v8a.apk`,
+`Anilord-X.Y.Z-armeabi-v7a.apk` and `Anilord-X.Y.Z-universal.apk` — the same
+build number in all three, so switching architecture is never treated as a
+downgrade — together with `update.json` (version, build number, notes in both
+languages, and each package's URL, size and SHA-256).
 
-A `v*` tag build also creates (or replaces) a GitHub release named after the
-tag with the three APKs attached.
+## In-app updates
+
+The app reads
+`https://github.com/lo-oord/Anilord-Releases/releases/latest/download/update.json`
+once per launch (at most every 12 hours, after the first frame) and from the
+**Check for updates** row in About. When the manifest is newer it floats a card
+with the version, the size, **الإضافات** and **الإصلاحات**, and **تحديث** /
+**لاحقاً**. The download:
+
+- picks the APK for the device ABI (`arm64-v8a`, `armeabi-v7a`, else
+  `universal`), sends `Range` requests so a paused download resumes, and can be
+  cancelled or retried;
+- shows a smooth progress bar with a percentage and downloaded/total MB, and
+  names no-connection, low-storage and failed states in the user's language;
+- verifies the published SHA-256 and deletes the file when it does not match;
+- asks for the *Install unknown apps* permission again if it is still missing,
+  opens the system installer, then removes old cached packages.
+
+`REQUEST_INSTALL_PACKAGES` is declared in the manifest and offered as **Install
+apps** in the same permission walk as the other permissions; it stays skippable
+and is checked again at install time.
 
 ## Structure
 
@@ -94,26 +139,23 @@ Riverpod providers; persistence uses `shared_preferences` and `hive_ce` boxes.
 
 The catalogue domains and availability are read from a remote JSON document, so
 a moved domain never needs a new APK. The URL lives in exactly one place:
-`kSourceConfigUrl` in `lib/core/sources/config/source_config.dart`.
+`kSourceConfigUrl` in `lib/core/sources/config/source_config.dart`. It points at
+`sources.json`, published as an asset of the public release channel:
 
-A ready example sits in [`config/sources.json`](config/sources.json). Publish it
-on any public HTTPS host, for instance:
+```
+https://github.com/lo-oord/Anilord-Releases/releases/latest/download/sources.json
+```
 
-- **GitHub raw** — commit the file and use
-  `https://raw.githubusercontent.com/<owner>/<repo>/main/config/sources.json`
-  (the app's current constant). Raw URLs are cached by GitHub for a few
-  minutes, which is fine for a configuration that changes rarely.
-- **GitHub Pages** — enable Pages for the repository and use
-  `https://<owner>.github.io/<repo>/sources.json`.
+The file in this repository (`config/sources.json`) is the source of that asset:
+the release job copies it into the release. It never travels from the private
+repository at runtime, and it carries no app version fields any more — releases
+and their notes live in `update.json`.
 
 Schema:
 
 ```json
 {
-  "version": 2,
-  "minAppVersion": "1.0.0",
-  "latestAppVersion": "1.0.2",
-  "releaseUrl": "https://github.com/lo-oord/Anilord/releases/latest",
+  "version": 3,
   "sources": {
     "catalogue":   { "enabled": true, "headers": {} },
     "cartoon-sp":  { "enabled": true, "baseUrl": "https://cartoony.net",
@@ -132,16 +174,14 @@ Rules the app enforces:
 - `enabled: false` removes that catalogue from every request.
 - `baseUrl` replaces the host; `mirrors` are tried in order after it, and the
   host that answers is remembered for the following requests.
-- `minAppVersion` above the installed version opens a non-dismissible update
-  sheet; `latestAppVersion` above it opens a dismissible one once per version.
 - The app loads the last accepted document from local storage at start-up, then
   refreshes in the background with a 4 s timeout and again on resume when the
   cached copy is older than 6 hours. Remote → cached → bundled, in that order;
   an invalid document is discarded and the previous one stays active.
 
-Editing it: change the JSON, bump `version`, commit, and update the constant if
-you host it somewhere else. Nothing from the document is ever surfaced in the
-interface or logged in release builds.
+Editing it: change the JSON, bump `version`, commit, then publish a release (or
+run the workflow) so the new asset is uploaded. Nothing from the document is
+ever surfaced in the interface or logged in release builds.
 
 ## Downloads
 

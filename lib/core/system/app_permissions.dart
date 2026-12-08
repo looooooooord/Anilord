@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/core/updates/update_service.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 
 /// The permissions Anilord asks for, in the order they are offered: each one is
 /// explained on its own card, and only requested when its card appears.
-enum AppPermission { notifications, storage, background, battery }
+enum AppPermission { notifications, storage, installApps, background, battery }
 
 /// Reads and requests the platform permissions the app needs.
 ///
@@ -25,6 +26,8 @@ class AppPermissions {
         return NotificationService.instance.areEnabled();
       case AppPermission.storage:
         return _flag('storageStatus');
+      case AppPermission.installApps:
+        return UpdateService.instance.canInstallPackages();
       case AppPermission.background:
         return _flag('backgroundStatus');
       case AppPermission.battery:
@@ -41,6 +44,10 @@ class AppPermissions {
         return NotificationService.instance.requestPermission();
       case AppPermission.storage:
         return MediaLibrary().requestAccess();
+      case AppPermission.installApps:
+        // Opens the system page; the answer only arrives on return.
+        await UpdateService.instance.requestInstallPermission();
+        return false;
       case AppPermission.background:
         await _call('openBackgroundSettings');
         return false;
@@ -82,6 +89,7 @@ class PermissionStep {
 const List<PermissionStep> kPermissionSteps = <PermissionStep>[
   PermissionStep(AppPermission.notifications, Icons.notifications_active_rounded),
   PermissionStep(AppPermission.storage, Icons.sd_storage_rounded),
+  PermissionStep(AppPermission.installApps, Icons.download_rounded),
   PermissionStep(AppPermission.background, Icons.sync_rounded),
   PermissionStep(AppPermission.battery, Icons.battery_saver_rounded),
 ];

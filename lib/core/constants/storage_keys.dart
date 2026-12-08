@@ -48,6 +48,9 @@ abstract final class StorageKeys {
 
   static const String updateDismissedVersion = 'app.updateDismissed';
 
+  /// When the release server was last reached for an update check.
+  static const String updateCheckedAt = 'app.updateCheckedAt';
+
   static const String dataSaverMode = 'settings.dataSaverMode';
 
   /// Device-level: what this phone learned about each server.

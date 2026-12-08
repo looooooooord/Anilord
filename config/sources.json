@@ -1,8 +1,5 @@
 {
-  "version": 2,
-  "minAppVersion": "1.0.0",
-  "latestAppVersion": "1.0.0",
-  "releaseUrl": "https://github.com/lo-oord/Anilord/releases/latest",
+  "version": 3,
   "sources": {
     "catalogue": {
       "enabled": true,
