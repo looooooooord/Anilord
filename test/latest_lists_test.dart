@@ -61,14 +61,31 @@ void main() {
     expect(appended.first.items.first.animeTitle, 'أنمي a');
   });
 
-  test('an episode without a release moment falls back to the feed moment', () {
+  test('an episode without a release moment gets no invented date', () {
     final DateTime now = DateTime(2026, 12, 6, 12);
     final List<EpisodeDayGroup> groups = groupEpisodesByDay(
-      <LatestEpisode>[_episode('a', null)],
+      <LatestEpisode>[_episode('a', null), _episode('b', DateTime(2026, 12, 5))],
       now: now,
     );
-    expect(groups.single.bucket, ReleaseDayBucket.today);
-    expect(groups.single.day, DateTime(2026, 12, 6));
+    // The dated episode keeps its own day first; the undated one is collected
+    // under a quiet trailing heading instead of being labelled «today».
+    expect(groups.first.bucket, ReleaseDayBucket.yesterday);
+    expect(groups.last.bucket, ReleaseDayBucket.undated);
+    expect(groups.last.items.single.animeTitle, 'أنمي a');
+    expect(groups.last.items.single.releasedAt, isNull);
+  });
+
+  test('the release order puts dated episodes first, newest first', () {
+    final List<LatestEpisode> ordered = orderLatestEpisodes(<LatestEpisode>[
+      _episode('old', DateTime(2026, 1, 1)),
+      _episode('none', null),
+      _episode('new', DateTime(2026, 12, 6)),
+      _episode('mid', DateTime(2026, 6, 1)),
+    ]);
+    expect(
+      ordered.map((LatestEpisode e) => e.animeTitle),
+      <String>['أنمي new', 'أنمي mid', 'أنمي old', 'أنمي none'],
+    );
   });
 
   testWidgets('the new badge covers the last 24 hours and the unwatched', (

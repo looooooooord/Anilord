@@ -324,7 +324,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       if (collected.isEmpty) rethrow;
     }
     if (!mounted || collected.isEmpty) return;
-    _showFirstPage(collected);
+    _showFirstPage(orderLatestEpisodes(collected));
   }
 
   /// Subscribes to the live batches. The first answer starts the list and every
@@ -339,7 +339,17 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     _batch = repository.latestBatches().listen(
       (PagedResult<LatestEpisode> batch) {
         _more = batch.hasNextPage;
-        _appendBatch(batch.items);
+        // The repository hands over the merged page ordered by real release
+        // time. While the reader is still at the top, the clearer order is
+        // shown in place (no visible jump: the viewport has not moved); once
+        // they have scrolled, nothing above them may move, so a late batch is
+        // only appended.
+        final bool atTop = !_scroll.hasClients || _scroll.offset <= 0;
+        if (atTop && batch.items.isNotEmpty) {
+          _replaceFirstPage(batch.items);
+        } else {
+          _appendBatch(batch.items);
+        }
         if (!first.isCompleted && batch.items.isNotEmpty) first.complete();
       },
       onError: (Object error, StackTrace stack) {
@@ -361,6 +371,40 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       hasNextPage: _more,
     );
     _enrich(items);
+  }
+
+  /// Puts the merged first page in its release order while the reader is at
+  /// the top. The cards keep their state (settled placeholders and background
+  /// reads are keyed by episode, not by position).
+  void _replaceFirstPage(List<LatestEpisode> items) {
+    if (!mounted || items.isEmpty) return;
+    final PagingState<int, LatestEpisode> state = _controller.value;
+    // More than one page means the reader already loaded and scrolled; the
+    // later batches then append as before.
+    if (state.pages.length > 1) {
+      _appendBatch(items);
+      return;
+    }
+    final List<LatestEpisode> ordered = orderLatestEpisodes(items);
+    final List<LatestEpisode>? current = state.pages.isEmpty
+        ? null
+        : state.pages.first;
+    if (current != null && _sameOrder(current, ordered)) return;
+    _entered.clear();
+    _controller.value = PagingState<int, LatestEpisode>(
+      pages: <List<LatestEpisode>>[List<LatestEpisode>.unmodifiable(ordered)],
+      keys: const <int>[0],
+      hasNextPage: _more,
+    );
+    _enrich(ordered);
+  }
+
+  static bool _sameOrder(List<LatestEpisode> a, List<LatestEpisode> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].episodeRef.opaque != b[i].episodeRef.opaque) return false;
+    }
+    return true;
   }
 
   /// Appends a later batch without reordering the cards already shown.
@@ -709,6 +753,7 @@ class _DayHeader extends StatelessWidget {
       ReleaseDayBucket.yesterday => l10n.notificationsYesterday,
       ReleaseDayBucket.thisWeek => l10n.thisWeek,
       ReleaseDayBucket.earlier => appNumbersOf(context).date(group.day),
+      ReleaseDayBucket.undated => l10n.undatedReleases,
     };
     return Container(
       height: 34,

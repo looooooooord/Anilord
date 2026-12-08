@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
@@ -12,11 +11,14 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 /// Fills the fields the latest feed does not carry.
 ///
 /// A card paints as soon as its episode arrives; this reads the title's
-/// details behind it to add the rating, genres, artwork and a release date,
-/// at most three titles at a time, each one asked for once. A title whose
-/// details cannot be read keeps the card it already had, and a missing date
-/// falls back to the moment the app first saw the episode, which is stored so
-/// it stays the same between sessions.
+/// details behind it to add the rating, genres and artwork, at most three
+/// titles at a time, each one asked for once. A title whose details cannot be
+/// read keeps the card it already had.
+///
+/// A release date the source did not publish stays absent: the card shows no
+/// time and the feed keeps that catalogue's own order. Guessing a date from
+/// the moment the app first saw the episode would have labelled old episodes
+/// as new on every first launch.
 class LatestEnricher {
   LatestEnricher(this._repository);
 
@@ -29,8 +31,6 @@ class LatestEnricher {
 
   final Map<String, Future<AnimeDetails?>> _details =
       <String, Future<AnimeDetails?>>{};
-  final Map<String, DateTime> _seen = <String, DateTime>{};
-  Future<SharedPreferences?>? _preferences;
 
   /// The item with whatever extra fields its title publishes.
   Future<LatestEpisode> enrich(LatestEpisode item) async {
@@ -48,12 +48,9 @@ class LatestEnricher {
   Future<LatestEpisode> _enrich(LatestEpisode item) async {
     final bool wantsDetails =
         item.rating == null || item.genres.isEmpty || item.coverUrl.isEmpty;
-    final bool wantsDate = item.releasedAt == null;
-    if (!wantsDetails && !wantsDate) return item;
+    if (!wantsDetails) return item;
 
-    final AnimeDetails? details = wantsDetails
-        ? await _detailsOf(item.animeRef)
-        : null;
+    final AnimeDetails? details = await _detailsOf(item.animeRef);
     final ({double? rating, List<String> genres, String coverUrl})? extra =
         details == null
         ? null
@@ -63,19 +60,15 @@ class LatestEnricher {
             coverUrl: details.summary.coverUrl,
           );
 
-    DateTime? releasedAt = item.releasedAt;
-    if (wantsDate) releasedAt = await _firstSeenOf(item.episodeRef);
-
-    if (extra == null && releasedAt == item.releasedAt) return item;
+    if (extra == null) return item;
     return item.copyWith(
-      rating: item.rating ?? extra?.rating,
-      genres: item.genres.isEmpty && (extra?.genres.isNotEmpty ?? false)
-          ? extra!.genres
+      rating: item.rating ?? extra.rating,
+      genres: item.genres.isEmpty && extra.genres.isNotEmpty
+          ? extra.genres
           : null,
-      coverUrl: item.coverUrl.isEmpty && (extra?.coverUrl.isNotEmpty ?? false)
-          ? extra!.coverUrl
+      coverUrl: item.coverUrl.isEmpty && extra.coverUrl.isNotEmpty
+          ? extra.coverUrl
           : null,
-      releasedAt: releasedAt,
     );
   }
 
@@ -113,32 +106,4 @@ class LatestEnricher {
     }
   }
 
-  Future<DateTime?> _firstSeenOf(EpisodeRef ref) async {
-    final key = 'firstSeen:${ref.opaque}';
-    final known = _seen[key];
-    if (known != null) return known;
-    final SharedPreferences? prefs = await _preferencesOf();
-    DateTime? stored;
-    if (prefs != null) {
-      stored = DateTime.tryParse(prefs.getString(key) ?? '');
-      if (stored == null) {
-        stored = DateTime.now();
-        try {
-          await prefs.setString(key, stored.toIso8601String());
-        } on Object {
-          // Not persisted; the value still applies to this session.
-        }
-      }
-    } else {
-      stored = DateTime.now();
-    }
-    _seen[key] = stored;
-    return stored;
-  }
-
-  Future<SharedPreferences?> _preferencesOf() {
-    return _preferences ??= SharedPreferences.getInstance()
-        .then<SharedPreferences?>((prefs) => prefs)
-        .catchError((Object _) => null);
-  }
 }

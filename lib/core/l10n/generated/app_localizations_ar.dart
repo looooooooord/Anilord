@@ -2209,6 +2209,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get undatedReleases => 'بدون تاريخ نشر';
+
+  @override
   String get thisWeek => 'هذا الأسبوع';
 
   @override

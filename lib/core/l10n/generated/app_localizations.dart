@@ -3920,6 +3920,12 @@ abstract class AppLocalizations {
   /// **'هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.'**
   String authLinkGoogleBody(String email);
 
+  /// No description provided for @undatedReleases.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدون تاريخ نشر'**
+  String get undatedReleases;
+
   /// No description provided for @thisWeek.
   ///
   /// In ar, this message translates to:

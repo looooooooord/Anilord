@@ -2187,6 +2187,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get undatedReleases => 'No release date';
+
+  @override
   String get thisWeek => 'This week';
 
   @override
