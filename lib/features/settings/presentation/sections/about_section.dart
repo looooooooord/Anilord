@@ -28,8 +28,6 @@ class AboutSection extends ConsumerStatefulWidget {
 class _AboutSectionState extends ConsumerState<AboutSection> {
   bool _checking = false;
 
-  String get _version => ref.read(appInfoProvider).asData?.value.version ?? '';
-
   void _message(String text) {
     AppToast.show(context, text);
   }

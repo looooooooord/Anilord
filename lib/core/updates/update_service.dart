@@ -107,7 +107,7 @@ class UpdateService {
 
     final PackageInfo info = await PackageInfo.fromPlatform();
     final int installedCode = int.tryParse(info.buildNumber) ?? 0;
-    if (!manifest.isNewerThan(info.version, installedCode)) {
+    if (!manifest.isNewerThan(version: info.version, versionCode: installedCode)) {
       return const UpdateCheckResult(UpdateCheckStatus.upToDate);
     }
 
@@ -151,7 +151,7 @@ class UpdateService {
       final PermissionStatus status = await Permission.requestInstallPackages
           .request();
       if (status.isGranted) return true;
-      if (status.isPermanentlyDenied) return openAppSettings();
+      if (status.isPermanentlyDenied) return await openAppSettings();
       return false;
     } on Object {
       return false;
