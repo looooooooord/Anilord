@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -73,6 +75,9 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
   ]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Ask Android for the panel's highest refresh rate so 90/120Hz phones
+  // animate smoothly. A device that cannot answer keeps its default mode.
+  await _enableHighRefreshRate();
   MediaKit.ensureInitialized();
 
   final SharedPreferences preferences = await SharedPreferences.getInstance();
@@ -109,6 +114,19 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(_afterFirstFrame(preferences));
   });
+}
+
+/// Raises the display to its fastest supported mode, harmlessly.
+///
+/// The call is Android-only and may refuse on a panel that reports no
+/// alternative mode; either way the app keeps its current frame rate.
+Future<void> _enableHighRefreshRate() async {
+  if (!Platform.isAndroid) return;
+  try {
+    await FlutterDisplayMode.setHighRefreshRate();
+  } on Object {
+    // Unsupported by this device or display: nothing to change.
+  }
 }
 
 /// Deferred start-up work, run once the first frame is on screen.
