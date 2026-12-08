@@ -2,6 +2,7 @@ import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/app_typography.dart';
 
@@ -10,16 +11,17 @@ import 'package:anilord/core/theme/app_typography.dart';
 /// Surfaces are pure neutral in all three: the brand red never tints a
 /// background, a card, a sheet, a dialog or the navigation bar.
 abstract final class AppTheme {
-  static final ThemeData light = _finish(_lightBase());
-  static final ThemeData dark = _finish(_darkBase(charcoal: true));
-  static final ThemeData black = _finish(_darkBase(charcoal: false));
+  static final ThemeData light = _finish(_lightBase(), AppPalette.light);
+  static final ThemeData dark = _finish(_darkBase(charcoal: true), AppPalette.dark);
+  static final ThemeData black = _finish(
+    _darkBase(charcoal: false),
+    AppPalette.black,
+  );
 
-  /// Neutral canvases: white cards on an off-white page, charcoal or true
-  /// black on the two dark appearances.
+  /// Neutral canvases, read from the palette so a screen and its theme can
+  /// never disagree.
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightScaffold = Color(0xFFF6F6F7);
-
-  static const Color hairlineAlpha = Color(0x14000000);
+  static const Color lightScaffold = Color(0xFFF7F7F8);
 
   static const FlexSubThemesData _subThemes = FlexSubThemesData(
     interactionEffects: true,
@@ -64,24 +66,41 @@ abstract final class AppTheme {
     darkIsTrueBlack: !charcoal,
   );
 
-  static ThemeData _finish(ThemeData base) {
+  static ThemeData _finish(ThemeData base, AppPalette palette) {
     // M3's elevation tint paints every raised surface from the primary
-    // colour; a transparent tint keeps cards, menus and sheets neutral.
+    // colour; a transparent tint keeps cards, menus and sheets neutral, and
+    // the palette states every neutral explicitly instead of blending one.
+    //
+    // The scheme carries the palette roles, so a widget that asks the theme
+    // for a colour gets the same value a screen reads from the palette. The
+    // text red is `brandText`; the sampled logo red fills buttons.
     final bool isDark = base.brightness == Brightness.dark;
-    // Dark and black soften their text: 87% for primary, 60% for secondary
-    // and 38% for disabled. The roles carry it, so every widget follows,
-    // and the contrast stays well above AA on charcoal and true black.
     final ColorScheme scheme = base.colorScheme.copyWith(
       surfaceTint: Colors.transparent,
-      onSurface: isDark
-          ? base.colorScheme.onSurface.withValues(alpha: 0.87)
-          : base.colorScheme.onSurface,
-      onSurfaceVariant: isDark
-          ? base.colorScheme.onSurfaceVariant.withValues(alpha: 0.6)
-          : base.colorScheme.onSurfaceVariant,
+      surface: palette.surface,
+      onSurface: palette.textPrimary,
+      onSurfaceVariant: palette.textSecondary,
+      outlineVariant: palette.divider,
+      outline: palette.divider,
+      primary: palette.brandText,
+      onPrimary: Colors.white,
+      primaryContainer: palette.brandContainer,
+      onPrimaryContainer: palette.brandText,
+      secondary: palette.textSecondary,
+      error: palette.error,
+      onError: palette.onError,
+      // Inverse roles back the snack bar: a neutral high surface, never a
+      // warm charcoal in light mode.
+      inverseSurface: palette.textPrimary,
+      onInverseSurface: palette.background,
+      surfaceContainerLowest: palette.surface,
+      surfaceContainerLow: palette.surface,
+      surfaceContainer: palette.surfaceHigh,
+      surfaceContainerHigh: palette.surfaceHigh,
+      surfaceContainerHighest: palette.surfaceHigh,
     );
     final TextTheme textTheme = AppTypography.apply(base.textTheme, scheme);
-    final Color hairline = scheme.onSurface.withValues(alpha: 0.08);
+    final Color hairline = palette.divider;
     // One neutral interaction language: hover, focus, splash and highlight are
     // a low onSurface wash, never brand red. Red stays on primary actions and
     // the active state.
@@ -96,7 +115,22 @@ abstract final class AppTheme {
 
     return base.copyWith(
       colorScheme: scheme,
+      scaffoldBackgroundColor: palette.background,
+      canvasColor: palette.background,
+      extensions: <ThemeExtension<dynamic>>[palette],
       textTheme: textTheme,
+      // One filled-button red in every mode: the sampled logo red.
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: palette.brandStrong,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: palette.surfaceHigh,
+          disabledForegroundColor: palette.textSecondary,
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       // One transition language everywhere. Android uses the predictive-back
       // transition where the system offers it, and falls back to the same soft
       // fade-forwards motion; the routes that set their own page keep theirs.
@@ -114,9 +148,8 @@ abstract final class AppTheme {
         bodyColor: scheme.onPrimary,
         displayColor: scheme.onPrimary,
       ),
-      canvasColor: base.scaffoldBackgroundColor,
       appBarTheme: AppBarTheme(
-        backgroundColor: base.scaffoldBackgroundColor,
+        backgroundColor: palette.background,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -179,24 +212,24 @@ abstract final class AppTheme {
         textStyle: textTheme.bodyMedium,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark
-            ? scheme.surfaceContainerHighest
-            : const Color(0xFF23201F),
-        contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
+        backgroundColor: palette.textPrimary,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: palette.background,
+        ),
         behavior: SnackBarBehavior.floating,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: AppRadii.mediumShape),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: base.scaffoldBackgroundColor,
+        backgroundColor: palette.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: scheme.primary.withValues(alpha: 0.14),
+        indicatorColor: palette.brandContainer,
       ),
       tabBarTheme: TabBarThemeData(
-        indicatorColor: scheme.primary,
-        labelColor: scheme.primary,
-        unselectedLabelColor: scheme.onSurfaceVariant,
+        indicatorColor: palette.brand,
+        labelColor: palette.brandText,
+        unselectedLabelColor: palette.textSecondary,
         dividerColor: Colors.transparent,
       ),
       dividerTheme: DividerThemeData(color: hairline, space: 0.5, thickness: 0.5),
@@ -244,15 +277,19 @@ abstract final class AppTheme {
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
-        selectedColor: scheme.primary.withValues(alpha: 0.16),
-        checkmarkColor: scheme.primary,
-        backgroundColor: scheme.surfaceContainerHighest,
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+        selectedColor: palette.brandContainer,
+        checkmarkColor: palette.brandText,
+        labelStyle: textTheme.labelMedium?.copyWith(color: palette.textPrimary),
+        secondaryLabelStyle: textTheme.labelMedium?.copyWith(
+          color: palette.brandText,
+        ),
+        backgroundColor: palette.surfaceHigh,
+        side: BorderSide(color: palette.divider),
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: scheme.primary,
-        linearTrackColor: scheme.surfaceContainerHighest,
+        color: palette.brand,
+        linearTrackColor: palette.surfaceHigh,
         circularTrackColor: Colors.transparent,
       ),
     );

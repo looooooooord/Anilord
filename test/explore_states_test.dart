@@ -8,6 +8,7 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/widgets/large_title_header.dart';
 import 'package:anilord/features/explore/presentation/widgets/empty_search_result.dart';
 
@@ -86,11 +87,11 @@ void main() {
         .color;
 
     await tester.pumpWidget(page(light));
-    expect(barColor(), light.colorScheme.surface);
+    expect(barColor(), AppPalette.light.background);
 
     await tester.pumpWidget(page(dark));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(barColor(), dark.colorScheme.surface);
+    expect(barColor(), AppPalette.dark.background);
   });
 
   testWidgets('the empty search offers titles that run the search', (

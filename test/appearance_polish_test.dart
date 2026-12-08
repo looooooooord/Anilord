@@ -9,6 +9,7 @@ import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/theme/app_density.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
@@ -49,16 +50,23 @@ Widget _app({required Widget home, ThemeData? theme}) {
 }
 
 void main() {
-  test('dark softens text and light leaves it solid', () {
-    final TextTheme dark = AppTheme.dark.textTheme;
-    final TextTheme light = AppTheme.light.textTheme;
-
-    expect(dark.bodyLarge!.color!.a, closeTo(0.87, 0.02));
-    expect(dark.titleMedium!.color!.a, closeTo(0.87, 0.02));
-    expect(dark.bodyMedium!.color!.a, closeTo(0.6, 0.02));
-    expect(dark.bodySmall!.color!.a, closeTo(0.6, 0.02));
-    expect(light.bodyLarge!.color!.a, closeTo(1, 0.01));
-    expect(light.bodyMedium!.color!.a, closeTo(1, 0.01));
+  test('every appearance paints its own solid text colours', () {
+    // The palette states the primary and secondary text colours per
+    // appearance; no appearance fades its body text with an alpha, so the
+    // contrast is exactly the token's own.
+    for (final ThemeData theme in <ThemeData>[
+      AppTheme.light,
+      AppTheme.dark,
+      AppTheme.black,
+    ]) {
+      final AppPalette palette = theme.extension<AppPalette>()!;
+      expect(theme.textTheme.bodyLarge!.color, palette.textPrimary);
+      expect(theme.textTheme.titleMedium!.color, palette.textPrimary);
+      expect(theme.textTheme.bodyMedium!.color, palette.textSecondary);
+      expect(theme.textTheme.bodySmall!.color, palette.textSecondary);
+      expect(theme.scaffoldBackgroundColor, palette.background);
+      expect(theme.colorScheme.surface, palette.surface);
+    }
     expect(AppTheme.dark.disabledColor.a, closeTo(0.38, 0.02));
   });
 

@@ -1,40 +1,37 @@
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/core/theme/app_palette.dart';
+
 /// Anilord's brand palette.
 ///
-/// [brandRed] is sampled straight from the logo. The tonal variants keep that
-/// same red true — never washed out, pink or orange — on light and dark
-/// surfaces respectively.
+/// [brandRed] is sampled straight from the logo. Light and dark build their
+/// [FlexSchemeColor] from the palette's own text red, so a red *label* is
+/// always legible, while filled buttons keep the sampled logo red.
 abstract final class AppColors {
   /// The brand red, extracted from the Anilord logo.
   static const Color brandRed = Color(0xFFF50417);
 
-  /// Brand red for light surfaces, deepened just enough to stay legible on
-  /// white (5:1 contrast) while reading as the logo red.
-  static const Color redOnLight = Color(0xFFDE0112);
+  /// The same red, deepened for a white label on a filled button.
+  static const Color brandFill = Color(0xFFDE0112);
 
-  /// Brand red for dark and AMOLED surfaces, lifted so it stays vivid against
-  /// charcoal and black.
-  static const Color redOnDark = Color(0xFFFF4A55);
+  /// Red for text and icons: deepened on light, lifted on dark.
+  static const Color redOnLight = Color(0xFFC2000F);
+  static const Color redOnDark = Color(0xFFFF6B73);
 
-  /// Warm neutral that balances the red without competing with it.
-  static const Color neutralOnLight = Color(0xFF6E5A59);
-  static const Color neutralOnDark = Color(0xFFD8BDB9);
-
-  /// Deep charcoal, not pure black, for the dark appearance.
-  static const Color charcoalSurface = Color(0xFF161213);
-  static const Color charcoalScaffold = Color(0xFF121011);
+  /// Charcoal and true black canvases of the two dark appearances.
+  static const Color charcoalSurface = Color(0xFF0F0F11);
+  static const Color charcoalScaffold = Color(0xFF0F0F11);
 
   static final FlexSchemeColor lightScheme = FlexSchemeColor.from(
     primary: redOnLight,
-    secondary: neutralOnLight,
+    secondary: AppPalette.light.textSecondary,
     brightness: Brightness.light,
   );
 
   static final FlexSchemeColor darkScheme = FlexSchemeColor.from(
     primary: redOnDark,
-    secondary: neutralOnDark,
+    secondary: AppPalette.dark.textSecondary,
     brightness: Brightness.dark,
   );
 }
