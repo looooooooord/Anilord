@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:internet_connection_checker_plus/internet_connection_checker_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -160,7 +160,7 @@ class SyncService {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteProgressSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteStatsSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _remoteSettingsSub;
-  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  StreamSubscription<InternetStatus>? _connectivitySub;
 
   Timer? _libraryTimer;
   Timer? _progressTimer;
@@ -375,8 +375,12 @@ class SyncService {
       );
     }
 
-    _connectivitySub = Connectivity().onConnectivityChanged.listen((_) {
-      unawaited(flushOutbox());
+    // The outbox goes out when the internet actually answers again, not when
+    // a link merely appears.
+    _connectivitySub = InternetConnection().onStatusChange.listen((
+      InternetStatus status,
+    ) {
+      if (status == InternetStatus.connected) unawaited(flushOutbox());
     });
 
     // Settings: pull first, then poll the local store (there is no change

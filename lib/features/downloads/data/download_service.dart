@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:internet_connection_checker_plus/internet_connection_checker_plus.dart';
 import 'package:disk_space_plus/disk_space_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -125,15 +126,38 @@ class DeviceDownloadEnvironment implements DownloadEnvironment {
       _connectivity = connectivity ?? Connectivity();
 
   final Battery _battery;
+
+  /// Link type only (Wi-Fi or mobile); whether the internet answers is asked
+  /// of the checker below.
   final Connectivity _connectivity;
 
   @override
   Stream<void> get changes {
-    try {
-      return _connectivity.onConnectivityChanged.map((_) {});
-    } on Object {
-      return const Stream<void>.empty();
-    }
+    final StreamController<void> controller = StreamController<void>.broadcast();
+    StreamSubscription<List<ConnectivityResult>>? link;
+    StreamSubscription<InternetStatus>? internet;
+    controller.onListen = () {
+      try {
+        link = _connectivity.onConnectivityChanged.listen((_) {
+          controller.add(null);
+        });
+      } on Object {
+        link = null;
+      }
+      try {
+        internet = InternetConnection().onStatusChange.listen((_) {
+          controller.add(null);
+        });
+      } on Object {
+        internet = null;
+      }
+    };
+    controller.onCancel = () async {
+      await link?.cancel();
+      await internet?.cancel();
+      await controller.close();
+    };
+    return controller.stream;
   }
 
   @override
@@ -141,12 +165,15 @@ class DeviceDownloadEnvironment implements DownloadEnvironment {
     bool online = true;
     bool wifi = true;
     try {
+      // A link is not an internet: the checker answers with a real request,
+      // so a connected Wi-Fi without a route does not start a download.
+      online = await InternetConnection().hasInternetAccess;
+    } on Object {
+      // The last known answer stays in place.
+    }
+    try {
       final List<ConnectivityResult> results = await _connectivity
           .checkConnectivity();
-      final bool none = results.every(
-        (ConnectivityResult result) => result == ConnectivityResult.none,
-      );
-      online = !none;
       wifi =
           results.contains(ConnectivityResult.wifi) ||
           results.contains(ConnectivityResult.ethernet);

@@ -9,7 +9,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
-import 'package:anilord/core/system/connectivity_status.dart';
+import 'package:anilord/core/system/connectivity_provider.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
