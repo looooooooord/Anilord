@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:motor/motor.dart';
 
+import 'package:anilord/core/theme/app_motion.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
 /// The one press feedback of the app: a 0.98 scale over 120ms, and a 2px
@@ -56,10 +58,12 @@ class _PressableScaleState extends State<PressableScale> {
         onPointerDown: (_) => _setPointer(true),
         onPointerUp: (_) => _setPointer(false),
         onPointerCancel: (_) => _setPointer(false),
-        child: AnimatedScale(
-          scale: widget.enabled && _pressed ? widget.scale : 1,
-          duration: const Duration(milliseconds: 120),
-          curve: AppCurves.standard,
+        child: MotionBuilder<double>(
+          value: widget.enabled && _pressed ? widget.scale : 1,
+          motion: AppMotionTokens.pressMotion(context),
+          converter: const SingleMotionConverter(),
+          builder: (BuildContext context, double scale, Widget? child) =>
+              Transform.scale(scale: scale, child: child),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             curve: AppCurves.standard,

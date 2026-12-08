@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:motor/motor.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,6 +10,7 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/navigation/nav_bar_auto_hide.dart';
 import 'package:anilord/core/navigation/nav_bar_state.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
+import 'package:anilord/core/theme/app_motion.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/utils/preferences.dart';
@@ -153,12 +155,16 @@ class _AppShellState extends ConsumerState<AppShell> {
             alignment: AlignmentDirectional.bottomCenter,
             child: IgnorePointer(
               ignoring: selecting || !showBar,
-              child: AnimatedSlide(
-                offset: selecting || !showBar
+              child: MotionBuilder<Offset>(
+                value: selecting || !showBar
                     ? const Offset(0, 1.4)
                     : Offset.zero,
-                duration: animate ? AppDurations.normal : Duration.zero,
-                curve: AppCurves.standard,
+                motion: animate
+                    ? AppMotionTokens.layerMotion(context)
+                    : const NoMotion(),
+                converter: const OffsetMotionConverter(),
+                builder: (BuildContext context, Offset offset, Widget? child) =>
+                    FractionalTranslation(translation: offset, child: child),
                 child: AnimatedOpacity(
                   opacity: selecting || !showBar ? 0 : 1,
                   duration: animate ? AppDurations.fast : Duration.zero,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:motor/motor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -146,17 +147,21 @@ void main() {
       ),
     );
     expect(find.byType(FocusableActionDetector), findsOneWidget);
-    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+    // The press now runs on the shared motion preset.
+    double pressScale() => tester
+        .widget<MotionBuilder<double>>(find.byType(MotionBuilder<double>))
+        .value;
+    expect(pressScale(), 1);
 
     final TestGesture gesture = await tester.startGesture(
       tester.getCenter(find.byType(SizedBox)),
     );
     await tester.pump(const Duration(milliseconds: 20));
-    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 0.98);
+    expect(pressScale(), 0.98);
 
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 150));
-    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+    expect(pressScale(), 1);
   });
 
   testWidgets('a poster has a hairline in dark and none in light', (

@@ -66,6 +66,7 @@ dependencies:
   animated_flip_counter: ^0.3.4
   internet_connection_checker_plus: ^3.1.3
   visibility_detector: ^0.4.0+2
+  motor: ^1.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
