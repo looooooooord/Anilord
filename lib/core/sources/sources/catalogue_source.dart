@@ -315,13 +315,13 @@ class CatalogueSource implements AnimeSource {
       return _qualityRank(b.quality).compareTo(_qualityRank(a.quality));
     });
 
-    final servers = <VideoServer>[];
-    for (final entry in entries) {
-      final flavor = _classify(entry);
-      final streams = await _resolve(flavor, entry);
-      if (streams.isEmpty) continue;
-      servers.add(VideoServer(streams: streams));
-    }
+    // Mirrors are resolved side by side: waiting for each host to answer in
+    // turn was the slowest step of opening an episode.
+    final List<List<VideoStream>> resolved = await _resolveAll(entries);
+    final List<VideoServer> servers = <VideoServer>[
+      for (final List<VideoStream> streams in resolved)
+        if (streams.isNotEmpty) VideoServer(streams: streams),
+    ];
     if (servers.isEmpty) throw const NoServersFailure();
     return servers;
   }
@@ -483,6 +483,34 @@ class CatalogueSource implements AnimeSource {
       if (timestamp != null) return DateTime.tryParse(timestamp);
     }
     return null;
+  }
+
+  /// Resolves every mirror with a small concurrency window, keeping the
+  /// order the entries were sorted in.
+  Future<List<List<VideoStream>>> _resolveAll(
+    List<_ServerEntry> entries,
+  ) async {
+    final List<List<VideoStream>> results = List<List<VideoStream>>.generate(
+      entries.length,
+      (_) => const <VideoStream>[],
+    );
+    var next = 0;
+    Future<void> worker() async {
+      while (true) {
+        final int index = next++;
+        if (index >= entries.length) return;
+        final _ServerEntry entry = entries[index];
+        try {
+          results[index] = await _resolve(_classify(entry), entry);
+        } on Object catch (error) {
+          _log('resolve', error);
+        }
+      }
+    }
+
+    final int workers = entries.length < 3 ? entries.length : 3;
+    await Future.wait(<Future<void>>[for (var i = 0; i < workers; i++) worker()]);
+    return results;
   }
 
   Future<List<VideoStream>> _resolve(_Flavor flavor, _ServerEntry entry) async {

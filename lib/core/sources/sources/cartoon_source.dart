@@ -166,29 +166,14 @@ class CartoonSource implements AnimeSource {
     // The catalogue's whole listing is the index: every show is compared with
     // the folded query, so a typo, a partial word or another word order still
     // finds it. Nothing is capped; paging walks the full match list.
-    final List<Map<String, dynamic>> matched = shows
-        .where((show) {
-          if (trimmed.isEmpty) return true;
-          return matchesSearch(
-            '${_titleOf(show)} ${_genresOf(show).join(' ')}',
-            trimmed,
-          );
-        })
-        .toList(growable: false);
+    // Matching and ranking the whole listing is CPU work: on a large index it
+    // runs in a background isolate, so typing never stutters the field.
+    final List<int> order = await _orderedIndexes(shows, trimmed);
+    final List<Map<String, dynamic>> matched = <Map<String, dynamic>>[
+      for (final int index in order) shows[index],
+    ];
     if (trimmed.isNotEmpty) {
-      final List<int> ranks = <int>[
-        for (final Map<String, dynamic> show in matched)
-          searchRank(_titleOf(show), trimmed),
-      ];
-      final List<int> order = List<int>.generate(matched.length, (int i) => i)
-        ..sort((int a, int b) {
-          final int byRank = ranks[b].compareTo(ranks[a]);
-          return byRank != 0 ? byRank : a.compareTo(b);
-        });
-      final List<Map<String, dynamic>> ranked = <Map<String, dynamic>>[
-        for (final int index in order) matched[index],
-      ];
-      return _page(_sortShows(ranked, filters.sort), page);
+      return _page(_sortShows(matched, filters.sort), page);
     }
 
     if (filters.isActive) {
@@ -576,12 +561,21 @@ class CartoonSource implements AnimeSource {
               ..remove(base)
               ..insert(0, base);
           }
-          return CartoonyCrypto.decode(text);
+          return decodeCatalogueBody(text);
         } on DioException catch (error) {
           failure = error;
+          // A timeout or a dropped connection is worth one more try on the
+          // same host; a refusal (403/404) is not.
+          if (attempt == 0 && _retryable(error)) {
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+            continue;
+          }
           break;
-        } on FormatException {
-          rethrow;
+        } on FormatException catch (error) {
+          // A blocked challenge page or a half-served body used to end the
+          // whole read; the mirror is tried next instead.
+          failure = error;
+          break;
         }
       }
     }
@@ -660,26 +654,28 @@ class CartoonSource implements AnimeSource {
   }
 
   String _titleOf(Map<String, dynamic> show) =>
-      (catalogue == CartoonCatalogue.spaceToonGo
-          ? show.str('name')
-          : show.str('title')) ??
-      '';
+      titleOfShow(show, isSpace: catalogue == CartoonCatalogue.spaceToonGo);
 
-  List<String> _genresOf(Map<String, dynamic> show) {
-    final values = <String>[
-      if (catalogue == CartoonCatalogue.spaceToonGo)
-        show.str('planet_name') ?? '',
-      show.str(
-            catalogue == CartoonCatalogue.spaceToonGo ? 'tags' : 'category',
-          ) ??
-          '',
-    ];
-    return values
-        .expand((value) => value.split(','))
-        .map((value) => value.trim())
-        .where((value) => value.isNotEmpty)
-        .toSet()
-        .toList(growable: false);
+  List<String> _genresOf(Map<String, dynamic> show) =>
+      genresOfShow(show, isSpace: catalogue == CartoonCatalogue.spaceToonGo);
+
+  /// The listing in search order, computed off the UI thread when it is large
+  /// enough to matter. The isolate receives only the plain JSON map.
+  Future<List<int>> _orderedIndexes(
+    List<Map<String, dynamic>> shows,
+    String query,
+  ) {
+    final bool isSpace = catalogue == CartoonCatalogue.spaceToonGo;
+    if (shows.length < _isolateThreshold) {
+      return Future<List<int>>.value(
+        orderedShowIndexes(shows, query, isSpace: isSpace),
+      );
+    }
+    return compute(_orderedShowIndexesInIsolate, <String, Object?>{
+      'shows': shows,
+      'query': query,
+      'isSpace': isSpace,
+    });
   }
 
   String? _asset(String? name, String folder) {
@@ -743,4 +739,96 @@ class CartoonSource implements AnimeSource {
     if (!kDebugMode) return;
     debugPrint('[${catalogue.label}:$step] ${error.runtimeType}');
   }
+}
+
+/// Above this many records the search order is computed in an isolate.
+const int _isolateThreshold = 300;
+
+/// Whether the failure is transient enough for another try on the same host.
+bool _retryable(DioException error) {
+  switch (error.type) {
+    case DioExceptionType.badResponse:
+      final int? status = error.response?.statusCode;
+      return status == null || status == 429 || status >= 500;
+    case DioExceptionType.cancel:
+    case DioExceptionType.badCertificate:
+      return false;
+    default:
+      return true;
+  }
+}
+
+/// Decodes an envelope off the UI thread when the body is large.
+Object? decodeCatalogueBody(String text) {
+  if (text.length < 64 * 1024) return CartoonyCrypto.decode(text);
+  return compute(_decodeCatalogueBodyInIsolate, text);
+}
+
+Object? _decodeCatalogueBodyInIsolate(String text) =>
+    CartoonyCrypto.decode(text);
+
+/// The title a catalogue record publishes.
+String titleOfShow(Map<String, dynamic> show, {required bool isSpace}) =>
+    (isSpace ? show.str('name') : show.str('title')) ?? '';
+
+/// The genres a catalogue record publishes.
+List<String> genresOfShow(Map<String, dynamic> show, {required bool isSpace}) {
+  final values = <String>[
+    if (isSpace) show.str('planet_name') ?? '',
+    show.str(isSpace ? 'tags' : 'category') ?? '',
+  ];
+  return values
+      .expand((value) => value.split(','))
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toSet()
+      .toList(growable: false);
+}
+
+/// The listing's match order: closest title first, everything else in its own
+/// catalogue order. Pure, so it can run in an isolate.
+List<int> orderedShowIndexes(
+  List<Map<String, dynamic>> shows,
+  String query, {
+  required bool isSpace,
+}) {
+  final String trimmed = query.trim();
+  final List<int> matched = <int>[];
+  final List<int> ranks = <int>[];
+  for (var i = 0; i < shows.length; i++) {
+    final Map<String, dynamic> show = shows[i];
+    final String title = titleOfShow(show, isSpace: isSpace);
+    if (trimmed.isEmpty) {
+      matched.add(i);
+      ranks.add(0);
+      continue;
+    }
+    if (!matchesSearch(
+      '$title ${genresOfShow(show, isSpace: isSpace).join(' ')}',
+      trimmed,
+    )) {
+      continue;
+    }
+    matched.add(i);
+    ranks.add(searchRank(title, trimmed));
+  }
+  if (trimmed.isEmpty) return matched;
+  final List<int> order = List<int>.generate(matched.length, (int i) => i)
+    ..sort((int a, int b) {
+      final int byRank = ranks[b].compareTo(ranks[a]);
+      return byRank != 0 ? byRank : a.compareTo(b);
+    });
+  return <int>[for (final int index in order) matched[index]];
+}
+
+List<int> _orderedShowIndexesInIsolate(Map<String, Object?> args) {
+  final List<Map<String, dynamic>> shows = <Map<String, dynamic>>[
+    for (final Object? show in (args['shows'] as List? ?? const <Object?>[]))
+      if (show is Map) show.cast<String, dynamic>(),
+  ];
+  return orderedShowIndexes(
+    shows,
+    args['query'] as String? ?? '',
+    isSpace: args['isSpace'] == true,
+  );
 }
