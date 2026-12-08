@@ -52,7 +52,8 @@ class _Harness {
 
 void main() {
   group('player lifecycle', () {
-    test('every exit path saves, stops, disposes and leaves no player', () async {
+    test('every exit path pauses, saves, stops, disposes and leaves no player',
+        () async {
       for (final PlayerExitReason reason in PlayerExitReason.values) {
         final _Harness harness = _Harness();
         await harness.controller.acquire(reason: 'open');
@@ -63,7 +64,7 @@ void main() {
 
         expect(
           harness.calls,
-          <String>['save', 'stop1', 'dispose1', 'platform'],
+          <String>['pause1', 'save', 'stop1', 'dispose1', 'platform'],
           reason: 'teardown order for ${reason.name}',
         );
         expect(harness.controller.livePlayers, 0, reason: reason.name);
@@ -99,7 +100,7 @@ void main() {
       expect(harness.created.length, 2);
       expect(
         harness.calls,
-        <String>['save', 'stop1', 'dispose1', 'platform'],
+        <String>['pause1', 'save', 'stop1', 'dispose1', 'platform'],
       );
 
       await harness.controller.release(PlayerExitReason.popped);
@@ -157,7 +158,10 @@ void main() {
         appInForeground: false,
       );
 
-      expect(harness.calls, <String>['save', 'stop1', 'dispose1', 'platform']);
+      expect(
+        harness.calls,
+        <String>['pause1', 'save', 'stop1', 'dispose1', 'platform'],
+      );
       expect(harness.controller.livePlayers, 0);
     });
 
@@ -197,7 +201,7 @@ void main() {
 
       await controller.release(PlayerExitReason.popped);
 
-      expect(calls, <String>['stop1', 'dispose1', 'platform']);
+      expect(calls, <String>['pause1', 'stop1', 'dispose1', 'platform']);
       expect(controller.livePlayers, 0);
     });
 
@@ -216,7 +220,7 @@ void main() {
           .release(PlayerExitReason.popped)
           .timeout(const Duration(seconds: 5));
 
-      expect(calls, <String>['stop1', 'dispose1', 'platform']);
+      expect(calls, <String>['pause1', 'stop1', 'dispose1', 'platform']);
       expect(controller.livePlayers, 0);
     });
 
