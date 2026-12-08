@@ -4,15 +4,24 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:toastification/toastification.dart';
 
 import 'package:anilord/core/navigation/nav_bar_state.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/app_palette.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
 
-/// How a toast reads: a neutral surface with only its icon in colour.
+/// How a toast reads: the neutral surface of the current appearance with only
+/// its icon in the semantic colour.
 enum AppToastKind { success, info, warning, error }
 
-/// One floating message style for the whole app, on top of `toastification`:
-/// a small neutral pill above the navigation bar (or the bottom safe area on
-/// pushed screens), one line, an optional action, three seconds and a swipe.
+/// The app's only way to say something in passing.
+///
+/// One service, on top of `toastification`: a small pill above the navigation
+/// bar (or the bottom safe area on a pushed screen), one line, an optional
+/// action, three seconds and a swipe. No screen calls the package or a
+/// `SnackBar` itself.
+///
+/// Spam is contained here: the same message never stacks (it replaces itself),
+/// at most two are on screen, and a message that carries a [token] — a
+/// download's state, say — replaces the previous state of the same token so a
+/// running line does not leave its old news behind.
 abstract final class AppToast {
   static const Set<String> _tabs = <String>{
     '/latest',
@@ -20,6 +29,16 @@ abstract final class AppToast {
     '/library',
     '/settings',
   };
+
+  static const int _maxVisible = 2;
+  static const Duration _life = Duration(seconds: 3, milliseconds: 200);
+
+  /// The toasts this service put up, by key, with the moment they went up.
+  /// `toastification` offers no close callback, so an entry is dropped when it
+  /// is replaced, when it is old enough to have closed itself, or when it has
+  /// to make room for a newer one.
+  static final Map<String, ({ToastificationItem item, DateTime at})> _active =
+      <String, ({ToastificationItem item, DateTime at})>{};
 
   static bool _showsNavBar(BuildContext context) {
     try {
@@ -38,6 +57,9 @@ abstract final class AppToast {
   /// navigation bar, or the safe area alone when there is no bar.
   static double bottomMarginFor(BuildContext context) {
     final double safe = MediaQuery.viewPaddingOf(context).bottom;
+    // The keyboard owns the bottom while it is open: sit above it.
+    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    if (keyboard > 0) return keyboard + safe + AppSpacing.sm;
     if (_showsNavBar(context) && navBarVisibleNotifier.value) {
       return AppNavBar.height + AppSpacing.sm * 2 + safe + AppSpacing.xs;
     }
@@ -50,6 +72,7 @@ abstract final class AppToast {
     String? actionLabel,
     VoidCallback? onAction,
     AppToastKind kind = AppToastKind.info,
+    String? token,
   }) {
     _show(
       context: context,
@@ -58,6 +81,7 @@ abstract final class AppToast {
       actionLabel: actionLabel,
       onAction: onAction,
       kind: kind,
+      token: token,
     );
   }
 
@@ -70,6 +94,7 @@ abstract final class AppToast {
     String? actionLabel,
     VoidCallback? onAction,
     AppToastKind kind = AppToastKind.error,
+    String? token,
   }) {
     _show(
       message: message,
@@ -77,6 +102,7 @@ abstract final class AppToast {
       actionLabel: actionLabel,
       onAction: onAction,
       kind: kind,
+      token: token,
     );
   }
 
@@ -87,15 +113,35 @@ abstract final class AppToast {
     String? actionLabel,
     VoidCallback? onAction,
     AppToastKind kind = AppToastKind.info,
+    String? token,
   }) {
     final ThemeData? theme = context == null ? null : Theme.of(context);
-    final ColorScheme? scheme = theme?.colorScheme;
-    final bool dark = theme?.brightness == Brightness.dark;
-    final Color? accent = switch (kind) {
-      AppToastKind.success => scheme?.primary,
-      AppToastKind.info => scheme?.onSurfaceVariant,
-      AppToastKind.warning => AppPalette.of(theme?.brightness ?? Brightness.light).warning,
-      AppToastKind.error => scheme?.error,
+    final AppPalette palette = context == null
+        ? AppPalette.of(
+            WidgetsBinding.instance.platformDispatcher.platformBrightness,
+          )
+        : context.palette;
+    final String key =
+        '${kind.name}:${token == null ? message : 'token:$token'}';
+
+    _sweep();
+    // The same news replaces itself instead of stacking; a state token
+    // replaces whatever its previous state said.
+    final ({ToastificationItem item, DateTime at})? previous = _active.remove(
+      key,
+    );
+    if (previous != null) toastification.dismiss(previous.item);
+    // A third toast never appears: the oldest makes room.
+    while (_active.length >= _maxVisible) {
+      final String oldest = _active.keys.first;
+      toastification.dismiss(_active.remove(oldest)!.item);
+    }
+
+    final Color accent = switch (kind) {
+      AppToastKind.success => palette.statusOngoing,
+      AppToastKind.info => palette.textSecondary,
+      AppToastKind.warning => palette.warning,
+      AppToastKind.error => palette.error,
     };
     final IconData icon = switch (kind) {
       AppToastKind.success => PhosphorIconsFill.checkCircle,
@@ -119,16 +165,11 @@ abstract final class AppToast {
       alignment: AlignmentDirectional.bottomCenter,
       autoCloseDuration: const Duration(seconds: 3),
       animationDuration: AppDurations.toast,
-      backgroundColor: scheme?.surface,
+      backgroundColor: palette.surface,
       primaryColor: accent,
-      foregroundColor: scheme?.onSurface,
+      foregroundColor: palette.textPrimary,
       borderRadius: BorderRadius.circular(AppRadii.large),
-      borderSide: scheme == null
-          ? null
-          : BorderSide(
-              color: scheme.outlineVariant.withValues(alpha: dark ? 0.5 : 0.7),
-              width: AppNavBar.borderWidth,
-            ),
+      borderSide: BorderSide(color: palette.divider, width: AppNavBar.borderWidth),
       margin: EdgeInsetsDirectional.fromSTEB(
         AppSpacing.md,
         0,
@@ -152,7 +193,7 @@ abstract final class AppToast {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: theme?.textTheme.bodyMedium?.copyWith(
-          color: scheme?.onSurface,
+          color: palette.textPrimary,
           height: 1.2,
         ),
       ),
@@ -164,10 +205,11 @@ abstract final class AppToast {
                 handled = true;
                 final ToastificationItem? shown = current;
                 if (shown != null) toastification.dismiss(shown);
+                _active.remove(key);
                 onAction?.call();
               },
               style: TextButton.styleFrom(
-                foregroundColor: scheme?.primary,
+                foregroundColor: palette.brandText,
                 minimumSize: const Size(0, 32),
                 padding: const EdgeInsetsDirectional.symmetric(
                   horizontal: AppSpacing.sm,
@@ -178,6 +220,18 @@ abstract final class AppToast {
               ),
               child: Text(actionLabel),
             ),
+    );
+    _active[key] = (item: current, at: DateTime.now());
+  }
+
+  /// Drops the entries that have already closed themselves, so a long session
+  /// never leaks them and a stale entry never dismisses nothing.
+  static void _sweep() {
+    if (_active.isEmpty) return;
+    final DateTime now = DateTime.now();
+    _active.removeWhere(
+      (String _, ({ToastificationItem item, DateTime at}) entry) =>
+          now.difference(entry.at) > _life,
     );
   }
 

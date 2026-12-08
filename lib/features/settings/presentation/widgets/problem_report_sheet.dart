@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 
 /// Collects a short problem description and stores it in Firestore.
@@ -61,22 +62,14 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     final String key = 'problem_report_count_$today';
     final int count = prefs.getInt(key) ?? 0;
     if (count >= 5) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.reportProblemLimitReached)),
-        );
-      }
+      if (mounted) AppToast.warning(context, l10n.reportProblemLimitReached);
       return;
     }
 
     final String? uid =
         ref.read(authControllerProvider).asData?.value?.id;
     if (uid == null || uid == 'guest' || uid.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.reportProblemSignInRequired)),
-        );
-      }
+      if (mounted) AppToast.info(context, l10n.reportProblemSignInRequired);
       return;
     }
 
@@ -103,15 +96,16 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
       );
       await prefs.setInt(key, count + 1);
       if (!mounted) return;
+      final double bottom = AppToast.bottomMarginFor(context);
       Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.reportProblemSuccess)),
+      AppToast.afterDismiss(
+        l10n.reportProblemSuccess,
+        bottom: bottom,
+        kind: AppToastKind.success,
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.authErrorUnknown)),
-      );
+      AppToast.error(context, l10n.authErrorUnknown);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

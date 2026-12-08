@@ -308,7 +308,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       config: const ToastificationConfig(
         alignment: AlignmentDirectional.bottomCenter,
         animationDuration: AppDurations.toast,
-        maxToastLimit: 3,
+        maxToastLimit: 2,
         applyMediaQueryViewInsets: true,
       ),
       child: SnapshotBoundary(
