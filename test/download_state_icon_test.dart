@@ -1,3 +1,5 @@
+import 'package:animated_flip_counter/animated_flip_counter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
@@ -27,7 +29,8 @@ DownloadItem _item(DownloadStatus status, {double progress = 0.42}) =>
 
 Future<void> _pump(WidgetTester tester, DownloadItem? item) async {
   await tester.pumpWidget(
-    MaterialApp(
+    ProviderScope(
+      child: MaterialApp(
       home: Scaffold(
         body: Center(
           child: DownloadStateIcon(
@@ -40,6 +43,7 @@ Future<void> _pump(WidgetTester tester, DownloadItem? item) async {
             failedTooltip: 'failed',
           ),
         ),
+      ),
       ),
     ),
   );
@@ -60,7 +64,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     await _pump(tester, _item(DownloadStatus.downloading, progress: 0.42));
-    expect(find.text('42'), findsOneWidget);
+    expect(find.byType(AnimatedFlipCounter), findsOneWidget);
 
     await _pump(tester, _item(DownloadStatus.paused));
     expect(find.byIcon(PhosphorIconsFill.pause), findsOneWidget);
@@ -82,7 +86,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      ProviderScope(
+        child: MaterialApp(
         home: Scaffold(
           body: StatefulBuilder(
             builder: (BuildContext context, StateSetter setState) {
@@ -94,10 +99,11 @@ void main() {
           ),
         ),
       ),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('42'), findsOneWidget);
+    expect(find.byType(AnimatedFlipCounter), findsOneWidget);
     expect(find.byType(AnimatedSwitcher), findsOneWidget);
   });
 

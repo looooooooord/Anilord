@@ -2,9 +2,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
-import 'package:anilord/core/format/app_numbers.dart';
-import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_flip_number.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 
 /// The one download state mark of the app.
@@ -268,13 +267,28 @@ class DownloadStateIcon extends StatelessWidget {
     bool showPercent = false,
   }) {
     final double target = progress.clamp(0.0, 1.0);
+    // The number is the real figure, not a frame of the ring's animation, so
+    // it is built once and handed to the builder: a tick of the ring never
+    // rebuilds or re-animates it.
+    final int percent = (progress * 100).clamp(0, 100).round();
+    final Widget? label = glyph != null || !showPercent
+        ? null
+        : AppFlipNumber(
+            value: percent,
+            style: TextStyle(
+              fontSize: size * 0.3,
+              height: 1,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
+              color: progressColor,
+            ),
+          );
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: target),
       duration: const Duration(milliseconds: 420),
       curve: Curves.linear,
+      child: label,
       builder: (BuildContext context, double value, Widget? child) {
-        // The number is the real figure, not the frame of the animation.
-        final int percent = (progress * 100).clamp(0, 100).round();
         return SizedBox(
           width: size,
           height: size,
@@ -294,20 +308,8 @@ class DownloadStateIcon extends StatelessWidget {
               ),
               if (glyph != null)
                 Icon(glyph, size: size * 0.3, color: progressColor)
-              else if (showPercent)
-                Text(
-                  appNumbersOf(context).integer(percent),
-                  textDirection: TextDirection.ltr,
-                  style: AppTextStyles.numeric(
-                    TextStyle(
-                      fontSize: size * 0.3,
-                      height: 1,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      color: progressColor,
-                    ),
-                  ),
-                ),
+              else
+                ?child,
             ],
           ),
         );

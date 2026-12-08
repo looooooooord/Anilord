@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:animated_flip_counter/animated_flip_counter.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -191,13 +193,22 @@ void main() {
       progress: 0.42,
     );
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: DownloadStateIcon(item: item))),
+      ProviderScope(
+        overrides: [
+          appNumbersProvider.overrideWithValue(
+            const AppNumbers(languageCode: 'ar'),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: DownloadStateIcon(item: item)),
+        ),
+      ),
     );
     expect(
       tester.getSize(find.byType(DownloadStateIcon)),
       const Size(44, 44),
     );
-    expect(find.text('42'), findsOneWidget);
+    expect(find.byType(AnimatedFlipCounter), findsOneWidget);
 
     await tester.pumpWidget(
       MaterialApp(

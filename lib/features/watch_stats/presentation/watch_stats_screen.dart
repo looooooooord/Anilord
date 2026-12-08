@@ -10,6 +10,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_flip_number.dart';
 import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
@@ -457,17 +458,17 @@ class _MainCards extends StatelessWidget {
       ),
       _CardItem(
         icon: PhosphorIconsRegular.playCircle,
-        value: numbers.count(data.episodes),
+        number: data.episodes,
         label: l10n.watchStatsEpisodesWatched,
       ),
       _CardItem(
         icon: PhosphorIconsRegular.checkCircle,
-        value: numbers.count(data.completed),
+        number: data.completed,
         label: l10n.watchStatsCompleted,
       ),
       _CardItem(
         icon: PhosphorIconsRegular.play,
-        value: numbers.count(data.inProgress),
+        number: data.inProgress,
         label: l10n.watchStatsInProgress,
       ),
     ];
@@ -486,9 +487,14 @@ class _MainCards extends StatelessWidget {
 }
 
 class _CardItem {
-  _CardItem({required this.icon, required this.value, required this.label});
+  _CardItem({required this.icon, this.value, this.number, required this.label});
   final IconData icon;
-  final String value;
+
+  /// A value that reads as text, such as a duration.
+  final String? value;
+
+  /// A count that flips when it changes.
+  final num? number;
   final String label;
 }
 
@@ -511,14 +517,22 @@ class _StatCard extends StatelessWidget {
         children: <Widget>[
           Icon(item.icon, size: 20, color: scheme.onSurfaceVariant),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            item.value,
-            style: AppTextStyles.numeric(
-              Theme.of(context).textTheme.titleLarge?.copyWith(
+          if (item.number != null)
+            AppFlipNumber(
+              value: item.number!,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
+            )
+          else
+            Text(
+              item.value ?? '',
+              style: AppTextStyles.numeric(
+                Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
           Text(
             item.label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
