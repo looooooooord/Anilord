@@ -17,6 +17,7 @@ import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/sources/title_affinity.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/providers.dart';
@@ -276,11 +277,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
               if (key != _resultsKey) return;
               _resultsMore = batch.hasNextPage;
               if (first.isCompleted) {
-                _appendBatch(_results, batch.items, key: key);
-              } else if (batch.items.isNotEmpty || !batch.hasNextPage) {
-                // Empty states wait until every catalogue finished or produced
-                // something, so a fast empty source never masks the rest.
-                first.complete(batch.items);
+                _appendBatch(_results, _orderedResults(batch.items), key: key);
+              } else if (batch.items.isNotEmpty) {
+                // The empty state waits until every catalogue finished: a fast
+                // source that simply had no match must never mask the ones
+                // still searching.
+                first.complete(_orderedResults(batch.items));
               }
             },
             onError: (Object error, StackTrace stack) {
@@ -425,6 +427,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     _resultsKey = '';
     _resultsMore = true;
   }
+
+  /// Reads one page of results the way a franchise reads: its seasons in
+  /// order, then its movies and specials, then its dubbed versions.
+  static List<AnimeSummary> _orderedResults(List<AnimeSummary> items) =>
+      TitleAffinity.orderFranchise(items, (AnimeSummary item) => item.title);
 
   /// Appends a later batch without moving anything already on screen.
   void _appendBatch(
