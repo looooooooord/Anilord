@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/images/image_cache_manager.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 
 /// Measures and clears the in-memory picture cache. Downloads join this
@@ -16,11 +19,15 @@ abstract final class CacheManager {
       (imageBytes / _cacheBudgetBytes).clamp(0.0, 1.0);
 
   /// Clears every decoded picture and returns how many bytes were freed.
+  ///
+  /// The disk cache is emptied behind the scenes: it lives in a separate
+  /// isolate-backed store and waiting on it would block the confirmation.
   static int clearImages() {
     final ImageCache cache = PaintingBinding.instance.imageCache;
     final int before = cache.currentSizeBytes;
     cache.clear();
     cache.clearLiveImages();
+    unawaited(AppImageCacheManager.clear());
     final int freed = before - cache.currentSizeBytes;
     return freed < 0 ? 0 : freed;
   }

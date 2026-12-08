@@ -15,6 +15,8 @@ dependencies:
 
   animations: ^3.0.0
   cached_network_image: ^4.1.1
+  flutter_cache_manager: ^3.5.0
+  flutter_displaymode: ^0.6.0
   dio: ^5.11.1
   flex_color_scheme: ^9.0.0
   flutter_animate: ^4.5.2

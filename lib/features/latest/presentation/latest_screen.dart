@@ -15,6 +15,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/settings/data_saver.dart';
+import 'package:anilord/core/system/connectivity_provider.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
@@ -57,6 +58,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   final Set<String> _settled = <String>{};
   bool _more = true;
   bool _prefetching = false;
+  bool _retrying = false;
 
   /// Enriched copies waiting for one shared frame. A background read per card
   /// used to rebuild the whole feed once per card; one burst now rebuilds it
@@ -139,6 +141,25 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   /// Rebuilds for every page or item the paged controller reports.
   void _rebuild() {
     if (mounted) setState(() {});
+  }
+
+  /// When the internet comes back, re-reads the feed that failed while it was
+  /// gone. The retry is guarded so a flickering network cannot start a second
+  /// request before the first one lands, and it never disturbs a list that is
+  /// already showing content: only an empty or failed feed is retried.
+  void _retryWhenOnline(NetworkStatus status) {
+    if (status.offline) return;
+    if (_retrying) return;
+    final PagingState<int, LatestEpisode> state = _controller.value;
+    final bool empty = state.pages.every((List<LatestEpisode> p) => p.isEmpty);
+    if (!empty && state.error == null) return;
+    _retrying = true;
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 400), () {
+        _retrying = false;
+        if (mounted) _controller.fetchNextPage();
+      }),
+    );
   }
 
   int? _nextPageKey(PagingState<int, LatestEpisode> state) {
@@ -449,6 +470,10 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
+    ref.listen<NetworkStatus>(networkStatusProvider, (
+      NetworkStatus? previous,
+      NetworkStatus next,
+    ) => _retryWhenOnline(next));
     final AsyncValue<PagedResult<AnimeSummary>> featured = ref.watch(
       featuredBatchesProvider,
     );
@@ -557,7 +582,11 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           itemCount: group.items.length,
           itemBuilder: (BuildContext context, int index) {
             _prefetchIfNear(start + index);
-            return _card(context, group.items[index], start + index);
+            // Each row paints into its own layer, so a cover fading in or a
+            // pressed card never repaints the whole viewport.
+            return RepaintBoundary(
+              child: _card(context, group.items[index], start + index),
+            );
           },
         ),
       );

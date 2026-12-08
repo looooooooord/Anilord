@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/images/image_cache_manager.dart';
 import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/widgets/cover_placeholder.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -82,6 +83,7 @@ class AppNetworkImage extends ConsumerWidget {
       borderRadius: shape,
       child: framed(CachedNetworkImage(
         imageUrl: url,
+        cacheManager: AppImageCacheManager.instance,
         httpHeaders: headers,
         width: width,
         height: height,
