@@ -1,3 +1,9 @@
+# Crashlytics needs the source file and line table to symbolicate an obfuscated
+# Dart build into a readable stack trace.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keep class com.google.firebase.crashlytics.** { *; }
+
 # Keep the plugin registrants Flutter generates for every platform channel.
 -keep class io.flutter.plugins.GeneratedPluginRegistrant { *; }
 -keep class io.flutter.plugin.** { *; }
