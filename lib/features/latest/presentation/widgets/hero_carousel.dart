@@ -18,6 +18,7 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/utils/parallax.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
@@ -232,8 +233,8 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                 end: Alignment.bottomCenter,
                 colors: <Color>[
                   Colors.transparent,
-                  scheme.surface.withValues(alpha: 0.6),
-                  scheme.surface,
+                  context.palette.background.withValues(alpha: 0.7),
+                  context.palette.background,
                 ],
                 stops: const <double>[0.45, 0.9, 1],
               ),

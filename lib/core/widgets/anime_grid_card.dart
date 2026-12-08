@@ -4,6 +4,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/movie_work.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
@@ -23,7 +24,7 @@ const SliverGridDelegateWithFixedCrossAxisCount animeGridDelegate =
       childAspectRatio: 0.5,
     );
 
-const Color _gridAmber = Color(0xFFF5B301);
+
 
 class AnimeGridCard extends StatefulWidget {
   const AnimeGridCard({
@@ -219,7 +220,7 @@ class _RatingScrim extends StatelessWidget {
       child: RatingStar(
         rating: rating,
         size: 11,
-        color: _gridAmber,
+        color: context.palette.ratingGold,
         valueStyle: theme.textTheme.labelSmall?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.w600,

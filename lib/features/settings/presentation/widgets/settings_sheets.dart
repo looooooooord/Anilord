@@ -203,7 +203,10 @@ class _SubtitleSheet extends ConsumerWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: <Color>[Color(0xFF2A2433), Color(0xFF0B0A0D)],
+                  colors: <Color>[
+                    Color(0xFF202024),
+                    Color(0xFF000000),
+                  ],
                 ),
               ),
               child: Container(

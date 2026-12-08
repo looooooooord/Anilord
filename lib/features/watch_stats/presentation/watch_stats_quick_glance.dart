@@ -7,6 +7,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 
 class WatchStatsQuickGlance extends ConsumerWidget {
@@ -59,7 +60,7 @@ class WatchStatsQuickGlance extends ConsumerWidget {
             Expanded(
               child: _QuickItem(
                 icon: PhosphorIconsFill.fire,
-                iconColor: const Color(0xFFE50914),
+                iconColor: context.palette.brand,
                 value: streak,
                 label: l10n.watchStatsStreakLabel,
                 format: (int v) => '$v',

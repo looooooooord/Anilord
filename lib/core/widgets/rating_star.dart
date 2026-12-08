@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -13,7 +14,7 @@ class RatingStar extends ConsumerWidget {
     this.size = 14,
     this.showValue = true,
     this.valueStyle,
-    this.color = const Color(0xFFF5B301),
+    this.color,
     super.key,
   });
 
@@ -23,7 +24,9 @@ class RatingStar extends ConsumerWidget {
   final double size;
   final bool showValue;
   final TextStyle? valueStyle;
-  final Color color;
+
+  /// Defaults to the palette's rating gold, the same in every mode.
+  final Color? color;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,11 +34,12 @@ class RatingStar extends ConsumerWidget {
     if (value == null) return const SizedBox.shrink();
     final double fraction = (value / 10).clamp(0.0, 1.0);
     final AppNumbers numbers = ref.watch(appNumbersProvider);
+    final Color star = color ?? context.palette.ratingGold;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _PartialStar(fraction: fraction, size: size, color: color),
+        _PartialStar(fraction: fraction, size: size, color: star),
         if (showValue) ...<Widget>[
           const SizedBox(width: 3),
           Text(

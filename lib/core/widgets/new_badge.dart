@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
@@ -40,7 +41,6 @@ class NewBadge extends ConsumerWidget {
     }
 
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     return Container(
       key: const ValueKey<String>('new-badge'),
       padding: const EdgeInsets.symmetric(
@@ -48,14 +48,14 @@ class NewBadge extends ConsumerWidget {
         vertical: 2,
       ),
       decoration: BoxDecoration(
-        color: scheme.error.withValues(alpha: 0.12),
+        color: context.palette.newBadge.withValues(alpha: 0.14),
         borderRadius: AppRadii.pillShape,
       ),
       child: Text(
         AppLocalizations.of(context).newBadge,
         maxLines: 1,
         style: theme.textTheme.labelSmall?.copyWith(
-          color: scheme.error,
+          color: context.palette.newBadge,
           fontWeight: FontWeight.w600,
           fontSize: 10,
         ),

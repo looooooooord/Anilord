@@ -19,6 +19,7 @@ import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
@@ -746,7 +747,6 @@ class _DayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final String label = switch (group.bucket) {
       ReleaseDayBucket.today => l10n.notificationsToday,
@@ -762,19 +762,16 @@ class _DayHeader extends StatelessWidget {
         horizontal: AppSpacing.md,
       ),
       decoration: BoxDecoration(
-        color: scheme.surface,
+        color: context.palette.background,
         border: Border(
-          bottom: BorderSide(
-            color: scheme.onSurface.withValues(alpha: 0.08),
-            width: 0.5,
-          ),
+          bottom: BorderSide(color: context.palette.divider, width: 0.5),
         ),
       ),
       child: Text(
         label,
         maxLines: 1,
         style: theme.textTheme.labelMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
+          color: context.palette.textSecondary,
           fontWeight: FontWeight.w600,
         ),
       ),

@@ -9,6 +9,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/theme/app_density.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/relative_time.dart';
@@ -292,15 +293,13 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
 }
 
 // Kept above the pill so the list and the grid always agree.
-const Color _amber = Color(0xFFF5B301);
-
-Color animeStatusColor(AnimeStatus status, ColorScheme scheme) =>
+Color animeStatusColor(AnimeStatus status, AppPalette palette) =>
     switch (status) {
-      AnimeStatus.ongoing => const Color(0xFF3FA45B),
-      AnimeStatus.completed => scheme.onSurfaceVariant,
-      AnimeStatus.upcoming => const Color(0xFF3E7BFA),
-      AnimeStatus.paused => _amber,
-      AnimeStatus.unknown => scheme.onSurfaceVariant,
+      AnimeStatus.ongoing => palette.statusOngoing,
+      AnimeStatus.completed => palette.textSecondary,
+      AnimeStatus.upcoming => palette.statusUpcoming,
+      AnimeStatus.paused => palette.statusPaused,
+      AnimeStatus.unknown => palette.textSecondary,
     };
 
 String animeStatusLabel(AppLocalizations l10n, AnimeStatus status) =>
@@ -326,9 +325,8 @@ class AnimeStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final bool isDark = theme.brightness == Brightness.dark;
-    final Color color = animeStatusColor(status, scheme);
+    final Color color = animeStatusColor(status, context.palette);
 
     return Container(
       padding: EdgeInsets.symmetric(

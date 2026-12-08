@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter, lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/utils/motion.dart';
 
 /// The Material 3 large title of a tab, as one pinned sliver: the title starts
@@ -79,6 +80,7 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final ThemeData theme = Theme.of(context);
+    final AppPalette palette = context.palette;
     final bool reduce = prefersReducedMotion(context);
     final double range = (expanded - collapsed).clamp(1, double.infinity);
     final double t = (shrinkOffset / range).clamp(0.0, 1.0);
@@ -89,8 +91,8 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
 
     Widget background = ColoredBox(
       color: under
-          ? scheme.surface.withValues(alpha: 0.86)
-          : scheme.surface,
+          ? palette.background.withValues(alpha: 0.9)
+          : palette.background,
     );
     if (under && blur && !reduce) {
       background = ClipRect(
@@ -109,10 +111,7 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
             left: 0,
             right: 0,
             bottom: 0,
-            child: Container(
-              height: 0.5,
-              color: scheme.onSurface.withValues(alpha: 0.1),
-            ),
+            child: Container(height: 0.5, color: palette.divider),
           ),
         Positioned.fill(
           child: Padding(
@@ -215,15 +214,12 @@ class _PinnedBarDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     return ColoredBox(
-      color: scheme.surface,
+      color: context.palette.background,
       child: Column(
         children: <Widget>[
           Expanded(child: child),
           if (overlapsContent)
-            Container(
-              height: 0.5,
-              color: scheme.onSurface.withValues(alpha: 0.1),
-            ),
+            Container(height: 0.5, color: context.palette.divider),
         ],
       ),
     );

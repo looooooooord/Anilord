@@ -18,6 +18,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
@@ -258,7 +259,7 @@ class _ShareCard extends ConsumerWidget {
     final AppNumbers numbers = ref.watch(appNumbersProvider);
     final Color? accent = ref.watch(coverAccentProvider(summary.coverUrl)).value;
     final Color glow = accent == null
-        ? const Color(0xFF2A2A2A)
+        ? AppPalette.dark.surfaceHigh
         : CoverPalette.soft(accent, Brightness.dark);
     final String meta = <String>[
       if (summary.status != AnimeStatus.unknown) _status(l10n, summary.status),
@@ -281,10 +282,10 @@ class _ShareCard extends ConsumerWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: <Color>[
-                const Color(0xFF141416),
+                AppPalette.dark.surface,
                 Color.alphaBlend(
                   glow.withValues(alpha: 0.28),
-                  const Color(0xFF101012),
+                  AppPalette.black.background,
                 ),
               ],
             ),

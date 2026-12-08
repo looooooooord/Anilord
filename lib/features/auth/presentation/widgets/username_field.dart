@@ -7,6 +7,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/username_checker.dart';
@@ -259,9 +260,7 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
       widget.usernameChangedAt,
     );
     // «متوفر» is green and «مأخوذ» is red everywhere this field appears.
-    final Color availableColor = theme.brightness == Brightness.dark
-        ? const Color(0xFF5BD68B)
-        : const Color(0xFF1E8E4E);
+    final Color availableColor = context.palette.statusOngoing;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

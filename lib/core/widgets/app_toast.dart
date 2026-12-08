@@ -5,6 +5,7 @@ import 'package:toastification/toastification.dart';
 
 import 'package:anilord/core/navigation/nav_bar_state.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 
 /// How a toast reads: a neutral surface with only its icon in colour.
 enum AppToastKind { success, info, warning, error }
@@ -93,7 +94,7 @@ abstract final class AppToast {
     final Color? accent = switch (kind) {
       AppToastKind.success => scheme?.primary,
       AppToastKind.info => scheme?.onSurfaceVariant,
-      AppToastKind.warning => const Color(0xFFE0A03C),
+      AppToastKind.warning => AppPalette.of(theme?.brightness ?? Brightness.light).warning,
       AppToastKind.error => scheme?.error,
     };
     final IconData icon = switch (kind) {

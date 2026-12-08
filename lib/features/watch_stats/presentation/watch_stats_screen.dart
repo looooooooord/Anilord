@@ -10,6 +10,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
@@ -551,7 +552,7 @@ class _StreakCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(PhosphorIconsFill.fire, color: Color(0xFFE50914), size: 32),
+              Icon(PhosphorIconsFill.fire, color: context.palette.brand, size: 32),
               const SizedBox(width: AppSpacing.sm),
               Text(
                 '${data.currentStreak}',
@@ -583,10 +584,10 @@ class _StreakCard extends StatelessWidget {
                 height: 28,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: watched ? const Color(0xFFE50914) : Colors.transparent,
+                  color: watched ? context.palette.brand : Colors.transparent,
                   border: Border.all(
                     color: watched
-                        ? const Color(0xFFE50914)
+                        ? context.palette.brand
                         : scheme.outlineVariant,
                   ),
                 ),
@@ -633,7 +634,7 @@ class _ActivityChart extends StatelessWidget {
             (int i) {
               final bool isToday = i == data.activityBars.length - 1 && !_isAllTime(data);
               final Color color = isToday
-                  ? const Color(0xFFE50914)
+                  ? context.palette.brand
                   : scheme.onSurfaceVariant.withValues(alpha: 0.5);
               return BarChartGroupData(
                 x: i,
@@ -708,11 +709,11 @@ class _GenresChart extends StatelessWidget {
                   (int i) {
                     final _GenreSlice slice = data.genreSlices[i];
                     final Color color = i == 0
-                        ? const Color(0xFFE50914)
+                        ? context.palette.brand
                         : i == data.genreSlices.length - 1 && slice.genre == 'other'
                             ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
                             : Color.lerp(
-                                const Color(0xFFE50914),
+                                context.palette.brand,
                                 scheme.onSurfaceVariant,
                                 (i + 1) / (data.genreSlices.length + 1),
                               )!;
@@ -731,11 +732,11 @@ class _GenresChart extends StatelessWidget {
           ...data.genreSlices.map((_GenreSlice slice) {
             final int idx = data.genreSlices.indexOf(slice);
             final Color color = idx == 0
-                ? const Color(0xFFE50914)
+                ? context.palette.brand
                 : slice.genre == 'other'
                     ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
                     : Color.lerp(
-                        const Color(0xFFE50914),
+                        context.palette.brand,
                         scheme.onSurfaceVariant,
                         (idx + 1) / (data.genreSlices.length + 1),
                       )!;
@@ -821,7 +822,7 @@ class _MostWatched extends StatelessWidget {
                         const SizedBox(height: 2),
                         LinearProgressIndicator(
                           value: progress,
-                          color: isFirst ? const Color(0xFFE50914) : scheme.onSurfaceVariant,
+                          color: isFirst ? context.palette.brand : scheme.onSurfaceVariant,
                           backgroundColor: scheme.onSurface.withValues(alpha: 0.1),
                         ),
                       ],

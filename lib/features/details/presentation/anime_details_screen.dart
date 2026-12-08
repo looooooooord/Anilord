@@ -29,6 +29,7 @@ import 'package:anilord/core/sources/models/movie_work.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
@@ -384,8 +385,6 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
   /// The banner and the identity block as one non-clipping stack, so the
   /// poster is drawn on top of the artwork and never cut by a header clip.
   Widget _header(AnimeSummary summary, Widget? identity) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final double width = MediaQuery.sizeOf(context).width;
     final double top = MediaQuery.paddingOf(context).top;
     final double bannerHeight = MediaQuery.sizeOf(context).height * 0.35 + top;
@@ -429,8 +428,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       end: Alignment.bottomCenter,
                       colors: <Color>[
                         Colors.transparent,
-                        scheme.surface.withValues(alpha: 0.55),
-                        scheme.surface,
+                        context.palette.background.withValues(alpha: 0.7),
+                        context.palette.background,
                       ],
                       stops: const <double>[0.4, 0.78, 1],
                     ),
@@ -513,7 +512,6 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     Widget? watchAction,
   }) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -533,7 +531,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               AnimatedContainer(
                 duration: AppDurations.fast,
                 curve: AppCurves.standard,
-                color: collapsed ? scheme.surface : Colors.transparent,
+                color: collapsed ? context.palette.background : Colors.transparent,
               ),
         ),
         title: ValueListenableBuilder<bool>(
@@ -1039,9 +1037,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: <Color>[
-                            scheme.surface.withValues(alpha: 0),
-                            scheme.surface.withValues(alpha: 0.92),
-                            scheme.surface,
+                            context.palette.background.withValues(alpha: 0),
+                            context.palette.background.withValues(alpha: 0.92),
+                            context.palette.background,
                           ],
                           stops: const <double>[0, 0.6, 1],
                         ),
@@ -1531,10 +1529,10 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       ],
                       if (current?.isWatched ?? false) ...[
                         const SizedBox(width: AppSpacing.xxs),
-                        const Icon(
+                        Icon(
                           PhosphorIconsFill.checkCircle,
                           size: 16,
-                          color: Color(0xFF3FA45B),
+                          color: context.palette.statusOngoing,
                         ),
                       ],
                     ],
@@ -1823,15 +1821,15 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final bool isDark = theme.brightness == Brightness.dark;
 
+    final AppPalette palette = context.palette;
     final Color color = switch (status) {
-      AnimeStatus.ongoing => const Color(0xFF3FA45B),
-      AnimeStatus.completed => scheme.onSurfaceVariant,
-      AnimeStatus.upcoming => const Color(0xFF3E7BFA),
-      AnimeStatus.paused => const Color(0xFFF5B301),
-      AnimeStatus.unknown => scheme.onSurfaceVariant,
+      AnimeStatus.ongoing => palette.statusOngoing,
+      AnimeStatus.completed => palette.textSecondary,
+      AnimeStatus.upcoming => palette.statusUpcoming,
+      AnimeStatus.paused => palette.statusPaused,
+      AnimeStatus.unknown => palette.textSecondary,
     };
     final String label = switch (status) {
       AnimeStatus.ongoing => l10n.statusOngoing,
