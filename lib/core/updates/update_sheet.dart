@@ -6,6 +6,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/updates/update_downloader.dart';
@@ -297,15 +298,13 @@ class _UpdateSheetState extends State<UpdateSheet> {
     _UpdateProblem.installer => l10n.updateInstallerFailed,
   };
 
-  String _megabytes(int bytes) =>
-      '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final UpdateManifest manifest = widget.check.manifest;
+    final AppNumbers numbers = appNumbersOf(context);
     final int size = _asset.size > 0 ? _asset.size : 0;
     final String? problem = _problemText(l10n);
     final bool busy =
@@ -324,7 +323,11 @@ class _UpdateSheetState extends State<UpdateSheet> {
         children: <Widget>[
           _Header(
             title: l10n.updateSheetTitle(manifest.version),
-            subtitle: size > 0 ? l10n.updateSizeLabel(_megabytes(size)) : null,
+            subtitle: size > 0
+                ? l10n.updateSizeLabel(
+                    numbers.withUnit(size / (1024 * 1024), 'MB'),
+                  )
+                : null,
             onClose: widget.mandatory
                 ? null
                 : () => Navigator.of(context, rootNavigator: true).maybePop(),
@@ -385,7 +388,6 @@ class _UpdateSheetState extends State<UpdateSheet> {
                         total: _total,
                         onCancel: _downloader.cancel,
                         label: l10n.updateDownloadingLabel,
-                        format: _megabytes,
                       )
                     : busy
                     ? _Busy(
@@ -636,7 +638,6 @@ class _Progress extends StatelessWidget {
     required this.total,
     required this.onCancel,
     required this.label,
-    required this.format,
   });
 
   final double progress;
@@ -644,13 +645,16 @@ class _Progress extends StatelessWidget {
   final int total;
   final VoidCallback onCancel;
   final String label;
-  final String Function(int bytes) format;
+
+  String _megabytes(BuildContext context, int bytes) => appNumbersOf(
+    context,
+  ).withUnit(bytes / (1024 * 1024), 'MB');
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final int percent = (progress * 100).round();
+    final String percent = appNumbersOf(context).percent(progress);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -667,7 +671,7 @@ class _Progress extends StatelessWidget {
               ),
             ),
             Text(
-              '$percent%',
+              percent,
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: scheme.primary,
@@ -682,8 +686,8 @@ class _Progress extends StatelessWidget {
           children: <Widget>[
             Text(
               total > 0
-                  ? '${format(received)} / ${format(total)}'
-                  : format(received),
+                  ? '${_megabytes(context, received)} / ${_megabytes(context, total)}'
+                  : _megabytes(context, received),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
