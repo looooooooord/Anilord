@@ -26,8 +26,6 @@ import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart
 import 'package:anilord/features/profile/presentation/widgets/cooldown_countdown.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
-import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
-import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
 import 'package:anilord/features/sync/presentation/sync_status_tile.dart';
@@ -300,48 +298,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return done == _CooldownDone.edit;
   }
 
-  Future<void> _editAge() async {
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final int? age = await AppSheets.raw<int>(
-      context,
-      builder: (BuildContext context) => _AgeSheet(
-        current: _user.age,
-        title: l10n.agePickerTitle,
-        action: l10n.saveChanges,
-      ),
-    );
-    if (age == null || !mounted) return;
-    // The birth date behind this age is written once, so ask once.
-    if (!await confirmPermanentProfileFields(context) || !mounted) return;
-    await _guard(() async {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateDetails(
-            age: age,
-            birthDate: birthDateFromAge(age),
-            profileComplete: true,
-          );
-      if (mounted) _message(l10n.profileSaved);
-    });
-  }
-
-  Future<void> _editCountry() async {
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final AppCountry? country = await pickCountry(
-      context,
-      current: _user.countryCode,
-    );
-    if (country == null || !mounted) return;
-    if (!await confirmPermanentProfileFields(context) || !mounted) return;
-    await _guard(() async {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateDetails(countryCode: country.code, profileComplete: true);
-      if (mounted) _message(l10n.profileSaved);
-    });
-  }
-
-  Future<void> _editPassword() async {
+Future<void> _editPassword() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final _Passwords? result = await AppSheets.raw<_Passwords>(
       context,
@@ -355,6 +312,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             currentPassword: result.current,
             newPassword: result.next,
           );
+      if (mounted) _message(l10n.passwordUpdated);
+    });
+  }
+
+  /// Google-only account: adds an email/password sign-in for the same
+  /// address. Firebase may demand a fresh login first; Google answers that,
+  /// and the link is retried once. After it succeeds the account's
+  /// providerData carries «email», so the option disappears everywhere.
+  Future<void> _setPassword() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String? password = await AppSheets.raw<String>(
+      context,
+      builder: (BuildContext context) => _NewPasswordSheet(l10n: l10n),
+    );
+    if (password == null || password.isEmpty || !mounted) return;
+    await _guard(() async {
+      try {
+        await ref
+            .read(authControllerProvider.notifier)
+            .linkEmailPassword(password: password);
+      } on AuthRequiresRecentLoginFailure {
+        await ref
+            .read(authControllerProvider.notifier)
+            .reauthenticate(google: true);
+        await ref
+            .read(authControllerProvider.notifier)
+            .linkEmailPassword(password: password);
+      }
       if (mounted) _message(l10n.passwordUpdated);
     });
   }
@@ -383,22 +368,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   /// The new address goes through verify-before-update, so the account keeps
   /// its current address until the new one is verified.
-  Future<void> _changeEmail() async {
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final String? email = await AppSheets.raw<String>(
-      context,
-      builder: (BuildContext context) => _EmailChangeSheet(l10n: l10n),
-    );
-    if (email == null || !mounted) return;
-    await _guard(() async {
-      await ref
-          .read(authControllerProvider.notifier)
-          .verifyBeforeUpdateEmail(email);
-      if (mounted) _message(l10n.emailVerificationChangeSent);
-    });
-  }
-
-  Future<void> _chooseLanguage(String code) async {
+Future<void> _chooseLanguage(String code) async {
     await ref.read(localeControllerProvider.notifier).select(Locale(code));
     // The account's preferred language follows the interface language.
     await _guard(
@@ -547,13 +517,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     value: user.username == null ? null : '@${user.username}',
                     onTap: _busy ? null : _editUsername,
                   ),
+                  // The address, age and country are read-only facts of the
+                  // account: no chevron, no ripple and no message on tap.
                   SettingsRow(
                     icon: PhosphorIconsRegular.envelopeSimple,
                     title: l10n.emailLabel,
                     value: user.email ?? l10n.notSet,
-                    onTap: user.hasProvider('email') && !_busy
-                        ? _changeEmail
-                        : null,
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.calendarBlank,
@@ -561,12 +530,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     value: user.age == null
                         ? l10n.notSet
                         : l10n.ageYears(user.age!),
-                    trailing: user.age == null ? null : const LockedValueIcon(),
-                    onTap: _busy
-                        ? null
-                        : user.age == null
-                        ? _editAge
-                        : () => _message(l10n.birthDateLockedToast),
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.globe,
@@ -574,14 +537,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     value: country == null
                         ? l10n.notSet
                         : '${country.flag}  ${country.name(language == 'ar')}',
-                    trailing: user.countryCode == null
-                        ? null
-                        : const LockedValueIcon(),
-                    onTap: _busy
-                        ? null
-                        : user.countryCode == null
-                        ? _editCountry
-                        : () => _message(l10n.countryLockedToast),
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.translate,
@@ -605,6 +560,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               SettingsSection(
                 title: l10n.accountSettingsSection,
                 children: <Widget>[
+                  if (user.hasProvider('google') &&
+                      !user.hasProvider('email'))
+                    SettingsRow(
+                      icon: PhosphorIconsRegular.lockSimple,
+                      title: l10n.setPasswordTitle,
+                      onTap: _busy ? null : _setPassword,
+                    ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.lockSimple,
                     title: l10n.changePasswordTitle,
@@ -1146,105 +1108,6 @@ class _CooldownSheet extends StatelessWidget {
   }
 }
 
-class _AgeSheet extends StatefulWidget {
-  const _AgeSheet({
-    required this.current,
-    required this.title,
-    required this.action,
-  });
-
-  final int? current;
-  final String title;
-  final String action;
-
-  @override
-  State<_AgeSheet> createState() => _AgeSheetState();
-}
-
-class _AgeSheetState extends State<_AgeSheet> {
-  late int _selected = widget.current ?? 20;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.xl,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Center(
-            child: Container(
-              width: 32,
-              height: 4,
-              decoration: BoxDecoration(
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: AppRadii.pillShape,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            widget.title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            height: 180,
-            child: ListWheelScrollView.useDelegate(
-              itemExtent: 40,
-              diameterRatio: 1.6,
-              perspective: 0.004,
-              physics: const FixedExtentScrollPhysics(),
-              controller: FixedExtentScrollController(
-                initialItem: _selected - 13,
-              ),
-              onSelectedItemChanged: (int index) =>
-                  setState(() => _selected = 13 + index),
-              childDelegate: ListWheelChildBuilderDelegate(
-                childCount: 88,
-                builder: (BuildContext context, int index) => Center(
-                  child: Text(
-                    '${13 + index}',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: 13 + index == _selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
-                      fontWeight: 13 + index == _selected
-                          ? FontWeight.w700
-                          : FontWeight.w400,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(_selected),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadii.pillShape,
-              ),
-              textStyle: theme.textTheme.labelLarge,
-            ),
-            child: Text(widget.action),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Passwords {
   const _Passwords(this.current, this.next);
 
@@ -1363,6 +1226,120 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
                 textInputAction: TextInputAction.done,
                 validator: (String? value) =>
                     validateConfirmPassword(l10n, value, password: _next.text),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              FilledButton(
+                onPressed: _save,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                  textStyle: theme.textTheme.labelLarge,
+                ),
+                child: Text(l10n.saveChanges),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «تعيين كلمة مرور»: one password and its confirmation, under the same
+/// rules the registration form uses.
+class _NewPasswordSheet extends StatefulWidget {
+  const _NewPasswordSheet({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  State<_NewPasswordSheet> createState() => _NewPasswordSheetState();
+}
+
+class _NewPasswordSheetState extends State<_NewPasswordSheet> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _password = TextEditingController();
+  final TextEditingController _confirm = TextEditingController();
+  final FocusNode _confirmFocus = FocusNode();
+  bool _show = false;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    _confirmFocus.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_formKey.currentState?.validate() != true) return;
+    Navigator.of(context).pop(_password.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = widget.l10n;
+
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.xl,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                l10n.setPasswordTitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthTextField(
+                controller: _password,
+                label: l10n.newPasswordLabel,
+                icon: PhosphorIconsRegular.lock,
+                obscureText: !_show,
+                onToggleVisibility: () => setState(() => _show = !_show),
+                visibilityLabel: l10n.passwordVisibility,
+                textInputAction: TextInputAction.next,
+                nextFocus: _confirmFocus,
+                validator: (String? value) => validatePassword(l10n, value),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AuthTextField(
+                controller: _confirm,
+                focusNode: _confirmFocus,
+                label: l10n.confirmPasswordLabel,
+                icon: PhosphorIconsRegular.lock,
+                obscureText: !_show,
+                textInputAction: TextInputAction.done,
+                validator: (String? value) =>
+                    validateConfirmPassword(l10n, value, password: _password.text),
+                onFieldSubmitted: (_) => _save(),
               ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton(

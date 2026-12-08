@@ -2458,4 +2458,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get resetSettingsDone => 'تمت إعادة تعيين الإعدادات';
+
+  @override
+  String get setPasswordTitle => 'تعيين كلمة مرور';
 }

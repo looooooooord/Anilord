@@ -2439,4 +2439,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resetSettingsDone => 'Settings reset';
+
+  @override
+  String get setPasswordTitle => 'Set a password';
 }

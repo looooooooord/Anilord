@@ -1169,5 +1169,6 @@
   "resetSettingsAction": "Reset settings",
   "resetSettingsTitle": "Reset all settings?",
   "resetSettingsBody": "Appearance, player, download and notification choices return to their defaults. Your account, library and downloads are kept.",
-  "resetSettingsDone": "Settings reset"
+  "resetSettingsDone": "Settings reset",
+  "setPasswordTitle": "Set a password"
 }

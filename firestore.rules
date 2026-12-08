@@ -169,6 +169,21 @@ service cloud.firestore {
           || resource.data.country == '';
     }
 
+    // The address and the age are facts of the account, not settings: once
+    // written they never change. Creation and the first profile completion
+    // still write them, because the key is simply absent before that.
+    function emailOnce() {
+      return !('email' in request.resource.data)
+          || !('email' in resource.data)
+          || request.resource.data.email == resource.data.email;
+    }
+
+    function ageOnce() {
+      return !('age' in request.resource.data)
+          || !('age' in resource.data)
+          || request.resource.data.age == resource.data.age;
+    }
+
     function userNameTaken(username) {
       return exists(/databases/$(database)/documents/usernames/$(username));
     }
@@ -197,7 +212,9 @@ service cloud.firestore {
           && atServerTime(request.resource.data.updatedAt)
           && validUserFields()
           && emailMirrorsToken()
+          && emailOnce()
           && validAge()
+          && ageOnce()
           && birthDateOnce()
           && countryOnce()
           && usernameCooldown()
