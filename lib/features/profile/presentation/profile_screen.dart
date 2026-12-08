@@ -447,7 +447,18 @@ Future<void> _chooseLanguage(String code) async {
       barrierDismissible: false,
       builder: (BuildContext dialogContext) => _DeleteProgressDialog(
         l10n: l10n,
-        action: () => ref.read(authControllerProvider.notifier).deleteAccount(),
+        action: () async {
+          final auth = ref.read(authControllerProvider.notifier);
+          try {
+            await auth.deleteAccount();
+          } on AuthRequiresRecentLoginFailure {
+            // Firebase can ask for a fresh login again if the confirmation
+            // took long; a Google session answers that without another form.
+            if (!user.hasProvider('google')) rethrow;
+            await auth.reauthenticate(google: true);
+            await auth.deleteAccount();
+          }
+        },
         onDeleted: () => _message(l10n.accountDeleted),
         onFailed: (String message) => _message(message),
       ),

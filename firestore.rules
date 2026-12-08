@@ -299,8 +299,10 @@ service cloud.firestore {
           && (!('schemaVersion' in request.resource.data)
               || request.resource.data.schemaVersion is int);
 
+      // Deleting is the owner cleaning up their own account: it must work
+      // even when the verified claim is not in the token yet, otherwise a
+      // single refused subcollection makes account deletion impossible.
       allow delete: if isOwner(uid)
-          && isVerified()
           && subcollection != 'meta'
           && subcollection != 'devices';
     }

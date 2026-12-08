@@ -12,14 +12,14 @@ const int kSyncBatchLimit = 500;
 /// It used to be 1.5 s, which is a visible lag on the other device; the write
 /// is still coalesced (and compared with what was already sent), so a burst of
 /// changes costs one document per title either way.
-const Duration kLibraryDebounce = Duration(seconds: 1);
+const Duration kLibraryDebounce = Duration(milliseconds: 300);
 
 /// Progress is written at most once a minute while playing. Pause, an episode
 /// change, exit and backgrounding still flush it immediately.
-const Duration kProgressMinInterval = Duration(seconds: 60);
+const Duration kProgressMinInterval = Duration(seconds: 5);
 
 /// Statistics follow a short pace, plus the immediate flush on backgrounding.
-const Duration kStatsMinInterval = Duration(minutes: 5);
+const Duration kStatsMinInterval = Duration(minutes: 1);
 
 /// Tombstones are kept this long so a removal reaches every device before it
 /// is cleaned up.

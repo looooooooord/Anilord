@@ -37,9 +37,41 @@ class DeviceRepository {
 
   String? _deviceId;
 
+  /// A stable identity for this physical device.
+  ///
+  /// The id used to be a UUID kept only in the preferences. Android's auto
+  /// backup restores those preferences on a new phone, so two phones ended up
+  /// sharing one id and the second overwrote the first's device document —
+  /// the list then showed one entry, and each phone looked like the other.
+  /// The platform's own installation id (ANDROID_ID / identifierForVendor)
+  /// belongs to the hardware, so it is used whenever it is available.
+  Future<String?> _hardwareId() async {
+    try {
+      final DeviceInfoPlugin info = DeviceInfoPlugin();
+      if (Platform.isAndroid) {
+        final AndroidDeviceInfo android = await info.androidInfo;
+        final String id = android.id;
+        if (id.isNotEmpty) return 'android-$id';
+      } else if (Platform.isIOS) {
+        final IosDeviceInfo ios = await info.iosInfo;
+        final String? id = ios.identifierForVendor;
+        if (id != null && id.isNotEmpty) return 'ios-$id';
+      }
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('devices', error);
+    }
+    return null;
+  }
+
   Future<String> deviceId() async {
     final String? cached = _deviceId;
     if (cached != null) return cached;
+    final String? hardware = await _hardwareId();
+    if (hardware != null) {
+      await _preferences.setString(_idKey, hardware);
+      _deviceId = hardware;
+      return hardware;
+    }
     final String? stored = _preferences.getString(_idKey);
     if (stored != null && stored.isNotEmpty) {
       _deviceId = stored;
@@ -90,6 +122,9 @@ class DeviceRepository {
   }
 
   Future<DeviceRecord> register(String uid) async {
+    // The legacy id a restored backup may have carried; its document is
+    // removed once this phone registers under its real hardware id.
+    final String? previous = _preferences.getString(_idKey);
     final String id = await deviceId();
     final (String name, String appVersion) = await _describe();
     final String platform = platformOverride ?? Platform.operatingSystem;
@@ -147,6 +182,17 @@ class DeviceRepository {
           // The reason travels to the caller instead of being swallowed: an
           // empty devices list with no message was impossible to diagnose.
           await ref.set(live, SetOptions(merge: true));
+        }
+      }
+      if (previous != null && previous != id && previous.length >= 8) {
+        try {
+          await _firestore
+              .collection('users/$uid/devices')
+              .doc(previous)
+              .delete();
+        } on Object {
+          // A ghost left behind is harmless; the new document is the one the
+          // list and the revocation checks read.
         }
       }
       await _preferences.setString(

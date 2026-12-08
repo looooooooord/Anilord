@@ -261,8 +261,18 @@ class SyncService {
   /// down to rebuild them re-read every collection for no reason.
   Future<void> attach(String uid, {required bool enabled}) async {
     if (_enabled && _uid == uid) {
-      status.value = enabled ? SyncStatus.synced : SyncStatus.off;
-      return;
+      // A healthy attach is left alone. A previous attempt that never managed
+      // to attach its listeners (an unverified token, an offline start) is
+      // rebuilt instead of leaving the account silently unsynced forever.
+      final bool healthy =
+          _remoteLibrarySub != null &&
+          _remoteProgressSub != null &&
+          _remoteStatsSub != null &&
+          _remoteSettingsSub != null;
+      if (healthy) {
+        status.value = enabled ? SyncStatus.synced : SyncStatus.off;
+        return;
+      }
     }
     await detach();
     _uid = uid;

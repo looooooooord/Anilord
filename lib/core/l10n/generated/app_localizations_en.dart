@@ -1397,10 +1397,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'Your account and its data on this device will be permanently deleted.';
+      'Your account and its data on every device will be permanently deleted.';
 
   @override
-  String get deleteAccountFieldLabel => 'Type the word to confirm';
+  String get deleteAccountFieldLabel => 'Enter your username';
 
   @override
   String get deleteAccountConfirmWord => 'delete';

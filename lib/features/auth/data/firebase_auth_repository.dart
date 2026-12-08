@@ -889,22 +889,56 @@ class FirebaseAuthRepository implements AuthRepository {
     final User? firebaseUser = _auth.currentUser;
     if (firebaseUser == null) return;
     try {
-      final DocumentSnapshot<Map<String, dynamic>> userSnap =
-          await _firestore.collection('users').doc(firebaseUser.uid).get();
-      final String? username = userSnap.data()?['username'] as String?;
-      // Delete subcollections in batches.
+      // The rules check the verified claim; a token minted before it was
+      // refreshed could refuse every delete and fail the whole action.
+      try {
+        await firebaseUser.getIdToken(true);
+      } on Object {
+        // The cached token is still tried below.
+      }
+
+      String? username;
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> userSnap =
+            await _firestore.collection('users').doc(firebaseUser.uid).get();
+        username = userSnap.data()?['username'] as String?;
+      } on Object {
+        // The auth account is deleted even if the document cannot be read.
+      }
+
+      // Every cleanup is best-effort: one refused document (an older mirror
+      // owned by someone else, a subcollection the rules do not open) must
+      // not leave the account undeletable.
       await _deleteSubcollections(firebaseUser.uid);
       if (username != null && username.isNotEmpty) {
-        await _firestore.collection('usernames').doc(username).delete();
+        try {
+          await _firestore.collection('usernames').doc(username).delete();
+        } on Object {
+          // Freed on deletion when the owner matches; ignored otherwise.
+        }
       }
       final String email = (firebaseUser.email ?? '').trim().toLowerCase();
       if (email.isNotEmpty) {
-        await _firestore.collection('emails').doc(email).delete();
+        try {
+          await _firestore.collection('emails').doc(email).delete();
+        } on Object {
+          // An old mirror may not point at this account; not a blocker.
+        }
       }
-      await _firestore.collection('users').doc(firebaseUser.uid).delete();
+      try {
+        await _firestore.collection('users').doc(firebaseUser.uid).delete();
+      } on Object {
+        // The auth account is the account; leftover rules-closed data is
+        // unreachable once the session ends.
+      }
+
+      // The one step that must succeed: the account itself. Its failure is
+      // surfaced (recent login, network), so the person can act on it.
       await firebaseUser.delete();
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
+    } on AuthFailure {
+      rethrow;
     } catch (_) {
       throw const AuthUnknownFailure();
     }
@@ -920,20 +954,27 @@ class FirebaseAuthRepository implements AuthRepository {
       'stats',
       'searches',
       'notifications',
+      'devices',
     ];
     const int page = 500;
     for (final String name in collections) {
-      while (true) {
-        final QuerySnapshot<Map<String, dynamic>> snap =
-            await _firestore.collection('users/$uid/$name').limit(page).get();
-        if (snap.docs.isEmpty) break;
-        final WriteBatch batch = _firestore.batch();
-        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-            in snap.docs) {
-          batch.delete(doc.reference);
+      try {
+        while (true) {
+          final QuerySnapshot<Map<String, dynamic>> snap =
+              await _firestore.collection('users/$uid/$name').limit(page).get();
+          if (snap.docs.isEmpty) break;
+          final WriteBatch batch = _firestore.batch();
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+              in snap.docs) {
+            batch.delete(doc.reference);
+          }
+          await batch.commit();
+          if (snap.docs.length < page) break;
         }
-        await batch.commit();
-        if (snap.docs.length < page) break;
+      } on Object catch (error) {
+        // A collection that refuses one delete is skipped; the rest and the
+        // account deletion still happen.
+        DiagnosticsLog.instance.error('auth-delete-$name', error);
       }
     }
     // avatar doc

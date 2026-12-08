@@ -1412,10 +1412,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'سيُحذف حسابك وبياناته من هذا الجهاز نهائياً.';
+      'سيُحذف حسابك وبياناتك من جميع الأجهزة نهائياً.';
 
   @override
-  String get deleteAccountFieldLabel => 'اكتب الكلمة للتأكيد';
+  String get deleteAccountFieldLabel => 'أدخل اسم المستخدم الخاص بك';
 
   @override
   String get deleteAccountConfirmWord => 'حذف';

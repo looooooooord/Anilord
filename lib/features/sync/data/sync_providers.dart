@@ -20,9 +20,14 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     preferences: ref.read(sharedPreferencesProvider),
     stats: ref.read(watchStatsRepositoryProvider),
     tokenReady: () async {
-      // A fresh token before the first listener, so the verified claim the
-      // rules check is already in place.
-      await FirebaseAuth.instance.currentUser?.getIdToken();
+      // A forced refresh before the first listener: a cached token minted
+      // before verification lacks the `email_verified` claim and every sync
+      // read and write is then refused, which looked like an empty account.
+      try {
+        await FirebaseAuth.instance.currentUser?.getIdToken(true);
+      } on Object {
+        // Offline: the cached token is tried; the next attach refreshes it.
+      }
     },
     onSettingsApplied: () {
       ref.invalidate(themeControllerProvider);
