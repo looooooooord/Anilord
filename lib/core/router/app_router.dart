@@ -26,6 +26,7 @@ import 'package:anilord/features/notifications/presentation/notifications_screen
 import 'package:anilord/features/player/presentation/player_screen.dart';
 import 'package:anilord/features/profile/presentation/profile_screen.dart';
 import 'package:anilord/features/settings/presentation/legal_screens.dart';
+import 'package:anilord/features/settings/presentation/settings_detail_screens.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
 import 'package:anilord/features/watch_stats/presentation/watch_stats_screen.dart';
 import 'package:anilord/features/setup/presentation/setup_screen.dart';
@@ -79,6 +80,14 @@ abstract final class AppRoutes {
   static const String explore = '/explore';
   static const String library = '/library';
   static const String settings = '/settings';
+  static const String settingsPlayer = '/settings/player';
+  static const String settingsContent = '/settings/content';
+  static const String settingsDownloads = '/settings/downloads';
+  static const String settingsAppearance = '/settings/appearance';
+  static const String settingsNotifications = '/settings/notifications';
+  static const String settingsPrivacy = '/settings/privacy';
+  static const String settingsHelp = '/settings/help';
+  static const String settingsAbout = '/settings/about';
   static const String watchStats = '/stats';
   static const String profile = '/profile';
   static const String devices = '/devices';
@@ -175,6 +184,46 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.terms,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _fadeTransition(state, const TermsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsPlayer,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const PlayerSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsContent,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const ContentSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsDownloads,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const DownloadsSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsAppearance,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const AppearanceSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsNotifications,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const NotificationsSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsPrivacy,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const PrivacySecurityScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsHelp,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const HelpScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsAbout,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const AboutSettingsScreen()),
       ),
       GoRoute(
         path: AppRoutes.setup,

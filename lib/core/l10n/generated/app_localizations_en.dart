@@ -2408,4 +2408,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAction => 'Clear';
+
+  @override
+  String get settingsGroupWatching => 'Watching';
+
+  @override
+  String get settingsGroupApp => 'App';
+
+  @override
+  String get settingsGroupOther => 'Other';
+
+  @override
+  String get settingsAppearanceLanguage => 'Appearance & language';
+
+  @override
+  String get privacySecurityTitle => 'Privacy & security';
+
+  @override
+  String get helpTitle => 'Help';
+
+  @override
+  String get resetSettingsAction => 'Reset settings';
+
+  @override
+  String get resetSettingsTitle => 'Reset all settings?';
+
+  @override
+  String get resetSettingsBody =>
+      'Appearance, player, download and notification choices return to their defaults. Your account, library and downloads are kept.';
+
+  @override
+  String get resetSettingsDone => 'Settings reset';
 }

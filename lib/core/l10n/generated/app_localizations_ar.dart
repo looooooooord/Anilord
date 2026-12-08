@@ -2427,4 +2427,35 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get clearAction => 'مسح';
+
+  @override
+  String get settingsGroupWatching => 'المشاهدة';
+
+  @override
+  String get settingsGroupApp => 'التطبيق';
+
+  @override
+  String get settingsGroupOther => 'أخرى';
+
+  @override
+  String get settingsAppearanceLanguage => 'المظهر واللغة';
+
+  @override
+  String get privacySecurityTitle => 'الخصوصية والأمان';
+
+  @override
+  String get helpTitle => 'المساعدة';
+
+  @override
+  String get resetSettingsAction => 'إعادة تعيين الإعدادات';
+
+  @override
+  String get resetSettingsTitle => 'إعادة تعيين كل الإعدادات؟';
+
+  @override
+  String get resetSettingsBody =>
+      'تعود خيارات المظهر والمشغل والتنزيل والإشعارات إلى وضعها الافتراضي. يبقى حسابك ومكتبتك وتنزيلاتك كما هي.';
+
+  @override
+  String get resetSettingsDone => 'تمت إعادة تعيين الإعدادات';
 }

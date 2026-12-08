@@ -1239,5 +1239,15 @@
   "privacyClearTitle": "مسح السجل؟",
   "privacyClearBody": "يُخفى هذا من هذا الجهاز، ويمكن استعادته بعد المسح.",
   "privacyCleared": "تم المسح",
-  "clearAction": "مسح"
+  "clearAction": "مسح",
+  "settingsGroupWatching": "المشاهدة",
+  "settingsGroupApp": "التطبيق",
+  "settingsGroupOther": "أخرى",
+  "settingsAppearanceLanguage": "المظهر واللغة",
+  "privacySecurityTitle": "الخصوصية والأمان",
+  "helpTitle": "المساعدة",
+  "resetSettingsAction": "إعادة تعيين الإعدادات",
+  "resetSettingsTitle": "إعادة تعيين كل الإعدادات؟",
+  "resetSettingsBody": "تعود خيارات المظهر والمشغل والتنزيل والإشعارات إلى وضعها الافتراضي. يبقى حسابك ومكتبتك وتنزيلاتك كما هي.",
+  "resetSettingsDone": "تمت إعادة تعيين الإعدادات"
 }

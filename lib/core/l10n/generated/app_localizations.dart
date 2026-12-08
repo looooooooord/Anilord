@@ -4321,6 +4321,66 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'مسح'**
   String get clearAction;
+
+  /// No description provided for @settingsGroupWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Watching'**
+  String get settingsGroupWatching;
+
+  /// No description provided for @settingsGroupApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get settingsGroupApp;
+
+  /// No description provided for @settingsGroupOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get settingsGroupOther;
+
+  /// No description provided for @settingsAppearanceLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & language'**
+  String get settingsAppearanceLanguage;
+
+  /// No description provided for @privacySecurityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & security'**
+  String get privacySecurityTitle;
+
+  /// No description provided for @helpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get helpTitle;
+
+  /// No description provided for @resetSettingsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset settings'**
+  String get resetSettingsAction;
+
+  /// No description provided for @resetSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all settings?'**
+  String get resetSettingsTitle;
+
+  /// No description provided for @resetSettingsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance, player, download and notification choices return to their defaults. Your account, library and downloads are kept.'**
+  String get resetSettingsBody;
+
+  /// No description provided for @resetSettingsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings reset'**
+  String get resetSettingsDone;
 }
 
 class _AppLocalizationsDelegate
