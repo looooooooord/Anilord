@@ -1820,6 +1820,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   // ------------------------------------------------------------------- exit
 
   Future<void> _leave() async {
+    // Silence first: the position write can take a moment, and the episode
+    // must not stay audible while the screen is closing.
+    unawaited(_lifecycle.pauseFor('exit'));
     await _saveProgress(force: true);
     if (!mounted) return;
     if (context.canPop()) {

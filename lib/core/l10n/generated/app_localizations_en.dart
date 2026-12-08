@@ -2073,6 +2073,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'No internet connection. Check your connection to continue.';
 
   @override
+  String get offlineCachedNotice => 'No connection — showing saved data';
+
+  @override
   String get authSessionEnded => 'Your session ended. Sign in again.';
 
   @override
@@ -2422,7 +2425,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceLanguage => 'Appearance & language';
 
   @override
-  String get privacySecurityTitle => 'Privacy & security';
+  String get privacySecurityTitle => 'Privacy';
 
   @override
   String get helpTitle => 'Help';

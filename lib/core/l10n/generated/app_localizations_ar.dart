@@ -2095,6 +2095,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا يوجد اتصال بالإنترنت. تحقق من اتصالك للمتابعة.';
 
   @override
+  String get offlineCachedNotice => 'لا يوجد اتصال — تُعرض بيانات محفوظة';
+
+  @override
   String get authSessionEnded => 'انتهت جلستك. سجّل الدخول مرة أخرى.';
 
   @override
@@ -2441,7 +2444,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsAppearanceLanguage => 'المظهر واللغة';
 
   @override
-  String get privacySecurityTitle => 'الخصوصية والأمان';
+  String get privacySecurityTitle => 'الخصوصية';
 
   @override
   String get helpTitle => 'المساعدة';

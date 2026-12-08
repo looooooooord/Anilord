@@ -307,6 +307,7 @@ class HttpDownloadService implements DownloadService {
   SharedRateLimiter _limiter = SharedRateLimiter(bytesPerSecond: 0);
   bool _disposed = false;
   bool _pumping = false;
+  bool _pumpQueued = false;
   bool _conditionsReading = false;
 
   @override
@@ -773,7 +774,14 @@ class HttpDownloadService implements DownloadService {
   /// The scheduler step: stop the transfers above the limit, then start the
   /// first waiting items in queue order.
   Future<void> _pump() async {
-    if (_disposed || _pumping) return;
+    if (_disposed) return;
+    if (_pumping) {
+      // A completion that lands while this step is still starting items must
+      // not be lost: run another step as soon as this one ends, so the freed
+      // slot is refilled instead of the queue stalling.
+      _pumpQueued = true;
+      return;
+    }
     _pumping = true;
     try {
       final DownloadGate gate = _conditions.gate;
@@ -801,6 +809,10 @@ class HttpDownloadService implements DownloadService {
       }
     } finally {
       _pumping = false;
+      if (_pumpQueued) {
+        _pumpQueued = false;
+        unawaited(_pump());
+      }
     }
   }
 
@@ -2069,35 +2081,39 @@ class HttpDownloadService implements DownloadService {
     final DownloadItem? current = _find(item.id);
     if (current == null) return;
 
-    String localPath = path;
-    String? sharedUri;
-    if (_prefs.showInGallery) {
-      final LibraryFile? published = await _publishToLibrary(current, path);
-      if (published != null) {
-        sharedUri = published.uri;
-        if (published.path.isNotEmpty) localPath = published.path;
-      }
-    }
-
-    await _store.put(
-      current.copyWith(
-        status: DownloadStatus.completed,
-        progress: 1,
-        speed: 0,
-        downloadedBytes: downloaded,
-        totalBytes: total,
-        localPath: localPath,
-        sharedUri: sharedUri,
-        quality: quality,
-        failure: null,
-        clearFailure: true,
-      ),
+    final DownloadItem done = current.copyWith(
+      status: DownloadStatus.completed,
+      progress: 1,
+      speed: 0,
+      downloadedBytes: downloaded,
+      totalBytes: total,
+      localPath: path,
+      quality: quality,
+      failure: null,
+      clearFailure: true,
     );
+    await _store.put(done);
     _lastProgress.remove(item.id);
     DiagnosticsLog.instance.event(
       'download',
       'completed ${item.id} bytes=$total',
     );
+    // The slot is free the moment the file is whole; the optional copy to
+    // Movies must not hold the next queued episode back.
+    unawaited(_pump());
+
+    if (_prefs.showInGallery) {
+      final LibraryFile? published = await _publishToLibrary(current, path);
+      if (published != null) {
+        await _store.put(
+          done.copyWith(
+            localPath: published.path.isEmpty ? path : published.path,
+            sharedUri: published.uri,
+          ),
+        );
+      }
+    }
+
     await _notifications.clear(item.id);
     final AppLocalizations l10n = _localize();
     if (_prefs.notifications) {

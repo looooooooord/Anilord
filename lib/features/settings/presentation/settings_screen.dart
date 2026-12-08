@@ -24,7 +24,7 @@ import 'package:anilord/features/settings/presentation/widgets/settings_group.da
 import 'package:anilord/features/watch_stats/presentation/watch_stats_quick_glance.dart';
 
 /// The settings tab: who you are, what you have watched, then three doors —
-/// watching, the app, and everything else. Each door opens its own page, so
+/// the app, watching, and everything else. Each door opens its own page, so
 /// the home stays short on a phone and splits into two panes on a tablet.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -83,8 +83,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: scheme.onSurface.withValues(alpha: 0.08),
               ),
             ),
-            _WatchingCard(l10n: l10n),
             _AppCard(l10n: l10n),
+            _WatchingCard(l10n: l10n),
             _OtherCard(l10n: l10n),
           ],
         ),
@@ -102,8 +102,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _twoPane(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final List<String> titles = <String>[
-      l10n.settingsGroupWatching,
       l10n.settingsGroupApp,
+      l10n.settingsGroupWatching,
       l10n.settingsGroupOther,
     ];
     return Row(
@@ -148,14 +148,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             children: switch (_group) {
               0 => const <Widget>[
-                PlayerSection(),
-                ContentSection(),
-                DownloadsSection(),
-              ],
-              1 => const <Widget>[
                 AppearanceSection(),
                 NotificationsSection(),
                 PrivacySection(),
+              ],
+              1 => const <Widget>[
+                PlayerSection(),
+                ContentSection(),
+                DownloadsSection(),
               ],
               _ => <Widget>[
                 _HelpInline(l10n: l10n),

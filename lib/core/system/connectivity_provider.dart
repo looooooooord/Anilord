@@ -67,6 +67,7 @@ class NetworkStatusController extends Notifier<NetworkStatus>
   StreamSubscription<InternetStatus>? _internet;
   StreamSubscription<List<ConnectivityResult>>? _links;
   Timer? _debounce;
+  Timer? _retry;
   bool _watching = false;
   NetworkState _pending = NetworkState.unknown;
 
@@ -78,7 +79,27 @@ class NetworkStatusController extends Notifier<NetworkStatus>
       _stop();
     });
     _start();
+    // The first answer decides the offline notice and every gated action, so
+    // it is asked for now instead of waiting for the checker's first change.
+    unawaited(refresh());
+    _armRetry();
     return const NetworkStatus();
+  }
+
+  /// If the checker could not be opened or never answered (a platform plugin
+  /// missing from this build, a stream that died), keep asking instead of
+  /// staying «unknown» for the whole session.
+  void _armRetry() {
+    _retry?.cancel();
+    _retry = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (_internet == null) {
+        _watching = false;
+        _start();
+      }
+      if (_internet == null || state.state == NetworkState.unknown) {
+        unawaited(refresh());
+      }
+    });
   }
 
   void _start() {
@@ -103,6 +124,10 @@ class NetworkStatusController extends Notifier<NetworkStatus>
         List<ConnectivityResult> results,
       ) {
         _applyWifi(_isWifi(results));
+        // A link that just appeared (or changed) is the moment to ask the
+        // internet again: the platform can have been offline while Wi-Fi was
+        // on and switched upstream without the checker seeing it.
+        if (results.isNotEmpty) unawaited(refresh());
       });
     } on Object {
       // Without the link type the Wi-Fi flag keeps its last answer.
@@ -112,6 +137,8 @@ class NetworkStatusController extends Notifier<NetworkStatus>
   void _stop() {
     _debounce?.cancel();
     _debounce = null;
+    _retry?.cancel();
+    _retry = null;
     _internet?.cancel();
     _internet = null;
     _links?.cancel();
@@ -158,6 +185,7 @@ class NetworkStatusController extends Notifier<NetworkStatus>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _start();
+      _armRetry();
       unawaited(refresh());
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {

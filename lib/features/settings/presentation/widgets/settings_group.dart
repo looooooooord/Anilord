@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -129,7 +128,6 @@ class SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final bool showChevron = onTap != null && trailing == null;
     // Icon tiles are neutral; only a destructive action borrows the error
     // red. The brand red is reserved for active states, never for chrome.
     final Color accent = destructive ? scheme.error : scheme.onSurfaceVariant;
@@ -201,17 +199,6 @@ class SettingsRow extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
                   child: trailing,
-                ),
-              if (showChevron)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
-                  child: Icon(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? PhosphorIconsRegular.caretLeft
-                        : PhosphorIconsRegular.caretRight,
-                    size: 15,
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                  ),
                 ),
             ],
           ),

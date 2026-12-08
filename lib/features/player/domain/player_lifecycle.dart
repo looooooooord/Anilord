@@ -174,6 +174,14 @@ class PlayerLifecycleController {
     _engine = null;
     _enteredPip = false;
 
+    // Silent first, before the position is saved: a slow or wedged write must
+    // never leave the episode audible after the screen was left.
+    try {
+      await engine.pause().timeout(const Duration(milliseconds: 400));
+    } on Object {
+      // A platform pause that does not answer is followed by stop below.
+    }
+
     try {
       // A storage write that never answers must not keep the audio alive.
       await saveProgress().timeout(const Duration(seconds: 2));

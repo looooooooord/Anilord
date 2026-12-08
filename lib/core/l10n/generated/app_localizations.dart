@@ -3716,6 +3716,12 @@ abstract class AppLocalizations {
   /// **'لا يوجد اتصال بالإنترنت. تحقق من اتصالك للمتابعة.'**
   String get authOfflineNotice;
 
+  /// No description provided for @offlineCachedNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال — تُعرض بيانات محفوظة'**
+  String get offlineCachedNotice;
+
   /// No description provided for @authSessionEnded.
   ///
   /// In ar, this message translates to:

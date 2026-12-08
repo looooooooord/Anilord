@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/navigation/nav_bar_auto_hide.dart';
 import 'package:anilord/core/navigation/nav_bar_state.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
+import 'package:anilord/core/system/connectivity_provider.dart';
 import 'package:anilord/core/theme/app_motion.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
@@ -128,6 +131,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     final bool showBar = !_hidden && !keyboard;
     final bool animate = !prefersReducedMotion(context);
     final int current = navigationShell.currentIndex;
+    final bool offline = ref.watch(offlineProvider);
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
 
     if (current != _lastIndex) {
       _lastIndex = current;
@@ -190,6 +196,64 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
             ),
           ),
+          if (offline)
+            PositionedDirectional(
+              start: AppSpacing.lg,
+              end: AppSpacing.lg,
+              bottom:
+                  (showBar
+                      ? FloatingNavBar.reservedHeight(context)
+                      : MediaQuery.viewPaddingOf(context).bottom) +
+                  AppSpacing.sm,
+              child: IgnorePointer(
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.inverseSurface,
+                      borderRadius: AppRadii.pillShape,
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: scheme.shadow.withValues(alpha: 0.18),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        AppSpacing.sm,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            PhosphorIconsRegular.wifiSlash,
+                            size: 14,
+                            color: scheme.onInverseSurface,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Flexible(
+                            child: Text(
+                              l10n.offlineCachedNotice,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: scheme.onInverseSurface,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
