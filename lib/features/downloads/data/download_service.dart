@@ -561,13 +561,17 @@ class HttpDownloadService implements DownloadService {
       );
       final DownloadItem? item = _find(id);
       if (item == null) continue;
-      await _store.put(
-        item.copyWith(
+      // Apply only the batch ordering fields; never clobber the live status
+      // (queued/preparing/downloading) that start() and pump() just set.
+      _mutate(
+        id,
+        (DownloadItem value) => value.copyWith(
           batchStartedAt: batch,
           enqueuedAt: batch,
           orderIndex: index,
         ),
       );
+      await _persist(id, force: true);
     }
     unawaited(_pump());
   }
@@ -834,6 +838,10 @@ class HttpDownloadService implements DownloadService {
       _pump();
       return;
     }
+    // A second start of the same episode (for example, the batch ordering
+    // update racing the first pump) must never share the transfer: both would
+    // write the same part file and one would lose it to the other's rename.
+    if (_tokens.containsKey(id)) return;
     final CancelToken token = CancelToken();
     _tokens[id] = token;
     final RetryPolicy retry = RetryPolicy();
