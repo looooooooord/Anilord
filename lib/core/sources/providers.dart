@@ -17,6 +17,7 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/title_affinity.dart';
 import 'package:anilord/core/sources/sources/cartoon_source.dart';
 import 'package:anilord/core/sources/sources/catalogue_source.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
@@ -216,16 +217,54 @@ final animeDetailsProvider = FutureProvider.family<AnimeDetails, AnimeRef>((
   // Read the repository instead of watching it so transient source-config
   // changes (e.g. settings sync) do not refetch and flicker the page.
   final AnimeRepository repository = ref.read(animeRepositoryProvider);
-  final AnimeDetails details = await repository.details(animeRef);
-  if (details.related.isNotEmpty) return details;
-  // Many catalogues publish no related list at all; the shelf would then be
-  // empty on most pages. Fill it from the featured pool instead.
-  final List<AnimeSummary> similar = await repository.similarTitles(
-    details.summary,
-  );
-  if (similar.isEmpty) return details;
-  return details.copyWith(related: similar);
+  return repository.details(animeRef);
 });
+
+/// The «قد يعجبك أيضاً» shelf, read after the page is already on screen so it
+/// never delays the details themselves.
+///
+/// The order is the one the shelf promises: the work's own catalogue first
+/// (its other seasons, then its films, OVAs and specials, in order), then
+/// another catalogue's version of the same name, then close matches by name
+/// or genres. The work being looked at is never listed.
+final relatedTitlesProvider =
+    FutureProvider.family<List<AnimeSummary>, AnimeRef>((ref, animeRef) async {
+      final AnimeRepository repository = ref.read(animeRepositoryProvider);
+      final AnimeDetails details = await repository.details(animeRef);
+      final AnimeSummary subject = details.summary;
+      final List<AnimeSummary> shelf = <AnimeSummary>[];
+      final Set<String> seen = <String>{};
+      void add(AnimeSummary item) {
+        if (item.ref == subject.ref) return;
+        final String key = TitleAffinity.normalizeWords(item.title).join(' ');
+        if (!seen.add(key.isEmpty ? item.ref.opaque : key)) return;
+        shelf.add(item);
+      }
+
+      // The source's own related list is the most trustworthy: it knows its
+      // own seasons and side works.
+      final List<AnimeSummary> own = <AnimeSummary>[
+        for (final AnimeSummary item in details.related)
+          if (item.ref != subject.ref) item,
+      ];
+      for (final AnimeSummary item in TitleAffinity.orderFranchise(
+        own,
+        (AnimeSummary item) => item.title,
+      )) {
+        add(item);
+      }
+
+      try {
+        for (final AnimeSummary item in await repository.similarTitles(
+          subject,
+        )) {
+          add(item);
+        }
+      } on Object {
+        // A suggestion is a nicety: a failing lookup leaves what is there.
+      }
+      return List<AnimeSummary>.unmodifiable(shelf);
+    });
 
 /// The episodes of one title.
 final animeEpisodesProvider = FutureProvider.family<List<Episode>, AnimeRef>((

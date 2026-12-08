@@ -338,9 +338,12 @@ class AnimeRepository {
       // One shared tag out of many is not a suggestion: the work has to read
       // like the same name, or share a real part of its genres.
       if (!sameWork && title < 0.34 && genre < 0.34) continue;
+      // The work's own catalogue knows its seasons best: its own other works
+      // come first, another catalogue's version of the same name after it.
+      final bool sameCatalogue = item.ref.sourceId == subject.ref.sourceId;
       ranked.add((
         item: item,
-        score: (sameWork ? 3.0 : 0.0) +
+        score: (sameWork ? (sameCatalogue ? 6.0 : 3.0) : 0.0) +
             title * 3 +
             genre * 3 +
             (item.rating ?? 0) / 100,
@@ -357,11 +360,37 @@ class AnimeRepository {
 
     final List<AnimeSummary> shelf = <AnimeSummary>[];
     final Set<String> titles = <String>{};
-    for (final ({AnimeSummary item, double score}) row in ranked) {
+    void add(AnimeSummary item) {
       // The same title listed by two catalogues is one suggestion.
-      if (!titles.add(normalizeContentWord(row.item.title))) continue;
-      shelf.add(row.item);
+      if (!titles.add(normalizeContentWord(item.title))) return;
+      shelf.add(item);
+    }
+
+    // First the subject's own catalogue: its other seasons, then its movies,
+    // OVAs and specials, in franchise order. Another catalogue's answer for
+    // the same name can be a better copy of a season, but it never displaces
+    // the work's own line-up.
+    final String franchise = TitleAffinity.franchiseStem(subject.title);
+    if (franchise.isNotEmpty) {
+      final List<AnimeSummary> own = <AnimeSummary>[
+        for (final AnimeSummary item in pool)
+          if (item.ref.sourceId == subject.ref.sourceId &&
+              item.ref != subject.ref &&
+              TitleAffinity.franchiseStem(item.title) == franchise)
+            item,
+      ];
+      for (final AnimeSummary item in TitleAffinity.orderFranchise(
+        own,
+        (AnimeSummary item) => item.title,
+      )) {
+        if (shelf.length >= limit) break;
+        add(item);
+      }
+    }
+
+    for (final ({AnimeSummary item, double score}) row in ranked) {
       if (shelf.length >= limit) break;
+      add(row.item);
     }
     return shelf;
   }

@@ -299,7 +299,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                           focused: _highlightNumber == episode.number,
                         ),
                   ],
-                  if (details.related.isNotEmpty) _related(details, l10n),
+                  _relatedShelf(animeRef, l10n),
                   SizedBox(
                     height:
                         MediaQuery.viewPaddingOf(context).bottom +
@@ -1643,7 +1643,17 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     }
   }
 
-  Widget _related(AnimeDetails details, AppLocalizations l10n) {
+  /// The shelf reads on its own, after the page is painted: a slow suggestion
+  /// lookup must never hold the details back.
+  Widget _relatedShelf(AnimeRef animeRef, AppLocalizations l10n) {
+    final List<AnimeSummary> items =
+        ref.watch(relatedTitlesProvider(animeRef)).asData?.value ??
+        const <AnimeSummary>[];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return _related(items, l10n);
+  }
+
+  Widget _related(List<AnimeSummary> items, AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1658,11 +1668,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               AppSpacing.md,
               AppSpacing.sm,
             ),
-            itemCount: details.related.length,
+            itemCount: items.length,
             separatorBuilder: (BuildContext context, int index) =>
                 const SizedBox(width: AppSpacing.sm),
             itemBuilder: (BuildContext context, int index) {
-              final AnimeSummary item = details.related[index];
+              final AnimeSummary item = items[index];
               return _RelatedCard(
                 anime: item,
                 onTap: () =>

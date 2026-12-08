@@ -51,6 +51,75 @@ abstract final class TitleAffinity {
     'خاص',
   };
 
+  /// Names that mark a dubbed or otherwise alternate version of a work.
+  static const Set<String> versionMarkers = <String>{
+    'مدبلج',
+    'مدبلجه',
+    'مدبلجة',
+    'دبلجه',
+    'دبلجة',
+    'dubbed',
+    'dub',
+  };
+
+  /// Orders results so one franchise reads in order: seasons 1, 2, 3…, then
+  /// its movies/OVAs/specials, then a dubbed or alternate version of the same
+  /// name. Titles of different works keep the order they were found in.
+  static List<T> orderFranchise<T>(
+    Iterable<T> items,
+    String Function(T item) titleOf,
+  ) {
+    final Map<String, List<T>> groups = <String, List<T>>{};
+    final List<String> order = <String>[];
+    for (final T item in items) {
+      final String key = franchiseStem(titleOf(item));
+      final List<T>? group = groups[key];
+      if (group == null) {
+        groups[key] = <T>[item];
+        order.add(key);
+      } else {
+        group.add(item);
+      }
+    }
+    final List<T> result = <T>[];
+    for (final String key in order) {
+      final List<T> group = groups[key]!;
+      if (group.length == 1) {
+        result.add(group.first);
+        continue;
+      }
+      final List<({int position, int sort, int season, T item})> rows =
+          <({int position, int sort, int season, T item})>[
+        for (var i = 0; i < group.length; i++)
+          (
+            position: i,
+            sort: _formRank(titleOf(group[i])),
+            season: season(titleOf(group[i])),
+            item: group[i],
+          ),
+      ]..sort((
+          ({int position, int sort, int season, T item}) a,
+          ({int position, int sort, int season, T item}) b,
+        ) {
+          final int byClass = a.sort.compareTo(b.sort);
+          if (byClass != 0) return byClass;
+          final int bySeason = a.season.compareTo(b.season);
+          if (bySeason != 0) return bySeason;
+          return a.position.compareTo(b.position);
+        });
+      result.addAll(rows.map((row) => row.item));
+    }
+    return result;
+  }
+
+  /// 0 for a season, 1 for a movie/OVA/special, 2 for a dubbed version.
+  static int _formRank(String title) {
+    final Set<String> words = normalizeWords(title).toSet();
+    if (words.any(versionMarkers.contains)) return 2;
+    if (words.any(formMarkers.contains)) return 1;
+    return 0;
+  }
+
   /// The ordinals that name a season without a digit.
   static const Map<String, int> ordinals = <String, int>{
     'الاول': 1,
@@ -104,7 +173,9 @@ abstract final class TitleAffinity {
   static String franchiseStem(String title) {
     final List<String> parts = <String>[
       for (final String word in words(title))
-        if (!formMarkers.contains(word)) word,
+        // A dub is the same work, read last: it belongs to the franchise but
+        // must never push its seasons aside.
+        if (!formMarkers.contains(word) && !versionMarkers.contains(word)) word,
     ]..sort();
     return parts.join(' ');
   }
