@@ -17,7 +17,7 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
-import 'package:anilord/core/sources/title_affinity.dart';
+import 'package:anilord/core/sources/franchise/franchise_engine.dart';
 import 'package:anilord/core/sources/sources/cartoon_source.dart';
 import 'package:anilord/core/sources/sources/catalogue_source.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
@@ -230,28 +230,37 @@ final animeDetailsProvider = FutureProvider.family<AnimeDetails, AnimeRef>((
 final relatedTitlesProvider =
     FutureProvider.family<List<AnimeSummary>, AnimeRef>((ref, animeRef) async {
       final AnimeRepository repository = ref.read(animeRepositoryProvider);
+      final FranchiseEngine engine = repository.franchises;
       final AnimeDetails details = await repository.details(animeRef);
       final AnimeSummary subject = details.summary;
       final List<AnimeSummary> shelf = <AnimeSummary>[];
       final Set<String> seen = <String>{};
       void add(AnimeSummary item) {
+        // Sources stay isolated: another catalogue's copy is its own entry.
         if (item.ref == subject.ref) return;
-        final String key = TitleAffinity.normalizeWords(item.title).join(' ');
-        if (!seen.add(key.isEmpty ? item.ref.opaque : key)) return;
+        if (!seen.add(item.ref.opaque)) return;
         shelf.add(item);
       }
 
-      // The source's own related list is the most trustworthy: it knows its
-      // own seasons and side works.
-      final List<AnimeSummary> own = <AnimeSummary>[
-        for (final AnimeSummary item in details.related)
-          if (item.ref != subject.ref) item,
-      ];
-      for (final AnimeSummary item in TitleAffinity.orderFranchise(
-        own,
-        (AnimeSummary item) => item.title,
-      )) {
-        add(item);
+      // The franchise the page belongs to, read by the shared engine: seasons
+      // from season 1, then films, specials and dubbed copies, the opened
+      // source's own entries first.
+      final String franchise = engine.franchiseKey(subject.title);
+      final List<FranchiseGroup> groups = engine.group(<AnimeSummary>[
+        subject,
+        ...details.related,
+      ]);
+      for (final FranchiseGroup group in groups) {
+        if (group.key != franchise) continue;
+        for (final AnimeSummary item in group.all) {
+          if (item.ref.sourceId == subject.ref.sourceId) add(item);
+        }
+      }
+      for (final FranchiseGroup group in groups) {
+        if (group.key != franchise) continue;
+        for (final AnimeSummary item in group.all) {
+          add(item);
+        }
       }
 
       try {
@@ -263,6 +272,8 @@ final relatedTitlesProvider =
       } on Object {
         // A suggestion is a nicety: a failing lookup leaves what is there.
       }
+      // The shelf of a franchise is read again for free while the app runs.
+      ref.keepAlive();
       return List<AnimeSummary>.unmodifiable(shelf);
     });
 

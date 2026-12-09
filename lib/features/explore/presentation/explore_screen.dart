@@ -513,6 +513,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   void _disposeResults() {
     _resultsBatch?.cancel();
     _resultsBatch = null;
+    _resultPool.clear();
+    _resultGroups = <FranchiseGroup>[];
+    _resultsOffset = 0;
     _results?.removeListener(_rebuild);
     _results?.dispose();
     _results = null;
