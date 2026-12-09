@@ -51,7 +51,15 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
       await UpdateSheet.show(context, check);
       return;
     }
-    _message(l10n.upToDate);
+    // Tell the user exactly what the app found, so a false "up to date"
+    // can be traced to the installed or the published build number.
+    final PackageInfo info = await PackageInfo.fromPlatform();
+    final UpdateManifest? manifest = await UpdateService.instance.fetchManifest();
+    if (!mounted) return;
+    _message(
+      'Installed ${info.version} (${info.buildNumber}) — '
+      'latest ${manifest?.version ?? '?'} (${manifest?.versionCode ?? '?'})',
+    );
   }
 
   Future<void> _openChangelog() async {
@@ -83,6 +91,12 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
     return SettingsSection(
       title: l10n.settingsSectionAbout,
       children: <Widget>[
+        SettingsRow(
+          icon: PhosphorIconsRegular.info,
+          title: 'Version ${ref.watch(appInfoProvider).asData?.value.version ?? ''} '
+              '(${ref.watch(appInfoProvider).asData?.value.buildNumber ?? ''})',
+          onTap: null,
+        ),
         SettingsRow(
           icon: PhosphorIconsRegular.arrowClockwise,
           title: l10n.settingsCheckUpdates,

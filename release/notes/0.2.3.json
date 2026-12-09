@@ -1,0 +1,4 @@
+{
+  "ar": {"additions": [], "fixes": ["تشخيص رقم الإصدار المثبت مقابل المنشور."]},
+  "en": {"additions": [], "fixes": ["Show installed vs published build numbers in About."]}
+}
