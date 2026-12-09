@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,11 +11,13 @@ enum SnapshotRevealMode { circle, fade }
 
 /// One snapshot-to-new-state transition for the whole app.
 ///
-/// It captures the frame that is on screen, applies the change (theme or
-/// language), then paints the captured frame over the new one: a circle grows
-/// from the tapped control for a theme, or the old locale cross-fades away for
-/// a language. The capture is capped at pixel ratio 2. Under the system
-/// «reduce animations» setting the change simply applies.
+/// It captures the frame that is on screen, puts that still frame over the
+/// interface, applies the change (theme or language) and then takes the cover
+/// away: a circle grows from the tapped control for a theme, or the old locale
+/// fades out for a language. The cover goes on before the change, so the new
+/// state is never seen for a frame and then hidden again: that flash was the
+/// shake at every switch. The capture is capped at pixel ratio 2. Under the
+/// system «reduce animations» setting the change simply applies.
 abstract final class SnapshotTransition {
   static final GlobalKey boundaryKey = GlobalKey(debugLabel: 'app-snapshot');
 
@@ -42,6 +45,10 @@ abstract final class SnapshotTransition {
         boundaryKey.currentContext?.findRenderObject();
     final RenderRepaintBoundary? boundary =
         object is RenderRepaintBoundary ? object : null;
+    if (overlay == null || boundary == null) {
+      await apply();
+      return;
+    }
     final double ratio =
         MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0);
     final Size size = MediaQuery.sizeOf(context);
@@ -51,46 +58,60 @@ abstract final class SnapshotTransition {
         _lastPointer ??
         Offset(size.width / 2, top + AppSpacing.xxl * 2);
     ui.Image? image;
-    if (boundary != null) {
-      try {
-        image = await boundary.toImage(pixelRatio: ratio);
-      } on Object {
-        image = null;
-      }
+    try {
+      image = await boundary.toImage(pixelRatio: ratio);
+    } on Object {
+      image = null;
     }
-
-    await apply();
-    if (image == null || overlay == null) {
-      image?.dispose();
+    if (image == null) {
+      await apply();
       return;
     }
-    _running = true;
+
     final ui.Image captured = image;
+    // The exact place the capture belongs: the still frame keeps the size and
+    // the position it had on screen, so nothing jumps when it appears.
+    final Rect frame = boundary.localToGlobal(Offset.zero) & boundary.size;
+    _running = true;
+    final ValueNotifier<bool> ready = ValueNotifier<bool>(false);
+    bool finished = false;
     late OverlayEntry entry;
+
+    void finish() {
+      if (finished) return;
+      finished = true;
+      if (entry.mounted) entry.remove();
+      captured.dispose();
+      ready.dispose();
+      _running = false;
+    }
+
     entry = OverlayEntry(
       builder: (BuildContext context) => _SnapshotReveal(
         image: captured,
+        frame: frame,
+        size: size,
         origin: center,
         mode: mode,
-        onDone: () {
-          if (entry.mounted) entry.remove();
-          captured.dispose();
-          _running = false;
-        },
+        ready: ready,
+        onDone: finish,
       ),
     );
-    // The change has already scheduled a frame; insert the reveal right after
-    // that frame paints, so the snapshot goes over the new theme and never
-    // shows the old state twice.
-    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
-      if (!overlay.mounted) {
-        captured.dispose();
-        _running = false;
-        return;
-      }
-      overlay.insert(entry);
-    });
-    WidgetsBinding.instance.scheduleFrame();
+    // Cover the screen first. The inserted entry and the state change paint in
+    // the same frame, so only the still frame is seen until the reveal starts.
+    overlay.insert(entry);
+    try {
+      await apply();
+    } on Object catch (error, stack) {
+      finish();
+      Error.throwWithStackTrace(error, stack);
+    }
+    if (finished || !overlay.mounted) {
+      finish();
+      return;
+    }
+    // The new state has been built: let the reveal take the cover away.
+    ready.value = true;
   }
 }
 
@@ -100,14 +121,20 @@ bool get snapshotTransitionRunning => SnapshotTransition._running;
 class _SnapshotReveal extends StatefulWidget {
   const _SnapshotReveal({
     required this.image,
+    required this.frame,
+    required this.size,
     required this.origin,
     required this.mode,
+    required this.ready,
     required this.onDone,
   });
 
   final ui.Image image;
+  final Rect frame;
+  final Size size;
   final Offset origin;
   final SnapshotRevealMode mode;
+  final ValueListenable<bool> ready;
   final VoidCallback onDone;
 
   @override
@@ -122,7 +149,7 @@ class _SnapshotRevealState extends State<_SnapshotReveal>
       SnapshotRevealMode.circle => const Duration(milliseconds: 500),
       SnapshotRevealMode.fade => const Duration(milliseconds: 300),
     },
-  )..forward();
+  );
 
   @override
   void initState() {
@@ -130,10 +157,19 @@ class _SnapshotRevealState extends State<_SnapshotReveal>
     _controller.addStatusListener((AnimationStatus status) {
       if (status == AnimationStatus.completed) widget.onDone();
     });
+    widget.ready.addListener(_startWhenReady);
+    _startWhenReady();
+  }
+
+  void _startWhenReady() {
+    if (!widget.ready.value || _controller.isAnimating) return;
+    widget.ready.removeListener(_startWhenReady);
+    _controller.forward();
   }
 
   @override
   void dispose() {
+    widget.ready.removeListener(_startWhenReady);
     _controller.dispose();
     super.dispose();
   }
@@ -146,6 +182,8 @@ class _SnapshotRevealState extends State<_SnapshotReveal>
           child: CustomPaint(
             painter: _RevealPainter(
               image: widget.image,
+              frame: widget.frame,
+              size: widget.size,
               origin: widget.origin,
               mode: widget.mode,
               progress: CurvedAnimation(
@@ -163,58 +201,63 @@ class _SnapshotRevealState extends State<_SnapshotReveal>
 class _RevealPainter extends CustomPainter {
   _RevealPainter({
     required this.image,
+    required this.frame,
+    required this.size,
     required this.origin,
     required this.mode,
     required this.progress,
   }) : super(repaint: progress);
 
   final ui.Image image;
+  final Rect frame;
+  final Size size;
   final Offset origin;
   final SnapshotRevealMode mode;
   final Animation<double> progress;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final Rect rect = Offset.zero & size;
+  void paint(Canvas canvas, Size canvasSize) {
+    final Rect screen = Offset.zero & canvasSize;
     final double t = progress.value.clamp(0.0, 1.0);
     if (mode == SnapshotRevealMode.circle) {
       final double far = <Offset>[
         origin,
-        Offset(size.width, 0),
-        Offset(0, size.height),
-        Offset(size.width, size.height),
+        screen.topRight,
+        screen.bottomLeft,
+        screen.bottomRight,
       ].map((Offset point) => (point - origin).distance).reduce(
         (double a, double b) => a > b ? a : b,
       );
       final Path hole = Path()
         ..fillType = PathFillType.evenOdd
-        ..addRect(rect)
+        ..addRect(screen)
         ..addOval(Rect.fromCircle(center: origin, radius: t * far));
       canvas.save();
       canvas.clipPath(hole);
-      _draw(canvas, rect);
+      _draw(canvas);
       canvas.restore();
       return;
     }
     // A short, bounded cross-fade of the still frame.
-    canvas.saveLayer(rect, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - t));
-    _draw(canvas, rect);
+    canvas.saveLayer(screen, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - t));
+    _draw(canvas);
     canvas.restore();
   }
 
-  void _draw(Canvas canvas, Rect rect) {
+  void _draw(Canvas canvas) {
     paintImage(
       canvas: canvas,
-      rect: rect,
+      rect: frame,
       image: image,
-      fit: BoxFit.cover,
-      filterQuality: FilterQuality.low,
+      fit: BoxFit.fill,
+      filterQuality: FilterQuality.medium,
     );
   }
 
   @override
   bool shouldRepaint(covariant _RevealPainter oldDelegate) =>
       oldDelegate.image != image ||
+      oldDelegate.frame != frame ||
       oldDelegate.origin != origin ||
       oldDelegate.mode != mode;
 }

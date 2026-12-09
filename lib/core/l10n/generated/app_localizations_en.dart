@@ -2461,7 +2461,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get updateAdditionsTitle => "What's new";
+  String get updateAdditionsTitle => 'What\'s new';
 
   @override
   String get updateFixesTitle => 'Fixes';
@@ -2497,7 +2497,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Not enough free space to finish the download. Free some space and try again.';
 
   @override
-  String get updateDownloadFailed => "Couldn't download the update. Try again.";
+  String get updateDownloadFailed =>
+      'Couldn\'t download the update. Try again.';
 
   @override
   String get updateCorrupted =>
@@ -2508,7 +2509,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow Anilord to install apps in the device settings, then try again.';
 
   @override
-  String get updateInstallerFailed => "Couldn't open the installer. Try again.";
+  String get updateInstallerFailed =>
+      'Couldn\'t open the installer. Try again.';
 
   @override
   String get permissionInstallTitle => 'Install apps';

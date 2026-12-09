@@ -2518,8 +2518,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateDownloadFailed => 'تعذّر تنزيل التحديث. أعد المحاولة.';
 
   @override
-  String get updateCorrupted =>
-      'الملف المنزّل تالف وتم حذفه. أعد التنزيل.';
+  String get updateCorrupted => 'الملف المنزّل تالف وتم حذفه. أعد التنزيل.';
 
   @override
   String get updateInstallBlocked =>

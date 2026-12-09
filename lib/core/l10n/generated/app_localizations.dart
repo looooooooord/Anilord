@@ -2573,13 +2573,13 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAccountBody.
   ///
   /// In ar, this message translates to:
-  /// **'سيُحذف حسابك وبياناته من هذا الجهاز نهائياً.'**
+  /// **'سيُحذف حسابك وبياناتك من جميع الأجهزة نهائياً.'**
   String get deleteAccountBody;
 
   /// No description provided for @deleteAccountFieldLabel.
   ///
   /// In ar, this message translates to:
-  /// **'اكتب الكلمة للتأكيد'**
+  /// **'أدخل اسم المستخدم الخاص بك'**
   String get deleteAccountFieldLabel;
 
   /// No description provided for @deleteAccountConfirmWord.
@@ -3970,8 +3970,8 @@ abstract class AppLocalizations {
 
   /// No description provided for @syncFailureHint.
   ///
-  /// In en, this message translates to:
-  /// **'Your changes stay on this device and upload when the connection returns.'**
+  /// In ar, this message translates to:
+  /// **'تبقى تغييراتك على هذا الجهاز وتُرفع عند عودة الاتصال.'**
   String get syncFailureHint;
 
   /// No description provided for @syncStatusSyncedAt.
@@ -4336,125 +4336,182 @@ abstract class AppLocalizations {
 
   /// No description provided for @settingsGroupWatching.
   ///
-  /// In en, this message translates to:
-  /// **'Watching'**
+  /// In ar, this message translates to:
+  /// **'المشاهدة'**
   String get settingsGroupWatching;
 
   /// No description provided for @settingsGroupApp.
   ///
-  /// In en, this message translates to:
-  /// **'App'**
+  /// In ar, this message translates to:
+  /// **'التطبيق'**
   String get settingsGroupApp;
 
   /// No description provided for @settingsGroupOther.
   ///
-  /// In en, this message translates to:
-  /// **'Other'**
+  /// In ar, this message translates to:
+  /// **'أخرى'**
   String get settingsGroupOther;
 
   /// No description provided for @settingsAppearanceLanguage.
   ///
-  /// In en, this message translates to:
-  /// **'Appearance & language'**
+  /// In ar, this message translates to:
+  /// **'المظهر واللغة'**
   String get settingsAppearanceLanguage;
 
   /// No description provided for @privacySecurityTitle.
   ///
-  /// In en, this message translates to:
-  /// **'Privacy & security'**
+  /// In ar, this message translates to:
+  /// **'الخصوصية'**
   String get privacySecurityTitle;
 
   /// No description provided for @helpTitle.
   ///
-  /// In en, this message translates to:
-  /// **'Help'**
+  /// In ar, this message translates to:
+  /// **'المساعدة'**
   String get helpTitle;
 
   /// No description provided for @resetSettingsAction.
   ///
-  /// In en, this message translates to:
-  /// **'Reset settings'**
+  /// In ar, this message translates to:
+  /// **'إعادة تعيين الإعدادات'**
   String get resetSettingsAction;
 
   /// No description provided for @resetSettingsTitle.
   ///
-  /// In en, this message translates to:
-  /// **'Reset all settings?'**
+  /// In ar, this message translates to:
+  /// **'إعادة تعيين كل الإعدادات؟'**
   String get resetSettingsTitle;
 
   /// No description provided for @resetSettingsBody.
   ///
-  /// In en, this message translates to:
-  /// **'Appearance, player, download and notification choices return to their defaults. Your account, library and downloads are kept.'**
+  /// In ar, this message translates to:
+  /// **'تعود خيارات المظهر والمشغل والتنزيل والإشعارات إلى وضعها الافتراضي. يبقى حسابك ومكتبتك وتنزيلاتك كما هي.'**
   String get resetSettingsBody;
 
   /// No description provided for @resetSettingsDone.
   ///
-  /// In en, this message translates to:
-  /// **'Settings reset'**
+  /// In ar, this message translates to:
+  /// **'تمت إعادة تعيين الإعدادات'**
   String get resetSettingsDone;
 
   /// No description provided for @setPasswordTitle.
   ///
-  /// In en, this message translates to:
-  /// **'Set a password'**
+  /// In ar, this message translates to:
+  /// **'تعيين كلمة مرور'**
   String get setPasswordTitle;
 
   /// No description provided for @updateSheetTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصدار {version}'**
   String updateSheetTitle(String version);
 
   /// No description provided for @updateSizeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحجم {size}'**
   String updateSizeLabel(String size);
 
   /// No description provided for @updateAdditionsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإضافات'**
   String get updateAdditionsTitle;
 
   /// No description provided for @updateFixesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصلاحات'**
   String get updateFixesTitle;
 
   /// No description provided for @updateDownloadingLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ تنزيل التحديث'**
   String get updateDownloadingLabel;
 
   /// No description provided for @updateVerifyingLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحقق من الملف'**
   String get updateVerifyingLabel;
 
   /// No description provided for @updateInstallingLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ فتح المثبّت'**
   String get updateInstallingLabel;
 
   /// No description provided for @updatePausedLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'توقّف التنزيل. يمكنك المتابعة من حيث توقف.'**
   String get updatePausedLabel;
 
   /// No description provided for @updateResumeAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'استئناف'**
   String get updateResumeAction;
 
   /// No description provided for @updateCancelAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء'**
   String get updateCancelAction;
 
   /// No description provided for @updateRetryAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
   String get updateRetryAction;
 
   /// No description provided for @updateNoConnection.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال بالإنترنت. تحقق من الشبكة ثم أعد المحاولة.'**
   String get updateNoConnection;
 
   /// No description provided for @updateLowStorage.
+  ///
+  /// In ar, this message translates to:
+  /// **'المساحة غير كافية لإتمام التنزيل. أفرغ بعض المساحة ثم أعد المحاولة.'**
   String get updateLowStorage;
 
   /// No description provided for @updateDownloadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنزيل التحديث. أعد المحاولة.'**
   String get updateDownloadFailed;
 
   /// No description provided for @updateCorrupted.
+  ///
+  /// In ar, this message translates to:
+  /// **'الملف المنزّل تالف وتم حذفه. أعد التنزيل.'**
   String get updateCorrupted;
 
   /// No description provided for @updateInstallBlocked.
+  ///
+  /// In ar, this message translates to:
+  /// **'فعّل «تثبيت التطبيقات» لأنيلورد من إعدادات الجهاز، ثم أعد المحاولة.'**
   String get updateInstallBlocked;
 
   /// No description provided for @updateInstallerFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح المثبّت. أعد المحاولة.'**
   String get updateInstallerFailed;
 
   /// No description provided for @permissionInstallTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تثبيت التطبيقات'**
   String get permissionInstallTitle;
 
   /// No description provided for @permissionInstallBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لتثبيت تحديثات التطبيق التي تُنزَّل من داخل أنيلورد.'**
   String get permissionInstallBody;
 }
 

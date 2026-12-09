@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -233,6 +235,42 @@ void main() {
     expect(applied, isTrue);
     expect(snapshotTransitionRunning, isFalse);
     expect(find.byType(CustomPaint), findsWidgets);
+  });
+
+  testWidgets('the still frame is on screen before the change applies', (
+    WidgetTester tester,
+  ) async {
+    final Completer<bool> coveredDuringApply = Completer<bool>();
+    late BuildContext captured;
+    await tester.pumpWidget(
+      _app(
+        home: SnapshotBoundary(
+          child: Builder(
+            builder: (BuildContext context) {
+              captured = context;
+              return const Scaffold(body: SizedBox.expand());
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final Future<void> change = SnapshotTransition.run(
+      captured,
+      apply: () async {
+        coveredDuringApply.complete(snapshotTransitionRunning);
+      },
+    );
+    // One frame: the capture and the change are now both on screen.
+    await tester.pump();
+    expect(coveredDuringApply.isCompleted, isTrue);
+    expect(await coveredDuringApply.future, isTrue);
+
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    await change;
+    expect(snapshotTransitionRunning, isFalse);
   });
 
   testWidgets('a theme change applies even when the capture is unavailable', (
