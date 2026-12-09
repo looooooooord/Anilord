@@ -551,8 +551,6 @@ class SyncService {
     status.value = SyncStatus.off;
   }
 
-  bool get _budgetExceeded => !_budget.canWrite();
-
   /// A stable encoding: the same values always produce the same string, so a
   /// document can be compared with what was already sent.
   static String canonical(Object? value) {
