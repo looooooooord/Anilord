@@ -84,6 +84,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   // rebuilding the list from nothing.
   final List<AnimeSummary> _resultPool = <AnimeSummary>[];
   List<FranchiseGroup> _resultGroups = <FranchiseGroup>[];
+
+  // The last answers of a query this session, so typing it again paints at
+  // once and the network only refreshes what is already there.
+  final Map<String, List<AnimeSummary>> _searchCache =
+      <String, List<AnimeSummary>>{};
   final ScrollController _resultsScroll = ScrollController();
   bool _loadingMore = false;
   double _resultsOffset = 0;
@@ -381,6 +386,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       keys: const <int>[0],
       hasNextPage: _resultsMore,
     );
+    if (_resultsKey.isNotEmpty) {
+      _searchCache[_resultsKey] = List<AnimeSummary>.of(ordered);
+      if (_searchCache.length > 8) {
+        _searchCache.remove(_searchCache.keys.first);
+      }
+    }
   }
 
   /// Asks for the next page when the reader passes 70% of the list.
@@ -507,6 +518,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       _results = controller;
       _resultsMore = true;
     });
+    // A query this session already answered paints before the network moves.
+    final List<AnimeSummary>? saved = _searchCache[key];
+    if (saved != null && saved.isNotEmpty) {
+      _resultPool
+        ..clear()
+        ..addAll(saved);
+      _ingestResults(const <AnimeSummary>[], query, key);
+      controller.value = PagingState<int, AnimeSummary>(
+        pages: <List<AnimeSummary>>[saved],
+        keys: const <int>[0],
+        hasNextPage: true,
+      );
+    }
     controller.fetchNextPage();
   }
 
