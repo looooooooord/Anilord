@@ -180,7 +180,7 @@ void main() {
     );
   });
 
-  test('the same work from two catalogues is one suggestion', () async {
+  test('the same work from two catalogues keeps both copies', () async {
     final AnimeSummary subject = _anime(
       'Naruto',
       genres: <String>['Action', 'Adventure'],
@@ -209,9 +209,11 @@ void main() {
     );
 
     final List<AnimeSummary> related = await repository.similarTitles(subject);
+    // Sources stay isolated: both copies of the season are listed, side by
+    // side, so the reader can pick the catalogue.
     expect(
       related.where((AnimeSummary item) => item.title == 'Naruto Season 2'),
-      hasLength(1),
+      hasLength(2),
     );
   });
 

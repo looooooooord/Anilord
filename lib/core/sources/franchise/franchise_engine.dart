@@ -113,11 +113,15 @@ class AliasBook {
     for (final MapEntry<String, List<String>> row in (seed ?? _seed).entries) {
       for (final String name in row.value) {
         _canonical[TitleKey.key(name)] = row.key;
+        (_display[row.key] ??= <String>[]).add(name);
       }
     }
   }
 
   final Map<String, String> _canonical = <String, String>{};
+
+  /// The names as published, for expanding a query the source understands.
+  final Map<String, List<String>> _display = <String, List<String>>{};
 
   /// The canonical name this key belongs to, or the key itself.
   String resolve(String key) => _canonical[key] ?? key;
@@ -131,6 +135,9 @@ class AliasBook {
     final String canonical = _canonical[left] ?? _canonical[right] ?? left;
     _canonical[left] = canonical;
     _canonical[right] = canonical;
+    final List<String> names = _display[canonical] ??= <String>[];
+    if (!names.contains(a)) names.add(a);
+    if (!names.contains(b)) names.add(b);
   }
 
   /// The names already known for [key], for expanding a query.
@@ -138,6 +145,12 @@ class AliasBook {
     for (final MapEntry<String, String> row in _canonical.entries)
       if (row.value == key) row.key,
   ];
+
+  /// The names as they are written, for a query the source can match.
+  List<String> displayNamesOf(String key) {
+    final String canonical = resolve(TitleKey.key(key));
+    return List<String>.unmodifiable(_display[canonical] ?? const <String>[]);
+  }
 
   Map<String, String> toJson() => Map<String, String>.of(_canonical);
 

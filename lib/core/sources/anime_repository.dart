@@ -14,6 +14,7 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/franchise/franchise_engine.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/sources/support/feed_cache.dart';
 import 'package:anilord/core/sources/support/source_timing.dart';
@@ -28,16 +29,22 @@ class AnimeRepository {
   AnimeRepository({
     required List<AnimeSource> sources,
     FeedCache? feedCache,
+    FranchiseEngine? franchises,
     this.timeout = const Duration(seconds: 15),
     ContentGate Function()? gate,
   }) : _sources = List<AnimeSource>.unmodifiable(sources),
        _gateOf = gate ?? (() => ContentGate.open),
-       _feedCache = feedCache ?? FeedCache();
+       _feedCache = feedCache ?? FeedCache(),
+       franchises = franchises ?? FranchiseEngine();
 
   final List<AnimeSource> _sources;
   final ContentGate Function() _gateOf;
   final FeedCache _feedCache;
   final Duration timeout;
+
+  /// Reads and orders titles as franchises. Search and the related shelf share
+  /// this one engine, so a season reads the same in both.
+  final FranchiseEngine franchises;
 
   /// The account's content gate, read on every use so a toggle applies at
   /// once instead of waiting for a new repository.
@@ -177,11 +184,7 @@ class AnimeRepository {
     final key = '${query.trim()}|${filters.toJson()}';
     if (key != _searchKey || _searchFeed == null) {
       _searchKey = key;
-      _searchFeed = _Feed<AnimeSummary>(
-        this,
-        (source, page) => source.search(query, filters, page),
-        visible: (item) => gate.allows(genres: item.genres, title: item.title),
-      );
+      _searchFeed = _newSearchFeed(query, filters);
     }
     return _searchFeed!.load(next: false);
   }
@@ -195,13 +198,68 @@ class AnimeRepository {
     final key = '${query.trim()}|${filters.toJson()}';
     if (key != _searchKey || _searchFeed == null) {
       _searchKey = key;
-      _searchFeed = _Feed<AnimeSummary>(
-        this,
-        (source, page) => source.search(query, filters, page),
-        visible: (item) => gate.allows(genres: item.genres, title: item.title),
-      );
+      _searchFeed = _newSearchFeed(query, filters);
     }
     return _searchFeed!.batches();
+  }
+
+  /// One search feed: two pages per catalogue, so a franchise's seasons and
+  /// films are found, ordered by the franchise engine on every answer.
+  _Feed<AnimeSummary> _newSearchFeed(String query, AnimeFilters filters) =>
+      _Feed<AnimeSummary>(
+        this,
+        (source, page) => _searchSource(source, query, filters, page),
+        visible: (item) => gate.allows(genres: item.genres, title: item.title),
+        firstPages: 2,
+        order: (List<AnimeSummary> items) =>
+            franchises.rank(items, query).flat,
+      );
+
+  /// One catalogue's answer for [query], joined with its answer for a known
+  /// other name of the same work (an Arabic query also finds the romaji row).
+  Future<PagedResult<AnimeSummary>> _searchSource(
+    AnimeSource source,
+    String query,
+    AnimeFilters filters,
+    int page,
+  ) async {
+    final PagedResult<AnimeSummary> answer = await source.search(
+      query,
+      filters,
+      page,
+    );
+    final String? alias = _aliasQuery(query);
+    if (alias == null) return answer;
+    try {
+      final PagedResult<AnimeSummary> other = await source.search(
+        alias,
+        filters,
+        page,
+      );
+      final Set<String> seen = <String>{
+        for (final AnimeSummary item in answer.items) item.ref.opaque,
+      };
+      return PagedResult<AnimeSummary>(
+        items: <AnimeSummary>[
+          ...answer.items,
+          for (final AnimeSummary item in other.items)
+            if (seen.add(item.ref.opaque)) item,
+        ],
+        hasNextPage: answer.hasNextPage || other.hasNextPage,
+      );
+    } on Object {
+      return answer;
+    }
+  }
+
+  /// The other name a catalogue should be asked for, or null when the query
+  /// is not one the alias book knows.
+  String? _aliasQuery(String query) {
+    final String own = TitleKey.key(query);
+    for (final String name in franchises.aliases.displayNamesOf(query)) {
+      if (TitleKey.key(name) != own) return name;
+    }
+    return null;
   }
 
   Future<PagedResult<AnimeSummary>> nextSearch() {
@@ -296,7 +354,17 @@ class AnimeRepository {
     }
 
     final String query = _similarQuery(subject.title);
-    final String stem = TitleAffinity.stem(subject.title);
+    final List<String> queries = <String>[
+      if (query.isNotEmpty) query,
+    ];
+    // The other known names of the work: an Arabic page also finds the romaji
+    // shelf of the same franchise.
+    for (final String name in franchises.aliases.displayNamesOf(subject.title)) {
+      if (queries.length >= 2) break;
+      if (!queries.any((String other) => TitleKey.key(other) == TitleKey.key(name))) {
+        queries.add(name);
+      }
+    }
     final List<Future<void>> reads = <Future<void>>[
       () async {
         try {
@@ -305,9 +373,8 @@ class AnimeRepository {
           // One catalogue that cannot answer leaves the rest to the others.
         }
       }(),
-      if (query.isNotEmpty)
-        for (final AnimeSource source in sources)
-          _searchFor(source, query, collect),
+      for (final String ask in queries)
+        for (final AnimeSource source in sources) _searchFor(source, ask, collect),
     ];
     // The shelf is a nicety on a details page: the slowest catalogue never
     // holds it back.
@@ -316,6 +383,7 @@ class AnimeRepository {
       onTimeout: () => const <void>[],
     );
 
+    final String subjectKey = franchises.franchiseKey(subject.title);
     final Set<String> genres = subject.genres
         .map(normalizeContentWord)
         .where((String genre) => genre.isNotEmpty)
@@ -324,7 +392,8 @@ class AnimeRepository {
         <({AnimeSummary item, double score})>[];
     for (final AnimeSummary item in pool) {
       final bool sameWork =
-          stem.isNotEmpty && TitleAffinity.stem(item.title) == stem;
+          subjectKey.isNotEmpty &&
+          franchises.franchiseKey(item.title) == subjectKey;
       final double title = sameWork
           ? 1
           : TitleAffinity.similarity(subject.title, item.title);
@@ -361,30 +430,46 @@ class AnimeRepository {
     final List<AnimeSummary> shelf = <AnimeSummary>[];
     final Set<String> titles = <String>{};
     void add(AnimeSummary item) {
-      // The same title listed by two catalogues is one suggestion.
-      if (!titles.add(normalizeContentWord(item.title))) return;
+      // Each catalogue's copy is its own entry: the reader can pick the source.
+      if (!titles.add(item.ref.opaque)) return;
       shelf.add(item);
     }
 
-    // First the subject's own catalogue: its other seasons, then its movies,
-    // OVAs and specials, in franchise order. Another catalogue's answer for
-    // the same name can be a better copy of a season, but it never displaces
-    // the work's own line-up.
-    final String franchise = TitleAffinity.franchiseStem(subject.title);
-    if (franchise.isNotEmpty) {
-      final List<AnimeSummary> own = <AnimeSummary>[
-        for (final AnimeSummary item in pool)
-          if (item.ref.sourceId == subject.ref.sourceId &&
-              item.ref != subject.ref &&
-              TitleAffinity.franchiseStem(item.title) == franchise)
-            item,
-      ];
-      for (final AnimeSummary item in TitleAffinity.orderFranchise(
-        own,
-        (AnimeSummary item) => item.title,
-      )) {
-        if (shelf.length >= limit) break;
-        add(item);
+    // First the subject's own franchise, read by the shared engine: the same
+    // catalogue's seasons from season 1, then its films, specials and dubbed
+    // versions; another catalogue's copies of the same franchise follow.
+    if (subjectKey.isNotEmpty) {
+      final List<FranchiseGroup> groups = franchises.group(<AnimeSummary>[
+        subject,
+        ...pool,
+      ]);
+      FranchiseGroup? own;
+      for (final FranchiseGroup group in groups) {
+        if (group.key == subjectKey) {
+          own = group;
+          break;
+        }
+      }
+      if (own != null) {
+        final List<AnimeSummary> entries = <AnimeSummary>[
+          for (final AnimeSummary item in own.all)
+            if (item.ref != subject.ref) item,
+        ];
+        final List<AnimeSummary> sameSource = <AnimeSummary>[
+          for (final AnimeSummary item in entries)
+            if (item.ref.sourceId == subject.ref.sourceId) item,
+        ];
+        final List<AnimeSummary> otherSources = <AnimeSummary>[
+          for (final AnimeSummary item in entries)
+            if (item.ref.sourceId != subject.ref.sourceId) item,
+        ];
+        for (final AnimeSummary item in <AnimeSummary>[
+          ...sameSource,
+          ...otherSources,
+        ]) {
+          if (shelf.length >= limit) break;
+          add(item);
+        }
       }
     }
 
@@ -415,12 +500,16 @@ class AnimeRepository {
     String query,
     void Function(Iterable<AnimeSummary>) collect,
   ) async {
-    final PagedResult<AnimeSummary>? result = await _attempt(
-      source,
-      () => source.search(query, const AnimeFilters(), 0),
-      'similar',
-    );
-    if (result != null) collect(result.items);
+    for (var page = 0; page < 2; page++) {
+      final PagedResult<AnimeSummary>? result = await _attempt(
+        source,
+        () => source.search(query, const AnimeFilters(), page),
+        'similar',
+      );
+      if (result == null) return;
+      collect(result.items);
+      if (!result.hasNextPage) return;
+    }
   }
 
   static final RegExp _wordSplit = RegExp(
@@ -575,6 +664,8 @@ class _Feed<T extends Object> {
     this.latest = false,
     this.dateOf,
     this.visible,
+    this.firstPages = 1,
+    this.order,
   });
 
   final AnimeRepository _repository;
@@ -582,6 +673,13 @@ class _Feed<T extends Object> {
 
   /// Items the content gate keeps out of the feed.
   final bool Function(T item)? visible;
+
+  /// How many pages the first request reads per catalogue. Search reads two,
+  /// so a season 2 or a film that sits on the next page is not missed.
+  final int firstPages;
+
+  /// The final reading order of the merged list, applied to every answer.
+  final List<T> Function(List<T> items)? order;
 
   /// Latest feeds order by release date when every item has one.
   final bool latest;
@@ -623,19 +721,36 @@ class _Feed<T extends Object> {
       return controller.stream;
     }
     var remaining = total;
+    Timer? window;
+    var queued = false;
+
+    // Answers that land close together become one frame: three catalogues
+    // answering in the same moment must not rebuild the list three times.
+    void flush() {
+      window?.cancel();
+      window = null;
+      if (!queued || controller.isClosed) return;
+      queued = false;
+      _hasMoreAny = _hasMore.values.any((value) => value);
+      final PagedResult<T> snapshot = _snapshot();
+      controller.add(snapshot);
+      if (remaining == 0) {
+        final persist = onFirstPage;
+        if (persist != null) unawaited(persist(snapshot));
+        unawaited(controller.close());
+      }
+    }
+
     for (final source in _repository.sources) {
       unawaited(
         _run(source, 0).whenComplete(() {
           remaining--;
-          if (controller.isClosed) return;
-          _hasMoreAny = _hasMore.values.any((value) => value);
-          final PagedResult<T> snapshot = _snapshot();
-          controller.add(snapshot);
+          queued = true;
           if (remaining == 0) {
-            final persist = onFirstPage;
-            if (persist != null) unawaited(persist(snapshot));
-            unawaited(controller.close());
+            flush();
+            return;
           }
+          window ??= Timer(const Duration(milliseconds: 300), flush);
         }),
       );
     }
@@ -645,28 +760,42 @@ class _Feed<T extends Object> {
   /// One catalogue, one page. Failures only stop that catalogue.
   Future<void> _run(AnimeSource source, int page) async {
     final sourceId = source.id;
-    final result = await _repository._attempt(
-      source,
-      () => _fetch(source, page),
-      'feed',
-    );
-    if (result == null) {
+    final int count = page == 0 ? firstPages : 1;
+    final List<T> collected = <T>[];
+    var cursor = page;
+    var more = false;
+    var answered = false;
+    for (var index = 0; index < count; index++) {
+      final PagedResult<T>? result = await _repository._attempt(
+        source,
+        () => _fetch(source, page + index),
+        'feed',
+      );
+      if (result == null) break;
+      answered = true;
+      cursor = page + index;
+      more = result.hasNextPage;
+      collected.addAll(
+        visible == null
+            ? result.items
+            : <T>[
+                for (final T item in result.items)
+                  if (visible!(item)) item,
+              ],
+      );
+      if (!more) break;
+    }
+    if (!answered) {
       // A catalogue that failed keeps its previous items, and no further
       // page is requested from it.
       _hasMore[sourceId] = false;
       return;
     }
-    final List<T> items = visible == null
-        ? result.items
-        : <T>[
-            for (final T item in result.items)
-              if (visible!(item)) item,
-          ];
-    _cursors[sourceId] = page;
-    _hasMore[sourceId] = result.hasNextPage;
+    _cursors[sourceId] = cursor;
+    _hasMore[sourceId] = more;
     _lists[sourceId] = page == 0
-        ? <T>[...items]
-        : <T>[...?_lists[sourceId], ...items];
+        ? <T>[...collected]
+        : <T>[...?_lists[sourceId], ...collected];
   }
 
   PagedResult<T> _snapshot() {
@@ -676,8 +805,14 @@ class _Feed<T extends Object> {
     // appended, so nothing moves under the finger.
     final bool firstPageOnly =
         _cursors.values.every((int cursor) => cursor <= 0);
-    final items = latest && firstPageOnly ? _sortedByDate() : _interleave();
-    return PagedResult<T>(items: items, hasNextPage: _hasMoreAny);
+    final List<T> merged = latest && firstPageOnly
+        ? _sortedByDate()
+        : _interleave();
+    final List<T> Function(List<T> items)? order = this.order;
+    return PagedResult<T>(
+      items: order == null ? merged : order(merged),
+      hasNextPage: _hasMoreAny,
+    );
   }
 
   /// The merged list by release date, newest first.
