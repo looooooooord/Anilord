@@ -19,8 +19,10 @@ const String kUpdateManifestUrl =
 const String kReleasesPageUrl =
     'https://github.com/lo-oord/Anilord-Releases/releases/latest';
 
-/// How long a launch check trusts its last answer. The About row bypasses it.
-const Duration kUpdateCheckInterval = Duration(hours: 12);
+/// How long a launch or resume check trusts its last answer. It is short so a
+/// release published while the app is installed still shows up the same day;
+/// the About row bypasses it and asks at once.
+const Duration kUpdateCheckInterval = Duration(minutes: 30);
 
 /// What one check found.
 enum UpdateCheckStatus { available, upToDate, skipped, failed }

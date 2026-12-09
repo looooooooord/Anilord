@@ -17,18 +17,33 @@ class AppUpdateGate extends ConsumerStatefulWidget {
 
 class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
   bool _presenting = false;
+  bool _checking = false;
+
+  /// Asks again when the app comes back to the front: a release published
+  /// while the app stayed open would otherwise wait for the next launch. The
+  /// service keeps this to one call per [kUpdateCheckInterval].
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _check);
     // After the first frame: start-up, theme and session are settled before a
     // network check can put a card on top of them.
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
 
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   Future<void> _check() async {
-    if (!mounted) return;
+    if (!mounted || _checking || _presenting) return;
+    _checking = true;
     final UpdateCheckResult result = await UpdateService.instance.check();
+    _checking = false;
     final UpdateCheck? check = result.check;
     if (!mounted || !result.hasUpdate || check == null || _presenting) return;
     _presenting = true;

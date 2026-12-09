@@ -1,0 +1,16 @@
+{
+  "ar": {
+    "additions": [],
+    "fixes": [
+      "نافذة التحديث تظهر الآن داخل نصف ساعة من نشر الإصدار، وعند العودة إلى التطبيق، لا بعد اثنتي عشرة ساعة.",
+      "زر «التحقق من التحديثات» في الإعدادات يجلب الإصدار الجديد فوراً."
+    ]
+  },
+  "en": {
+    "additions": [],
+    "fixes": [
+      "The update card now appears within half an hour of a release, and again when you return to the app, not after twelve hours.",
+      "The “Check for updates” row in Settings fetches the new build at once."
+    ]
+  }
+}
