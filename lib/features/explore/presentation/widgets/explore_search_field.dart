@@ -21,7 +21,11 @@ class ExploreSearchField extends StatelessWidget {
     required this.onSubmitted,
     required this.onClear,
     required this.onOpenFilters,
+    this.cancelLabel,
+    this.onCancel,
     this.hints = const <String>[],
+    this.expanded = false,
+    this.searching = false,
     super.key,
   });
 
@@ -36,8 +40,19 @@ class ExploreSearchField extends StatelessWidget {
   final VoidCallback onClear;
   final VoidCallback onOpenFilters;
 
+  /// The short word that leaves the focused search: «إلغاء».
+  final String? cancelLabel;
+  final VoidCallback? onCancel;
+
   /// Example titles, already filtered by the content gate.
   final List<String> hints;
+
+  /// True while the field has focus: the field widens a little and the
+  /// filter action makes room for the cancel action.
+  final bool expanded;
+
+  /// True while a catalogue is still answering: a thin line under the field.
+  final bool searching;
 
   @override
   Widget build(BuildContext context) {
@@ -53,71 +68,112 @@ class ExploreSearchField extends StatelessWidget {
           listenable: focusNode,
           builder: (BuildContext context, Widget? child) {
             final bool active = !focusNode.hasFocus && !hasText;
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                color: isDark
-                    ? scheme.surfaceContainerHighest.withValues(alpha: 0.6)
-                    : scheme.surfaceContainerHighest,
-                borderRadius: AppRadii.pillShape,
-              ),
-              child: TextField(
-                controller: controller,
-                focusNode: focusNode,
-                onChanged: onChanged,
-                onSubmitted: onSubmitted,
-                textInputAction: TextInputAction.search,
-                style: theme.textTheme.bodyMedium,
-                cursorColor: scheme.primary,
-                decoration: InputDecoration(
-                  hintText: hints.isEmpty ? hint : null,
-                  hint: hints.isEmpty
-                      ? null
-                      : RotatingHint(
-                          hints: hints,
-                          fallback: hint,
-                          active: active,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant.withValues(
-                              alpha: 0.8,
+            final Duration motion = motionDuration(
+              context,
+              const Duration(milliseconds: 220),
+            );
+            final Widget action = expanded && cancelLabel != null
+                ? TextButton(
+                    onPressed: onCancel,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      textStyle: theme.textTheme.labelLarge,
+                      foregroundColor: scheme.onSurfaceVariant,
+                    ),
+                    child: Text(cancelLabel!),
+                  )
+                : _FilterAction(
+                    tooltip: filtersTooltip,
+                    count: activeFilters,
+                    onPressed: onOpenFilters,
+                  );
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                AnimatedContainer(
+                  duration: motion,
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? scheme.surfaceContainerHighest.withValues(alpha: 0.6)
+                        : scheme.surfaceContainerHighest,
+                    borderRadius: AppRadii.pillShape,
+                    border: Border.all(
+                      color: focusNode.hasFocus
+                          ? scheme.outlineVariant
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: TextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    onChanged: onChanged,
+                    onSubmitted: onSubmitted,
+                    textInputAction: TextInputAction.search,
+                    style: theme.textTheme.bodyMedium,
+                    cursorColor: scheme.primary,
+                    decoration: InputDecoration(
+                      hintText: hints.isEmpty ? hint : null,
+                      hint: hints.isEmpty
+                          ? null
+                          : RotatingHint(
+                              hints: hints,
+                              fallback: hint,
+                              active: active,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant.withValues(
+                                  alpha: 0.8,
+                                ),
+                              ),
+                            ),
+                      hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                      ),
+                      prefixIcon: Icon(
+                        PhosphorIconsRegular.magnifyingGlass,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (hasText)
+                            IconButton(
+                              onPressed: onClear,
+                              tooltip: clearTooltip,
+                              icon: Icon(
+                                PhosphorIconsRegular.xCircle,
+                                size: 20,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          AnimatedSwitcher(
+                            duration: motion,
+                            switchInCurve: Curves.easeOut,
+                            switchOutCurve: Curves.easeIn,
+                            child: KeyedSubtree(
+                              key: ValueKey<bool>(expanded),
+                              child: action,
                             ),
                           ),
-                        ),
-                  hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                  ),
-                  prefixIcon: Icon(
-                    PhosphorIconsRegular.magnifyingGlass,
-                    size: 20,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (hasText)
-                        IconButton(
-                          onPressed: onClear,
-                          tooltip: clearTooltip,
-                          icon: Icon(
-                            PhosphorIconsRegular.xCircle,
-                            size: 20,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      _FilterAction(
-                        tooltip: filtersTooltip,
-                        count: activeFilters,
-                        onPressed: onOpenFilters,
+                          const SizedBox(width: AppSpacing.xxs),
+                        ],
                       ),
-                      const SizedBox(width: AppSpacing.xxs),
-                    ],
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        vertical: expanded ? 15 : 13,
+                      ),
+                    ),
                   ),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 13),
                 ),
-              ),
+                _SearchProgress(visible: searching, duration: motion),
+              ],
             );
           },
         );
@@ -280,6 +336,39 @@ class _FilterAction extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A thin line under the field while catalogues are still answering.
+class _SearchProgress extends StatelessWidget {
+  const _SearchProgress({required this.visible, required this.duration});
+
+  final bool visible;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: duration,
+      curve: Curves.easeOut,
+      child: AnimatedContainer(
+        key: const ValueKey<String>('searchProgress'),
+        duration: duration,
+        height: visible ? 2 : 0,
+        margin: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          2,
+          AppSpacing.md,
+          0,
+        ),
+        decoration: BoxDecoration(
+          color: scheme.primary,
+          borderRadius: AppRadii.pillShape,
+        ),
+      ),
     );
   }
 }

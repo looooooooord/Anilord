@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
 import 'package:anilord/core/constants/genre_catalog.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -7,7 +8,6 @@ import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
 
 /// Opens the filters sheet and returns the chosen filters, or null when the
 /// sheet is dismissed.
@@ -15,277 +15,288 @@ Future<AnimeFilters?> showFiltersSheet(
   BuildContext context, {
   required AnimeFilters filters,
 }) {
-  return AppSheets.show<AnimeFilters>(
-    context,
-    title: AppLocalizations.of(context).openFilters,
-    showHeader: false,
-    scrollable: false,
-    body: _FiltersSheet(initial: filters),
+  final AppLocalizations l10n = AppLocalizations.of(context);
+  final _FiltersController controller = _FiltersController(filters);
+  final ValueNotifier<WoltModalSheetPageListBuilder> pages =
+      ValueNotifier<WoltModalSheetPageListBuilder>(
+        (BuildContext sheetContext) => <SliverWoltModalSheetPage>[
+          SliverWoltModalSheetPage(
+            hasTopBarLayer: true,
+            isTopBarLayerAlwaysVisible: true,
+            pageTitle: Text(l10n.openFilters),
+            resizeToAvoidBottomInset: true,
+            mainContentSliversBuilder: (BuildContext _) => <Widget>[
+              SliverToBoxAdapter(
+                child: _FiltersBody(
+                  controller: controller,
+                  l10n: l10n,
+                ),
+              ),
+            ],
+            // The two actions stay on screen while the choices scroll.
+            stickyActionBar: _FiltersActions(
+              controller: controller,
+              l10n: l10n,
+              onApply: () =>
+                  Navigator.of(sheetContext).pop(controller.value),
+            ),
+          ),
+        ],
+      );
+
+  return Navigator.of(context).push<AnimeFilters>(
+    WoltModalSheetRoute<AnimeFilters>(
+      pageListBuilderNotifier: pages,
+      modalTypeBuilder: (BuildContext _) => const WoltBottomSheetType(),
+    ),
   );
 }
 
-class _FiltersSheet extends ConsumerStatefulWidget {
-  const _FiltersSheet({required this.initial});
+/// What the sheet is choosing right now. It lives outside the widget so the
+/// sticky action bar and the scrolling choices read the same values.
+class _FiltersController extends ChangeNotifier {
+  _FiltersController(this.initial)
+    : _genres = initial.genres.toSet(),
+      _status = initial.status,
+      _type = initial.type,
+      _sort = initial.sort,
+      _yearsActive = initial.yearFrom != null || initial.yearTo != null,
+      _yearFrom = (initial.yearFrom ?? yearMin).toDouble(),
+      _yearTo = (initial.yearTo ?? DateTime.now().year).toDouble();
+
+  static const int yearMin = 1980;
 
   final AnimeFilters initial;
+  final Set<String> _genres;
+  AnimeStatus? _status;
+  AnimeType? _type;
+  AnimeSort _sort;
+  bool _yearsActive;
+  double _yearFrom;
+  double _yearTo;
 
-  @override
-  ConsumerState<_FiltersSheet> createState() => _FiltersSheetState();
+  int get yearMax => DateTime.now().year;
+
+  AnimeFilters get value => AnimeFilters(
+    genres: <String>[..._genres],
+    status: _status,
+    type: _type,
+    yearFrom: _yearsActive ? _yearFrom.round() : null,
+    yearTo: _yearsActive ? _yearTo.round() : null,
+    sort: _sort,
+  );
+
+  void toggleGenre(String genre) {
+    if (!_genres.add(genre)) _genres.remove(genre);
+    notifyListeners();
+  }
+
+  void setStatus(AnimeStatus? status) {
+    _status = status;
+    notifyListeners();
+  }
+
+  void setType(AnimeType? type) {
+    _type = type;
+    notifyListeners();
+  }
+
+  void setSort(AnimeSort sort) {
+    _sort = sort;
+    notifyListeners();
+  }
+
+  void setYears(RangeValues values) {
+    _yearsActive = true;
+    _yearFrom = values.start;
+    _yearTo = values.end;
+    notifyListeners();
+  }
+
+  void dropMissingGenres(Set<String> allowed) {
+    final int before = _genres.length;
+    _genres.removeWhere((String genre) => !allowed.contains(genre));
+    if (_genres.length != before) notifyListeners();
+  }
+
+  void reset() {
+    _genres.clear();
+    _status = null;
+    _type = null;
+    _sort = AnimeSort.newest;
+    _yearsActive = false;
+    _yearFrom = yearMin.toDouble();
+    _yearTo = DateTime.now().year.toDouble();
+    notifyListeners();
+  }
+
+  bool get isClean =>
+      _genres.isEmpty &&
+      _status == null &&
+      _type == null &&
+      _sort == AnimeSort.newest &&
+      !_yearsActive;
 }
 
-class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
-  static const int _yearMin = 1980;
+class _FiltersBody extends ConsumerWidget {
+  const _FiltersBody({required this.controller, required this.l10n});
 
-  late final Set<String> _genres = widget.initial.genres.toSet();
-  late AnimeStatus? _status = widget.initial.status;
-  late AnimeType? _type = widget.initial.type;
-  late AnimeSort _sort = widget.initial.sort;
-  late bool _yearsActive =
-      widget.initial.yearFrom != null || widget.initial.yearTo != null;
+  final _FiltersController controller;
+  final AppLocalizations l10n;
 
-  int get _yearMax => DateTime.now().year;
-
-  /// The catalogue minus whatever the +18 gate keeps hidden; the choice
-  /// already stored is dropped as well, so a filter can never keep an adult
-  /// genre alive after the setting is turned off.
-  List<String> _visibleGenres() {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final ContentGate gate = ref.watch(contentGateProvider);
     final List<String> visible = <String>[
       for (final String genre in genreCatalog)
         if (!gate.hides(genres: <String>[genre], title: '')) genre,
     ];
-    if (gate.hidesAdult) {
-      _genres.removeWhere((String genre) => !visible.contains(genre));
-    }
-    return visible;
-  }
+    controller.dropMissingGenres(visible.toSet());
 
-  late double _yearFrom = (widget.initial.yearFrom ?? _yearMin).toDouble();
-  late double _yearTo = (widget.initial.yearTo ?? _yearMax).toDouble();
-
-  void _reset() {
-    setState(() {
-      _genres.clear();
-      _status = null;
-      _type = null;
-      _sort = AnimeSort.newest;
-      _yearsActive = false;
-      _yearFrom = _yearMin.toDouble();
-      _yearTo = _yearMax.toDouble();
-    });
-  }
-
-  void _apply() {
-    Navigator.of(context).pop(
-      AnimeFilters(
-        genres: <String>[..._genres],
-        status: _status,
-        type: _type,
-        yearFrom: _yearsActive ? _yearFrom.round() : null,
-        yearTo: _yearsActive ? _yearTo.round() : null,
-        sort: _sort,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final double height = MediaQuery.sizeOf(context).height * 0.85;
-
-    return SizedBox(
-      height: height,
-      child: Column(
-        children: [
-          const SizedBox(height: AppSpacing.sm),
-          Container(
-            width: 32,
-            height: 4,
-            decoration: BoxDecoration(
-              color: scheme.outlineVariant,
-              borderRadius: AppRadii.pillShape,
-            ),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (BuildContext context, Widget? child) {
+        return Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            AppSpacing.xl,
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.md,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              _section(
+                context,
+                l10n.filterGenres,
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: <Widget>[
+                    for (final String genre in visible)
+                      _chip(
+                        context,
+                        label: genre,
+                        selected: controller._genres.contains(genre),
+                        onTap: () => controller.toggleGenre(genre),
+                      ),
+                  ],
+                ),
               ),
-              children: [
-                _section(
-                  context,
-                  l10n.filterGenres,
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      for (final String genre in _visibleGenres())
+              _section(
+                context,
+                l10n.filterStatus,
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: <Widget>[
+                    _chip(
+                      context,
+                      label: l10n.filterAll,
+                      selected: controller._status == null,
+                      onTap: () => controller.setStatus(null),
+                    ),
+                    for (final AnimeStatus status in AnimeStatus.values)
+                      if (status != AnimeStatus.unknown)
                         _chip(
-                          label: genre,
-                          selected: _genres.contains(genre),
-                          onTap: () => setState(() {
-                            if (!_genres.add(genre)) _genres.remove(genre);
-                          }),
+                          context,
+                          label: _statusLabel(l10n, status),
+                          selected: controller._status == status,
+                          onTap: () => controller.setStatus(status),
                         ),
-                    ],
-                  ),
+                  ],
                 ),
-                _section(
-                  context,
-                  l10n.filterStatus,
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      _chip(
-                        label: l10n.filterAll,
-                        selected: _status == null,
-                        onTap: () => setState(() => _status = null),
-                      ),
-                      for (final AnimeStatus status in AnimeStatus.values)
-                        if (status != AnimeStatus.unknown)
-                          _chip(
-                            label: _statusLabel(l10n, status),
-                            selected: _status == status,
-                            onTap: () => setState(() => _status = status),
-                          ),
-                    ],
-                  ),
-                ),
-                _section(
-                  context,
-                  l10n.filterType,
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      _chip(
-                        label: l10n.filterAll,
-                        selected: _type == null,
-                        onTap: () => setState(() => _type = null),
-                      ),
-                      for (final AnimeType type in AnimeType.values)
-                        if (type != AnimeType.unknown)
-                          _chip(
-                            label: _typeLabel(l10n, type),
-                            selected: _type == type,
-                            onTap: () => setState(() => _type = type),
-                          ),
-                    ],
-                  ),
-                ),
-                _section(
-                  context,
-                  l10n.filterYear,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${_yearFrom.round()} – ${_yearTo.round()}',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: _yearsActive
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      RangeSlider(
-                        values: RangeValues(_yearFrom, _yearTo),
-                        min: _yearMin.toDouble(),
-                        max: _yearMax.toDouble(),
-                        divisions: _yearMax - _yearMin,
-                        labels: RangeLabels(
-                          '${_yearFrom.round()}',
-                          '${_yearTo.round()}',
-                        ),
-                        onChanged: (RangeValues values) => setState(() {
-                          _yearsActive = true;
-                          _yearFrom = values.start;
-                          _yearTo = values.end;
-                        }),
-                      ),
-                    ],
-                  ),
-                ),
-                _section(
-                  context,
-                  l10n.filterSort,
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      _chip(
-                        label: l10n.sortNewest,
-                        selected: _sort == AnimeSort.newest,
-                        onTap: () => setState(() => _sort = AnimeSort.newest),
-                      ),
-                      _chip(
-                        label: l10n.sortTopRated,
-                        selected: _sort == AnimeSort.topRated,
-                        onTap: () => setState(() => _sort = AnimeSort.topRated),
-                      ),
-                      _chip(
-                        label: l10n.sortAlphabetical,
-                        selected: _sort == AnimeSort.alphabetical,
-                        onTap: () =>
-                            setState(() => _sort = AnimeSort.alphabetical),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.sm,
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _reset,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: AppRadii.pillShape,
-                        ),
-                        textStyle: theme.textTheme.labelLarge,
-                      ),
-                      child: Text(l10n.filtersReset),
+              _section(
+                context,
+                l10n.filterType,
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: <Widget>[
+                    _chip(
+                      context,
+                      label: l10n.filterAll,
+                      selected: controller._type == null,
+                      onTap: () => controller.setType(null),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton(
-                      onPressed: _apply,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: AppRadii.pillShape,
+                    for (final AnimeType type in AnimeType.values)
+                      if (type != AnimeType.unknown)
+                        _chip(
+                          context,
+                          label: _typeLabel(l10n, type),
+                          selected: controller._type == type,
+                          onTap: () => controller.setType(type),
                         ),
-                        textStyle: theme.textTheme.labelLarge,
-                      ),
-                      child: Text(l10n.filtersApply),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+              _section(
+                context,
+                l10n.filterYear,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '${controller._yearFrom.round()} – '
+                      '${controller._yearTo.round()}',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: controller._yearsActive
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    RangeSlider(
+                      values: RangeValues(
+                        controller._yearFrom,
+                        controller._yearTo,
+                      ),
+                      min: _FiltersController.yearMin.toDouble(),
+                      max: controller.yearMax.toDouble(),
+                      divisions: controller.yearMax - _FiltersController.yearMin,
+                      labels: RangeLabels(
+                        '${controller._yearFrom.round()}',
+                        '${controller._yearTo.round()}',
+                      ),
+                      onChanged: controller.setYears,
+                    ),
+                  ],
+                ),
+              ),
+              _section(
+                context,
+                l10n.filterSort,
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: <Widget>[
+                    _chip(
+                      context,
+                      label: l10n.sortNewest,
+                      selected: controller._sort == AnimeSort.newest,
+                      onTap: () => controller.setSort(AnimeSort.newest),
+                    ),
+                    _chip(
+                      context,
+                      label: l10n.sortTopRated,
+                      selected: controller._sort == AnimeSort.topRated,
+                      onTap: () => controller.setSort(AnimeSort.topRated),
+                    ),
+                    _chip(
+                      context,
+                      label: l10n.sortAlphabetical,
+                      selected: controller._sort == AnimeSort.alphabetical,
+                      onTap: () =>
+                          controller.setSort(AnimeSort.alphabetical),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -294,11 +305,12 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
       padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        children: <Widget>[
           Text(
             title,
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           child,
@@ -307,7 +319,8 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
     );
   }
 
-  Widget _chip({
+  Widget _chip(
+    BuildContext context, {
     required String label,
     required bool selected,
     required VoidCallback onTap,
@@ -319,7 +332,8 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
-      showCheckmark: false,
+      showCheckmark: true,
+      checkmarkColor: scheme.onPrimary,
       selectedColor: scheme.primary,
       backgroundColor: Colors.transparent,
       side: BorderSide(
@@ -351,4 +365,77 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
         AnimeType.special => l10n.typeSpecial,
         AnimeType.unknown => l10n.filterAll,
       };
+}
+
+class _FiltersActions extends StatelessWidget {
+  const _FiltersActions({
+    required this.controller,
+    required this.l10n,
+    required this.onApply,
+  });
+
+  final _FiltersController controller;
+  final AppLocalizations l10n;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (BuildContext context, Widget? child) => Row(
+              children: <Widget>[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: controller.isClean ? null : controller.reset,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadii.pillShape,
+                      ),
+                      textStyle: theme.textTheme.labelLarge,
+                    ),
+                    child: Text(l10n.filtersReset),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    onPressed: onApply,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadii.pillShape,
+                      ),
+                      textStyle: theme.textTheme.labelLarge,
+                    ),
+                    child: Text(l10n.filtersApply),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

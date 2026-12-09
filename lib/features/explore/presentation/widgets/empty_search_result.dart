@@ -12,9 +12,16 @@ import 'package:anilord/core/theme/app_tokens.dart';
 /// line and a row of titles to try instead. Never shown while a source is
 /// still loading.
 class EmptySearchResult extends ConsumerWidget {
-  const EmptySearchResult({required this.onQuery, super.key});
+  const EmptySearchResult({
+    required this.onQuery,
+    this.onClearFilters,
+    super.key,
+  });
 
   final ValueChanged<String> onQuery;
+
+  /// Set while filters are narrowing the search: a word to remove them.
+  final VoidCallback? onClearFilters;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,6 +58,21 @@ class EmptySearchResult extends ConsumerWidget {
             color: scheme.onSurfaceVariant,
           ),
         ),
+        if (onClearFilters != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ActionChip(
+              label: Text(l10n.clearFilters),
+              labelStyle: theme.textTheme.labelMedium,
+              backgroundColor: scheme.surfaceContainerHighest,
+              side: BorderSide(
+                color: scheme.onSurface.withValues(alpha: 0.06),
+              ),
+              onPressed: onClearFilters,
+            ),
+          ),
+        ],
         if (titles.isNotEmpty) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
           Text(
