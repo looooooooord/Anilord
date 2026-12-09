@@ -1285,5 +1285,9 @@
   "updateInstallBlocked": "فعّل «تثبيت التطبيقات» لأنيلورد من إعدادات الجهاز، ثم أعد المحاولة.",
   "updateInstallerFailed": "تعذّر فتح المثبّت. أعد المحاولة.",
   "permissionInstallTitle": "تثبيت التطبيقات",
-  "permissionInstallBody": "لتثبيت تحديثات التطبيق التي تُنزَّل من داخل أنيلورد."
+  "permissionInstallBody": "لتثبيت تحديثات التطبيق التي تُنزَّل من داخل أنيلورد.",
+  "searchGroupSeasons": "المواسم",
+  "searchGroupMovies": "الأفلام",
+  "searchGroupSpecials": "الحلقات الخاصة",
+  "searchGroupDubbed": "المدبلج"
 }

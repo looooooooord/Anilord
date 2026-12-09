@@ -2518,4 +2518,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionInstallBody =>
       'To install the app updates downloaded inside Anilord.';
+
+  @override
+  String get searchGroupSeasons => 'Seasons';
+
+  @override
+  String get searchGroupMovies => 'Movies';
+
+  @override
+  String get searchGroupSpecials => 'Specials';
+
+  @override
+  String get searchGroupDubbed => 'Dubbed';
 }

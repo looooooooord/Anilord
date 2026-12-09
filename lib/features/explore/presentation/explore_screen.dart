@@ -13,11 +13,11 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
+import 'package:anilord/core/sources/franchise/franchise_engine.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
-import 'package:anilord/core/sources/title_affinity.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/providers.dart';
@@ -79,6 +79,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   String _resultsKey = '';
   bool _resultsMore = true;
 
+  // Every result ever seen for the query on screen, and its franchise plan.
+  // A late catalogue adds to the pool and re-reads the order, instead of
+  // rebuilding the list from nothing.
+  final List<AnimeSummary> _resultPool = <AnimeSummary>[];
+  List<FranchiseGroup> _resultGroups = <FranchiseGroup>[];
+  final ScrollController _resultsScroll = ScrollController();
+  bool _loadingMore = false;
+  double _resultsOffset = 0;
+
   // The live batch stream of the query on screen; a newer query cancels it.
   StreamSubscription<PagedResult<AnimeSummary>>? _resultsBatch;
   StreamSubscription<PagedResult<AnimeSummary>>? _suggestionsBatch;
@@ -99,6 +108,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           .getStringList(StorageKeys.suggestionsHistory),
     };
     _searchFocus.addListener(_onFocusChanged);
+    _resultsScroll.addListener(_onResultsScroll);
     _handle = ScrollTopHandle(scrollToTop: _scrollToTop, deep: _deep);
     ref.read(scrollTopHubProvider).register(AppTab.explore, _handle!);
     // A paged controller notifies its listeners, it does not rebuild the
@@ -169,6 +179,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     _suggestions.removeListener(_rebuild);
     _suggestions.dispose();
     _results?.dispose();
+    _resultsScroll.removeListener(_onResultsScroll);
+    _resultsScroll.dispose();
     _searchFocus.removeListener(_onFocusChanged);
     _searchController.dispose();
     _searchFocus.dispose();
@@ -276,13 +288,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
             (PagedResult<AnimeSummary> batch) {
               if (key != _resultsKey) return;
               _resultsMore = batch.hasNextPage;
+              final List<AnimeSummary> ranked = _ingestResults(
+                batch.items,
+                query,
+                key,
+              );
+              if (ranked.isEmpty) return;
               if (first.isCompleted) {
-                _appendBatch(_results, _orderedResults(batch.items), key: key);
-              } else if (batch.items.isNotEmpty) {
+                _applyRanked(ranked);
+              } else {
                 // The empty state waits until every catalogue finished: a fast
                 // source that simply had no match must never mask the ones
                 // still searching.
-                first.complete(_orderedResults(batch.items));
+                first.complete(ranked);
               }
             },
             onError: (Object error, StackTrace stack) {
@@ -303,10 +321,84 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     };
     final PagedResult<AnimeSummary> next = await repository.nextSearch();
     _resultsMore = next.hasNextPage;
-    return <AnimeSummary>[
+    final List<AnimeSummary> extra = <AnimeSummary>[
       for (final AnimeSummary item in next.items)
         if (!known.contains(item.ref.opaque)) item,
     ];
+    if (extra.isNotEmpty) {
+      final List<AnimeSummary> ranked = _ingestResults(extra, query, key);
+      _applyRanked(ranked, appendOnly: true);
+    }
+    return const <AnimeSummary>[];
+  }
+
+  /// Adds a new answer to the pool and re-reads the franchise order.
+  List<AnimeSummary> _ingestResults(
+    List<AnimeSummary> items,
+    String query,
+    String key,
+  ) {
+    if (key != _resultsKey) return const <AnimeSummary>[];
+    final Set<String> seen = <String>{
+      for (final AnimeSummary item in _resultPool) item.ref.opaque,
+    };
+    for (final AnimeSummary item in items) {
+      if (seen.add(item.ref.opaque)) _resultPool.add(item);
+    }
+    final FranchiseEngine engine = ref.read(animeRepositoryProvider).franchises;
+    _resultGroups = engine.rank(_resultPool, query).groups;
+    return <AnimeSummary>[
+      for (final FranchiseGroup group in _resultGroups) ...group.all,
+    ];
+  }
+
+  /// Writes the ranked pool into the list.
+  ///
+  /// While the reader is near the top the whole list takes the new order; a
+  /// reader who has scrolled keeps what is under the finger and only gets the
+  /// new cards at the end.
+  void _applyRanked(
+    List<AnimeSummary> ranked, {
+    bool appendOnly = false,
+  }) {
+    final PagingController<int, AnimeSummary>? controller = _results;
+    if (!mounted || controller == null) return;
+    final List<AnimeSummary> current = <AnimeSummary>[
+      for (final List<AnimeSummary> page in controller.value.pages) ...page,
+    ];
+    final Set<String> known = <String>{
+      for (final AnimeSummary item in current) item.ref.opaque,
+    };
+    final List<AnimeSummary> ordered = appendOnly || _resultsOffset > 40
+        ? <AnimeSummary>[
+            ...current,
+            for (final AnimeSummary item in ranked)
+              if (!known.contains(item.ref.opaque)) item,
+          ]
+        : ranked;
+    controller.value = PagingState<int, AnimeSummary>(
+      pages: <List<AnimeSummary>>[ordered],
+      keys: const <int>[0],
+      hasNextPage: _resultsMore,
+    );
+  }
+
+  /// Asks for the next page when the reader passes 70% of the list.
+  void _onResultsScroll() {
+    if (!_resultsScroll.hasClients) return;
+    final ScrollPosition position = _resultsScroll.position;
+    _resultsOffset = position.pixels;
+    if (_loadingMore || !_resultsMore) return;
+    if (position.maxScrollExtent <= 0) return;
+    if (position.pixels < position.maxScrollExtent * 0.7) return;
+    _loadingMore = true;
+    _results?.fetchNextPage();
+    unawaited(
+      Future<void>.delayed(
+        const Duration(milliseconds: 600),
+        () => _loadingMore = false,
+      ),
+    );
   }
 
   Future<void> _scrollToTop() async {
@@ -351,7 +443,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
 
   void _onChanged(String value) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 450), () => _apply(value));
+    _debounce = Timer(const Duration(milliseconds: 300), () => _apply(value));
   }
 
   void _onSubmitted(String value) {
@@ -427,11 +519,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     _resultsKey = '';
     _resultsMore = true;
   }
-
-  /// Reads one page of results the way a franchise reads: its seasons in
-  /// order, then its movies and specials, then its dubbed versions.
-  static List<AnimeSummary> _orderedResults(List<AnimeSummary> items) =>
-      TitleAffinity.orderFranchise(items, (AnimeSummary item) => item.title);
 
   /// Appends a later batch without moving anything already on screen.
   void _appendBatch(
@@ -903,54 +990,106 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
 
     final Widget body = layout == AnimeCardLayout.grid
         ? _resultsGrid(l10n, results)
-        : PagedListView<int, AnimeSummary>(
-            key: ValueKey<String>(_resultsKey),
-            state: results.value,
-            fetchNextPage: results.fetchNextPage,
-            padding: EdgeInsets.zero,
-            builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
-              itemBuilder: (BuildContext context, AnimeSummary item, int index) {
-                final int loaded = results.value.pages.fold<int>(
-                  0,
-                  (int sum, List<AnimeSummary> page) => sum + page.length,
-                );
-                return Column(
-                  children: <Widget>[
-                    AnimeListCard.anime(
-                      anime: item,
-                      highlightQuery: _query,
-                      onTap: () => _openDetails(item),
-                      onLongPress: () {
-                        unawaited(cardLongPressHaptic());
-                        unawaited(showAnimeCardActions(context, ref, item));
-                      },
-                    ),
-                    if (index != loaded - 1) const AppCardDivider(),
-                  ],
-                );
-              },
-              firstPageErrorIndicatorBuilder:
-                  (BuildContext context, Object error) => AppErrorState(
-                    icon: PhosphorIconsRegular.wifiSlash,
-                    message: l10n.errorLoad,
-                    retryLabel: l10n.retry,
-                    onRetry: _retryResults,
-                  ),
-              noItemsFoundIndicatorBuilder: (BuildContext context) =>
-                  EmptySearchResult(onQuery: _runRecent),
-              newPageProgressIndicatorBuilder: (BuildContext context) =>
-                  const PagingFooter(),
-              newPageErrorIndicatorBuilder:
-                  (BuildContext context, Object error) => PagingErrorRow(
-                    message: l10n.errorUnexpected,
-                    retryLabel: l10n.retry,
-                    onRetry: results.fetchNextPage,
-                  ),
-            ),
-          );
+        : _resultsList(l10n);
 
     return _dismissKeyboard(_swap(results, body));
   }
+
+  /// The results as one row per card, with a small title before each group of
+  /// a franchise that really has that group.
+  Widget _resultsList(AppLocalizations l10n) {
+    final List<_ResultRow> rows = _resultRows(l10n);
+    if (rows.isEmpty) {
+      return ListView(
+        controller: _resultsScroll,
+        padding: EdgeInsets.zero,
+        children: const <Widget>[CardsSkeleton()],
+      );
+    }
+    return ListView.builder(
+      controller: _resultsScroll,
+      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xl),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      itemCount: rows.length,
+      itemBuilder: (BuildContext context, int index) {
+        final _ResultRow row = rows[index];
+        if (row is _HeaderRow) {
+          return Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.xxs,
+            ),
+            child: Text(
+              row.label,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          );
+        }
+        final AnimeSummary item = (row as _ItemRow).item;
+        final bool last = index == rows.length - 1 || rows[index + 1] is _HeaderRow;
+        return Column(
+          children: <Widget>[
+            AnimeListCard.anime(
+              anime: item,
+              highlightQuery: _query,
+              onTap: () => _openDetails(item),
+              onLongPress: () {
+                unawaited(cardLongPressHaptic());
+                unawaited(showAnimeCardActions(context, ref, item));
+              },
+            ),
+            if (!last) const AppCardDivider(),
+          ],
+        );
+      },
+    );
+  }
+
+  List<_ResultRow> _resultRows(AppLocalizations l10n) {
+    final List<_ResultRow> rows = <_ResultRow>[];
+    final List<FranchiseGroup> groups = _resultGroups;
+    if (groups.isEmpty) {
+      final PagingController<int, AnimeSummary>? controller = _results;
+      final List<AnimeSummary> items = controller == null
+          ? const <AnimeSummary>[]
+          : <AnimeSummary>[
+              for (final List<AnimeSummary> page in controller.value.pages)
+                ...page,
+            ];
+      for (final AnimeSummary item in items) {
+        rows.add(_ItemRow(item));
+      }
+      return rows;
+    }
+
+    void section(String label, List<AnimeSummary> items) {
+      if (items.isEmpty) return;
+      rows.add(_HeaderRow(label));
+      for (final AnimeSummary item in items) {
+        rows.add(_ItemRow(item));
+      }
+    }
+
+    for (final FranchiseGroup group in groups) {
+      // A single work needs no group titles; a franchise does.
+      if (group.all.length < 2) {
+        for (final AnimeSummary item in group.all) {
+          rows.add(_ItemRow(item));
+        }
+        continue;
+      }
+      section(l10n.searchGroupSeasons, group.seasons);
+      section(l10n.searchGroupMovies, group.movies);
+      section(l10n.searchGroupSpecials, group.specials);
+      section(l10n.searchGroupDubbed, group.dubbed);
+    }
+    return rows;
+  }
+
 
   /// Crossfades a paged list from its skeleton to its first page.
   Widget _swap(
@@ -1098,4 +1237,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         AnimeSort.topRated => l10n.sortTopRated,
         AnimeSort.alphabetical => l10n.sortAlphabetical,
       };
+}
+
+/// One row of the results list: a group title or one card.
+sealed class _ResultRow {
+  const _ResultRow();
+}
+
+class _HeaderRow extends _ResultRow {
+  const _HeaderRow(this.label);
+
+  final String label;
+}
+
+class _ItemRow extends _ResultRow {
+  const _ItemRow(this.item);
+
+  final AnimeSummary item;
 }

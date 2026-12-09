@@ -1191,5 +1191,9 @@
   "updateInstallBlocked": "Allow Anilord to install apps in the device settings, then try again.",
   "updateInstallerFailed": "Couldn't open the installer. Try again.",
   "permissionInstallTitle": "Install apps",
-  "permissionInstallBody": "To install the app updates downloaded inside Anilord."
+  "permissionInstallBody": "To install the app updates downloaded inside Anilord.",
+  "searchGroupSeasons": "Seasons",
+  "searchGroupMovies": "Movies",
+  "searchGroupSpecials": "Specials",
+  "searchGroupDubbed": "Dubbed"
 }

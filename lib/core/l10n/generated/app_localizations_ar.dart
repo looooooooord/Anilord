@@ -2533,4 +2533,16 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionInstallBody =>
       'لتثبيت تحديثات التطبيق التي تُنزَّل من داخل أنيلورد.';
+
+  @override
+  String get searchGroupSeasons => 'المواسم';
+
+  @override
+  String get searchGroupMovies => 'الأفلام';
+
+  @override
+  String get searchGroupSpecials => 'الحلقات الخاصة';
+
+  @override
+  String get searchGroupDubbed => 'المدبلج';
 }

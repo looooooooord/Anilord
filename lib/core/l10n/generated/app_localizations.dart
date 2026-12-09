@@ -4513,6 +4513,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'لتثبيت تحديثات التطبيق التي تُنزَّل من داخل أنيلورد.'**
   String get permissionInstallBody;
+
+  /// No description provided for @searchGroupSeasons.
+  ///
+  /// In ar, this message translates to:
+  /// **'المواسم'**
+  String get searchGroupSeasons;
+
+  /// No description provided for @searchGroupMovies.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأفلام'**
+  String get searchGroupMovies;
+
+  /// No description provided for @searchGroupSpecials.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقات الخاصة'**
+  String get searchGroupSpecials;
+
+  /// No description provided for @searchGroupDubbed.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدبلج'**
+  String get searchGroupDubbed;
 }
 
 class _AppLocalizationsDelegate
