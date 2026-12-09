@@ -171,6 +171,9 @@ jobs:
           echo "SHA1=${SHA1}" >> "$GITHUB_ENV"
           echo "SHA256=${SHA256}" >> "$GITHUB_ENV"
 
+      - name: Write the official signature into the app
+        run: python3 tools/write_official_signature.py --sha256 "${SHA256}"
+
       - name: Verify the signing key is the one registered for Google sign-in
         run: |
           set -euo pipefail
@@ -212,6 +215,40 @@ jobs:
           cd build/app/outputs/flutter-apk
           mv app-arm64-v8a-release.apk "Anilord-${{ needs.test.outputs.version }}-arm64-v8a.apk"
           mv app-armeabi-v7a-release.apk "Anilord-${{ needs.test.outputs.version }}-armeabi-v7a.apk"
+
+      - name: Verify each APK with apksigner
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "${SDK}/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          if [ -z "${APKSIGNER}" ]; then
+            echo "::error::apksigner was not found in the Android SDK."
+            exit 1
+          fi
+          EXPECTED="$(printf '%s' "${SHA256}" | tr -d ':' | tr 'A-F' 'a-f')"
+          if [ -z "${EXPECTED}" ]; then
+            echo "::error::The release fingerprint is empty."
+            exit 1
+          fi
+          shopt -s nullglob
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            REPORT="$("${APKSIGNER}" verify --print-certs "${apk}")"
+            DIGEST="$(printf '%s' "${REPORT}" \
+              | grep -m1 'certificate SHA-256 digest' \
+              | sed 's/.*digest: *//' \
+              | tr -d ':' \
+              | tr 'A-F' 'a-f')"
+            if [ -z "${DIGEST}" ]; then
+              printf '%s\n' "${REPORT}"
+              echo "::error::${apk} has no readable signing certificate."
+              exit 1
+            fi
+            if [ "${DIGEST}" != "${EXPECTED}" ]; then
+              echo "::error::${apk} is signed with ${DIGEST}, not the release key ${EXPECTED}."
+              exit 1
+            fi
+            echo "${apk}: signed with SHA-256 ${DIGEST}"
+          done
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
@@ -305,6 +342,9 @@ jobs:
           echo "SHA1=${SHA1}" >> "$GITHUB_ENV"
           echo "SHA256=${SHA256}" >> "$GITHUB_ENV"
 
+      - name: Write the official signature into the app
+        run: python3 tools/write_official_signature.py --sha256 "${SHA256}"
+
       - name: Verify the signing key is the one registered for Google sign-in
         run: |
           set -euo pipefail
@@ -345,6 +385,40 @@ jobs:
         run: |
           cd build/app/outputs/flutter-apk
           mv app-release.apk "Anilord-${{ needs.test.outputs.version }}-universal.apk"
+
+      - name: Verify each APK with apksigner
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "${SDK}/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          if [ -z "${APKSIGNER}" ]; then
+            echo "::error::apksigner was not found in the Android SDK."
+            exit 1
+          fi
+          EXPECTED="$(printf '%s' "${SHA256}" | tr -d ':' | tr 'A-F' 'a-f')"
+          if [ -z "${EXPECTED}" ]; then
+            echo "::error::The release fingerprint is empty."
+            exit 1
+          fi
+          shopt -s nullglob
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            REPORT="$("${APKSIGNER}" verify --print-certs "${apk}")"
+            DIGEST="$(printf '%s' "${REPORT}" \
+              | grep -m1 'certificate SHA-256 digest' \
+              | sed 's/.*digest: *//' \
+              | tr -d ':' \
+              | tr 'A-F' 'a-f')"
+            if [ -z "${DIGEST}" ]; then
+              printf '%s\n' "${REPORT}"
+              echo "::error::${apk} has no readable signing certificate."
+              exit 1
+            fi
+            if [ "${DIGEST}" != "${EXPECTED}" ]; then
+              echo "::error::${apk} is signed with ${DIGEST}, not the release key ${EXPECTED}."
+              exit 1
+            fi
+            echo "${apk}: signed with SHA-256 ${DIGEST}"
+          done
 
       - name: Upload universal APK
         uses: actions/upload-artifact@v7

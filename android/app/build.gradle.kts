@@ -9,12 +9,22 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Release signing is supplied by CI through android/key.properties. Without it
-// (local runs, pull requests) the build falls back to debug signing.
+// Release signing is supplied by CI through android/key.properties. A release
+// build with no key stops here: a debug-signed APK must never reach a user.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+val releaseRequested = gradle.startParameter.taskNames.any {
+    it.contains("release", ignoreCase = true)
+}
+if (releaseRequested && !keystorePropertiesFile.exists()) {
+    throw GradleException(
+        "Release signing needs android/key.properties with storeFile, " +
+            "storePassword, keyAlias and keyPassword. Restore the keystore " +
+            "before building a release."
+    )
 }
 
 android {
