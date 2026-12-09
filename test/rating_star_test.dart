@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+
 import 'package:anilord/core/widgets/rating_star.dart';
 
 Widget _host(Widget child, {AppNumbers numbers = const AppNumbers(languageCode: 'en')}) {
@@ -25,8 +27,8 @@ void main() {
       ),
     );
     expect(clip.widthFactor, closeTo(0.75, 0.0001));
-    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.star_border_rounded), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsFill.star), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.star), findsOneWidget);
     expect(find.text('7.5'), findsOneWidget);
   });
 
@@ -47,7 +49,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_host(const RatingStar(rating: null)));
-    expect(find.byIcon(Icons.star_border_rounded), findsNothing);
+    expect(find.byIcon(PhosphorIconsRegular.star), findsNothing);
   });
 
   testWidgets('compact counts respect the digits option', (

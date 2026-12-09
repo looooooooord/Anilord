@@ -11,6 +11,7 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_flip_number.dart';
+import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
@@ -814,16 +815,12 @@ class _MostWatched extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: (item.info.coverUrl.isNotEmpty)
-                        ? Image.network(
-                            item.info.coverUrl,
+                        ? AppNetworkImage(
+                            url: item.info.coverUrl,
                             width: 32,
                             height: 48,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stack) => Container(
-                              width: 32,
-                              height: 48,
-                              color: scheme.surfaceContainerHighest,
-                            ),
+                            radius: 8,
+                            cacheWidth: 96,
                           )
                         : Container(width: 32, height: 48, color: scheme.surfaceContainerHighest),
                   ),

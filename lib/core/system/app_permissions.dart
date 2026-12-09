@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:anilord/core/updates/update_service.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
@@ -79,17 +79,16 @@ class AppPermissions {
 /// One stage of the permission walk, with the wording it shows.
 @immutable
 class PermissionStep {
-  const PermissionStep(this.permission, this.icon);
+  const PermissionStep(this.permission);
 
   final AppPermission permission;
-  final IconData icon;
 }
 
 /// The steps, in order: the ones already granted are dropped before showing.
 const List<PermissionStep> kPermissionSteps = <PermissionStep>[
-  PermissionStep(AppPermission.notifications, Icons.notifications_active_rounded),
-  PermissionStep(AppPermission.storage, Icons.sd_storage_rounded),
-  PermissionStep(AppPermission.installApps, Icons.download_rounded),
-  PermissionStep(AppPermission.background, Icons.sync_rounded),
-  PermissionStep(AppPermission.battery, Icons.battery_saver_rounded),
+  PermissionStep(AppPermission.notifications),
+  PermissionStep(AppPermission.storage),
+  PermissionStep(AppPermission.installApps),
+  PermissionStep(AppPermission.background),
+  PermissionStep(AppPermission.battery),
 ];

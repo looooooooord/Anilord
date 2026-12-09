@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/theme/app_palette.dart';
@@ -78,7 +79,7 @@ class _PartialStar extends StatelessWidget {
         alignment: Alignment.center,
         children: <Widget>[
           Icon(
-            Icons.star_border_rounded,
+            PhosphorIconsRegular.star,
             size: size,
             color: color.withValues(alpha: 0.55),
           ),
@@ -87,7 +88,7 @@ class _PartialStar extends StatelessWidget {
             widthFactor: fraction,
             child: ClipRect(
               child: Icon(
-                Icons.star_rounded,
+                PhosphorIconsFill.star,
                 size: size,
                 color: color,
               ),

@@ -33,6 +33,7 @@ import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
@@ -2158,9 +2159,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         _RoundIcon(
                           icon: PhosphorIconsRegular.flag,
                           onPressed: () {
-                            showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
+                            AppSheets.raw<void>(
+                              context,
                               builder: (BuildContext ctx) =>
                                   ProblemReportSheet(
                                     animeTitle: _animeSummary?.title,
@@ -2588,15 +2588,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               aspectRatio: 16 / 9,
               child: image.isEmpty
                   ? ColoredBox(color: scheme.surfaceContainerHighest)
-                  : Image.network(
-                      image,
-                      fit: BoxFit.cover,
-                      errorBuilder:
-                          (
-                            BuildContext context,
-                            Object error,
-                            StackTrace? stack,
-                          ) => ColoredBox(color: scheme.surfaceContainerHighest),
+                  : AppNetworkImage(
+                      url: image,
+                      radius: 0,
+                      cacheWidth: 640,
                     ),
             ),
             Padding(

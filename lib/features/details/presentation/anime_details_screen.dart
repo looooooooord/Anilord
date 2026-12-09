@@ -555,9 +555,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           ?watchAction,
           IconButton(
             onPressed: () {
-              showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
+              AppSheets.raw<void>(
+                context,
                 builder: (BuildContext ctx) => ProblemReportSheet(
                   animeTitle: summary.title,
                 ),
