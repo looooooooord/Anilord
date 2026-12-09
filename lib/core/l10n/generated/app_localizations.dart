@@ -4537,6 +4537,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'المدبلج'**
   String get searchGroupDubbed;
+
+  /// No description provided for @searchCancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء'**
+  String get searchCancel;
+
+  /// No description provided for @popularNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأكثر رواجاً'**
+  String get popularNow;
+
+  /// No description provided for @clearFilters.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح الفلاتر'**
+  String get clearFilters;
+
+  /// No description provided for @offlineShowingSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال. تُعرض النتائج المحفوظة.'**
+  String get offlineShowingSaved;
+
+  /// No description provided for @offlineTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال'**
+  String get offlineTitle;
+
+  /// No description provided for @topResultLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'أفضل نتيجة'**
+  String get topResultLabel;
 }
 
 class _AppLocalizationsDelegate

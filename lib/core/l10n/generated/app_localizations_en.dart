@@ -2530,4 +2530,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchGroupDubbed => 'Dubbed';
+
+  @override
+  String get searchCancel => 'Cancel';
+
+  @override
+  String get popularNow => 'Popular now';
+
+  @override
+  String get clearFilters => 'Clear filters';
+
+  @override
+  String get offlineShowingSaved => 'No connection. Showing saved results.';
+
+  @override
+  String get offlineTitle => 'No connection';
+
+  @override
+  String get topResultLabel => 'Top result';
 }

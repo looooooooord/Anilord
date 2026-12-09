@@ -1289,5 +1289,12 @@
   "searchGroupSeasons": "المواسم",
   "searchGroupMovies": "الأفلام",
   "searchGroupSpecials": "الحلقات الخاصة",
-  "searchGroupDubbed": "المدبلج"
+  "searchGroupDubbed": "المدبلج",
+  "searchCancel": "إلغاء",
+  "popularNow": "الأكثر رواجاً",
+  "clearFilters": "مسح الفلاتر",
+  "offlineShowingSaved": "لا يوجد اتصال. تُعرض النتائج المحفوظة.",
+  "offlineTitle": "لا يوجد اتصال",
+  "watchNow": "شاهد الآن",
+  "topResultLabel": "أفضل نتيجة"
 }

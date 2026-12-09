@@ -1195,5 +1195,12 @@
   "searchGroupSeasons": "Seasons",
   "searchGroupMovies": "Movies",
   "searchGroupSpecials": "Specials",
-  "searchGroupDubbed": "Dubbed"
+  "searchGroupDubbed": "Dubbed",
+  "searchCancel": "Cancel",
+  "popularNow": "Popular now",
+  "clearFilters": "Clear filters",
+  "offlineShowingSaved": "No connection. Showing saved results.",
+  "offlineTitle": "No connection",
+  "watchNow": "Watch now",
+  "topResultLabel": "Top result"
 }

@@ -2545,4 +2545,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get searchGroupDubbed => 'المدبلج';
+
+  @override
+  String get searchCancel => 'إلغاء';
+
+  @override
+  String get popularNow => 'الأكثر رواجاً';
+
+  @override
+  String get clearFilters => 'مسح الفلاتر';
+
+  @override
+  String get offlineShowingSaved => 'لا يوجد اتصال. تُعرض النتائج المحفوظة.';
+
+  @override
+  String get offlineTitle => 'لا يوجد اتصال';
+
+  @override
+  String get topResultLabel => 'أفضل نتيجة';
 }
