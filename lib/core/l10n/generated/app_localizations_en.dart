@@ -2548,4 +2548,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get topResultLabel => 'Top result';
+
+  @override
+  String get unofficialCopyMessage =>
+      'This is an unofficial copy of the app and cannot continue';
+
+  @override
+  String get unofficialCopyDownload => 'Download the official copy';
+
+  @override
+  String get unofficialCopyExit => 'Exit';
 }

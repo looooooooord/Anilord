@@ -18,6 +18,8 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/session/firestore_cache.dart';
+import 'package:anilord/core/signing/official_signature.dart';
+import 'package:anilord/core/signing/unofficial_copy_screen.dart';
 import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
@@ -65,6 +67,19 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache
     ..maximumSize = 400
     ..maximumSizeBytes = 80 << 20;
+  final SharedPreferences preferences = await SharedPreferences.getInstance();
+  // A copy signed with another key stops here: no account, no sync, no
+  // content, no update check and no background work starts behind it.
+  if (!await OfficialSignature.isTrusted()) {
+    runApp(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+        child: const UnofficialCopyApp(),
+      ),
+    );
+    return;
+  }
+
   await Firebase.initializeApp();
   // A sign-out that could not finish its cache wipe retries here, before any
   // screen can read a document of the previous account.
@@ -80,7 +95,6 @@ Future<void> main() async {
   await _enableHighRefreshRate();
   MediaKit.ensureInitialized();
 
-  final SharedPreferences preferences = await SharedPreferences.getInstance();
   // The native splash follows the same appearance on the next launch.
   await syncNativeNightMode(
     AppThemeModeX.fromName(preferences.getString(StorageKeys.themeMode)).name,

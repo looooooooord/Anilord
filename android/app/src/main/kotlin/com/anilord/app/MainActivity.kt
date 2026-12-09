@@ -16,6 +16,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
+import java.security.MessageDigest
 import android.provider.MediaStore
 import android.provider.Settings
 import java.io.File
@@ -63,6 +64,7 @@ class MainActivity : FlutterActivity() {
     }
     private val mediaChannel = "com.anilord.app/media"
     private val launcherChannel = "com.anilord.app/launcher_icon"
+    private val signingChannel = "com.anilord.app/signing"
 
     private var permissionResult: MethodChannel.Result? = null
 
@@ -156,6 +158,26 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, signingChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "certificateSha256" -> {
+                        try {
+                            result.success(certificateSha256())
+                        } catch (error: Throwable) {
+                            // The Dart side logs this and never treats it as a
+                            // mismatch on its own.
+                            result.error(
+                                "unreadable_signature",
+                                error.message ?: error.javaClass.simpleName,
+                                null
+                            )
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, mediaChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -180,6 +202,37 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+
+    // ------------------------------------------------------------- signature
+
+    /// The SHA-256 of the certificate that signed this installed copy, as
+    /// lower-case hex. Android 9 and newer read the APK signing block; older
+    /// versions read the single legacy signature.
+    private fun certificateSha256(): String {
+        val certificate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = packageManager.getPackageInfo(
+                packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES
+            )
+            val signing = info.signingInfo
+                ?: throw IllegalStateException("The package reports no signing info")
+            val signers = if (signing.hasMultipleSigners()) {
+                signing.apkContentsSigners
+            } else {
+                signing.signingCertificateHistory
+            }
+            signers.firstOrNull()
+                ?: throw IllegalStateException("The package reports no signer")
+        } else {
+            @Suppress("DEPRECATION")
+            val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+            @Suppress("DEPRECATION")
+            info.signatures?.firstOrNull()
+                ?: throw IllegalStateException("The package reports no signature")
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(certificate.toByteArray())
+        return digest.joinToString("") { byte -> "%02x".format(byte) }
+    }
 
     // ---------------------------------------------------------- launcher icon
 

@@ -4573,6 +4573,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أفضل نتيجة'**
   String get topResultLabel;
+
+  /// No description provided for @unofficialCopyMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه نسخة غير رسمية من التطبيق ولا يمكن المتابعة'**
+  String get unofficialCopyMessage;
+
+  /// No description provided for @unofficialCopyDownload.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنزيل النسخة الرسمية'**
+  String get unofficialCopyDownload;
+
+  /// No description provided for @unofficialCopyExit.
+  ///
+  /// In ar, this message translates to:
+  /// **'خروج'**
+  String get unofficialCopyExit;
 }
 
 class _AppLocalizationsDelegate

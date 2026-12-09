@@ -2563,4 +2563,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get topResultLabel => 'أفضل نتيجة';
+
+  @override
+  String get unofficialCopyMessage =>
+      'هذه نسخة غير رسمية من التطبيق ولا يمكن المتابعة';
+
+  @override
+  String get unofficialCopyDownload => 'تنزيل النسخة الرسمية';
+
+  @override
+  String get unofficialCopyExit => 'خروج';
 }

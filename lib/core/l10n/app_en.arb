@@ -1202,5 +1202,8 @@
   "offlineShowingSaved": "No connection. Showing saved results.",
   "offlineTitle": "No connection",
   "watchNow": "Watch now",
-  "topResultLabel": "Top result"
+  "topResultLabel": "Top result",
+  "unofficialCopyMessage": "This is an unofficial copy of the app and cannot continue",
+  "unofficialCopyDownload": "Download the official copy",
+  "unofficialCopyExit": "Exit"
 }

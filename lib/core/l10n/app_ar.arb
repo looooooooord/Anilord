@@ -1296,5 +1296,8 @@
   "offlineShowingSaved": "لا يوجد اتصال. تُعرض النتائج المحفوظة.",
   "offlineTitle": "لا يوجد اتصال",
   "watchNow": "شاهد الآن",
-  "topResultLabel": "أفضل نتيجة"
+  "topResultLabel": "أفضل نتيجة",
+  "unofficialCopyMessage": "هذه نسخة غير رسمية من التطبيق ولا يمكن المتابعة",
+  "unofficialCopyDownload": "تنزيل النسخة الرسمية",
+  "unofficialCopyExit": "خروج"
 }
