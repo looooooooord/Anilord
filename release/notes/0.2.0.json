@@ -1,0 +1,32 @@
+{
+  "ar": {
+    "additions": [
+      "بحث جديد بحالات واضحة: اقتراحات أثناء الكتابة، وأفضل نتيجة ببطاقة كبيرة، ورؤوس أقسام تبقى ظاهرة أثناء التمرير.",
+      "«الأكثر رواجاً» في شاشة البحث، من بيانات المصادر الحقيقية وبرقم لكل غلاف.",
+      "ورقة فلاتر جديدة تنزلق فوق شريط التنقل ولوحة المفاتيح، بأزرار «تطبيق» و«إعادة تعيين» ثابتة.",
+      "حالة بلا اتصال أوضح: النتائج المحفوظة تظهر مع شريط رفيع، وإعادة المحاولة تلقائية عند عودة الاتصال.",
+      "حماية النسخة: التطبيق يتحقق عند التشغيل من توقيع النسخة، فلا تعمل نسخة موقّعة بمفتاح آخر."
+    ],
+    "fixes": [
+      "لم يعد البناء يُنتج نسخة موقّعة بمفتاح التطوير عند غياب مفتاح الإصدار؛ يتوقف البناء برسالة واضحة.",
+      "تنزيلات الحلقات والمكتبة والإحصائيات لا تظهر أثناء البحث بشكل مفاجئ أو تقفز.",
+      "أيقونات وأغلفة موحّدة في كل الشاشات، مع تحميل وتخزين مؤقت واحد للصور.",
+      "تحسينات أداء عامة: تحديث آمن لعدد من الحزم، وإزالة حزمة اختبار غير مستخدمة."
+    ]
+  },
+  "en": {
+    "additions": [
+      "A new search with clear states: live suggestions, a large top result, and section headers that stay visible while you scroll.",
+      "Popular now on the search screen, from real source data, with a number on each cover.",
+      "A new filters sheet that slides above the navigation bar and the keyboard, with fixed Apply and Reset buttons.",
+      "A clearer offline state: saved results stay with a slim strip, and the search retries by itself when the connection returns.",
+      "Copy protection: the app checks its own signature at launch, so a build signed with another key does not run."
+    ],
+    "fixes": [
+      "A release build no longer falls back to debug signing when the release key is missing; it stops with a clear message.",
+      "Downloads, library and statistics no longer jump or appear suddenly while you search.",
+      "One icon set and one cached image widget across every screen.",
+      "General performance work: safe package updates and removal of an unused test package."
+    ]
+  }
+}
