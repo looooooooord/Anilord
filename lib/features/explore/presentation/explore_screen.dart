@@ -5,11 +5,13 @@ import 'package:go_router/go_router.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:sliver_tools/sliver_tools.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/system/connectivity_provider.dart';
 import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
@@ -37,6 +39,7 @@ import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/explore/presentation/widgets/empty_search_result.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
 import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
+import 'package:anilord/features/explore/presentation/widgets/search_states.dart';
 
 /// The Explore tab: a pinned search field over suggestions from every
 /// catalogue, switching to results as soon as a query or a filter is set.
@@ -92,6 +95,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   final ScrollController _resultsScroll = ScrollController();
   bool _loadingMore = false;
   double _resultsOffset = 0;
+  bool _searching = false;
 
   // The live batch stream of the query on screen; a newer query cancels it.
   StreamSubscription<PagedResult<AnimeSummary>>? _resultsBatch;
@@ -287,6 +291,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       final Completer<List<AnimeSummary>> first =
           Completer<List<AnimeSummary>>();
       await _resultsBatch?.cancel();
+      if (mounted) {
+        setState(() {
+          _searching = true;
+        });
+      }
       _resultsBatch = repository
           .searchBatches(query, filters)
           .listen(
@@ -313,6 +322,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
             },
             onDone: () {
               if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
+              if (mounted && key == _resultsKey) {
+                setState(() => _searching = false);
+              }
             },
           );
       return first.future;
@@ -637,7 +649,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       _apply(_searchController.text);
     });
 
-    return Scaffold(
+    return PopScope(
+      canPop:
+          !_searchFocus.hasFocus && _searchController.text.trim().isEmpty,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop) return;
+        _closeSearch();
+      },
+      child: Scaffold(
       body: NotificationListener<ScrollNotification>(
         onNotification: _trackScroll,
         child: NestedScrollView(
@@ -686,6 +705,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                       onSubmitted: _onSubmitted,
                       onClear: _clear,
                       onOpenFilters: _openFilters,
+                      cancelLabel: l10n.searchCancel,
+                      expanded: _searchFocus.hasFocus,
+                      searching: _searching,
+                      onCancel: _closeSearch,
                     ),
                   ),
                 ),
@@ -700,7 +723,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
               child: _showRecents
                   ? KeyedSubtree(
                       key: const ValueKey<String>('recents'),
-                      child: _recentSearchesView(l10n),
+                      child: _searchStartView(l10n),
                     )
                   : _idle
                   ? KeyedSubtree(
@@ -715,97 +738,142 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           ),
         ),
       ),
+      ),
     );
   }
 
-  Widget _recentSearchesView(AppLocalizations l10n) {
+  /// The focused, empty search: what to search for, and what is popular now.
+  Widget _searchStartView(AppLocalizations l10n) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final List<String> recent = ref.watch(recentSearchesProvider);
-    // Incognito hides the list, it does not delete it.
-    if (recent.isEmpty || ref.watch(incognitoProvider)) {
-      return const SizedBox.shrink();
-    }
+    final ContentGate gate = ref.watch(contentGateProvider);
+    final List<AnimeSummary> popular = <AnimeSummary>[
+      for (final AnimeSummary item
+          in ref.watch(featuredBatchesProvider).asData?.value.items ??
+              const <AnimeSummary>[])
+        if (!gate.hidesSummary(item) && item.coverUrl.isNotEmpty) item,
+    ].take(10).toList(growable: false);
+    final bool hideRecent = ref.watch(incognitoProvider);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xl),
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.xs,
-            0,
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  l10n.recentSearchesTitle,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+        if (!hideRecent && recent.isNotEmpty) ...<Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.xs,
+              0,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    l10n.recentSearchesTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-              TextButton(
-                onPressed: () =>
-                    ref.read(recentSearchesProvider.notifier).clear(),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  textStyle: theme.textTheme.labelMedium,
-                  foregroundColor: scheme.onSurfaceVariant,
-                ),
-                child: Text(l10n.clearAllSearches),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xl),
-            itemCount: recent.length,
-            itemBuilder: (BuildContext context, int index) {
-              final String query = recent[index];
-              return ListTile(
-                onTap: () => _runRecent(query),
-                contentPadding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.xs,
-                  0,
-                ),
-                leading: Icon(
-                  PhosphorIconsRegular.clockCounterClockwise,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
-                title: Text(
-                  query,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium,
-                ),
-                trailing: IconButton(
+                TextButton(
                   onPressed: () =>
-                      ref.read(recentSearchesProvider.notifier).remove(query),
-                  tooltip: l10n.removeSearchAction,
-                  icon: Icon(
-                    PhosphorIconsRegular.x,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
+                      ref.read(recentSearchesProvider.notifier).clear(),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    textStyle: theme.textTheme.labelMedium,
+                    foregroundColor: scheme.onSurfaceVariant,
                   ),
+                  child: Text(l10n.clearAllSearches),
                 ),
-              );
-            },
+              ],
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              0,
+            ),
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: <Widget>[
+                for (final String query in recent)
+                  InputChip(
+                    label: Text(
+                      query,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: () => _runRecent(query),
+                    onDeleted: () =>
+                        ref.read(recentSearchesProvider.notifier).remove(query),
+                    deleteIcon: const Icon(
+                      PhosphorIconsRegular.x,
+                      size: 14,
+                    ),
+                    deleteIconColor: scheme.onSurfaceVariant,
+                    backgroundColor: scheme.surfaceContainerHighest,
+                    side: BorderSide(
+                      color: scheme.onSurface.withValues(alpha: 0.06),
+                    ),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadii.pillShape,
+                    ),
+                    labelStyle: theme.textTheme.labelMedium,
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (popular.isNotEmpty) ...<Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
+            child: Text(
+              l10n.popularNow,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 196,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              itemCount: popular.length,
+              separatorBuilder: (BuildContext context, int index) =>
+                  const SizedBox(width: AppSpacing.sm),
+              itemBuilder: (BuildContext context, int index) =>
+                  PopularSeriesCard(
+                    anime: popular[index],
+                    rank: index + 1,
+                    onTap: () => _openDetails(popular[index]),
+                  ),
+            ),
+          ),
+        ],
       ],
     );
   }
+
 
   Widget _suggestionsView(AppLocalizations l10n, AnimeCardLayout layout) {
     return Column(
@@ -1022,103 +1090,158 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     return _dismissKeyboard(_swap(results, body));
   }
 
-  /// The results as one row per card, with a small title before each group of
-  /// a franchise that really has that group.
+  /// The results: the best match first, then each franchise with a pinned
+  /// title and a count. A late catalogue only adds rows; the row under the
+  /// reader never moves.
   Widget _resultsList(AppLocalizations l10n) {
-    final List<_ResultRow> rows = _resultRows(l10n);
-    if (rows.isEmpty) {
+    final List<AnimeSummary> flat = <AnimeSummary>[
+      for (final FranchiseGroup group in _resultGroups) ...group.all,
+    ];
+    if (flat.isEmpty) {
+      if (ref.watch(offlineProvider) && !_searching) {
+        return OfflineState(l10n: l10n, onRetry: _retryResults);
+      }
+      if (!_searching) {
+        return EmptySearchResult(
+          onQuery: _runRecent,
+          onClearFilters: _filters.isActive
+              ? () => _setFilters(const AnimeFilters())
+              : null,
+        );
+      }
       return ListView(
         controller: _resultsScroll,
         padding: EdgeInsets.zero,
         children: const <Widget>[CardsSkeleton()],
       );
     }
-    return ListView.builder(
-      controller: _resultsScroll,
-      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xl),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      itemCount: rows.length,
-      itemBuilder: (BuildContext context, int index) {
-        final _ResultRow row = rows[index];
-        if (row is _HeaderRow) {
-          return Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.xxs,
-            ),
-            child: Text(
-              row.label,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          );
-        }
-        final AnimeSummary item = (row as _ItemRow).item;
-        final bool last = index == rows.length - 1 || rows[index + 1] is _HeaderRow;
-        return Column(
+    final bool offline = ref.watch(offlineProvider);
+    final AnimeSummary? top = _topMatch();
+    final List<Widget> slivers = <Widget>[
+      if (offline)
+        SliverToBoxAdapter(
+          child: OfflineStrip(
+            message: l10n.offlineShowingSaved,
+            onRetry: _retryResults,
+          ),
+        ),
+      if (top != null)
+        SliverToBoxAdapter(child: TopResultCard(anime: top, l10n: l10n, onTap: () => _openDetails(top))),
+    ];
+
+    final List<FranchiseGroup> groups = _resultGroups;
+    if (groups.isEmpty) {
+      slivers.add(_resultSliver(flat, top));
+    } else {
+      slivers.add(
+        MultiSliver(
           children: <Widget>[
-            AnimeListCard.anime(
-              anime: item,
-              highlightQuery: _query,
-              onTap: () => _openDetails(item),
-              onLongPress: () {
-                unawaited(cardLongPressHaptic());
-                unawaited(showAnimeCardActions(context, ref, item));
-              },
-            ),
-            if (!last) const AppCardDivider(),
+            for (final FranchiseGroup group in groups)
+              ..._groupSlivers(group, l10n, top),
           ],
-        );
-      },
+        ),
+      );
+    }
+
+    return CustomScrollView(
+      controller: _resultsScroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: <Widget>[
+        ...slivers,
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
+      ],
     );
   }
 
-  List<_ResultRow> _resultRows(AppLocalizations l10n) {
-    final List<_ResultRow> rows = <_ResultRow>[];
-    final List<FranchiseGroup> groups = _resultGroups;
-    if (groups.isEmpty) {
-      final PagingController<int, AnimeSummary>? controller = _results;
-      final List<AnimeSummary> items = controller == null
-          ? const <AnimeSummary>[]
-          : <AnimeSummary>[
-              for (final List<AnimeSummary> page in controller.value.pages)
-                ...page,
-            ];
-      for (final AnimeSummary item in items) {
-        rows.add(_ItemRow(item));
-      }
-      return rows;
+  List<Widget> _groupSlivers(
+    FranchiseGroup group,
+    AppLocalizations l10n,
+    AnimeSummary? top,
+  ) {
+    final List<AnimeSummary> items = <AnimeSummary>[
+      for (final AnimeSummary item in group.all)
+        if (item.ref != top?.ref) item,
+    ];
+    if (items.isEmpty) return const <Widget>[];
+    if (group.all.length < 2) {
+      return <Widget>[_resultSliver(items, null)];
+    }
+    final List<Widget> slivers = <Widget>[];
+    void section(String label, List<AnimeSummary> entries) {
+      final List<AnimeSummary> shown = <AnimeSummary>[
+        for (final AnimeSummary item in entries)
+          if (item.ref != top?.ref) item,
+      ];
+      if (shown.isEmpty) return;
+      slivers.add(
+        SliverMainAxisGroup(
+          slivers: <Widget>[
+            PinnedHeaderSliver(
+              child: ResultsGroupHeader(label: label, count: shown.length),
+            ),
+            _resultSliver(shown, null),
+          ],
+        ),
+      );
     }
 
-    void section(String label, List<AnimeSummary> items) {
-      if (items.isEmpty) return;
-      rows.add(_HeaderRow(label));
-      for (final AnimeSummary item in items) {
-        rows.add(_ItemRow(item));
-      }
-    }
+    section(l10n.searchGroupSeasons, group.seasons);
+    section(l10n.searchGroupMovies, group.movies);
+    section(l10n.searchGroupSpecials, group.specials);
+    section(l10n.searchGroupDubbed, group.dubbed);
+    return slivers;
+  }
 
-    for (final FranchiseGroup group in groups) {
-      // A single work needs no group titles; a franchise does.
-      if (group.all.length < 2) {
-        for (final AnimeSummary item in group.all) {
-          rows.add(_ItemRow(item));
-        }
-        continue;
-      }
-      section(l10n.searchGroupSeasons, group.seasons);
-      section(l10n.searchGroupMovies, group.movies);
-      section(l10n.searchGroupSpecials, group.specials);
-      section(l10n.searchGroupDubbed, group.dubbed);
-    }
-    return rows;
+  Widget _resultSliver(List<AnimeSummary> items, AnimeSummary? skip) {
+    final List<AnimeSummary> shown = <AnimeSummary>[
+      for (final AnimeSummary item in items)
+        if (item.ref != skip?.ref) item,
+    ];
+    if (shown.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (BuildContext context, int index) {
+          final AnimeSummary item = shown[index];
+          return Column(
+            children: <Widget>[
+              AnimeListCard.anime(
+                anime: item,
+                highlightQuery: _query,
+                onTap: () => _openDetails(item),
+                onLongPress: () {
+                  unawaited(cardLongPressHaptic());
+                  unawaited(showAnimeCardActions(context, ref, item));
+                },
+              ),
+              if (index != shown.length - 1) const AppCardDivider(),
+            ],
+          );
+        },
+        childCount: shown.length,
+      ),
+    );
+  }
+
+  /// The one result that is worth a large card: the query names its franchise
+  /// and not just one word of it.
+  AnimeSummary? _topMatch() {
+    if (_resultGroups.isEmpty) return null;
+    final FranchiseGroup first = _resultGroups.first;
+    if (first.tier != 0 || first.all.isEmpty) return null;
+    if (_query.trim().runes.length < 3) return null;
+    return first.all.first;
+  }
+
+  /// Leaves the focused search: the field empties and the suggestions return.
+  void _closeSearch() {
+    _debounce?.cancel();
+    _searchFocus.unfocus();
+    _searchController.clear();
+    _disposeResults();
+    setState(() => _query = '');
   }
 
 
-  /// Crossfades a paged list from its skeleton to its first page.
   Widget _swap(
     PagingController<int, AnimeSummary> controller,
     Widget child,
@@ -1264,21 +1387,4 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         AnimeSort.topRated => l10n.sortTopRated,
         AnimeSort.alphabetical => l10n.sortAlphabetical,
       };
-}
-
-/// One row of the results list: a group title or one card.
-sealed class _ResultRow {
-  const _ResultRow();
-}
-
-class _HeaderRow extends _ResultRow {
-  const _HeaderRow(this.label);
-
-  final String label;
-}
-
-class _ItemRow extends _ResultRow {
-  const _ItemRow(this.item);
-
-  final AnimeSummary item;
 }
