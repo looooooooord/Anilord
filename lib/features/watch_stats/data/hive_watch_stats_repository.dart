@@ -191,11 +191,15 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
 
   void _recomputeTotalsFromDaily() {
     int totalSeconds = 0;
+    // The episode count is synced per day, so the all-time count must be
+    // rebuilt from those days instead of staying at this device's number.
+    int episodes = 0;
     final Map<String, AnimeWatchTime> anime = <String, AnimeWatchTime>{};
     final Map<String, int> genres = <String, int>{};
     final List<int> hours = List<int>.filled(24, 0);
     for (final DailyWatchStats day in _daily.values) {
       totalSeconds += day.watchedSeconds;
+      episodes += day.episodes;
       for (final MapEntry<String, AnimeWatchTime> e in day.animeSeconds.entries) {
         final AnimeWatchTime prev = anime[e.key] ??
             AnimeWatchTime(
@@ -235,6 +239,8 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
     }
     _totals = _totals.copyWith(
       totalWatchedSeconds: totalSeconds,
+      // Never report fewer unique episodes than this device has recorded.
+      uniqueEpisodes: episodes > _seen.length ? episodes : _seen.length,
       animeSeconds: anime,
       genreSeconds: genres,
       hourSeconds: hours,

@@ -1,14 +1,16 @@
 rules_version = '2';
 
-// Anilord — account and sync rules.
+// Anilord — security rules for every path the app uses.
 //
-// Default deny. Every match below opens exactly the access the app needs:
-// the owner reads and writes their own profile, usernames are claimed once,
-// and cloud sync data requires a verified email address.
+// The default is deny. Each match below opens exactly what one signed-in
+// owner needs: the profile and its one-time facts, one handle and one address
+// mirror, the avatar, the device list, the synced data, problem reports and
+// account deletion. Nothing else is readable or writable, so a premium or
+// entitlement document (none exists today) can never be written by a client.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ------------------------------------------------------------ helpers
+    // ------------------------------------------------------------- helpers
 
     function signedIn() {
       return request.auth != null;
@@ -18,8 +20,8 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // Sync data is only readable and writable from a verified account. The
-    // client calls getIdToken(true) after verification so the claim is fresh.
+    // Synced data comes from a verified account only. The client refreshes
+    // the ID token after verification so this claim is fresh.
     function isVerified() {
       return signedIn() && request.auth.token.email_verified == true;
     }
@@ -28,19 +30,19 @@ service cloud.firestore {
       return value is string && value.size() >= min && value.size() <= max;
     }
 
-    // Server time only: the client clock can never set createdAt/updatedAt.
+    // Server time only: the client clock can never set these stamps.
     function atServerTime(value) {
       return value is timestamp && value == request.time;
     }
 
-    // The email mirror must equal the address in the verified token.
+    // The email mirror must equal the address carried by the verified token.
     function emailMirrorsToken() {
       return !('email' in request.resource.data)
           || (request.resource.data.email is string
               && request.resource.data.email == request.auth.token.email);
     }
 
-    // Age ≥ 13: a birth date at least 13 years old, and an age field if used.
+    // Age >= 13, from the birth date and, when present, the age field.
     function validAge() {
       return (!('birthDate' in request.resource.data)
               || (request.resource.data.birthDate is timestamp
@@ -67,8 +69,8 @@ service cloud.firestore {
     }
 
     function userKeys() {
-      return ['displayName', 'username', 'email', 'birthDate', 'age',
-              'country', 'preferredLanguage', 'providers', 'syncEnabled',
+      return ['displayName', 'username', 'email', 'avatarUrl', 'birthDate',
+              'age', 'country', 'preferredLanguage', 'providers', 'syncEnabled',
               'profileComplete', 'createdAt', 'updatedAt', 'usernameChangedAt',
               'displayNameChangedAt'];
     }
@@ -77,10 +79,14 @@ service cloud.firestore {
       return request.resource.data.displayName is string
           && request.resource.data.displayName.size() <= 30
           && validUsername(request.resource.data.username)
+          && (!('email' in request.resource.data)
+              || validString(request.resource.data.email, 0, 320))
           && (!('country' in request.resource.data)
               || validString(request.resource.data.country, 0, 8))
           && (!('preferredLanguage' in request.resource.data)
-              || validString(request.resource.data.preferredLanguage, 2, 8))
+              || validString(request.resource.data.preferredLanguage, 0, 8))
+          && (!('avatarUrl' in request.resource.data)
+              || validString(request.resource.data.avatarUrl, 0, 55000))
           && (!('providers' in request.resource.data)
               || (request.resource.data.providers is list
                   && request.resource.data.providers.size() <= 4))
@@ -91,8 +97,8 @@ service cloud.firestore {
           && request.resource.data.size() <= 20;
     }
 
-    // The username must be claimed in the same transaction/batch, and a
-    // changed username must point back at this account.
+    // A handle is claimed in the same batch/transaction as the profile, and a
+    // renamed handle must point back at this account.
     function usernameClaimedByOwner() {
       return !('username' in request.resource.data)
           || request.resource.data.username == ''
@@ -101,10 +107,8 @@ service cloud.firestore {
              ).data.uid == request.auth.uid;
     }
 
-    // A brand-new Google account: the profile was never completed and no name
-    // or handle was ever changed. The one save that completes it is allowed
-    // even when the person adjusts the name and handle Google suggested; the
-    // cooldown only starts once the profile exists.
+    // A brand-new Google account: no profile was completed and no name or
+    // handle was ever changed. The one save that completes it is allowed.
     function firstGoogleProfile() {
       return resource.data.get('profileComplete', true) == false
           && resource.data.get('providers', []) is list
@@ -113,7 +117,7 @@ service cloud.firestore {
           && !('displayNameChangedAt' in resource.data);
     }
 
-    // One username change per 7 days, enforced here and in the client.
+    // One handle change per 7 days, enforced here and in the client.
     function usernameCooldown() {
       return !('username' in request.resource.data)
               || request.resource.data.username == resource.data.get('username', '')
@@ -153,9 +157,8 @@ service cloud.firestore {
                   && request.resource.data.displayNameChangedAt == request.time);
     }
 
-    // The birth date and the country are written once: after the first value
-    // they are immutable, so the age behind the content gate can never be
-    // lowered later. An empty country still counts as unset.
+    // The birth date and the country are written once, so the age behind the
+    // content gate can never be lowered later. An empty country is unset.
     function birthDateOnce() {
       return !('birthDate' in request.resource.data)
           || !('birthDate' in resource.data)
@@ -169,9 +172,7 @@ service cloud.firestore {
           || resource.data.country == '';
     }
 
-    // The address and the age are facts of the account, not settings: once
-    // written they never change. Creation and the first profile completion
-    // still write them, because the key is simply absent before that.
+    // The address and the age are facts of the account, not settings.
     function emailOnce() {
       return !('email' in request.resource.data)
           || !('email' in resource.data)
@@ -188,7 +189,7 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/usernames/$(username));
     }
 
-    // -------------------------------------------------------------- users
+    // -------------------------------------------------------------- profile
 
     match /users/{uid} {
       allow get: if isOwner(uid);
@@ -205,6 +206,8 @@ service cloud.firestore {
           && validAge()
           && usernameClaimedByOwner();
 
+      // A partial set(merge: true) is judged on the merged document, so a
+      // settings toggle that sends only syncEnabled still has every key.
       allow update: if isOwner(uid)
           && request.resource.data.keys().hasOnly(userKeys())
           && request.resource.data.keys().hasAll(['createdAt', 'updatedAt'])
@@ -226,8 +229,8 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
-    // The avatar is a light document on the root of the account, also needed
-    // while the email is still unverified (registration).
+    // The avatar is a light document on the account, also written while the
+    // email is still unverified (registration).
     match /users/{uid}/meta/{docId} {
       allow get, list: if isOwner(uid);
 
@@ -245,8 +248,7 @@ service cloud.firestore {
     }
 
     // The account's devices. A device may sign out another one by setting
-    // `revoked: true` on its document; everything else about a device is
-    // fixed once it has registered.
+    // `revoked: true`; everything else about a device is fixed once created.
     match /users/{uid}/devices/{deviceId} {
       allow get, list, delete: if isOwner(uid);
 
@@ -278,39 +280,75 @@ service cloud.firestore {
                    == resource.data.lastActiveAt);
     }
 
-    // Synced library, progress, settings, statistics and everything else the
-    // account keeps in the cloud: owner-only and verified-only.
-    match /users/{uid}/{subcollection}/{docId} {
-      allow get, list: if isOwner(uid)
-          && isVerified()
-          && subcollection != 'meta'
-          && subcollection != 'devices';
+    // ------------------------------------------------------------- synced data
 
-      allow create, update: if isOwner(uid)
-          && isVerified()
-          && subcollection != 'meta'
-          && subcollection != 'devices'
-          && request.resource.data.size() <= 50
+    // Only these subcollections carry synced documents. Any other name under
+    // users/{uid}/ is denied by the default, so premium and entitlement data
+    // can never be planted by a client.
+    function syncedCollection(name) {
+      return name == 'library'
+          || name == 'progress'
+          || name == 'stats'
+          || name == 'settings';
+    }
+
+    function deletableCollection(name) {
+      return syncedCollection(name)
+          || name == 'searches'
+          || name == 'notifications';
+    }
+
+    // Type and size checks that still accept every shape the writer sends:
+    // partial merges, tombstones, nested refs, maps of per-day data and lists.
+    function validSyncPayload() {
+      return request.resource.data.size() <= 60
           && (!('updatedAt' in request.resource.data)
               || request.resource.data.updatedAt is timestamp
               || request.resource.data.updatedAt is string)
           && (!('deleted' in request.resource.data)
               || request.resource.data.deleted is bool)
           && (!('schemaVersion' in request.resource.data)
-              || request.resource.data.schemaVersion is int);
-
-      // Deleting is the owner cleaning up their own account: it must work
-      // even when the verified claim is not in the token yet, otherwise a
-      // single refused subcollection makes account deletion impossible.
-      allow delete: if isOwner(uid)
-          && subcollection != 'meta'
-          && subcollection != 'devices';
+              || request.resource.data.schemaVersion is int)
+          && (!('animeRef' in request.resource.data)
+              || request.resource.data.animeRef is map)
+          && (!('episodeRef' in request.resource.data)
+              || request.resource.data.episodeRef is map)
+          && (!('snapshot' in request.resource.data)
+              || request.resource.data.snapshot is map)
+          && (!('section' in request.resource.data)
+              || validString(request.resource.data.section, 1, 20))
+          && (!('animeTitle' in request.resource.data)
+              || validString(request.resource.data.animeTitle, 0, 300))
+          && (!('coverUrl' in request.resource.data)
+              || validString(request.resource.data.coverUrl, 0, 2000))
+          && (!('values' in request.resource.data)
+              || request.resource.data.values is map);
     }
 
-    // One document per address, written when the account is made, so a
-    // sign-up can say the account already exists before creating anything.
-    // Only existence is readable — the document carries nothing a stranger
-    // could use — and listing is closed so addresses cannot be enumerated.
+    match /users/{uid}/{subcollection}/{docId} {
+      allow get, list: if isOwner(uid)
+          && isVerified()
+          && syncedCollection(subcollection);
+
+      allow create, update: if isOwner(uid)
+          && isVerified()
+          && syncedCollection(subcollection)
+          && validSyncPayload();
+
+      // Account deletion must remove everything this account owns, even when
+      // the verified claim is not in the current token yet.
+      allow delete: if isOwner(uid)
+          && deletableCollection(subcollection);
+    }
+
+    // Explicitly closed: nothing may write a premium or entitlement document.
+    match /users/{uid}/entitlement/{docId} {
+      allow read, write: if false;
+    }
+
+    // --------------------------------------------------------------- mirrors
+
+    // One document per address, written when the account is made.
     match /emails/{email} {
       allow get: if true;
       allow list: if false;
@@ -323,15 +361,13 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && atServerTime(request.resource.data.createdAt);
 
-      // Freed on account deletion, by the owner only.
       allow delete: if signedIn()
           && resource.data.uid == request.auth.uid;
 
       allow update: if false;
     }
 
-    // One document per handle. Listing is closed so the collection can never
-    // be enumerated; a handle is claimed once, owned, and never updated.
+    // One document per handle. Claimed once, owned, never updated.
     match /usernames/{username} {
       allow get: if signedIn();
       allow list: if false;
@@ -349,14 +385,13 @@ service cloud.firestore {
                /databases/$(database)/documents/users/$(request.auth.uid)
              ).data.username == username;
 
-      // Freed on rename and on account deletion, by the owner only.
       allow delete: if signedIn()
           && resource.data.uid == request.auth.uid;
 
       allow update: if false;
     }
 
-    // Problem reports: signed-in, create only, never read back.
+    // Problem reports: signed in, create only, never read back.
     match /reports/{reportId} {
       allow create: if signedIn()
           && validString(request.resource.data.type, 1, 40)

@@ -78,10 +78,12 @@ class SyncStatusTile extends ConsumerWidget {
                             color: failed ? scheme.error : scheme.onSurface,
                           ),
                         ),
-                        if (failed && sync.lastError.value != null)
+                        if (failed)
                           Text(
-                            sync.lastError.value!,
-                            maxLines: 1,
+                            // A short, clear line. The Firestore code and the
+                            // document path stay in the diagnostics export.
+                            l10n.syncFailureHint,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,

@@ -1042,6 +1042,7 @@
   "diagnosticsSyncTitle": "Sync inspector",
   "syncNow": "Sync now",
   "syncRetry": "Retry",
+  "syncFailureHint": "Your changes stay on this device and upload when the connection returns.",
   "syncStatusSyncedAt": "Synced · {time}",
   "@syncStatusSyncedAt": {
     "placeholders": {

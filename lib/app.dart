@@ -61,17 +61,19 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       // A long background can hide a deletion: ask the server directly once.
       unawaited(_guard?.verifyNow() ?? Future<void>.value());
       unawaited(_deviceSession?.resume() ?? Future<void>.value());
-      // Back in the foreground: anything the outbox could not send while the
-      // app was away goes now, so the other device catches up at once.
-      unawaited(ref.read(syncServiceProvider).flushOutbox());
+      // Back in the foreground: re-attach a start that was offline or
+      // unverified, then send anything the outbox still holds.
+      unawaited(ref.read(syncServiceProvider).ensureAttached());
     },
     onPause: () {
       unawaited(ref.read(syncServiceProvider).flushProgress());
       unawaited(ref.read(syncServiceProvider).flushStats());
+      unawaited(ref.read(syncServiceProvider).flushOutbox());
     },
     onInactive: () {
       unawaited(ref.read(syncServiceProvider).flushProgress());
       unawaited(ref.read(syncServiceProvider).flushStats());
+      unawaited(ref.read(syncServiceProvider).flushOutbox());
     },
   );
 

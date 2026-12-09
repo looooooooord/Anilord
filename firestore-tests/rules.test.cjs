@@ -883,3 +883,205 @@ describe('the birth date and the country are written once', () => {
     );
   });
 });
+
+// --------------------------------------------------------- synced data shapes
+//
+// These cover the cases that used to be silent in the field: partial merges,
+// tombstones, account isolation, unknown subcollections and deletion.
+
+describe('synced data: shapes and isolation', () => {
+  const ref = { sourceId: 's1', key: 'k1', path: '/a' };
+  const libraryDoc = (overrides = {}) => ({
+    animeRef: ref,
+    snapshot: {
+      sourceId: 's1',
+      key: 'k1',
+      path: '/a',
+      title: 'A title',
+      coverUrl: '',
+    },
+    section: 'watching',
+    addedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    schemaVersion: 1,
+    ...overrides,
+  });
+
+  it('accepts a partial merge that sends one field', async () => {
+    const db = aliceDb();
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/library/one'), libraryDoc()),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(db, 'users/alice/library/one'),
+        { section: 'completed', updatedAt: new Date().toISOString() },
+        { merge: true },
+      ),
+    );
+    const snap = await getDoc(doc(db, 'users/alice/library/one'));
+    assert.strictEqual(snap.data().section, 'completed');
+  });
+
+  it('accepts a tombstone and refuses a mistyped one', async () => {
+    const db = aliceDb();
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/library/one'), {
+        deleted: true,
+        updatedAt: serverTimestamp(),
+        schemaVersion: 1,
+        animeRef: ref,
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users/alice/library/two'), {
+        deleted: 'yes',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users/alice/progress/two'), {
+        schemaVersion: '1',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('strictly refuses sync reads before the email is verified', async () => {
+    const db = aliceDb();
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/library/one'), libraryDoc()),
+    );
+    const carolDb = unverified().firestore();
+    await assertFails(getDoc(doc(carolDb, 'users/alice/library/one')));
+    await assertFails(
+      getDocs(collection(carolDb, 'users/alice/library')),
+    );
+  });
+
+  it('keeps one account out of another account data', async () => {
+    const db = aliceDb();
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/library/one'), libraryDoc()),
+    );
+    await assertFails(getDoc(doc(bobDb(), 'users/alice/library/one')));
+    await assertFails(
+      setDoc(doc(bobDb(), 'users/alice/library/two'), libraryDoc()),
+    );
+  });
+
+  it('refuses any unknown subcollection, including entitlement', async () => {
+    const db = aliceDb();
+    await assertFails(
+      setDoc(doc(db, 'users/alice/entitlement/premium'), {
+        active: true,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(getDoc(doc(db, 'users/alice/entitlement/premium')));
+    await assertFails(
+      setDoc(doc(db, 'users/alice/followers/x'), { a: 1 }),
+    );
+    await assertFails(getDoc(doc(db, 'users/alice/followers/x')));
+  });
+
+  it('lets the owner delete every synced document for account deletion',
+      async () => {
+    const db = aliceDb();
+    for (const name of ['library', 'progress', 'stats', 'settings']) {
+      await assertSucceeds(
+        setDoc(doc(db, `users/alice/${name}/one`), libraryDoc()),
+      );
+      await assertSucceeds(
+        deleteDoc(doc(db, `users/alice/${name}/one`)),
+      );
+    }
+    // Legacy collections may only be deleted.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users/alice/searches/x'), {
+        q: 'one',
+      });
+    });
+    await assertSucceeds(deleteDoc(doc(db, 'users/alice/searches/x')));
+    await assertFails(
+      setDoc(doc(db, 'users/alice/searches/y'), { q: 'two' }),
+    );
+  });
+});
+
+// ------------------------------------------------------------ two devices
+//
+// Both devices are the same verified account; the second one must see what
+// the first one wrote, and neither may reach another account.
+
+describe('two devices on one account', () => {
+  const deviceA = () => aliceDb();
+  const deviceB = () =>
+    testEnv.authenticatedContext('alice', {
+      email: 'alice@example.com',
+      email_verified: true,
+    }).firestore();
+
+  it('device B reads what device A wrote', async () => {
+    const payload = {
+      animeRef: { sourceId: 's1', key: 'k1', path: '/a' },
+      section: 'watching',
+      updatedAt: new Date().toISOString(),
+      schemaVersion: 1,
+    };
+    await assertSucceeds(
+      setDoc(doc(deviceA(), 'users/alice/library/one'), payload),
+    );
+    const snap = await getDoc(doc(deviceB(), 'users/alice/library/one'));
+    assert.ok(snap.exists());
+    assert.strictEqual(snap.data().section, 'watching');
+  });
+
+  it('device B sees a change and a deletion from device A', async () => {
+    const a = deviceA();
+    const b = deviceB();
+    await assertSucceeds(
+      setDoc(doc(a, 'users/alice/progress/one'), {
+        positionMs: 1000,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(a, 'users/alice/progress/one'),
+        { positionMs: 2000, updatedAt: new Date().toISOString() },
+        { merge: true },
+      ),
+    );
+    let snap = await getDoc(doc(b, 'users/alice/progress/one'));
+    assert.strictEqual(snap.data().positionMs, 2000);
+
+    await assertSucceeds(
+      setDoc(doc(a, 'users/alice/progress/one'), {
+        deleted: true,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    snap = await getDoc(doc(b, 'users/alice/progress/one'));
+    assert.strictEqual(snap.data().deleted, true);
+  });
+
+  it('a second account cannot read or write those documents', async () => {
+    const a = deviceA();
+    await assertSucceeds(
+      setDoc(doc(a, 'users/alice/settings/app'), {
+        values: { 'appearance.themeMode': 'dark' },
+        schemaVersion: 1,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    const other = bobDb();
+    await assertFails(getDoc(doc(other, 'users/alice/settings/app')));
+    await assertFails(
+      setDoc(doc(other, 'users/alice/settings/app'), {
+        values: { 'appearance.themeMode': 'light' },
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});

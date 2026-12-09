@@ -3968,6 +3968,12 @@ abstract class AppLocalizations {
   /// **'إعادة المحاولة'**
   String get syncRetry;
 
+  /// No description provided for @syncFailureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes stay on this device and upload when the connection returns.'**
+  String get syncFailureHint;
+
   /// No description provided for @syncStatusSyncedAt.
   ///
   /// In ar, this message translates to:

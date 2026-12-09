@@ -14,7 +14,9 @@ Future<void> clearPendingFirestoreWipe() async {
   final SharedPreferences preferences = await SharedPreferences.getInstance();
   if (preferences.getBool(StorageKeys.firestorePendingWipe) != true) return;
   try {
-    await FirebaseFirestore.instance.terminate();
+    // Never terminate: a terminated FirebaseFirestore instance cannot be used
+    // again in this process, which silently stopped every later read and write.
+    // clearPersistence() is safe before the first Firestore use.
     await FirebaseFirestore.instance.clearPersistence();
     await preferences.remove(StorageKeys.firestorePendingWipe);
   } on Object catch (error) {

@@ -2211,6 +2211,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncRetry => 'Retry';
 
   @override
+  String get syncFailureHint =>
+      'Your changes stay on this device and upload when the connection returns.';
+
+  @override
   String syncStatusSyncedAt(String time) {
     return 'Synced · $time';
   }

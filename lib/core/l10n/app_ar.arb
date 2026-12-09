@@ -1122,6 +1122,7 @@
   "diagnosticsSyncTitle": "حالة المزامنة",
   "syncNow": "مزامنة الآن",
   "syncRetry": "إعادة المحاولة",
+  "syncFailureHint": "تبقى تغييراتك على هذا الجهاز وتُرفع عند عودة الاتصال.",
   "syncStatusSyncedAt": "تمت المزامنة · {time}",
   "@syncStatusSyncedAt": {
     "placeholders": {

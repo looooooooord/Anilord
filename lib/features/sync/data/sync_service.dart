@@ -151,7 +151,12 @@ class SyncService {
   String? _uid;
   bool _enabled = false;
   bool _applyingRemote = false;
-  DateTime? _suppressLocalUntil;
+
+  /// The attach in flight, so the two places that ask for it (the session
+  /// listener and the sign-in call) share one run instead of tearing each
+  /// other's listeners down.
+  Future<void>? _attaching;
+  String? _attachingUid;
 
   StreamSubscription<List<LibraryEntry>>? _localLibrarySub;
   StreamSubscription<List<WatchProgress>>? _localProgressSub;
@@ -248,11 +253,10 @@ class SyncService {
     }
   }
 
-  bool get _localWritesAllowed {
-    final DateTime? until = _suppressLocalUntil;
-    if (_applyingRemote) return false;
-    return until == null || DateTime.now().isAfter(until);
-  }
+  /// Local changes are ignored only while a remote document is being applied.
+  /// The payload maps above already stop an imported document from being sent
+  /// back, so a time window would only drop real changes made at that moment.
+  bool get _localWritesAllowed => !_applyingRemote;
 
   /// Starts syncing for [uid]. A no-op when [enabled] is false.
   ///
@@ -260,16 +264,56 @@ class SyncService {
   /// nothing: a profile update re-emits the session, and tearing the listeners
   /// down to rebuild them re-read every collection for no reason.
   Future<void> attach(String uid, {required bool enabled}) async {
+    final Future<void>? running = _attaching;
+    if (running != null) {
+      // The same account is already attaching: share that run. A different
+      // account waits for the old run, then attaches on its own.
+      if (_attachingUid == uid) return running;
+      try {
+        await running;
+      } on Object {
+        // The previous attach failed; this one starts fresh.
+      }
+    }
+    final Future<void> run = _attach(uid, enabled: enabled);
+    _attaching = run;
+    _attachingUid = uid;
+    try {
+      await run;
+    } finally {
+      if (identical(_attaching, run)) {
+        _attaching = null;
+        _attachingUid = null;
+      }
+    }
+  }
+
+  /// Whether every listener this account needs is attached.
+  bool get isAttached =>
+      _ready &&
+      _remoteLibrarySub != null &&
+      _remoteProgressSub != null &&
+      _remoteStatsSub != null &&
+      _remoteSettingsSub != null;
+
+  /// Re-attaches after a start that was offline or unverified, so sync heals
+  /// without waiting for the account to change.
+  Future<void> ensureAttached() async {
+    final String? uid = _uid;
+    if (uid == null || !_enabled) return;
+    if (isAttached) {
+      unawaited(flushOutbox());
+      return;
+    }
+    await attach(uid, enabled: true);
+  }
+
+  Future<void> _attach(String uid, {required bool enabled}) async {
     if (_enabled && _uid == uid) {
       // A healthy attach is left alone. A previous attempt that never managed
       // to attach its listeners (an unverified token, an offline start) is
       // rebuilt instead of leaving the account silently unsynced forever.
-      final bool healthy =
-          _remoteLibrarySub != null &&
-          _remoteProgressSub != null &&
-          _remoteStatsSub != null &&
-          _remoteSettingsSub != null;
-      if (healthy) {
+      if (isAttached) {
         status.value = enabled ? SyncStatus.synced : SyncStatus.off;
         return;
       }
@@ -291,6 +335,8 @@ class SyncService {
     } on Object catch (error) {
       DiagnosticsLog.instance.error('sync', error);
     }
+    // A sign-out may have finished while the token was refreshing.
+    if (_uid != uid || !_enabled) return;
 
     final String base = 'users/$uid';
 
@@ -353,7 +399,8 @@ class SyncService {
     _localProgressSub = _progress.watchAll().listen(
       (List<WatchProgress> items) {
         if (!_ready || !_localWritesAllowed) return;
-        if (_budgetExceeded) return;
+        // Over the daily budget is not a reason to lose a change: the push
+        // still runs and parks the write in the outbox instead of sending it.
         final DateTime now = DateTime.now();
         final DateTime? last = _lastProgressPush;
         final Duration wait = last == null
@@ -370,7 +417,6 @@ class SyncService {
       _localStatsSub = _stats.watchDaily().listen(
         (List<DailyWatchStats> items) {
           if (!_ready || !_localWritesAllowed) return;
-          if (_budgetExceeded) return;
           final DateTime now = DateTime.now();
           final DateTime? last = _lastStatsPush;
           final Duration wait = last == null
@@ -390,7 +436,11 @@ class SyncService {
     _connectivitySub = InternetConnection().onStatusChange.listen((
       InternetStatus status,
     ) {
-      if (status == InternetStatus.connected) unawaited(flushOutbox());
+      if (status == InternetStatus.connected) {
+        // A start that was offline never attached its listeners; rebuild them
+        // before sending the outbox.
+        unawaited(ensureAttached());
+      }
     });
 
     // Settings: pull first, then poll the local store (there is no change
@@ -407,6 +457,7 @@ class SyncService {
     // First attach: merge the whole local store into the account once, so
     // guest data becomes the account's data. Remote newer documents win.
     await _seedFromRemote(uid);
+    await _pushSettingsIfChanged();
     await _pushLibraryNow();
     await _pushProgressNow();
     unawaited(_pushStatsNow());
@@ -495,7 +546,6 @@ class SyncService {
     _collections.clear();
     lastError.value = null;
     _applyingRemote = false;
-    _suppressLocalUntil = null;
     _uid = null;
     _enabled = false;
     status.value = SyncStatus.off;
@@ -684,7 +734,6 @@ class SyncService {
     } catch (_) {
       // A malformed document never breaks the merge.
     } finally {
-      _suppressLocal();
       _applyingRemote = false;
     }
   }
@@ -742,7 +791,6 @@ class SyncService {
     } catch (_) {
       // Best-effort.
     } finally {
-      _suppressLocal();
       _applyingRemote = false;
     }
   }
@@ -796,7 +844,6 @@ class SyncService {
         }
       }
     } finally {
-      _suppressLocal();
       _applyingRemote = false;
     }
   }
@@ -813,6 +860,19 @@ class SyncService {
     return values;
   }
 
+  /// The synced settings carried by one settings document.
+  Map<String, Object?> _remoteSettings(Map<String, dynamic>? data) {
+    final Object? values = data?['values'];
+    if (values is! Map) return <String, Object?>{};
+    final Map<String, Object?> remote = <String, Object?>{};
+    for (final MapEntry<dynamic, dynamic> entry in values.entries) {
+      final String key = entry.key.toString();
+      if (!isSyncedSettingKey(key)) continue;
+      remote[key] = _plainValue(entry.value);
+    }
+    return remote;
+  }
+
   Future<void> _pullSettings() async {
     final String? uid = _uid;
     if (uid == null) return;
@@ -821,12 +881,18 @@ class SyncService {
           .collection('users/$uid/settings')
           .doc('app')
           .get();
-      await _applySettings(snap.data());
+      final Map<String, Object?> remote = _remoteSettings(snap.data());
+      // The first exchange: the account's values win over the local defaults,
+      // so a fresh device never overwrites the cloud with its own setup.
+      await _applySettings(remote, preferRemote: true);
+      // The baseline is what the account now holds. Anything local that still
+      // differs (a value that never uploaded) is pushed right after this.
       _settingsBaseline
         ..clear()
-        ..addAll(_localSettings());
+        ..addAll(remote);
     } catch (_) {
-      // Offline: the local settings stay as they are.
+      // Offline: the local settings stay and upload when the link returns.
+      _settingsBaseline.clear();
     }
   }
 
@@ -835,28 +901,28 @@ class SyncService {
   ) async {
     if (!_ready) return;
     _state('settings').lastPullAt = DateTime.now();
-    await _applySettings(snap.data());
+    final Map<String, Object?> remote = _remoteSettings(snap.data());
+    if (remote.isEmpty) return;
+    await _applySettings(remote);
+    // What the account has now is the new common state; a local value that
+    // lost the per-key merge travels on the next poll.
+    _settingsBaseline.addAll(remote);
   }
 
-  Future<void> _applySettings(Map<String, dynamic>? data) async {
-    if (data == null) return;
-    final Object? values = data['values'];
-    if (values is! Map) return;
-    final Map<String, Object?> remote = <String, Object?>{};
-    for (final MapEntry<dynamic, dynamic> entry in values.entries) {
-      final String key = entry.key.toString();
-      if (!isSyncedSettingKey(key)) continue;
-      remote[key] = _plainValue(entry.value);
-    }
+  Future<void> _applySettings(
+    Map<String, Object?> remote, {
+    bool preferRemote = false,
+  }) async {
     if (remote.isEmpty) return;
-    final Map<String, Object?> merged = mergeSettings(
-      local: _localSettings(),
-      baseline: _settingsBaseline,
-      remote: remote,
-    );
+    final Map<String, Object?> merged = preferRemote
+        ? remote
+        : mergeSettings(
+            local: _localSettings(),
+            baseline: _settingsBaseline,
+            remote: remote,
+          );
     bool changed = false;
     for (final MapEntry<String, Object?> entry in merged.entries) {
-      _settingsBaseline[entry.key] = entry.value;
       final Object? current = _preferences.get(entry.key);
       if (canonical(current) == canonical(entry.value)) continue;
       await _writePreference(entry.key, entry.value);
@@ -870,8 +936,12 @@ class SyncService {
   Future<void> _pushSettingsIfChanged() async {
     final String? uid = _uid;
     if (uid == null || !_enabled) return;
+    // The whole synced set travels, not only the keys that changed: a merge
+    // write replaces the `values` map as a unit, so sending a subset used to
+    // erase every other setting on the account.
+    final Map<String, Object?> local = _localSettings();
     final Map<String, Object?> changed = changedSettings(
-      local: _localSettings(),
+      local: local,
       baseline: _settingsBaseline,
     );
     if (changed.isEmpty) return;
@@ -879,14 +949,16 @@ class SyncService {
       status.value = SyncStatus.syncing;
       await _firestore.collection('users/$uid/settings').doc('app').set(
         <String, Object?>{
-          'values': changed,
+          'values': local,
           'schemaVersion': kSyncSchemaVersion,
           'updatedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
       );
       _budget.record();
-      _settingsBaseline.addAll(changed);
+      _settingsBaseline
+        ..clear()
+        ..addAll(local);
       _state('settings').lastPushAt = DateTime.now();
       _markSynced();
     } catch (error) {
@@ -968,6 +1040,14 @@ class SyncService {
 
   void _enqueue(String collection, _DocWrite write) {
     final List<Map<String, Object?>> queue = _readOutbox();
+    // One waiting write per document: a retry of the same document replaces
+    // the older payload instead of growing the outbox.
+    queue.removeWhere(
+      (Map<String, Object?> item) =>
+          item['collection'] == collection &&
+          item['id'] == write.id &&
+          item['dead'] != true,
+    );
     queue.add(<String, Object?>{
       'collection': collection,
       ...write.toJson(),
@@ -1182,12 +1262,6 @@ class SyncService {
   }
 
   // -------------------------------------------------------------- helpers
-
-  void _suppressLocal() {
-    // Long enough for the local stream to report the write that was just
-    // applied, short enough that a real change right after it still travels.
-    _suppressLocalUntil = DateTime.now().add(const Duration(milliseconds: 800));
-  }
 
   static DateTime? _date(Object? value) {
     if (value is Timestamp) return value.toDate();

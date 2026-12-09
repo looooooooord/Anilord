@@ -2233,6 +2233,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncRetry => 'إعادة المحاولة';
 
   @override
+  String get syncFailureHint =>
+      'تبقى تغييراتك على هذا الجهاز وتُرفع عند عودة الاتصال.';
+
+  @override
   String syncStatusSyncedAt(String time) {
     return 'تمت المزامنة · $time';
   }

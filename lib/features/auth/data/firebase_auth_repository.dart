@@ -843,7 +843,10 @@ class FirebaseAuthRepository implements AuthRepository {
     final SharedPreferences preferences =
         await SharedPreferences.getInstance();
     try {
-      await _firestore.terminate();
+      // Do not call terminate(): it makes the process-wide Firestore instance
+      // unusable, so sync and every other read/write failed until a restart.
+      // The listeners are cancelled first, and clearPersistence() is enough to
+      // drop the previous account's cache.
       await _firestore.clearPersistence();
       await preferences.remove(StorageKeys.firestorePendingWipe);
     } on Object catch (error) {
