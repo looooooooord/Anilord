@@ -23,6 +23,7 @@ class NotificationService {
   static const String episodesChannelId = 'new_episodes';
   static const String libraryChannelId = 'library_updates';
   static const String downloadsChannelId = 'downloads';
+  static const String updatesChannelId = 'app_updates';
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -30,6 +31,7 @@ class NotificationService {
   String _episodesChannelName = '';
   String _libraryChannelName = '';
   String _downloadsChannelName = '';
+  String _updatesChannelName = '';
   bool _ready = false;
   Future<bool>? _permission;
 
@@ -39,10 +41,12 @@ class NotificationService {
     required String episodesChannelName,
     required String libraryChannelName,
     String downloadsChannelName = '',
+    String updatesChannelName = '',
   }) async {
     _episodesChannelName = episodesChannelName;
     _libraryChannelName = libraryChannelName;
     _downloadsChannelName = downloadsChannelName;
+    _updatesChannelName = updatesChannelName;
 
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -75,6 +79,13 @@ class NotificationService {
         _downloadsChannelName,
         importance: Importance.low,
         showBadge: false,
+      ),
+    );
+    await android?.createNotificationChannel(
+      AndroidNotificationChannel(
+        updatesChannelId,
+        _updatesChannelName.isEmpty ? _episodesChannelName : _updatesChannelName,
+        importance: Importance.defaultImportance,
       ),
     );
     _ready = true;
@@ -463,6 +474,37 @@ class NotificationService {
       );
     } on Object {
       // Nothing to retry; the next check delivers the later episodes.
+    }
+  }
+
+  /// A new app build is available; tapping opens the About page.
+  Future<void> showUpdateAvailable({
+    required String title,
+    required String body,
+    String route = '/settings/about',
+  }) async {
+    if (!await _ensureReady()) return;
+    try {
+      await _plugin.show(
+        id: 9010,
+        title: title,
+        body: body,
+        payload: jsonEncode(<String, String>{'r': route}),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            updatesChannelId,
+            _updatesChannelName.isEmpty
+                ? _episodesChannelName
+                : _updatesChannelName,
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            autoCancel: true,
+            color: const Color(0xFFF50417),
+          ),
+        ),
+      );
+    } on Object {
+      // The in-app card still announces it.
     }
   }
 

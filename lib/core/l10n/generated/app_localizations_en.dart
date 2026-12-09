@@ -1008,6 +1008,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationLibraryChannel => 'My library';
 
   @override
+  String get notificationUpdatesChannel => 'Updates';
+
+  @override
   String notificationEpisodeAvailable(int number) {
     return 'Episode $number is now available';
   }
@@ -1032,9 +1035,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String updateAvailableTitle(String version) {
-    return 'A new version is available';
-  }
+  String get updateAvailableTitle => 'A new version is available';
 
   @override
   String get updateDownload => 'Download';

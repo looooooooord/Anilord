@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/updates/update_service.dart';
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/updates/update_sheet.dart';
+import 'package:anilord/features/notifications/data/notification_service.dart';
 
 /// Checks the release channel once per launch, without holding up the first
 /// frame, and floats the update card when a newer build exists.
@@ -47,6 +49,11 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
     final UpdateCheck? check = result.check;
     if (!mounted || !result.hasUpdate || check == null || _presenting) return;
     _presenting = true;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    NotificationService.instance.showUpdateAvailable(
+      title: l10n.updateAvailableTitle,
+      body: l10n.updateAvailableBody(check.manifest.version),
+    );
     await UpdateSheet.show(context, check);
     _presenting = false;
   }

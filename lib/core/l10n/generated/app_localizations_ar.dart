@@ -1022,6 +1022,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationLibraryChannel => 'أعمال مكتبتي';
 
   @override
+  String get notificationUpdatesChannel => 'التحديثات';
+
+  @override
   String notificationEpisodeAvailable(int number) {
     return 'الحلقة $number متاحة الآن';
   }
@@ -1046,9 +1049,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String updateAvailableTitle(String version) {
-    return 'إصدار جديد متاح';
-  }
+  String get updateAvailableTitle => 'إصدار جديد متاح';
 
   @override
   String get updateDownload => 'تحميل';

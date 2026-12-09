@@ -444,6 +444,7 @@
   "openSettingsAction": "Settings",
   "notificationNewEpisodesChannel": "New episodes",
   "notificationLibraryChannel": "My library",
+  "notificationUpdatesChannel": "Updates",
   "notificationEpisodeAvailable": "Episode {number} is now available",
   "notificationEpisodesCount": "{count} new episodes",
   "settingsCheckUpdates": "Check for updates",

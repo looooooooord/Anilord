@@ -1,0 +1,16 @@
+{
+  "ar": {
+    "additions": [
+      "إشعار نظامي عند توفر تحديث جديد، مع فتح صفحة «حول» عند النقر."
+    ],
+    "fixes": [
+      "التحقق من عمل إشعارات الحلقات newest (worker + checkNow) بلا تغيير في المنطق."
+    ]
+  },
+  "en": {
+    "additions": [
+      "A system notification when a new build is available, opening the About page on tap."
+    ],
+    "fixes": []
+  }
+}

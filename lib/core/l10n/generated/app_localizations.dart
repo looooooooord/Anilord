@@ -1874,6 +1874,12 @@ abstract class AppLocalizations {
   /// **'أعمال مكتبتي'**
   String get notificationLibraryChannel;
 
+  /// No description provided for @notificationUpdatesChannel.
+  ///
+  /// In ar, this message translates to:
+  /// **'التحديثات'**
+  String get notificationUpdatesChannel;
+
   /// No description provided for @notificationEpisodeAvailable.
   ///
   /// In ar, this message translates to:
@@ -1914,7 +1920,7 @@ abstract class AppLocalizations {
   ///
   /// In ar, this message translates to:
   /// **'إصدار جديد متاح'**
-  String updateAvailableTitle(String version);
+  String get updateAvailableTitle;
 
   /// No description provided for @updateDownload.
   ///

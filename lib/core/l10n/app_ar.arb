@@ -479,6 +479,7 @@
   "openSettingsAction": "الإعدادات",
   "notificationNewEpisodesChannel": "حلقات جديدة",
   "notificationLibraryChannel": "أعمال مكتبتي",
+  "notificationUpdatesChannel": "التحديثات",
   "notificationEpisodeAvailable": "الحلقة {number} متاحة الآن",
   "@notificationEpisodeAvailable": {
     "placeholders": {
@@ -507,13 +508,6 @@
     }
   },
   "updateAvailableTitle": "إصدار جديد متاح",
-  "@updateAvailableTitle": {
-    "placeholders": {
-      "version": {
-        "type": "String"
-      }
-    }
-  },
   "updateDownload": "تحميل",
   "upToDate": "أنت تستخدم أحدث إصدار",
   "updateCheckFailed": "تعذر التحقق من التحديثات الآن.",

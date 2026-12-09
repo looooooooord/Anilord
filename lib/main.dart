@@ -185,6 +185,7 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
       episodesChannelName: l10n.notificationNewEpisodesChannel,
       libraryChannelName: l10n.notificationLibraryChannel,
       downloadsChannelName: l10n.downloadNotificationChannel,
+      updatesChannelName: l10n.notificationUpdatesChannel,
     );
     await NotificationScheduler.initialize();
     await NotificationScheduler.sync(NotificationPreferences.load(preferences));
