@@ -2102,7 +2102,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             _nextDismissedRefs.contains(_episodeRef.opaque)) {
                           return const SizedBox.shrink();
                         }
-                        return _nextCard(l10n, next, left, prefs);
+                        return _nextCard(l10n, next!, left, prefs);
                       },
                 ),
               ),
