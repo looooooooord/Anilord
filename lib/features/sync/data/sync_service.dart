@@ -194,10 +194,14 @@ class SyncService {
 
   bool get _ready => _enabled && _uid != null;
 
+  /// How many writes still wait in the outbox.
+  int get pendingWriteCount => _readOutbox()
+      .where((Map<String, Object?> item) => item['dead'] != true)
+      .length;
+
   /// Whether writes are still waiting in the outbox. The sign-out warning asks
   /// this before the account's local data is removed.
-  bool get hasPendingWrites =>
-      _readOutbox().any((Map<String, Object?> item) => item['dead'] != true);
+  bool get hasPendingWrites => pendingWriteCount > 0;
 
   /// The full state of every collection, for the hidden diagnostics export.
   Map<String, SyncCollectionInfo> inspectorSnapshot() {
@@ -301,12 +305,19 @@ class SyncService {
   Future<void> ensureAttached() async {
     final String? uid = _uid;
     if (uid == null || !_enabled) return;
-    if (isAttached) {
+    // A listener the server refused (an expired token, a rule change) stops
+    // for good. A resume must rebuild it instead of finding four non-null
+    // subscriptions and reporting a sync that is not running.
+    if (isAttached && !_hasListenerError) {
       unawaited(flushOutbox());
       return;
     }
     await attach(uid, enabled: true);
   }
+
+  bool get _hasListenerError => _collections.values.any(
+    (_CollectionState state) => state.listener == 'error',
+  );
 
   Future<void> _attach(String uid, {required bool enabled}) async {
     if (_enabled && _uid == uid) {
@@ -570,6 +581,19 @@ class SyncService {
     return jsonEncode(value);
   }
 
+  /// A live document's payload.
+  ///
+  /// `deleted: false` travels with every write: Firestore merges a write into
+  /// the old document, so without it a title removed and then added again
+  /// would keep the old tombstone. The other device would then delete it
+  /// again, and so would this one on the next snapshot — the add was lost.
+  static Map<String, Object?> livePayload(Map<String, Object?> json) =>
+      <String, Object?>{
+        ...json,
+        'deleted': false,
+        'schemaVersion': kSyncSchemaVersion,
+      };
+
   /// Seeds the payloads that already match the account, so a launch does not
   /// rewrite documents that did not change.
   Future<void> _seedFromRemote(String uid) async {
@@ -590,14 +614,18 @@ class SyncService {
         }
         final LibraryEntry? entry = local[doc.id];
         if (entry == null) continue;
-        final String payload = canonical(<String, Object?>{
-          ...entry.toJson(),
-          'schemaVersion': kSyncSchemaVersion,
-        });
-        if (payload == canonical(data)) _sentLibrary[doc.id] = payload;
+        final String payload = canonical(livePayload(entry.toJson()));
+        if (payload == canonical(livePayload(data))) {
+          _sentLibrary[doc.id] = payload;
+        }
       }
-    } catch (_) {
-      // Offline: the first push simply reconciles everything.
+    } on Object catch (error) {
+      // Offline: the first push simply reconciles everything. Any other
+      // refusal (a rule mismatch, a refused token) is reported instead of
+      // looking like an empty account.
+      if (!_isNetworkError(error)) {
+        _recordError('library', error, 'users/$uid/library');
+      }
     }
     try {
       final QuerySnapshot<Map<String, dynamic>> progress = await _firestore
@@ -613,13 +641,16 @@ class SyncService {
         if (isTombstone(data)) continue;
         final WatchProgress? item = local[doc.id];
         if (item == null) continue;
-        final String payload = canonical(<String, Object?>{
-          ...item.toJson(),
-          'schemaVersion': kSyncSchemaVersion,
-        });
-        if (payload == canonical(data)) _sentProgress[doc.id] = payload;
+        final String payload = canonical(livePayload(item.toJson()));
+        if (payload == canonical(livePayload(data))) {
+          _sentProgress[doc.id] = payload;
+        }
       }
-    } catch (_) {}
+    } on Object catch (error) {
+      if (!_isNetworkError(error)) {
+        _recordError('progress', error, 'users/$uid/progress');
+      }
+    }
     final WatchStatsRepository? stats = _stats;
     if (stats == null) return;
     try {
@@ -656,17 +687,13 @@ class SyncService {
     final List<String> gone = removedIds(_knownLibrary.keys.toSet(), current);
     final DateTime now = DateTime.now();
 
-    final List<_DocWrite> writes = <_DocWrite>[
-      for (final LibraryEntry entry in entries)
-        if (_sentLibrary[entry.animeRef.opaque] !=
-            canonical(<String, Object?>{
-              ...entry.toJson(),
-              'schemaVersion': kSyncSchemaVersion,
-            }))
-          _DocWrite(entry.animeRef.opaque, <String, Object?>{
-            ...entry.toJson(),
-            'schemaVersion': kSyncSchemaVersion,
-          }),
+    final List<_DocWrite> writes = <_DocWrite>[];
+    for (final LibraryEntry entry in entries) {
+      final Map<String, Object?> payload = livePayload(entry.toJson());
+      if (_sentLibrary[entry.animeRef.opaque] == canonical(payload)) continue;
+      writes.add(_DocWrite(entry.animeRef.opaque, payload));
+    }
+    writes.addAll(<_DocWrite>[
       for (final String id in gone)
         _DocWrite(id, <String, Object?>{
           ...tombstone(now),
@@ -675,7 +702,7 @@ class SyncService {
           'updatedAt': kServerTimestampMarker,
           'animeRef': _knownLibrary[id]!.toJson(),
         }),
-    ];
+    ]);
     _knownLibrary
       ..clear()
       ..addEntries(
@@ -726,7 +753,7 @@ class SyncService {
           _knownLibrary[remote.animeRef.opaque] = remote.animeRef;
           // The local stream will fire for this write; its payload is already
           // on the server, so it must not be pushed back.
-          _sentLibrary[doc.id] = canonical(data);
+          _sentLibrary[doc.id] = canonical(livePayload(data));
         }
       }
     } catch (_) {
@@ -742,18 +769,12 @@ class SyncService {
     final String? uid = _uid;
     if (uid == null || !_enabled) return;
     final List<WatchProgress> items = await _progress.watchAll().first;
-    final List<_DocWrite> writes = <_DocWrite>[
-      for (final WatchProgress item in items)
-        if (_sentProgress[item.episodeRef.opaque] !=
-            canonical(<String, Object?>{
-              ...item.toJson(),
-              'schemaVersion': kSyncSchemaVersion,
-            }))
-          _DocWrite(item.episodeRef.opaque, <String, Object?>{
-            ...item.toJson(),
-            'schemaVersion': kSyncSchemaVersion,
-          }),
-    ];
+    final List<_DocWrite> writes = <_DocWrite>[];
+    for (final WatchProgress item in items) {
+      final Map<String, Object?> payload = livePayload(item.toJson());
+      if (_sentProgress[item.episodeRef.opaque] == canonical(payload)) continue;
+      writes.add(_DocWrite(item.episodeRef.opaque, payload));
+    }
     _lastProgressPush = DateTime.now();
     if (writes.isEmpty) return;
     if (!await _writeAll(uid, 'progress', writes)) return;
@@ -784,7 +805,7 @@ class SyncService {
         // The document is already the account's: the local stream that follows
         // this write must not send it straight back. A merge that went further
         // than the remote still differs from this payload, so it still travels.
-        _sentProgress[doc.id] = canonical(data);
+        _sentProgress[doc.id] = canonical(livePayload(data));
       }
     } catch (_) {
       // Best-effort.
@@ -888,9 +909,12 @@ class SyncService {
       _settingsBaseline
         ..clear()
         ..addAll(remote);
-    } catch (_) {
+    } on Object catch (error) {
       // Offline: the local settings stay and upload when the link returns.
       _settingsBaseline.clear();
+      if (!_isNetworkError(error)) {
+        _recordError('settings', error, 'users/$uid/settings/app');
+      }
     }
   }
 
@@ -1029,6 +1053,9 @@ class SyncService {
           for (final _DocWrite write in chunk) {
             _enqueue(collection, write);
           }
+          // A parked write waits for a retry, not for the next launch: a
+          // warm phone on a failing link would otherwise keep it for hours.
+          _scheduleOutboxRetry();
         }
       }
     }

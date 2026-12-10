@@ -2289,6 +2289,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncStatusError => 'Sync failed';
 
   @override
+  String syncPendingChanges(String count) {
+    return 'Pending changes · $count';
+  }
+
+  @override
+  String syncLastError(String code) {
+    return 'Last error: $code';
+  }
+
+  @override
+  String get syncNeverSynced => 'Not synced yet';
+
+  @override
   String get cooldownCanChangeNow => 'You can change it now';
 
   @override

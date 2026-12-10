@@ -2310,6 +2310,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncStatusError => 'تعذّرت المزامنة';
 
   @override
+  String syncPendingChanges(String count) {
+    return 'تغييرات معلّقة · $count';
+  }
+
+  @override
+  String syncLastError(String code) {
+    return 'آخر خطأ: $code';
+  }
+
+  @override
+  String get syncNeverSynced => 'لم تتم المزامنة بعد';
+
+  @override
   String get cooldownCanChangeNow => 'يمكنك التغيير الآن';
 
   @override

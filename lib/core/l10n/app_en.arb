@@ -1080,6 +1080,23 @@
     }
   },
   "syncStatusError": "Sync failed",
+  "syncPendingChanges": "Pending changes · {count}",
+  "@syncPendingChanges": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "syncLastError": "Last error: {code}",
+  "@syncLastError": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "syncNeverSynced": "Not synced yet",
   "cooldownCanChangeNow": "You can change it now",
   "completionNameTitle": "Your name",
   "completionPhotoTitle": "Your photo",

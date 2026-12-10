@@ -4112,6 +4112,24 @@ abstract class AppLocalizations {
   /// **'تعذّرت المزامنة'**
   String get syncStatusError;
 
+  /// No description provided for @syncPendingChanges.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغييرات معلّقة · {count}'**
+  String syncPendingChanges(String count);
+
+  /// No description provided for @syncLastError.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر خطأ: {code}'**
+  String syncLastError(String code);
+
+  /// No description provided for @syncNeverSynced.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تتم المزامنة بعد'**
+  String get syncNeverSynced;
+
   /// No description provided for @cooldownCanChangeNow.
   ///
   /// In ar, this message translates to:

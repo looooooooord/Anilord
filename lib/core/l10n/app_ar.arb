@@ -1153,6 +1153,23 @@
     }
   },
   "syncStatusError": "تعذّرت المزامنة",
+  "syncPendingChanges": "تغييرات معلّقة · {count}",
+  "@syncPendingChanges": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "syncLastError": "آخر خطأ: {code}",
+  "@syncLastError": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "syncNeverSynced": "لم تتم المزامنة بعد",
   "cooldownCanChangeNow": "يمكنك التغيير الآن",
   "completionNameTitle": "اسمك",
   "completionPhotoTitle": "صورتك",

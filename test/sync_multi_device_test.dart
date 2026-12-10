@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -354,5 +355,63 @@ void main() {
     await service.attach('u4', enabled: true);
 
     expect(preferences.getString('appearance.themeMode'), 'light');
+  });
+
+  test('a title removed and added again survives on the other device',
+      () async {
+    await a.attach('u1', enabled: true);
+    await b.attach('u1', enabled: true);
+    await _waitFor(
+      'the first title arrives',
+      () => libraryB.entry(_anime('a').ref) != null,
+    );
+
+    await libraryA.remove(_anime('a').ref);
+    await _waitFor(
+      'the removal reaches the other device',
+      () => libraryB.entry(_anime('a').ref) == null,
+    );
+
+    // A merge write keeps every field the document already had; without an
+    // explicit `deleted: false` the old tombstone would outlive the new entry.
+    await libraryA.add(_anime('a'), LibrarySection.later);
+    await _waitFor(
+      'the re-added title arrives',
+      () => libraryB.entry(_anime('a').ref) != null,
+    );
+    expect(libraryB.entry(_anime('a').ref)!.section, LibrarySection.later);
+  });
+
+  test('a write parked while offline uploads and reaches the other device',
+      () async {
+    // Exactly what the outbox holds after a batch fails on a dead link.
+    final Map<String, Object?> payload = <String, Object?>{
+      'animeRef': _anime('e').ref.toJson(),
+      'snapshot': _anime('e').toJson(),
+      'section': 'later',
+      'addedAt': DateTime.utc(2026, 1, 2).toIso8601String(),
+      'updatedAt': DateTime.utc(2026, 1, 2).toIso8601String(),
+      'schemaVersion': 1,
+      'deleted': false,
+    };
+    await preferences.setString(
+      'sync_outbox',
+      jsonEncode(<Object?>[
+        <String, Object?>{
+          'collection': 'library',
+          'id': _anime('e').ref.opaque,
+          'data': payload,
+        },
+      ]),
+    );
+
+    await a.attach('u1', enabled: true);
+    await b.attach('u1', enabled: true);
+
+    await _waitFor(
+      'the parked write reaches the other device',
+      () => libraryB.entry(_anime('e').ref) != null,
+    );
+    expect(a.pendingWriteCount, 0);
   });
 }

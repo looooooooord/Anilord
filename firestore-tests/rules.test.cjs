@@ -578,6 +578,8 @@ describe('every synced payload the writer produces is accepted', () => {
       addedAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       schemaVersion: 1,
+      // Every live write carries this, so a merge cannot keep an old tombstone.
+      deleted: false,
     },
     'library tombstone': {
       deleted: true,
@@ -646,6 +648,30 @@ describe('every synced payload the writer produces is accepted', () => {
       );
     });
   }
+
+  // The writer uses the title's opaque handle as the document id. It is
+  // base64url, so it ends in `==` and it is not a source key.
+  const opaqueId = 'eyJzIjoiczEiLCJrIjoiazEiLCJwIjoiL2EifQ==';
+
+  it('accepts the opaque library id the app writes', async () => {
+    await assertSucceeds(
+      setDoc(doc(aliceDb(), `users/alice/library/${opaqueId}`), payloads.library),
+    );
+  });
+
+  it('accepts a re-add that clears the tombstone with a merge', async () => {
+    const db = aliceDb();
+    const path = `users/alice/library/${opaqueId}`;
+    await assertSucceeds(
+      setDoc(doc(db, path), payloads['library tombstone'], { merge: true }),
+    );
+    await assertSucceeds(
+      setDoc(doc(db, path), payloads.library, { merge: true }),
+    );
+    const saved = await getDoc(doc(db, path));
+    assert.equal(saved.data().deleted, false);
+    assert.equal(saved.data().section, 'watching');
+  });
 });
 
 describe('devices on the account', () => {
