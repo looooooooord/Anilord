@@ -144,7 +144,7 @@ class _ImageBlock extends StatelessWidget {
             ? Center(
                 child: Icon(
                   PhosphorIconsRegular.image,
-                  size: 22,
+                  size: AppIconSizes.small,
                   color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
                 ),
               )
