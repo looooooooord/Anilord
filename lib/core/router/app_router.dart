@@ -375,17 +375,18 @@ Page<void> _entranceTransition(GoRouterState state, Widget child) =>
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
-            return FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeInOut,
-              ),
+            return FadeThroughTransition(
+              animation: animation,
+              secondaryAnimation: secondaryAnimation,
+              fillColor: Colors.transparent,
               child: child,
             );
           },
     );
 
-/// A calm fade for the title and player screens opened from any card.
+/// The one transition for every screen opened from a card or a row: the
+/// outgoing page fades out and the new one fades through, from the same
+/// `animations` package the auth steps already use.
 Page<void> _fadeTransition(GoRouterState state, Widget child) =>
     CustomTransitionPage<void>(
       key: state.pageKey,
@@ -400,11 +401,10 @@ Page<void> _fadeTransition(GoRouterState state, Widget child) =>
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
-            return FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: AppCurves.standard,
-              ),
+            return FadeThroughTransition(
+              animation: animation,
+              secondaryAnimation: secondaryAnimation,
+              fillColor: Colors.transparent,
               child: child,
             );
           },

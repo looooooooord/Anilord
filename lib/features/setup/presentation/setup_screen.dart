@@ -46,7 +46,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     if (!_canContinue) return;
     if (_index < _last) {
       await _pages.nextPage(
-        duration: const Duration(milliseconds: 320),
+        duration: AppDurations.page,
         curve: AppCurves.standard,
       );
       return;
@@ -57,7 +57,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Future<void> _back() async {
     if (_index == 0) return;
     await _pages.previousPage(
-      duration: const Duration(milliseconds: 320),
+      duration: AppDurations.page,
       curve: AppCurves.standard,
     );
   }
@@ -223,7 +223,7 @@ class _ChoiceCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: AppRadii.largeShape,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: AppDurations.fast,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: AppSpacing.md,
@@ -256,7 +256,7 @@ class _ChoiceCard extends StatelessWidget {
                   ),
                 ),
                 AnimatedScale(
-                  duration: const Duration(milliseconds: 180),
+                  duration: AppDurations.fast,
                   scale: selected ? 1 : 0,
                   child: Container(
                     width: 20,

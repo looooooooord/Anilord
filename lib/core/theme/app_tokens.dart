@@ -45,6 +45,9 @@ abstract final class AppDurations {
   static const Duration normal = Duration(milliseconds: 250);
   static const Duration slow = Duration(milliseconds: 400);
 
+  /// One full page moves in this time: a step, a page turn, a route push.
+  static const Duration page = Duration(milliseconds: 320);
+
   /// A floating sheet slides up a touch slower than it leaves.
   static const Duration sheetOpen = Duration(milliseconds: 320);
   static const Duration sheetClose = Duration(milliseconds: 220);
@@ -93,6 +96,15 @@ abstract final class AppNotificationTokens {
   static const int finishedIdBase = 4300;
 }
 
+/// The two icon sizes the app uses, and nothing else.
+abstract final class AppIconSizes {
+  /// Inline icons that sit in a line of text or in a small control.
+  static const double small = 20;
+
+  /// Icons in a bar, a tab or a list row.
+  static const double regular = 24;
+}
+
 /// Metrics of the large title app bar used by every tab.
 abstract final class AppAppBar {
   static const double height = 76;
@@ -101,13 +113,15 @@ abstract final class AppAppBar {
 /// Metrics and translucency of the floating navigation bar.
 abstract final class AppNavBar {
   static const double height = 64;
-  static const double iconSize = 22;
+  static const double iconSize = AppIconSizes.regular;
   static const double labelSize = 12;
-  static const double blur = 24;
   static const double borderWidth = 0.8;
   static const double inactiveIconAlpha = 0.72;
-  static const double surfaceAlphaLight = 0.8;
-  static const double surfaceAlphaDark = 0.62;
+
+  /// The bar paints a solid surface: there is no blur behind it, so the tint
+  /// stays almost opaque to keep a poster from showing through the labels.
+  static const double surfaceAlphaLight = 0.95;
+  static const double surfaceAlphaDark = 0.93;
   static const double borderAlpha = 0.32;
   static const double highlightAlphaLight = 0.1;
   static const double highlightAlphaDark = 0.18;
