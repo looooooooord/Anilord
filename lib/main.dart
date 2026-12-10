@@ -38,6 +38,13 @@ import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/data/notification_worker.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 
+/// True once `Firebase.initializeApp` has answered. Crashlytics must not be
+/// touched before that: in a release build the call throws, and an exception
+/// raised inside the error handler itself takes the whole process down — which
+/// is exactly how a single early failure became «the app closes on the first
+/// launch».
+bool _crashlyticsReady = false;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The hidden log starts before any handler is installed, so a crash during
@@ -50,16 +57,12 @@ Future<void> main() async {
 
   FlutterError.onError = (FlutterErrorDetails details) {
     DiagnosticsLog.instance.error('crash', details.exception, details.stack);
-    if (kReleaseMode) {
-      FirebaseCrashlytics.instance.recordFlutterFatalError(details);
-    }
+    _reportFatal(details);
     FlutterError.presentError(details);
   };
   PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
     DiagnosticsLog.instance.error('crash', error, stack);
-    if (kReleaseMode) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    }
+    _reportFatal(error, stack);
     return true;
   };
   // Covers are small; a bounded image cache keeps a long scroll from holding
@@ -67,10 +70,27 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache
     ..maximumSize = 400
     ..maximumSizeBytes = 80 << 20;
-  final SharedPreferences preferences = await SharedPreferences.getInstance();
+
+  // The one value the very first frame cannot be built without.
+  final SharedPreferences preferences;
+  try {
+    preferences = await SharedPreferences.getInstance();
+  } on Object catch (error, stack) {
+    DiagnosticsLog.instance.error('start', error, stack);
+    runApp(const _StartupFailureApp());
+    return;
+  }
+
   // A copy signed with another key stops here: no account, no sync, no
   // content, no update check and no background work starts behind it.
-  if (!await OfficialSignature.isTrusted()) {
+  final bool trusted =
+      await _safe<bool>(
+        'signing',
+        OfficialSignature.isTrusted,
+        orElse: true,
+      ) ??
+      true;
+  if (!trusted) {
     runApp(
       ProviderScope(
         overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
@@ -80,54 +100,60 @@ Future<void> main() async {
     return;
   }
 
-  await Firebase.initializeApp();
+  // Firebase brings Crashlytics and the account. A build whose configuration
+  // is missing or refused keeps running without it instead of closing.
+  _crashlyticsReady = await _safe(
+    'firebase',
+    () async {
+      await Firebase.initializeApp();
+      return true;
+    },
+  ) ?? false;
   // A sign-out that could not finish its cache wipe retries here, before any
   // screen can read a document of the previous account.
-  await clearPendingFirestoreWipe();
-  await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
-    DeviceOrientation.portraitUp,
-  ]);
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  // Ask Android for the panel's highest refresh rate so 90/120Hz phones
-  // animate smoothly. A device that cannot answer keeps its default mode.
-  await _enableHighRefreshRate();
-  MediaKit.ensureInitialized();
-
-  // The native splash follows the same appearance on the next launch.
-  await syncNativeNightMode(
-    AppThemeModeX.fromName(preferences.getString(StorageKeys.themeMode)).name,
+  await _safe('firestore', clearPendingFirestoreWipe);
+  await _safe(
+    'system',
+    () => SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+      DeviceOrientation.portraitUp,
+    ]),
   );
-  await Hive.initFlutter();
-  await _warmBottomLayer();
-  await openDownloadStorage();
-  await openCoverArtStorage();
-  // The gate answers before any provider is read.
-  IncognitoGate.setActive(
-    preferences.getBool(StorageKeys.incognito) ?? false,
+  await _safe(
+    'system',
+    () => SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
   );
+  // The player is reachable straight from a notification, so its native
+  // library is loaded before the first frame; it is cheap and local.
+  unawaited(_safe('player', () async => MediaKit.ensureInitialized()));
+  // Hive only needs its folder, not its boxes: this is the synchronous part.
+  await _safe('storage', Hive.initFlutter);
   await openLibraryStorage();
-  await openWatchStatsStorage();
-  try {
-    await NotificationStore.open();
-  } on Object {
-    // The centre stays empty when storage cannot open.
-  }
+  // The gate answers before any provider is read.
+  unawaited(
+    _safe(
+      'privacy',
+      () async => IncognitoGate.setActive(
+        preferences.getBool(StorageKeys.incognito) ?? false,
+      ),
+    ),
+  );
 
   // The channels and the launch payload are ready before the first frame, so
   // a tap on a notification that started the app is not lost while the splash
   // decides where to go.
-  try {
-    final AppLocalizations l10n = _localizationsOf(preferences);
-    await NotificationService.instance.initialize(
-      episodesChannelName: l10n.notificationNewEpisodesChannel,
-      libraryChannelName: l10n.notificationLibraryChannel,
-      downloadsChannelName: l10n.downloadNotificationChannel,
-      updatesChannelName: l10n.notificationUpdatesChannel,
-    );
-    await NotificationService.instance.consumeLaunch();
-  } on Object catch (error, stack) {
-    DiagnosticsLog.instance.error('notify', error, stack);
-  }
+  await _safe(
+    'notify',
+    () async {
+      final AppLocalizations l10n = _localizationsOf(preferences);
+      await NotificationService.instance.initialize(
+        episodesChannelName: l10n.notificationNewEpisodesChannel,
+        libraryChannelName: l10n.notificationLibraryChannel,
+        downloadsChannelName: l10n.downloadNotificationChannel,
+        updatesChannelName: l10n.notificationUpdatesChannel,
+      );
+      await NotificationService.instance.consumeLaunch();
+    },
+  );
 
   runApp(
     ProviderScope(
@@ -136,12 +162,47 @@ Future<void> main() async {
     ),
   );
 
-  // Nothing below is needed for the first frame: the statistics backfill, the
-  // notification channels and the first episode check all wait for it, so a
-  // cold start paints as early as the splash allows.
+  // Nothing below is needed for the first frame: the remaining storage, the
+  // refresh rate, the native splash colour and the notifications all wait for
+  // it, so a cold start paints as early as the splash allows.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(_afterFirstFrame(preferences));
   });
+}
+
+/// Runs [step] and returns its value, or null after logging the failure: no
+/// start-up step may stop the app.
+Future<T?> _safe<T>(
+  String scope,
+  Future<T> Function() step, {
+  T? orElse,
+}) async {
+  try {
+    return await step();
+  } on Object catch (error, stack) {
+    DiagnosticsLog.instance.error(scope, error, stack);
+    return orElse;
+  }
+}
+
+/// Sends a fatal error to Crashlytics only when it exists, and never lets the
+/// reporting itself raise.
+void _reportFatal(
+  Object error, [
+  StackTrace? stack,
+  FlutterErrorDetails? details,
+]) {
+  if (!kReleaseMode || !_crashlyticsReady) return;
+  try {
+    final Future<void> sent = details != null
+        ? FirebaseCrashlytics.instance.recordFlutterFatalError(details)
+        : stack != null
+        ? FirebaseCrashlytics.instance.recordError(error, stack, fatal: true)
+        : Future<void>.value();
+    unawaited(sent.catchError((Object _) {}));
+  } on Object {
+    // The hidden log already holds the failure.
+  }
 }
 
 /// Raises the display to its fastest supported mode, harmlessly.
@@ -158,32 +219,27 @@ Future<void> _enableHighRefreshRate() async {
 }
 
 /// Deferred start-up work, run once the first frame is on screen.
+///
+/// Each step is independent: one failure never stops the next.
 Future<void> _afterFirstFrame(SharedPreferences preferences) async {
+  await _safe('system', _enableHighRefreshRate);
+  // The native splash follows the same appearance on the next launch.
+  await _safe(
+    'system',
+    () => syncNativeNightMode(
+      AppThemeModeX.fromName(
+        preferences.getString(StorageKeys.themeMode),
+      ).name,
+    ),
+  );
+  // Boxes no first frame reads: downloads, artwork, statistics and the
+  // notification centre.
+  await _safe('storage', openDownloadStorage);
+  await _safe('storage', openCoverArtStorage);
+  await _safe('storage', openWatchStatsStorage);
+  await _safe('notify', NotificationStore.open);
   await _backfillWatchStats();
   await _startNotifications(preferences);
-}
-
-/// Decodes the splash mark before the first frame, so the hand-off from the
-/// native splash never shows an empty frame.
-Future<void> _warmBottomLayer() async {
-  final ImageProvider<Object> mark = const AssetImage(
-    'assets/branding/splash_mark.png',
-  );
-  final ImageStream stream = mark.resolve(ImageConfiguration.empty);
-  final Completer<void> ready = Completer<void>();
-  late final ImageStreamListener listener;
-  listener = ImageStreamListener(
-    (ImageInfo info, bool synchronous) {
-      if (!ready.isCompleted) ready.complete();
-      stream.removeListener(listener);
-    },
-    onError: (Object error, StackTrace? stack) {
-      if (!ready.isCompleted) ready.complete();
-      stream.removeListener(listener);
-    },
-  );
-  stream.addListener(listener);
-  await ready.future.timeout(const Duration(seconds: 2), onTimeout: () {});
 }
 
 AppLocalizations _localizationsOf(SharedPreferences preferences) {
@@ -203,7 +259,8 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
 
   try {
     // The alerts default to on, so waiting for a toggle meant the runtime
-    // permission was never requested on a fresh install.
+    // permission was never requested on a fresh install. This runs after the
+    // first frame, never during start-up.
     if (settings.anyEnabled &&
         !(preferences.getBool(StorageKeys.notificationPermissionAsked) ??
             false)) {
@@ -246,8 +303,6 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
   }
 }
 
-/// The last-resort frame: nothing readable, just the app's own surface.
-
 /// One-time migration of existing watch progress into the new statistics.
 Future<void> _backfillWatchStats() async {
   try {
@@ -284,5 +339,19 @@ Future<void> _backfillWatchStats() async {
     repository.dispose();
   } on Object {
     // Backfill is best-effort; stats start empty otherwise.
+  }
+}
+
+/// The last-resort frame when even the preferences cannot be read: the app's
+/// own surface and one short line, never the red screen.
+class _StartupFailureApp extends StatelessWidget {
+  const _StartupFailureApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(body: AppErrorFallback()),
+    );
   }
 }

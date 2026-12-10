@@ -50,16 +50,12 @@ class MainActivity : FlutterActivity() {
         // Android 12 and newer draw the very first splash themselves, from the
         // app's own night mode: keep that in step with the saved appearance so a
         // light app never opens on a dark splash.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = newBase.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-            manager.setApplicationNightMode(
-                when (stored) {
-                    "light" -> UiModeManager.MODE_NIGHT_NO
-                    "dark" -> UiModeManager.MODE_NIGHT_YES
-                    else -> UiModeManager.MODE_NIGHT_AUTO
-                }
-            )
-        }
+        //
+        // This is applied through the base context only. Asking UiModeManager
+        // to change the application's mode here, while the activity is being
+        // attached, triggers a configuration change half-way through start-up;
+        // the Dart side calls the same setting once the first frame is up (see
+        // syncNativeNightMode), which is early enough for the next launch.
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
     private val mediaChannel = "com.anilord.app/media"
