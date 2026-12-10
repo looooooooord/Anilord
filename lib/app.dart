@@ -4,8 +4,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:toastification/toastification.dart';
 
+import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
@@ -45,6 +47,9 @@ import 'package:anilord/features/notifications/data/notification_settings_contro
 import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
+import 'package:anilord/features/notifications/data/notification_status.dart';
+import 'package:anilord/features/notifications/data/notification_store.dart';
+import 'package:anilord/features/notifications/data/notification_worker.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 
 class AnilordApp extends ConsumerStatefulWidget {
@@ -58,6 +63,8 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onResume: () {
       ref.read(sourceConfigProvider.notifier).refreshIfStale();
+      // The bell and the shade are checked again on every return to the app.
+      unawaited(_refreshNotifications());
       // A long background can hide a deletion: ask the server directly once.
       unawaited(_guard?.verifyNow() ?? Future<void>.value());
       unawaited(_deviceSession?.resume() ?? Future<void>.value());
@@ -107,6 +114,19 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       // the devices list stayed empty. Apply the session already in hand.
       _applySession(ref.read(authControllerProvider).asData?.value);
       _openNotification();
+      // One clean question, once, after the splash has settled.
+      unawaited(
+        Future<void>.delayed(const Duration(seconds: 3), () {
+          final BuildContext? context = appNavigatorKey.currentContext;
+          if (!mounted || context == null || !context.mounted) return;
+          unawaited(
+            maybeAskBatteryOptimization(
+              ref.read(sharedPreferencesProvider),
+              context,
+            ),
+          );
+        }),
+      );
       // Warms the downloader so interrupted episodes resume on start-up.
       ref.read(downloadServiceProvider);
       // An action pressed while the app was closed arrives before this
@@ -137,6 +157,28 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       return;
     }
     unawaited(ref.read(syncServiceProvider).attach(user.id, enabled: true));
+  }
+
+  /// Folds what the background check wrote, then checks again, so a phone
+  /// left closed for hours is current the moment it opens.
+  Future<void> _refreshNotifications() async {
+    final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+    try {
+      await NotificationStore.instance?.mergeInbox();
+      await NotificationRunner.flushIfDue(preferences);
+      // A phone unlocked every minute must not read every catalogue every
+      // time; ten minutes is close enough to «on resume».
+      final DateTime? last = DateTime.tryParse(
+        preferences.getString(StorageKeys.notificationLastCheck) ?? '',
+      );
+      final bool stale =
+          last == null ||
+          DateTime.now().difference(last) >= const Duration(minutes: 10);
+      if (stale) await NotificationRunner.checkNow(preferences);
+      await NotificationStore.instance?.mergeInbox();
+    } on Object {
+      // A failed check is logged inside the runner; the app keeps running.
+    }
   }
 
   /// Watches the account's document only while the app is inside it.

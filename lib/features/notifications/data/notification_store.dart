@@ -119,7 +119,12 @@ class NotificationStore {
   }
 
   /// Folds in what the background check recorded while the app was away.
+  ///
+  /// The background isolate writes plain strings to shared preferences, so
+  /// this isolate reloads them first: its cached copy is older than the
+  /// worker's write.
   Future<void> mergeInbox() async {
+    await _preferences.reload();
     final List<String> raw =
         _preferences.getStringList(StorageKeys.notificationInbox) ??
         const <String>[];

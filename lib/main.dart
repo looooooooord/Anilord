@@ -115,6 +115,22 @@ Future<void> main() async {
     // The centre stays empty when storage cannot open.
   }
 
+  // The channels and the launch payload are ready before the first frame, so
+  // a tap on a notification that started the app is not lost while the splash
+  // decides where to go.
+  try {
+    final AppLocalizations l10n = _localizationsOf(preferences);
+    await NotificationService.instance.initialize(
+      episodesChannelName: l10n.notificationNewEpisodesChannel,
+      libraryChannelName: l10n.notificationLibraryChannel,
+      downloadsChannelName: l10n.downloadNotificationChannel,
+      updatesChannelName: l10n.notificationUpdatesChannel,
+    );
+    await NotificationService.instance.consumeLaunch();
+  } on Object catch (error, stack) {
+    DiagnosticsLog.instance.error('notify', error, stack);
+  }
+
   runApp(
     ProviderScope(
       overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
@@ -172,23 +188,35 @@ Future<void> _warmBottomLayer() async {
   await ready.future.timeout(const Duration(seconds: 2), onTimeout: () {});
 }
 
-/// Prepares the channels in the app language, keeps the periodic check in
-/// step with the switches, and delivers anything the quiet hours held back.
-Future<void> _startNotifications(SharedPreferences preferences) async {
+AppLocalizations _localizationsOf(SharedPreferences preferences) {
   final String? language = preferences.getString(StorageKeys.locale);
-  final AppLocalizations l10n = lookupAppLocalizations(
+  return lookupAppLocalizations(
     language == 'en' ? const Locale('en') : const Locale('ar'),
+  );
+}
+
+/// Asks for the Android 13+ permission once when alerts are on, keeps the
+/// periodic check in step with the switches, and delivers anything the quiet
+/// hours held back.
+Future<void> _startNotifications(SharedPreferences preferences) async {
+  final NotificationPreferences settings = NotificationPreferences.load(
+    preferences,
   );
 
   try {
-    await NotificationService.instance.initialize(
-      episodesChannelName: l10n.notificationNewEpisodesChannel,
-      libraryChannelName: l10n.notificationLibraryChannel,
-      downloadsChannelName: l10n.downloadNotificationChannel,
-      updatesChannelName: l10n.notificationUpdatesChannel,
-    );
+    // The alerts default to on, so waiting for a toggle meant the runtime
+    // permission was never requested on a fresh install.
+    if (settings.anyEnabled &&
+        !(preferences.getBool(StorageKeys.notificationPermissionAsked) ??
+            false)) {
+      await preferences.setBool(
+        StorageKeys.notificationPermissionAsked,
+        true,
+      );
+      await NotificationService.instance.requestPermission();
+    }
     await NotificationScheduler.initialize();
-    await NotificationScheduler.sync(NotificationPreferences.load(preferences));
+    await NotificationScheduler.sync(settings);
     await NotificationRunner.flushIfDue(preferences);
     // The library index is written by the app once its entries load, which
     // happens after this point; read the box directly so the first check
@@ -214,9 +242,9 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
     // The newest episodes reach the shade as the app opens; waiting for the
     // periodic check would leave a fresh launch silent.
     unawaited(NotificationRunner.checkNow(preferences));
-    await NotificationService.instance.consumeLaunch();
-  } on Object {
+  } on Object catch (error, stack) {
     // Notifications are an extra; the app itself always starts.
+    DiagnosticsLog.instance.error('notify', error, stack);
   }
 }
 

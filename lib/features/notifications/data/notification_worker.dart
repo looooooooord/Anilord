@@ -1,38 +1,56 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
+import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
-import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/notifications/domain/episode_alerts.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 
 const String _checkTask = 'anilord_episode_check';
 const String _flushTask = 'anilord_episode_flush';
 
+/// The content kind that owns each catalogue, mirroring the app's own choice.
+const Map<String, String> _kindSources = <String, String>{
+  'anime': 'catalogue',
+  'dubbed': 'cartoon-sp',
+  'cartoons': 'cartoon-tg',
+};
+
 /// The entry point workmanager calls in its own isolate.
+///
+/// It is top-level and marked as an entry point so the AOT compiler keeps it
+/// in release builds. Everything it touches is initialized here, inside the
+/// background isolate: no state is shared with the app isolate.
 @pragma('vm:entry-point')
 void notificationCallbackDispatcher() {
   Workmanager().executeTask((String task, Map<String, dynamic>? data) async {
     try {
       WidgetsFlutterBinding.ensureInitialized();
       DartPluginRegistrant.ensureInitialized();
-      await NotificationRunner.run(flushOnly: task == _flushTask);
-    } on Object {
-      // A failed check simply runs again on the next period.
+      await DiagnosticsLog.instance.initialize();
+      DiagnosticsLog.instance.event('notify', 'worker start task=$task');
+      final bool ok = await NotificationRunner.run(flushOnly: task == _flushTask);
+      DiagnosticsLog.instance.event('notify', 'worker end ok=$ok');
+      return ok;
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+      return false;
     }
-    return true;
   });
 }
 
@@ -45,12 +63,14 @@ abstract final class NotificationScheduler {
     try {
       await Workmanager().initialize(notificationCallbackDispatcher);
       _initialized = true;
-    } on Object {
-      // Without workmanager the app still runs; alerts resume next launch.
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
     }
   }
 
-  /// The check runs every twenty minutes, on a network, with enough battery.
+  /// One unique periodic task, every twenty minutes (Android's floor is
+  /// fifteen), only with a network. WorkManager itself survives a reboot and
+  /// an app update; registering again with `update` keeps that single task.
   static Future<void> sync(NotificationPreferences preferences) async {
     await initialize();
     if (!_initialized) return;
@@ -66,12 +86,14 @@ abstract final class NotificationScheduler {
           ),
           existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
         );
+        DiagnosticsLog.instance.event('notify', 'periodic registered');
       } else {
         await Workmanager().cancelByUniqueName(_checkTask);
         await Workmanager().cancelByUniqueName(_flushTask);
+        DiagnosticsLog.instance.event('notify', 'periodic cancelled');
       }
-    } on Object {
-      // The switch stays where the user put it; scheduling retries on launch.
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
     }
   }
 
@@ -87,77 +109,118 @@ abstract final class NotificationScheduler {
         constraints: Constraints(networkType: NetworkType.connected),
         existingWorkPolicy: ExistingWorkPolicy.replace,
       );
-    } on Object {
-      // The queue is also flushed on the next regular check or app launch.
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
     }
   }
 }
 
-/// The check itself: one page of the latest feed, compared against the
-/// episode handles already seen.
+/// The check itself: the first page of the latest feed, compared with the
+/// episode handles already announced.
 abstract final class NotificationRunner {
-  static Future<void> run({required bool flushOnly}) async {
+  /// Runs inside the background isolate.
+  static Future<bool> run({required bool flushOnly}) async {
     final SharedPreferences preferences = await SharedPreferences.getInstance();
+    // The app isolate may have written newer values; this isolate keeps its
+    // own cached copy otherwise.
+    await preferences.reload();
     final NotificationPreferences settings = NotificationPreferences.load(
       preferences,
     );
-    if (!settings.anyEnabled) return;
+    if (!settings.anyEnabled) return true;
 
-    await _ensureService(preferences);
-
-    if (flushOnly) {
-      await _flushIfDue(preferences, settings);
-      return;
-    }
+    if (!await _ensureService(preferences)) return false;
 
     await _flushIfDue(preferences, settings);
+    if (flushOnly) return true;
     await _check(preferences, settings);
+    return true;
   }
 
-  /// The check that runs when the app opens, so the newest episodes are in the
-  /// shade without waiting for the next periodic wake-up. It reads the same
-  /// «seen» list as the periodic check, so an episode is announced once.
-  static Future<void> checkNow(SharedPreferences preferences) async {
+  /// The check that runs when the app opens or resumes, so the newest
+  /// episodes reach the shade without waiting for the next periodic wake-up.
+  /// Returns how many episodes were announced.
+  static Future<int> checkNow(SharedPreferences preferences) async {
+    await preferences.reload();
     final NotificationPreferences settings = NotificationPreferences.load(
       preferences,
     );
-    if (!settings.anyEnabled) return;
-    await _ensureService(preferences);
+    if (!settings.anyEnabled) return 0;
+    if (!await _ensureService(preferences)) return 0;
     await _flushIfDue(preferences, settings);
-    await _check(preferences, settings);
+    return _check(preferences, settings);
   }
 
   /// Delivers anything queued by the quiet hours, if they are over.
   static Future<void> flushIfDue(SharedPreferences preferences) async {
+    await preferences.reload();
     final NotificationPreferences settings = NotificationPreferences.load(
       preferences,
     );
     if (!settings.anyEnabled) return;
-    await _ensureService(preferences);
+    if (!await _ensureService(preferences)) return;
     await _flushIfDue(preferences, settings);
   }
 
-  static Future<void> _ensureService(SharedPreferences preferences) async {
-    if (NotificationService.instance.isReady) return;
+  static Future<bool> _ensureService(SharedPreferences preferences) async {
+    if (NotificationService.instance.isReady) return true;
     final AppLocalizations l10n = _localizations(preferences);
     try {
       await NotificationService.instance.initialize(
         episodesChannelName: l10n.notificationNewEpisodesChannel,
         libraryChannelName: l10n.notificationLibraryChannel,
         downloadsChannelName: l10n.downloadNotificationChannel,
+        updatesChannelName: l10n.notificationUpdatesChannel,
       );
-    } on Object {
-      // Notifications stay off for this run.
+      return true;
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+      return false;
     }
   }
 
-  /// The remote catalogue configuration the app last accepted, so a domain
-  /// change applies to the background check too.
-  static SourceConfig _sourceConfig(SharedPreferences preferences) =>
-      SourceConfig.tryParse(
-        preferences.getString(StorageKeys.sourceConfig),
-      ) ??
-      SourceConfig.bundled;
+  /// The remote catalogue configuration the app last accepted, narrowed by
+  /// the content kinds the reader kept — the same sources the app fetches.
+  static SourceConfig _sourceConfig(SharedPreferences preferences) {
+    final SourceConfig base =
+        SourceConfig.tryParse(preferences.getString(StorageKeys.sourceConfig)) ??
+        SourceConfig.bundled;
+    final String? raw = preferences.getString(StorageKeys.contentKinds);
+    if (raw == null || raw.isEmpty) return base;
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! List) return base;
+      final Set<String> kinds = <String>{
+        for (final Object? name in decoded)
+          if (name is String) name,
+      };
+      if (kinds.isEmpty) return base;
+      final Map<String, SourceOverride> sources =
+          Map<String, SourceOverride>.of(base.sources);
+      for (final MapEntry<String, String> entry in _kindSources.entries) {
+        final SourceOverride? current = sources[entry.value];
+        if (current == null) continue;
+        if (kinds.contains(entry.key) && current.enabled) continue;
+        sources[entry.value] = SourceOverride(
+          enabled: false,
+          baseUrl: current.baseUrl,
+          mirrors: current.mirrors,
+          headers: current.headers,
+          userAgent: current.userAgent,
+        );
+      }
+      return SourceConfig(
+        version: base.version,
+        minAppVersion: base.minAppVersion,
+        latestAppVersion: base.latestAppVersion,
+        releaseUrl: base.releaseUrl,
+        sources: Map<String, SourceOverride>.unmodifiable(sources),
+      );
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+      return base;
+    }
+  }
 
   static AppLocalizations _localizations(SharedPreferences preferences) {
     final String? code = preferences.getString(StorageKeys.locale);
@@ -166,7 +229,8 @@ abstract final class NotificationRunner {
     );
   }
 
-  static Future<void> _check(
+  /// Reads the feed and applies the same +18 gate the app applies.
+  static Future<int> _check(
     SharedPreferences preferences,
     NotificationPreferences settings,
   ) async {
@@ -180,51 +244,195 @@ abstract final class NotificationRunner {
     final PagedResult<LatestEpisode> feed;
     try {
       feed = await repository.latestEpisodes();
-    } on Object {
-      return;
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+      return 0;
     }
     final List<LatestEpisode> items = feed.items;
-    if (items.isEmpty) return;
+    if (items.isEmpty) {
+      await _stampCheck(preferences);
+      return 0;
+    }
 
     final bool primed =
         preferences.getBool(StorageKeys.notificationPrimed) ?? false;
     final Set<String> seen = <String>{
       ...?preferences.getStringList(StorageKeys.notificationSeenEpisodes),
     };
-    final List<LatestEpisode> fresh = <LatestEpisode>[
-      for (final LatestEpisode item in items)
-        if (!seen.contains(item.episodeRef.opaque)) item,
-    ];
+    final Set<String> library = <String>{
+      ...?preferences.getStringList(StorageKeys.libraryAlertIndex),
+    };
 
-    final List<String> nextSeen = <String>{
-      ...seen,
-      for (final LatestEpisode item in items) item.episodeRef.opaque,
-    }.toList();
-    // Keep the history bounded; the feed only ever shows the newest episodes.
-    final List<String> trimmed = nextSeen.length > 600
-        ? nextSeen.sublist(nextSeen.length - 600)
-        : nextSeen;
-    await preferences.setStringList(
-      StorageKeys.notificationSeenEpisodes,
-      trimmed,
+    final AlertPlan plan = planEpisodeAlerts(
+      items: items,
+      seen: seen,
+      primed: primed,
+      settings: settings,
+      library: library,
     );
 
-    // The very first run only records the current state.
-    if (!primed) {
+    if (plan.baselineOnly) {
+      await preferences.setStringList(
+        StorageKeys.notificationSeenEpisodes,
+        plan.nextSeen,
+      );
       await preferences.setBool(StorageKeys.notificationPrimed, true);
-      return;
+      await _stampCheck(preferences);
+      DiagnosticsLog.instance.event(
+        'notify',
+        'baseline saved=${plan.nextSeen.length}',
+      );
+      return 0;
     }
-    if (fresh.isEmpty) return;
+
+    // A hidden system switch is not an empty feed: keep the handles unseen,
+    // so the episodes are announced once the permission is back.
+    if (!await NotificationService.instance.areEnabled()) {
+      DiagnosticsLog.instance.event('notify', 'check skipped: not allowed');
+      await _stampCheck(preferences);
+      return 0;
+    }
+
+    if (plan.isEmpty) {
+      // Only the switch that is off filtered these out; remember them so a
+      // switch turned on later does not replay old episodes.
+      if (plan.freshCount > 0) {
+        await preferences.setStringList(
+          StorageKeys.notificationSeenEpisodes,
+          plan.nextSeen,
+        );
+      }
+      await _stampCheck(preferences);
+      return 0;
+    }
+
+    await preferences.setStringList(
+      StorageKeys.notificationSeenEpisodes,
+      plan.nextSeen,
+    );
 
     if (settings.isQuietAt(DateTime.now())) {
-      await _queue(preferences, fresh);
+      await _queue(preferences, <LatestEpisode>[
+        for (final EpisodeAlert alert in plan.alerts) alert.episode,
+      ]);
       await NotificationScheduler.scheduleFlush(
         settings.quietRemaining(DateTime.now()),
       );
-      return;
+      await _stampCheck(preferences);
+      DiagnosticsLog.instance.event(
+        'notify',
+        'queued=${plan.alerts.length}',
+      );
+      return 0;
     }
 
-    await _deliver(preferences, settings, fresh);
+    final int posted = await _deliver(preferences, plan.alerts);
+    await _stampCheck(preferences);
+    return posted;
+  }
+
+  static Future<void> _stampCheck(SharedPreferences preferences) =>
+      preferences.setString(
+        StorageKeys.notificationLastCheck,
+        DateTime.now().toIso8601String(),
+      );
+
+  /// Writes the shared inbox the app folds into its Hive centre. The
+  /// background isolate never opens the Hive box, so two isolates never write
+  /// one database file.
+  static Future<void> _recordInbox(
+    SharedPreferences preferences,
+    List<EpisodeAlert> alerts,
+    AppLocalizations l10n,
+    AppNumbers numbers,
+  ) async {
+    if (alerts.isEmpty) return;
+    final List<String> raw =
+        preferences.getStringList(StorageKeys.notificationInbox) ??
+        const <String>[];
+    final DateTime now = DateTime.now();
+    final List<String> entries = <String>[
+      for (final EpisodeAlert alert in alerts)
+        jsonEncode(<String, Object?>{
+          'id': 'episode:${alert.key}',
+          'kind': 'episode',
+          'title': alert.inLibrary
+              ? '⭐ ${l10n.notificationFromLibrary}: '
+                    '${alert.episode.animeTitle}'
+              : alert.episode.animeTitle,
+          'body': numbers.text(
+            l10n.episodeAvailableBanner(alert.episode.episodeNumber),
+          ),
+          'coverUrl': alert.episode.coverUrl,
+          'route': '/watch/${alert.episode.episodeRef.opaque}',
+          'createdAt': now.toIso8601String(),
+          'read': false,
+        }),
+    ];
+    final List<String> merged = <String>[...raw, ...entries];
+    final List<String> bounded = merged.length > 200
+        ? merged.sublist(merged.length - 200)
+        : merged;
+    await preferences.setStringList(StorageKeys.notificationInbox, bounded);
+  }
+
+  /// Posts the cards: library first, a short pause between them so the shade
+  /// stays under Android's per-app limit, then one summary for the rest.
+  static Future<int> _deliver(
+    SharedPreferences preferences,
+    List<EpisodeAlert> alerts,
+  ) async {
+    if (alerts.isEmpty) return 0;
+    final AppLocalizations l10n = _localizations(preferences);
+    final AppNumbers numbers = AppNumbers.fromPreferences(preferences);
+    final NotificationService service = NotificationService.instance;
+
+    final List<EpisodeAlert> cards = <EpisodeAlert>[];
+    final List<EpisodeAlert> overflow = <EpisodeAlert>[];
+    for (int index = 0; index < alerts.length; index++) {
+      if (index < kMaxEpisodeAlerts) {
+        cards.add(alerts[index]);
+      } else {
+        overflow.add(alerts[index]);
+      }
+    }
+
+    var posted = 0;
+    for (final EpisodeAlert alert in cards) {
+      final LatestEpisode item = alert.episode;
+      await service.showEpisodeAlert(
+        id: episodeAlertId(alert),
+        title: alert.inLibrary
+            ? '⭐ ${l10n.notificationFromLibrary}: ${item.animeTitle}'
+            : item.animeTitle,
+        body: numbers.text(l10n.episodeAvailableBanner(item.episodeNumber)),
+        coverUrl: item.coverUrl,
+        route: '/watch/${item.episodeRef.opaque}',
+        fromLibrary: alert.inLibrary,
+        actionLabel: alert.inLibrary ? l10n.heroWatchNow : '',
+      );
+      posted++;
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+    }
+
+    if (overflow.isNotEmpty) {
+      await service.showGroupSummary(
+        title: numbers.text(l10n.notificationsEpisodeGroup(overflow.length)),
+        lines: <String>[
+          for (final EpisodeAlert alert in overflow) alert.episode.animeTitle,
+        ],
+        route: AppRoutes.notifications,
+      );
+      posted++;
+    }
+
+    await _recordInbox(preferences, alerts, l10n, numbers);
+    DiagnosticsLog.instance.event(
+      'notify',
+      'posted=$posted overflow=${overflow.length} '
+          'library=${alerts.where((EpisodeAlert a) => a.inLibrary).length}',
+    );
+    return posted;
   }
 
   static Future<void> _queue(
@@ -255,7 +463,8 @@ abstract final class NotificationRunner {
         for (final Object? entry in decoded)
           if (entry is Map) entry.cast<String, Object?>(),
       ];
-    } on Object {
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
       return const <Map<String, Object?>>[];
     }
   }
@@ -266,6 +475,9 @@ abstract final class NotificationRunner {
   ) async {
     if (preferences.getString(StorageKeys.notificationQueue) == null) return;
     if (settings.isQuietAt(DateTime.now())) return;
+    // Keep the queue while the system refuses cards; it is delivered on the
+    // first check after the permission is back.
+    if (!await NotificationService.instance.areEnabled()) return;
 
     final List<LatestEpisode> queued = <LatestEpisode>[
       for (final Map<String, Object?> entry in _readQueue(preferences))
@@ -276,66 +488,22 @@ abstract final class NotificationRunner {
     ];
     await preferences.remove(StorageKeys.notificationQueue);
     if (queued.isEmpty) return;
-    await _deliver(preferences, settings, queued);
-  }
-
-  static Future<void> _deliver(
-    SharedPreferences preferences,
-    NotificationPreferences settings,
-    List<LatestEpisode> items,
-  ) async {
     final Set<String> library = <String>{
       ...?preferences.getStringList(StorageKeys.libraryAlertIndex),
     };
-    final List<LatestEpisode> libraryItems = <LatestEpisode>[];
-    final List<LatestEpisode> otherItems = <LatestEpisode>[];
-    for (final LatestEpisode item in items) {
-      if (library.contains(item.animeRef.opaque)) {
-        libraryItems.add(item);
-      } else {
-        otherItems.add(item);
-      }
-    }
-
-    final List<LatestEpisode> targets = <LatestEpisode>[
-      if (settings.libraryAlerts) ...libraryItems,
-      if (settings.newEpisodes) ...otherItems,
-    ];
-    if (targets.isEmpty) return;
-
-    final AppLocalizations l10n = _localizations(preferences);
-    final AppNumbers numbers = AppNumbers.fromPreferences(preferences);
-
-    if (targets.length > 3) {
-      await NotificationService.instance.showDigest(
-        title: numbers.text(l10n.notificationsEpisodeGroup(targets.length)),
-        lines: <String>[
-          for (final LatestEpisode item in targets.take(5)) item.animeTitle,
-        ],
-        route: AppRoutes.notifications,
-      );
-      return;
-    }
-
-    final Set<String> shown = <String>{};
-    for (final LatestEpisode item in targets) {
-      if (!shown.add(item.episodeRef.opaque)) continue;
-      final bool inLibrary = library.contains(item.animeRef.opaque);
-      await NotificationService.instance.showLibraryEpisode(
-        id: item.episodeRef.opaque.hashCode & 0x7fffffff,
-        title: item.animeTitle,
-        body: numbers.text(
-          inLibrary
-              ? '${l10n.episodeAvailableBanner(item.episodeNumber)} • '
-                    '${l10n.notificationFromLibrary}'
-              : l10n.episodeAvailableBanner(item.episodeNumber),
-        ),
-        coverUrl: item.coverUrl,
-        route: '/watch/${item.episodeRef.opaque}',
-        highPriority: inLibrary,
-      );
-      if (shown.length >= 4) break;
-    }
+    final List<EpisodeAlert> alerts = <EpisodeAlert>[
+      for (final LatestEpisode item in queued)
+        if (library.contains(item.animeRef.opaque)
+            ? settings.libraryAlerts
+            : settings.newEpisodes)
+          EpisodeAlert(
+            episode: item,
+            inLibrary: library.contains(item.animeRef.opaque),
+          ),
+    ]..sort(
+      (EpisodeAlert a, EpisodeAlert b) =>
+          (a.inLibrary ? 0 : 1).compareTo(b.inLibrary ? 0 : 1),
+    );
+    await _deliver(preferences, alerts);
   }
-
 }

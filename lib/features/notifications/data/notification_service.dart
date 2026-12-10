@@ -21,9 +21,18 @@ class NotificationService {
   /// The monochrome silhouette generated from the logo.
   static const String smallIcon = 'ic_stat_anilord';
   static const String episodesChannelId = 'new_episodes';
-  static const String libraryChannelId = 'library_updates';
+
+  /// A new id on purpose: Android never raises the importance of an existing
+  /// channel, so library alerts get a fresh, high-importance one.
+  static const String libraryChannelId = 'library_episode_alerts';
   static const String downloadsChannelId = 'downloads';
   static const String updatesChannelId = 'app_updates';
+
+  /// Every episode card shares one group, so the shade can fold them and show
+  /// the summary below them.
+  static const String episodeGroupKey = 'anilord_episodes';
+  static const int summaryNotificationId = 9100;
+  static const int testNotificationId = 9110;
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -70,7 +79,8 @@ class NotificationService {
       AndroidNotificationChannel(
         libraryChannelId,
         libraryChannelName,
-        importance: Importance.high,
+        importance: Importance.max,
+        playSound: true,
       ),
     );
     await android?.createNotificationChannel(
@@ -125,9 +135,9 @@ class NotificationService {
         }),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
             downloadsChannelId,
             _downloadsChannelName,
+            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
             importance: Importance.low,
             priority: Priority.low,
             onlyAlertOnce: true,
@@ -176,9 +186,9 @@ class NotificationService {
         }),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
             downloadsChannelId,
             _downloadsChannelName,
+            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             onlyAlertOnce: true,
@@ -295,9 +305,9 @@ class NotificationService {
         payload: jsonEncode(<String, String>{'r': route}),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
             downloadsChannelId,
             _downloadsChannelName,
+            largeIcon: cover == null ? null : FilePathAndroidBitmap(cover),
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             autoCancel: true,
@@ -380,9 +390,11 @@ class NotificationService {
           await android.areNotificationsEnabled() ??
           false;
       if (granted) _ready = true;
+      DiagnosticsLog.instance.event('notify', 'permission granted=$granted');
       return granted;
-    } on Object {
+    } on Object catch (error, stack) {
       // Fall back to what the system currently allows.
+      DiagnosticsLog.instance.error('notify', error, stack);
       return areEnabled();
     }
   }
@@ -400,16 +412,21 @@ class NotificationService {
     }
   }
 
-  /// An episode of a title in «أُشاهده» or «سأشاهده قريباً», with its cover.
-  Future<void> showLibraryEpisode({
+  /// One new episode: the small cover and the anime name for the regular
+  /// channel, the big cover and a «شاهد الآن» action for the library one.
+  Future<void> showEpisodeAlert({
     required int id,
     required String title,
     required String body,
     required String coverUrl,
     required String route,
-    bool highPriority = true,
+    required bool fromLibrary,
+    String actionLabel = '',
   }) async {
-    if (!await _ensureReady()) return;
+    if (!await _ensureReady()) {
+      DiagnosticsLog.instance.event('notify', 'episode dropped: not allowed');
+      return;
+    }
     final String? cover = await _coverFile(coverUrl);
     final AndroidBitmap<Object>? bitmap = cover == null
         ? null
@@ -422,33 +439,45 @@ class NotificationService {
         payload: jsonEncode(<String, String>{'r': route}),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            highPriority ? libraryChannelId : episodesChannelId,
-            highPriority ? _libraryChannelName : _episodesChannelName,
-            importance: highPriority
-                ? Importance.high
+            fromLibrary ? libraryChannelId : episodesChannelId,
+            fromLibrary ? _libraryChannelName : _episodesChannelName,
+            importance: fromLibrary
+                ? Importance.max
                 : Importance.defaultImportance,
-            priority: highPriority ? Priority.high : Priority.defaultPriority,
-            groupKey: highPriority ? libraryChannelId : episodesChannelId,
-            styleInformation: bitmap == null
-                ? null
-                : BigPictureStyleInformation(
+            priority: fromLibrary ? Priority.high : Priority.defaultPriority,
+            groupKey: episodeGroupKey,
+            autoCancel: true,
+            styleInformation: fromLibrary && bitmap != null
+                ? BigPictureStyleInformation(
                     bitmap,
                     contentTitle: title,
                     summaryText: body,
                     showBigPictureWhenCollapsed: true,
-                  ),
+                  )
+                : null,
             largeIcon: bitmap,
             color: const Color(0xFFF50417),
+            actions: fromLibrary && actionLabel.isNotEmpty
+                ? <AndroidNotificationAction>[
+                    AndroidNotificationAction(
+                      'open',
+                      actionLabel,
+                      showsUserInterface: true,
+                      cancelNotification: true,
+                    ),
+                  ]
+                : null,
           ),
         ),
       );
-    } on Object {
-      // A missing image never blocks the notification itself.
+    } on Object catch (error, stack) {
+      // A missing image or a refused card never blocks the check.
+      DiagnosticsLog.instance.error('notify', error, stack);
     }
   }
 
-  /// The grouped summary of everything not in the library.
-  Future<void> showDigest({
+  /// The one summary under the episode cards; the overflow lives here.
+  Future<void> showGroupSummary({
     required String title,
     required List<String> lines,
     required String route,
@@ -456,7 +485,7 @@ class NotificationService {
     if (!await _ensureReady()) return;
     try {
       await _plugin.show(
-        id: 9001,
+        id: summaryNotificationId,
         title: title,
         body: lines.isEmpty ? null : lines.join(' • '),
         payload: jsonEncode(<String, String>{'r': route}),
@@ -466,14 +495,47 @@ class NotificationService {
             _episodesChannelName,
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
-            groupKey: episodesChannelId,
-            styleInformation: InboxStyleInformation(lines, contentTitle: title),
+            groupKey: episodeGroupKey,
+            setAsGroupSummary: true,
+            autoCancel: true,
+            styleInformation: InboxStyleInformation(
+              lines,
+              contentTitle: title,
+            ),
             color: const Color(0xFFF50417),
           ),
         ),
       );
-    } on Object {
-      // Nothing to retry; the next check delivers the later episodes.
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+    }
+  }
+
+  /// A card the reader asks for, to prove the shade works.
+  Future<void> showTest({
+    required String title,
+    required String body,
+  }) async {
+    if (!await _ensureReady()) return;
+    try {
+      await _plugin.show(
+        id: testNotificationId,
+        title: title,
+        body: body,
+        payload: jsonEncode(<String, String>{'r': '/settings'}),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            episodesChannelId,
+            _episodesChannelName,
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            autoCancel: true,
+            color: const Color(0xFFF50417),
+          ),
+        ),
+      );
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
     }
   }
 
@@ -561,8 +623,15 @@ class NotificationService {
     HttpClient? client;
     try {
       final Directory directory = await getTemporaryDirectory();
+      // A stable name per address: the app and the background isolate must
+      // find the same cached cover, and String.hashCode differs per isolate.
+      var name = 0x811c9dc5;
+      for (final int unit in url.codeUnits) {
+        name ^= unit;
+        name = (name * 0x01000193) & 0xFFFFFFFF;
+      }
       final File file = File(
-        '${directory.path}/anilord_notify_${url.hashCode}.img',
+        '${directory.path}/anilord_notify_${name.toRadixString(16)}.img',
       );
       if (await file.exists() && await file.length() > 0) return file.path;
 
@@ -577,7 +646,8 @@ class NotificationService {
       if (bytes.isEmpty) return null;
       await file.writeAsBytes(bytes, flush: true);
       return file.path;
-    } on Object {
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
       return null;
     } finally {
       client?.close(force: true);

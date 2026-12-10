@@ -1011,6 +1011,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationUpdatesChannel => 'Updates';
 
   @override
+  String get notificationPermissionRow => 'Notification permission';
+
+  @override
+  String get notificationPermissionOn => 'Allowed';
+
+  @override
+  String get notificationPermissionOff => 'Blocked';
+
+  @override
+  String get notificationBatteryRow => 'Battery optimization';
+
+  @override
+  String get notificationBatteryOn => 'Unrestricted';
+
+  @override
+  String get notificationBatteryOff => 'Restricted';
+
+  @override
+  String get notificationLastCheckRow => 'Last check';
+
+  @override
+  String get notificationNever => 'Not yet';
+
+  @override
+  String get notificationSendTest => 'Send a test notification';
+
+  @override
+  String get notificationCheckNow => 'Check now';
+
+  @override
+  String get notificationChecking => 'Checking…';
+
+  @override
+  String get notificationTestTitle => 'Anilord';
+
+  @override
+  String get notificationTestBody =>
+      'This is a test notification from Anilord.';
+
+  @override
+  String notificationCheckDone(int count) {
+    return '$count new episodes';
+  }
+
+  @override
+  String get notificationBatteryAskTitle => 'Allow background checks?';
+
+  @override
+  String get notificationBatteryAskBody =>
+      'The system may delay the episode check to save battery. Let Anilord run without limits so alerts arrive on time.';
+
+  @override
+  String get notificationBatteryAllow => 'Allow';
+
+  @override
+  String get notificationBatteryLater => 'Later';
+
+  @override
+  String get notificationDiagnosticsTitle => 'Notification log';
+
+  @override
+  String get notificationDiagnosticsHint =>
+      'Stored on this device only, with no source names or tokens. Tap to export.';
+
+  @override
   String notificationEpisodeAvailable(int number) {
     return 'Episode $number is now available';
   }

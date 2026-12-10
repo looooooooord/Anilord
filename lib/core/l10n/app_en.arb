@@ -445,6 +445,33 @@
   "notificationNewEpisodesChannel": "New episodes",
   "notificationLibraryChannel": "My library",
   "notificationUpdatesChannel": "Updates",
+  "notificationPermissionRow": "Notification permission",
+  "notificationPermissionOn": "Allowed",
+  "notificationPermissionOff": "Blocked",
+  "notificationBatteryRow": "Battery optimization",
+  "notificationBatteryOn": "Unrestricted",
+  "notificationBatteryOff": "Restricted",
+  "notificationLastCheckRow": "Last check",
+  "notificationNever": "Not yet",
+  "notificationSendTest": "Send a test notification",
+  "notificationCheckNow": "Check now",
+  "notificationChecking": "Checking…",
+  "notificationTestTitle": "Anilord",
+  "notificationTestBody": "This is a test notification from Anilord.",
+  "notificationCheckDone": "{count} new episodes",
+  "@notificationCheckDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationBatteryAskTitle": "Allow background checks?",
+  "notificationBatteryAskBody": "The system may delay the episode check to save battery. Let Anilord run without limits so alerts arrive on time.",
+  "notificationBatteryAllow": "Allow",
+  "notificationBatteryLater": "Later",
+  "notificationDiagnosticsTitle": "Notification log",
+  "notificationDiagnosticsHint": "Stored on this device only, with no source names or tokens. Tap to export.",
   "notificationEpisodeAvailable": "Episode {number} is now available",
   "notificationEpisodesCount": "{count} new episodes",
   "settingsCheckUpdates": "Check for updates",

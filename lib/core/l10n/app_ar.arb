@@ -480,6 +480,33 @@
   "notificationNewEpisodesChannel": "حلقات جديدة",
   "notificationLibraryChannel": "أعمال مكتبتي",
   "notificationUpdatesChannel": "التحديثات",
+  "notificationPermissionRow": "إذن الإشعارات",
+  "notificationPermissionOn": "مسموح",
+  "notificationPermissionOff": "محظور",
+  "notificationBatteryRow": "تحسين البطارية",
+  "notificationBatteryOn": "غير مقيّد",
+  "notificationBatteryOff": "مقيّد",
+  "notificationLastCheckRow": "آخر فحص",
+  "notificationNever": "لم يحدث بعد",
+  "notificationSendTest": "إرسال إشعار تجريبي",
+  "notificationCheckNow": "فحص الآن",
+  "notificationChecking": "جارٍ الفحص…",
+  "notificationTestTitle": "Anilord",
+  "notificationTestBody": "هذا إشعار تجريبي من Anilord.",
+  "notificationCheckDone": "{count} حلقة جديدة",
+  "@notificationCheckDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationBatteryAskTitle": "السماح بالفحص في الخلفية؟",
+  "notificationBatteryAskBody": "قد يؤجل النظام فحص الحلقات لتوفير البطارية. اسمح لـ Anilord بالعمل دون قيود لتصلك التنبيهات في وقتها.",
+  "notificationBatteryAllow": "السماح",
+  "notificationBatteryLater": "لاحقاً",
+  "notificationDiagnosticsTitle": "سجل الإشعارات",
+  "notificationDiagnosticsHint": "يُحفظ على الجهاز فقط، بلا أسماء مصادر أو رموز. اضغط للتصدير.",
   "notificationEpisodeAvailable": "الحلقة {number} متاحة الآن",
   "@notificationEpisodeAvailable": {
     "placeholders": {

@@ -1880,6 +1880,126 @@ abstract class AppLocalizations {
   /// **'التحديثات'**
   String get notificationUpdatesChannel;
 
+  /// No description provided for @notificationPermissionRow.
+  ///
+  /// In ar, this message translates to:
+  /// **'إذن الإشعارات'**
+  String get notificationPermissionRow;
+
+  /// No description provided for @notificationPermissionOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسموح'**
+  String get notificationPermissionOn;
+
+  /// No description provided for @notificationPermissionOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'محظور'**
+  String get notificationPermissionOff;
+
+  /// No description provided for @notificationBatteryRow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحسين البطارية'**
+  String get notificationBatteryRow;
+
+  /// No description provided for @notificationBatteryOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مقيّد'**
+  String get notificationBatteryOn;
+
+  /// No description provided for @notificationBatteryOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقيّد'**
+  String get notificationBatteryOff;
+
+  /// No description provided for @notificationLastCheckRow.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر فحص'**
+  String get notificationLastCheckRow;
+
+  /// No description provided for @notificationNever.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يحدث بعد'**
+  String get notificationNever;
+
+  /// No description provided for @notificationSendTest.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال إشعار تجريبي'**
+  String get notificationSendTest;
+
+  /// No description provided for @notificationCheckNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'فحص الآن'**
+  String get notificationCheckNow;
+
+  /// No description provided for @notificationChecking.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الفحص…'**
+  String get notificationChecking;
+
+  /// No description provided for @notificationTestTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'Anilord'**
+  String get notificationTestTitle;
+
+  /// No description provided for @notificationTestBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا إشعار تجريبي من Anilord.'**
+  String get notificationTestBody;
+
+  /// No description provided for @notificationCheckDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} حلقة جديدة'**
+  String notificationCheckDone(int count);
+
+  /// No description provided for @notificationBatteryAskTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'السماح بالفحص في الخلفية؟'**
+  String get notificationBatteryAskTitle;
+
+  /// No description provided for @notificationBatteryAskBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'قد يؤجل النظام فحص الحلقات لتوفير البطارية. اسمح لـ Anilord بالعمل دون قيود لتصلك التنبيهات في وقتها.'**
+  String get notificationBatteryAskBody;
+
+  /// No description provided for @notificationBatteryAllow.
+  ///
+  /// In ar, this message translates to:
+  /// **'السماح'**
+  String get notificationBatteryAllow;
+
+  /// No description provided for @notificationBatteryLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get notificationBatteryLater;
+
+  /// No description provided for @notificationDiagnosticsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل الإشعارات'**
+  String get notificationDiagnosticsTitle;
+
+  /// No description provided for @notificationDiagnosticsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُحفظ على الجهاز فقط، بلا أسماء مصادر أو رموز. اضغط للتصدير.'**
+  String get notificationDiagnosticsHint;
+
   /// No description provided for @notificationEpisodeAvailable.
   ///
   /// In ar, this message translates to:

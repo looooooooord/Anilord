@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The small notification icon is named only from Dart, so resource shrinking
+  cannot see a reference and would remove it from a release build. Losing it
+  makes every notification fail silently.
+-->
+<resources
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_anilord" />

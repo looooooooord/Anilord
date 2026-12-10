@@ -1025,6 +1025,70 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationUpdatesChannel => 'التحديثات';
 
   @override
+  String get notificationPermissionRow => 'إذن الإشعارات';
+
+  @override
+  String get notificationPermissionOn => 'مسموح';
+
+  @override
+  String get notificationPermissionOff => 'محظور';
+
+  @override
+  String get notificationBatteryRow => 'تحسين البطارية';
+
+  @override
+  String get notificationBatteryOn => 'غير مقيّد';
+
+  @override
+  String get notificationBatteryOff => 'مقيّد';
+
+  @override
+  String get notificationLastCheckRow => 'آخر فحص';
+
+  @override
+  String get notificationNever => 'لم يحدث بعد';
+
+  @override
+  String get notificationSendTest => 'إرسال إشعار تجريبي';
+
+  @override
+  String get notificationCheckNow => 'فحص الآن';
+
+  @override
+  String get notificationChecking => 'جارٍ الفحص…';
+
+  @override
+  String get notificationTestTitle => 'Anilord';
+
+  @override
+  String get notificationTestBody => 'هذا إشعار تجريبي من Anilord.';
+
+  @override
+  String notificationCheckDone(int count) {
+    return '$count حلقة جديدة';
+  }
+
+  @override
+  String get notificationBatteryAskTitle => 'السماح بالفحص في الخلفية؟';
+
+  @override
+  String get notificationBatteryAskBody =>
+      'قد يؤجل النظام فحص الحلقات لتوفير البطارية. اسمح لـ Anilord بالعمل دون قيود لتصلك التنبيهات في وقتها.';
+
+  @override
+  String get notificationBatteryAllow => 'السماح';
+
+  @override
+  String get notificationBatteryLater => 'لاحقاً';
+
+  @override
+  String get notificationDiagnosticsTitle => 'سجل الإشعارات';
+
+  @override
+  String get notificationDiagnosticsHint =>
+      'يُحفظ على الجهاز فقط، بلا أسماء مصادر أو رموز. اضغط للتصدير.';
+
+  @override
   String notificationEpisodeAvailable(int number) {
     return 'الحلقة $number متاحة الآن';
   }
