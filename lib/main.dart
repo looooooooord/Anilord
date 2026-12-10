@@ -57,7 +57,7 @@ Future<void> main() async {
 
   FlutterError.onError = (FlutterErrorDetails details) {
     DiagnosticsLog.instance.error('crash', details.exception, details.stack);
-    _reportFatal(details);
+    _reportFatal(details.exception, details.stack, details);
     FlutterError.presentError(details);
   };
   PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
@@ -124,19 +124,18 @@ Future<void> main() async {
   );
   // The player is reachable straight from a notification, so its native
   // library is loaded before the first frame; it is cheap and local.
-  unawaited(_safe('player', () async => MediaKit.ensureInitialized()));
+  await _safe('player', () async {
+    MediaKit.ensureInitialized();
+  });
   // Hive only needs its folder, not its boxes: this is the synchronous part.
   await _safe('storage', Hive.initFlutter);
   await openLibraryStorage();
   // The gate answers before any provider is read.
-  unawaited(
-    _safe(
-      'privacy',
-      () async => IncognitoGate.setActive(
-        preferences.getBool(StorageKeys.incognito) ?? false,
-      ),
-    ),
-  );
+  await _safe('privacy', () async {
+    IncognitoGate.setActive(
+      preferences.getBool(StorageKeys.incognito) ?? false,
+    );
+  });
 
   // The channels and the launch payload are ready before the first frame, so
   // a tap on a notification that started the app is not lost while the splash
