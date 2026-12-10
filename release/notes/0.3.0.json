@@ -1,0 +1,32 @@
+{
+  "ar": {
+    "additions": [
+      "إشعارات الحلقات الجديدة تعمل الآن في الخلفية وفي كل أقسام مكتبتي، مع قناة خاصة لأعمال المكتبة وصورة كبيرة وزر «شاهد الآن».",
+      "ملخص واحد لكل الإشعارات الزائدة، وترتيب أعمال المكتبة أولاً.",
+      "في إعدادات الإشعارات: حالة الإذن، حالة تحسين البطارية، آخر فحص، «إرسال إشعار تجريبي» و«فحص الآن».",
+      "سؤال واحد لاستثناء التطبيق من تحسين البطارية."
+    ],
+    "fixes": [
+      "طلب إذن الإشعارات على Android 13 وما بعده عند أول تشغيل.",
+      "إصلاح تكرار الإشعارات: معرّف ثابت لكل حلقة وقائمة «تم الإشعار» تُقرأ وتُكتب بأمان بين العمليتين.",
+      "إصلاح اختفاء الإشعارات في نسخة الإصدار بسبب R8 وتقليص الموارد.",
+      "فتح الحلقة الصحيحة عند النقر، حتى لو كان التطبيق مغلقاً.",
+      "تمرير أنعم: صفوف بارتفاع معروف، مفاتيح ثابتة، وإيقاف دوران الواجهة أثناء التمرير."
+    ]
+  },
+  "en": {
+    "additions": [
+      "New-episode notifications now work in the background and for every library section, with a library channel, a big cover and a «Watch now» action.",
+      "One summary for overflow, with library episodes first.",
+      "Notification settings now show permission and battery state, the last check, a test notification and «Check now».",
+      "One clean question to exempt the app from battery optimization."
+    ],
+    "fixes": [
+      "The notification permission is requested on Android 13+ at first launch.",
+      "No more repeats: a stable id per episode and an isolate-safe notified list.",
+      "Release builds keep their notifications again (R8 and resource shrinking rules).",
+      "A tap opens the right episode, even when the app was closed.",
+      "Smoother scrolling: known row heights, stable keys, and the hero stops rotating while scrolling."
+    ]
+  }
+}
