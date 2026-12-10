@@ -36,6 +36,7 @@ import 'package:anilord/core/widgets/nav_bar_bottom_inset.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
 import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
+import 'package:anilord/features/explore/domain/search_sections.dart';
 import 'package:anilord/features/explore/presentation/widgets/empty_search_result.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
 import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
@@ -88,13 +89,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   final List<AnimeSummary> _resultPool = <AnimeSummary>[];
   List<FranchiseGroup> _resultGroups = <FranchiseGroup>[];
 
+  /// The shelf chosen by the filter chips, or null for every shelf.
+  SearchSection? _sectionFilter;
+
   // The last answers of a query this session, so typing it again paints at
   // once and the network only refreshes what is already there.
   final Map<String, List<AnimeSummary>> _searchCache =
       <String, List<AnimeSummary>>{};
   final ScrollController _resultsScroll = ScrollController();
   bool _loadingMore = false;
-  double _resultsOffset = 0;
   bool _searching = false;
 
   // The live batch stream of the query on screen; a newer query cancels it.
@@ -386,7 +389,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     final Set<String> known = <String>{
       for (final AnimeSummary item in current) item.ref.opaque,
     };
-    final List<AnimeSummary> ordered = appendOnly || _resultsOffset > 40
+    // Only the first answer sets the order. A later catalogue adds its cards
+    // at the end, so nothing already under the reader's finger moves.
+    final List<AnimeSummary> ordered = appendOnly || current.isNotEmpty
         ? <AnimeSummary>[
             ...current,
             for (final AnimeSummary item in ranked)
@@ -410,7 +415,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   void _onResultsScroll() {
     if (!_resultsScroll.hasClients) return;
     final ScrollPosition position = _resultsScroll.position;
-    _resultsOffset = position.pixels;
     if (_loadingMore || !_resultsMore) return;
     if (position.maxScrollExtent <= 0) return;
     if (position.pixels < position.maxScrollExtent * 0.7) return;
@@ -551,7 +555,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     _resultsBatch = null;
     _resultPool.clear();
     _resultGroups = <FranchiseGroup>[];
-    _resultsOffset = 0;
+    _sectionFilter = null;
     _results?.removeListener(_rebuild);
     _results?.dispose();
     _results = null;
@@ -742,18 +746,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     );
   }
 
-  /// The focused, empty search: what to search for, and what is popular now.
+  /// The focused, empty search: recent queries only.
   Widget _searchStartView(AppLocalizations l10n) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final List<String> recent = ref.watch(recentSearchesProvider);
-    final ContentGate gate = ref.watch(contentGateProvider);
-    final List<AnimeSummary> popular = <AnimeSummary>[
-      for (final AnimeSummary item
-          in ref.watch(featuredBatchesProvider).asData?.value.items ??
-              const <AnimeSummary>[])
-        if (!gate.hidesSummary(item) && item.coverUrl.isNotEmpty) item,
-    ].take(10).toList(growable: false);
     final bool hideRecent = ref.watch(incognitoProvider);
 
     return ListView(
@@ -830,43 +827,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                     labelStyle: theme.textTheme.labelMedium,
                   ),
               ],
-            ),
-          ),
-        ],
-        if (popular.isNotEmpty) ...<Widget>[
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.xs,
-            ),
-            child: Text(
-              l10n.popularNow,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          SizedBox(
-            height: 196,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              itemCount: popular.length,
-              separatorBuilder: (BuildContext context, int index) =>
-                  const SizedBox(width: AppSpacing.sm),
-              itemBuilder: (BuildContext context, int index) =>
-                  PopularSeriesCard(
-                    anime: popular[index],
-                    rank: index + 1,
-                    onTap: () => _openDetails(popular[index]),
-                  ),
             ),
           ),
         ],
@@ -1117,6 +1077,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     }
     final bool offline = ref.watch(offlineProvider);
     final AnimeSummary? top = _topMatch();
+    final List<AnimeSummary> ordered = <AnimeSummary>[
+      for (final FranchiseGroup group in _resultGroups) ...group.all,
+    ];
+    final List<SearchSectionResult> sections = groupSearchResults(
+      ordered,
+      only: _sectionFilter,
+    );
+    // A chip only exists while its shelf has cards, so this can only happen
+    // after a refresh emptied it. The reader gets the whole list back instead
+    // of a blank page.
+    final List<SearchSectionResult> shownSections = sections.isEmpty
+        ? groupSearchResults(ordered)
+        : sections;
+    final AnimeSummary? shownTop =
+        top != null &&
+            (_sectionFilter == null || searchSectionOf(top) == _sectionFilter)
+        ? top
+        : null;
     final List<Widget> slivers = <Widget>[
       if (offline)
         SliverToBoxAdapter(
@@ -1125,19 +1103,28 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
             onRetry: _retryResults,
           ),
         ),
-      if (top != null)
-        SliverToBoxAdapter(child: TopResultCard(anime: top, l10n: l10n, onTap: () => _openDetails(top))),
+      if (shownTop != null)
+        SliverToBoxAdapter(
+          child: TopResultCard(
+            anime: shownTop,
+            l10n: l10n,
+            onTap: () => _openDetails(shownTop),
+          ),
+        ),
+      if (shownSections.length > 1)
+        SliverToBoxAdapter(
+          child: _sectionChips(l10n, groupSearchResults(ordered)),
+        ),
     ];
 
-    final List<FranchiseGroup> groups = _resultGroups;
-    if (groups.isEmpty) {
-      slivers.add(_resultSliver(flat, top));
+    if (shownSections.isEmpty) {
+      slivers.add(_resultSliver(flat, shownTop));
     } else {
       slivers.add(
         MultiSliver(
           children: <Widget>[
-            for (final FranchiseGroup group in groups)
-              ..._groupSlivers(group, l10n, top),
+            for (final SearchSectionResult section in shownSections)
+              ..._sectionSlivers(section, l10n, shownTop),
           ],
         ),
       );
@@ -1153,43 +1140,106 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     );
   }
 
-  List<Widget> _groupSlivers(
-    FranchiseGroup group,
+  /// The filter chips: every shelf in the order it appears.
+  Widget _sectionChips(
+    AppLocalizations l10n,
+    List<SearchSectionResult> sections,
+  ) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+          AppSpacing.xs,
+        ),
+        children: <Widget>[
+          _sectionChip(l10n.filterAll, null, theme, scheme),
+          for (final SearchSectionResult section in sections)
+            _sectionChip(
+              _sectionLabel(l10n, section.section),
+              section.section,
+              theme,
+              scheme,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionChip(
+    String label,
+    SearchSection? section,
+    ThemeData theme,
+    ColorScheme scheme,
+  ) {
+    final bool selected = _sectionFilter == section;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+      child: ChoiceChip(
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        selected: selected,
+        showCheckmark: false,
+        onSelected: (_) {
+          if (_sectionFilter == section) return;
+          setState(() => _sectionFilter = section);
+          if (_resultsScroll.hasClients) _resultsScroll.jumpTo(0);
+        },
+        backgroundColor: scheme.surfaceContainerHighest,
+        selectedColor: scheme.primary.withValues(alpha: 0.18),
+        side: BorderSide(
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.5)
+              : scheme.onSurface.withValues(alpha: 0.06),
+        ),
+        labelStyle: theme.textTheme.labelMedium?.copyWith(
+          color: selected ? scheme.primary : scheme.onSurfaceVariant,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        ),
+        visualDensity: VisualDensity.compact,
+      ),
+    );
+  }
+
+  String _sectionLabel(AppLocalizations l10n, SearchSection section) {
+    return switch (section) {
+      SearchSection.series => l10n.searchGroupSeasons,
+      SearchSection.movies => l10n.searchGroupMovies,
+      SearchSection.specials => l10n.searchGroupSpecials,
+      SearchSection.dubbed => l10n.searchGroupDubbed,
+    };
+  }
+
+  List<Widget> _sectionSlivers(
+    SearchSectionResult section,
     AppLocalizations l10n,
     AnimeSummary? top,
   ) {
     final List<AnimeSummary> items = <AnimeSummary>[
-      for (final AnimeSummary item in group.all)
+      for (final AnimeSummary item in section.items)
         if (item.ref != top?.ref) item,
     ];
     if (items.isEmpty) return const <Widget>[];
-    if (group.all.length < 2) {
+    if (section.items.length < 2) {
       return <Widget>[_resultSliver(items, null)];
     }
-    final List<Widget> slivers = <Widget>[];
-    void section(String label, List<AnimeSummary> entries) {
-      final List<AnimeSummary> shown = <AnimeSummary>[
-        for (final AnimeSummary item in entries)
-          if (item.ref != top?.ref) item,
-      ];
-      if (shown.isEmpty) return;
-      slivers.add(
-        SliverMainAxisGroup(
-          slivers: <Widget>[
-            PinnedHeaderSliver(
-              child: ResultsGroupHeader(label: label, count: shown.length),
+    return <Widget>[
+      SliverMainAxisGroup(
+        slivers: <Widget>[
+          PinnedHeaderSliver(
+            child: ResultsGroupHeader(
+              label: _sectionLabel(l10n, section.section),
+              count: items.length,
             ),
-            _resultSliver(shown, null),
-          ],
-        ),
-      );
-    }
-
-    section(l10n.searchGroupSeasons, group.seasons);
-    section(l10n.searchGroupMovies, group.movies);
-    section(l10n.searchGroupSpecials, group.specials);
-    section(l10n.searchGroupDubbed, group.dubbed);
-    return slivers;
+          ),
+          _resultSliver(items, null),
+        ],
+      ),
+    ];
   }
 
   Widget _resultSliver(List<AnimeSummary> items, AnimeSummary? skip) {

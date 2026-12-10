@@ -6,6 +6,7 @@ import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 
 /// Fills the fields the latest feed does not carry.
@@ -47,17 +48,29 @@ class LatestEnricher {
 
   Future<LatestEpisode> _enrich(LatestEpisode item) async {
     final bool wantsDetails =
-        item.rating == null || item.genres.isEmpty || item.coverUrl.isEmpty;
+        item.rating == null ||
+        item.genres.isEmpty ||
+        item.coverUrl.isEmpty ||
+        item.type == AnimeType.unknown ||
+        item.status == AnimeStatus.unknown;
     if (!wantsDetails) return item;
 
     final AnimeDetails? details = await _detailsOf(item.animeRef);
-    final ({double? rating, List<String> genres, String coverUrl})? extra =
-        details == null
+    final ({
+      double? rating,
+      List<String> genres,
+      String coverUrl,
+      AnimeType type,
+      AnimeStatus status,
+    })?
+    extra = details == null
         ? null
         : (
             rating: details.summary.rating,
             genres: details.summary.genres,
             coverUrl: details.summary.coverUrl,
+            type: details.summary.type,
+            status: details.summary.status,
           );
 
     if (extra == null) return item;
@@ -69,6 +82,8 @@ class LatestEnricher {
       coverUrl: item.coverUrl.isEmpty && extra.coverUrl.isNotEmpty
           ? extra.coverUrl
           : null,
+      type: item.type == AnimeType.unknown ? extra.type : null,
+      status: item.status == AnimeStatus.unknown ? extra.status : null,
     );
   }
 

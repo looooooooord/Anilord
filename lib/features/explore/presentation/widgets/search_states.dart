@@ -5,82 +5,10 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 
-/// One numbered cover of «الأكثر رواجاً».
-class PopularSeriesCard extends StatelessWidget {
-  const PopularSeriesCard({
-    required this.anime,
-    required this.rank,
-    required this.onTap,
-    super.key,
-  });
-
-  final AnimeSummary anime;
-  final int rank;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    return SizedBox(
-      width: 122,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(
-            child: GestureDetector(
-              onTap: onTap,
-              child: Stack(
-                children: <Widget>[
-                  Positioned.fill(
-                    child: AppNetworkImage(
-                      url: anime.coverUrl,
-                      radius: AppRadii.medium,
-                      cacheWidth: 366,
-                      cacheHeight: 540,
-                    ),
-                  ),
-                  PositionedDirectional(
-                    top: AppSpacing.xxs,
-                    start: AppSpacing.xxs,
-                    child: Container(
-                      width: 24,
-                      height: 24,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: 0.82),
-                        borderRadius: AppRadii.smallShape,
-                      ),
-                      child: Text(
-                        '$rank',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            anime.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A pinned title above one group of a franchise, with its count.
+/// A pinned title above one search shelf, with its count.
 class ResultsGroupHeader extends StatelessWidget {
   const ResultsGroupHeader({
     required this.label,
@@ -212,20 +140,32 @@ class TopResultCard extends StatelessWidget {
                           ),
                         ),
                       ],
-                      const SizedBox(height: AppSpacing.sm),
-                      FilledButton.tonal(
-                        onPressed: onTap,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: AppSpacing.md,
+                      const SizedBox(height: AppSpacing.xs),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xxs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          AnimeStatusPill(status: anime.status, compact: true),
+                          FilledButton.tonal(
+                            onPressed: onTap,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 36),
+                              padding: const EdgeInsetsDirectional.symmetric(
+                                horizontal: AppSpacing.md,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppRadii.pillShape,
+                              ),
+                              textStyle: theme.textTheme.labelLarge,
+                            ),
+                            child: Text(
+                              anime.status == AnimeStatus.upcoming
+                                  ? l10n.detailsAction
+                                  : l10n.watchNow,
+                            ),
                           ),
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppRadii.pillShape,
-                          ),
-                          textStyle: theme.textTheme.labelLarge,
-                        ),
-                        child: Text(l10n.watchNow),
+                        ],
                       ),
                     ],
                   ),

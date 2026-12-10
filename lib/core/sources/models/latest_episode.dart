@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
 
 /// One freshly released episode, with enough context to open its title.
 @immutable
@@ -15,6 +16,8 @@ class LatestEpisode {
     this.genres = const <String>[],
     this.rating,
     this.releasedAt,
+    this.type = AnimeType.unknown,
+    this.status = AnimeStatus.unknown,
   });
 
   final AnimeRef animeRef;
@@ -28,12 +31,21 @@ class LatestEpisode {
   final double? rating;
   final DateTime? releasedAt;
 
+  /// The work's own type and status from its source, so a film is never
+  /// labelled as an episode.
+  final AnimeType type;
+  final AnimeStatus status;
+
+  bool get isMovie => type == AnimeType.movie;
+
   AnimeSummary get anime => AnimeSummary(
     ref: animeRef,
     title: animeTitle,
     coverUrl: coverUrl,
     genres: genres,
     rating: rating,
+    type: type,
+    status: status,
   );
 
   LatestEpisode copyWith({
@@ -45,6 +57,8 @@ class LatestEpisode {
     List<String>? genres,
     double? rating,
     DateTime? releasedAt,
+    AnimeType? type,
+    AnimeStatus? status,
   }) {
     return LatestEpisode(
       animeRef: animeRef ?? this.animeRef,
@@ -55,6 +69,8 @@ class LatestEpisode {
       genres: genres ?? this.genres,
       rating: rating ?? this.rating,
       releasedAt: releasedAt ?? this.releasedAt,
+      type: type ?? this.type,
+      status: status ?? this.status,
     );
   }
 
@@ -67,6 +83,8 @@ class LatestEpisode {
     'genres': genres,
     'rating': rating,
     'releasedAt': releasedAt?.toIso8601String(),
+    'type': type.name,
+    'status': status.name,
   };
 
   static LatestEpisode fromJson(Map<String, Object?> json) => LatestEpisode(
@@ -87,6 +105,8 @@ class LatestEpisode {
     ],
     rating: (json['rating'] as num?)?.toDouble(),
     releasedAt: DateTime.tryParse(json['releasedAt'] as String? ?? ''),
+    type: AnimeType.fromRaw(json['type']?.toString()),
+    status: AnimeStatus.fromRaw(json['status']?.toString()),
   );
 
   @override
@@ -99,7 +119,9 @@ class LatestEpisode {
       other.coverUrl == coverUrl &&
       listEquals(other.genres, genres) &&
       other.rating == rating &&
-      other.releasedAt == releasedAt;
+      other.releasedAt == releasedAt &&
+      other.type == type &&
+      other.status == status;
 
   @override
   int get hashCode => Object.hash(
@@ -111,5 +133,7 @@ class LatestEpisode {
     Object.hashAll(genres),
     rating,
     releasedAt,
+    type,
+    status,
   );
 }

@@ -34,7 +34,10 @@ class AnimeListCard extends ConsumerStatefulWidget {
     required this.rating,
     required this.coverUrl,
     required this.badge,
+    this.movie = false,
     this.heroTag,
+    this.type,
+    this.year,
     this.releasedAt,
     this.highlightQuery,
     this.pending = false,
@@ -60,6 +63,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
          rating: episode.rating,
          coverUrl: episode.coverUrl,
          badge: AnimeCardBadge.episode(episode.episodeNumber),
+         movie: episode.isMovie,
          heroTag: heroTag,
          releasedAt: episode.releasedAt,
          onTap: onTap,
@@ -83,6 +87,8 @@ class AnimeListCard extends ConsumerStatefulWidget {
              : anime.coverUrl,
          badge: AnimeCardBadge.status(anime.status),
          heroTag: anime.ref.opaque,
+         type: anime.type == AnimeType.unknown ? null : anime.type,
+         year: anime.year,
          highlightQuery: highlightQuery,
          onTap: onTap,
        );
@@ -94,6 +100,13 @@ class AnimeListCard extends ConsumerStatefulWidget {
   final String coverUrl;
   final AnimeCardBadge badge;
   final String? heroTag;
+
+  /// A film carries «فيلم» instead of an episode number.
+  final bool movie;
+
+  /// The work's own type and year, shown as the card's only meta line.
+  final AnimeType? type;
+  final int? year;
 
   /// The episode's release moment, shown as a relative label under its row.
   final DateTime? releasedAt;
@@ -125,6 +138,7 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
       ref.watch(appSettingsProvider).density,
     );
     final AppNumbers numbers = ref.watch(appNumbersProvider);
+    final AppLocalizations l10n = AppLocalizations.of(context);
 
     return PressableScale(
       pressed: _pressed,
@@ -175,7 +189,17 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
                           ),
                         ),
                       ),
-                    if (widget.genres.isNotEmpty) ...[
+                    if (_meta(l10n, numbers).isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _meta(l10n, numbers),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ] else if (widget.genres.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
                         widget.genres.join(' • '),
@@ -236,6 +260,22 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
     );
   }
 
+  /// Type and year, with a separator only between two real values.
+  String _meta(AppLocalizations l10n, AppNumbers numbers) {
+    final String? type = switch (widget.type) {
+      AnimeType.tv || AnimeType.ona => l10n.typeTv,
+      AnimeType.movie => l10n.typeMovie,
+      AnimeType.ova => l10n.typeOva,
+      AnimeType.special => l10n.typeSpecial,
+      AnimeType.unknown || null => null,
+    };
+    final List<String> parts = <String>[
+      if (widget.year != null) numbers.integer(widget.year!),
+    ];
+    if (type != null) parts.insert(0, type);
+    return parts.join(' • ');
+  }
+
   /// A quiet block the size of the value it stands in for.
   Widget _placeholder(
     ColorScheme scheme, {
@@ -276,7 +316,9 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
     switch (widget.variant) {
       case AnimeCardVariant.episode:
         return _Pill(
-          label: numbers.text(l10n.episodeBadge(widget.badge.episode ?? 0)),
+          label: widget.movie
+              ? l10n.typeMovie
+              : numbers.text(l10n.episodeBadge(widget.badge.episode ?? 0)),
           foreground: scheme.primary,
           background: scheme.primary.withValues(alpha: isDark ? 0.16 : 0.1),
           textStyle: theme.textTheme.labelSmall?.copyWith(
@@ -324,6 +366,8 @@ class AnimeStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // An unknown status says nothing instead of pretending «قريباً».
+    if (status == AnimeStatus.unknown) return const SizedBox.shrink();
     final ThemeData theme = Theme.of(context);
     final bool isDark = theme.brightness == Brightness.dark;
     final Color color = animeStatusColor(status, context.palette);

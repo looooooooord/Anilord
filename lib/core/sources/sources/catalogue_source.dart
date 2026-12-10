@@ -450,6 +450,10 @@ class CatalogueSource implements AnimeSource {
       genres: hit.list('tags').asStringList(),
       rating: _saneRating(hit.dbl('rating')),
       releasedAt: _parseTimestamp(hit['date'] ?? highlight?['date']),
+      type: AnimeType.fromRaw(
+        pick('type') ?? pick('anime_type') ?? pick('media_type'),
+      ),
+      status: AnimeStatus.fromRaw(pick('status') ?? pick('airing_status')),
     );
   }
 

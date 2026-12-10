@@ -147,36 +147,6 @@ void main() {
     expect(cleared, 1);
   });
 
-  testWidgets('a popular cover carries its rank and opens on tap', (
-    WidgetTester tester,
-  ) async {
-    var opened = 0;
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
-        child: _app(
-        Scaffold(
-          body: SizedBox(
-            width: 130,
-            height: 200,
-            child: PopularSeriesCard(
-              anime: _anime('ون بيس'),
-              rank: 1,
-              onTap: () => opened++,
-            ),
-          ),
-        ),
-      ),
-      ),
-    );
-    await tester.pump();
-
-    expect(find.text('1'), findsOneWidget);
-    expect(find.text('ون بيس'), findsOneWidget);
-    await tester.tap(find.byType(PopularSeriesCard));
-    expect(opened, 1);
-  });
-
   testWidgets('a group title carries its count', (WidgetTester tester) async {
     await tester.pumpWidget(
       _app(

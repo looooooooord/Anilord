@@ -2615,9 +2615,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get searchCancel => 'إلغاء';
 
   @override
-  String get popularNow => 'الأكثر رواجاً';
-
-  @override
   String get clearFilters => 'مسح الفلاتر';
 
   @override
@@ -2628,6 +2625,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get topResultLabel => 'أفضل نتيجة';
+
+  @override
+  String get remindMe => 'ذكّرني عند التوفر';
+
+  @override
+  String get remindMeOn => 'سيتم تنبيهك عند التوفر';
+
+  @override
+  String get remindMeCancel => 'إلغاء التذكير';
+
+  @override
+  String get notificationMovieAvailable => 'الفيلم متوفر الآن 🎉🎉';
+
+  @override
+  String get notificationUpcomingAvailable => 'متوفر الآن 🎉🎉';
 
   @override
   String get unofficialCopyMessage =>

@@ -4670,12 +4670,6 @@ abstract class AppLocalizations {
   /// **'إلغاء'**
   String get searchCancel;
 
-  /// No description provided for @popularNow.
-  ///
-  /// In ar, this message translates to:
-  /// **'الأكثر رواجاً'**
-  String get popularNow;
-
   /// No description provided for @clearFilters.
   ///
   /// In ar, this message translates to:
@@ -4699,6 +4693,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أفضل نتيجة'**
   String get topResultLabel;
+
+  /// No description provided for @remindMe.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذكّرني عند التوفر'**
+  String get remindMe;
+
+  /// No description provided for @remindMeOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيتم تنبيهك عند التوفر'**
+  String get remindMeOn;
+
+  /// No description provided for @remindMeCancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء التذكير'**
+  String get remindMeCancel;
+
+  /// No description provided for @notificationMovieAvailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفيلم متوفر الآن 🎉🎉'**
+  String get notificationMovieAvailable;
+
+  /// No description provided for @notificationUpcomingAvailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوفر الآن 🎉🎉'**
+  String get notificationUpcomingAvailable;
 
   /// No description provided for @unofficialCopyMessage.
   ///

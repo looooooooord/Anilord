@@ -8,6 +8,15 @@ import 'package:anilord/core/sources/models/enums.dart';
 /// silently turned into a film.
 bool isMovieWork(AnimeSummary summary) => summary.type == AnimeType.movie;
 
+/// A work is upcoming only when its own status says so. An empty episode list
+/// is never read as «قريباً».
+bool isUpcomingWork(AnimeSummary summary) =>
+    summary.status == AnimeStatus.upcoming;
+
+/// A short or one-off work: an OVA, an ONA special or a special episode.
+bool isSpecialWork(AnimeSummary summary) =>
+    summary.type == AnimeType.ova || summary.type == AnimeType.special;
+
 /// The name a movie is saved, shared and notified under.
 String movieName(String title) => '$title 🍿';
 

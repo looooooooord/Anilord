@@ -2601,9 +2601,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchCancel => 'Cancel';
 
   @override
-  String get popularNow => 'Popular now';
-
-  @override
   String get clearFilters => 'Clear filters';
 
   @override
@@ -2614,6 +2611,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get topResultLabel => 'Top result';
+
+  @override
+  String get remindMe => 'Remind me when available';
+
+  @override
+  String get remindMeOn => 'You will be notified when it is available';
+
+  @override
+  String get remindMeCancel => 'Cancel reminder';
+
+  @override
+  String get notificationMovieAvailable => 'The movie is now available 🎉🎉';
+
+  @override
+  String get notificationUpcomingAvailable => 'Now available 🎉🎉';
 
   @override
   String get unofficialCopyMessage =>
