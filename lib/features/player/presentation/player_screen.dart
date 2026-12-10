@@ -2102,7 +2102,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             _nextDismissedRefs.contains(_episodeRef.opaque)) {
                           return const SizedBox.shrink();
                         }
-                        return _nextCard(l10n, next!, left, prefs);
+                        return _nextCard(l10n, next, left, prefs);
                       },
                 ),
               ),
@@ -3381,20 +3381,18 @@ class _RoundIcon extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     required this.tooltip,
-    this.onLongPress,
     this.size = 22,
   });
 
   final IconData icon;
   final VoidCallback onPressed;
-  final VoidCallback? onLongPress;
   final String tooltip;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     // Plain icon, 48dp target: the circle is reserved for play and pause.
-    Widget button = IconButton(
+    return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
       iconSize: size,
@@ -3402,10 +3400,6 @@ class _RoundIcon extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       icon: Icon(icon),
     );
-    if (onLongPress != null) {
-      button = GestureDetector(onLongPress: onLongPress, child: button);
-    }
-    return button;
   }
 }
 

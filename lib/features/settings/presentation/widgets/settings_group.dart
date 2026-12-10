@@ -23,16 +23,16 @@ abstract final class SettingsMetrics {
 
   static const double cardRadius = AppRadii.large;
 
-  static const EdgeInsets rowPadding = EdgeInsetsDirectional.fromSTEB(
+  static const EdgeInsetsDirectional rowPadding =
+      EdgeInsetsDirectional.fromSTEB(
     AppSpacing.md,
     AppSpacing.xs,
     AppSpacing.md,
     AppSpacing.xs,
   );
 
-  static const EdgeInsets dividerPadding = EdgeInsetsDirectional.symmetric(
-    horizontal: AppSpacing.md,
-  );
+  static const EdgeInsetsDirectional dividerPadding =
+      EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.md);
 }
 
 /// The visual unit of the settings: a small muted section title above one
