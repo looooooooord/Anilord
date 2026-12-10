@@ -1,0 +1,34 @@
+{
+  "ar": {
+    "additions": [
+      "بحث جديد ببطاقة واحدة موحّدة: الغلاف، العنوان، النوع، السنة، التقييم والحالة، مع إخفاء أي حقل مفقود.",
+      "نتائج البحث مرتّبة في أقسام ثابتة: المسلسلات والمواسم، الأفلام، الحلقات الخاصة وOVA، ثم المدبلج، مع شرائح تصفية مطابقة.",
+      "زر «ذكّرني عند التوفر» للأعمال القادمة، مع إلغاء التذكير وإشعار تلقائي عند توفر العمل.",
+      "«فيلم» تظهر الآن بدل رقم الحلقة في آخر الحلقات، والنافذة المنبثقة، و«تابع المشاهدة»، والمكتبة، والبحث، والمشغّل، والتنزيلات، والإشعارات والمشاركة."
+    ],
+    "fixes": [
+      "إزالة قسم «الرائجة» وطلباته ونصوصه بالكامل.",
+      "النتائج لا تقفز ولا تُعاد ترتيبها أثناء وصول بقية المصادر؛ يُضاف الجديد في نهاية قسمه فقط.",
+      "شريط الحالة الغامض لم يعد يظهر «قريباً»؛ الحالة المجهولة لا تعرض شيئاً.",
+      "الأعمال القادمة لا تعرض مشاهدة أو إضافة للمكتبة أو حلقات أو تنزيلات، والأفلام لا تعرض حلقات أو مواسم.",
+      "نافذة تحديث التطبيق تظهر الآن فعلاً: كانت تُفتح من سياق فوق الـ Navigator، وأصبحت تُعرض عبر Overlay الـ Navigator مع الاحتفاظ بالفحص حتى تجهز الشاشة.",
+      "إزالة النصوص والأيقونات الزائدة من صفحة العمل، وتصحيح عنوان زر الإبلاغ ليكون مترجماً."
+    ]
+  },
+  "en": {
+    "additions": [
+      "A cleaner search card: cover, title, type, year, rating and status, with missing fields hidden.",
+      "Search results grouped into fixed shelves: series and seasons, movies, specials/OVA, then dubbed, with matching filter chips.",
+      "A «Remind me when available» action for upcoming titles, with cancel and an automatic notification when the title arrives.",
+      "«فيلم» now replaces the episode number in the latest list, its popup, continue watching, library, search, player, downloads, notifications and share."
+    ],
+    "fixes": [
+      "The trending section, its requests and its strings are gone.",
+      "Results no longer jump or reorder while other sources answer; new cards are only appended to their shelf.",
+      "An unknown status no longer pretends to be upcoming; it shows nothing.",
+      "Upcoming titles show no watch, library, episode list or download actions, and films show no episodes or season chips.",
+      "The update window now opens: it was shown from a context above the Navigator; it is hosted by the navigator overlay and the found update stays pending until the first screen is ready.",
+      "Removed leftover helper art and text from the details page, and localized the report button's tooltip."
+    ]
+  }
+}
