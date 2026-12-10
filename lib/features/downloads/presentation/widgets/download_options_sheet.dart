@@ -446,6 +446,8 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
               Text(
                 _multiple
                     ? l10n.downloadEpisodesCount(_episodes.length)
+                    : widget.anime.type == AnimeType.movie
+                    ? l10n.typeMovie
                     : _episodes.first.number == 0
                     ? l10n.downloadAction
                     : l10n.episodeBadge(_episodes.first.number),

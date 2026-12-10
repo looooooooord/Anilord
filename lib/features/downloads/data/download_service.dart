@@ -2128,7 +2128,9 @@ class HttpDownloadService implements DownloadService {
       unawaited(
         _notifications.completed(
           title: item.anime.title,
-          body: l10n.downloadCompletedNotification(item.episodeNumber),
+          body: item.anime.type == AnimeType.movie
+              ? l10n.notificationMovieAvailable
+              : l10n.downloadCompletedNotification(item.episodeNumber),
           coverUrl: item.anime.coverUrl,
           // Tapping it opens the episode itself, from the local file.
           route: '/watch/${item.episodeRef.opaque}?offline=1',

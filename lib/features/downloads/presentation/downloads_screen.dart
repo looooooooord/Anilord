@@ -9,6 +9,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -558,7 +559,9 @@ class _ActiveRow extends ConsumerWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
+                item.anime.type == AnimeType.movie
+                    ? l10n.typeMovie
+                    : l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelSmall?.copyWith(
@@ -931,10 +934,12 @@ class _EpisodeRow extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      l10n.downloadEpisodeLine(
-                        item.episodeNumber,
-                        item.quality,
-                      ),
+                      item.anime.type == AnimeType.movie
+                          ? l10n.typeMovie
+                          : l10n.downloadEpisodeLine(
+                              item.episodeNumber,
+                              item.quality,
+                            ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium,

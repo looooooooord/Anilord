@@ -238,7 +238,9 @@ class _Card extends ConsumerWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              entry.isNext
+              entry.isMovie
+                  ? l10n.typeMovie
+                  : entry.isNext
                   ? l10n.continueNextEpisode(entry.episodeNumber)
                   : l10n.continueEpisodeRemaining(
                       entry.episodeNumber,

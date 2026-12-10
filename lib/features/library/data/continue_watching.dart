@@ -6,6 +6,7 @@ import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -45,6 +46,9 @@ class ContinueWatchingEntry {
       ? (progress.nextEpisodeNumber ?? progress.episodeNumber + 1)
       : progress.episodeNumber;
 
+  /// A film is never labelled as an episode.
+  bool get isMovie => progress.animeType == AnimeType.movie;
+
   double get fraction => isNext ? 0 : progress.fraction;
 
   int get remainingMinutes => progress.remainingMinutes;
@@ -56,6 +60,7 @@ class ContinueWatchingEntry {
       ref: progress.animeRef,
       title: progress.animeTitle,
       coverUrl: progress.coverUrl,
+      type: progress.animeType,
     ),
     episodeRef: progress.nextEpisodeRef ?? progress.episodeRef,
   );

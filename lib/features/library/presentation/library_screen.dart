@@ -8,6 +8,7 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/utils/preferences.dart';
@@ -778,7 +779,9 @@ class _SectionList extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      l10n.lastWatchedEpisode(last.episodeNumber),
+                      entry.snapshot.type == AnimeType.movie
+                          ? l10n.typeMovie
+                          : l10n.lastWatchedEpisode(last.episodeNumber),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

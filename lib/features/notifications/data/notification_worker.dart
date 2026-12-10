@@ -360,9 +360,11 @@ abstract final class NotificationRunner {
               ? '⭐ ${l10n.notificationFromLibrary}: '
                     '${alert.episode.animeTitle}'
               : alert.episode.animeTitle,
-          'body': numbers.text(
-            l10n.episodeAvailableBanner(alert.episode.episodeNumber),
-          ),
+          'body': alert.episode.isMovie
+              ? l10n.notificationMovieAvailable
+              : numbers.text(
+                  l10n.episodeAvailableBanner(alert.episode.episodeNumber),
+                ),
           'coverUrl': alert.episode.coverUrl,
           'route': '/watch/${alert.episode.episodeRef.opaque}',
           'createdAt': now.toIso8601String(),
@@ -405,7 +407,9 @@ abstract final class NotificationRunner {
         title: alert.inLibrary
             ? '⭐ ${l10n.notificationFromLibrary}: ${item.animeTitle}'
             : item.animeTitle,
-        body: numbers.text(l10n.episodeAvailableBanner(item.episodeNumber)),
+        body: item.isMovie
+            ? l10n.notificationMovieAvailable
+            : numbers.text(l10n.episodeAvailableBanner(item.episodeNumber)),
         coverUrl: item.coverUrl,
         route: '/watch/${item.episodeRef.opaque}',
         fromLibrary: alert.inLibrary,

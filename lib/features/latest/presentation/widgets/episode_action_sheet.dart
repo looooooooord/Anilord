@@ -85,7 +85,11 @@ class _EpisodeActions extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      numbers.text(l10n.episodeBadge(item.episodeNumber)),
+                      item.isMovie
+                          ? l10n.typeMovie
+                          : numbers.text(
+                              l10n.episodeBadge(item.episodeNumber),
+                            ),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.primary,
                         fontWeight: FontWeight.w600,

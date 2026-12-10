@@ -1210,6 +1210,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             updatedAt: DateTime.now(),
             animeTitle: _launch?.anime.title ?? '',
             coverUrl: _launch?.anime.coverUrl ?? '',
+            animeType: _launch?.anime.type ?? AnimeType.unknown,
             nextEpisodeRef: next?.ref,
             nextEpisodeNumber: next?.number,
           ),
@@ -1486,7 +1487,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted) return;
     final String? choice = await AppSheets.show<String>(
       context,
-      title: l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
+      title: _isMovie
+          ? l10n.typeMovie
+          : l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
       subtitle: item.anime.title,
       children: <Widget>[
         if (item.status == DownloadStatus.paused)
@@ -2258,9 +2261,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final ThemeData theme = Theme.of(context);
     final AppNumbers numbers = appNumbersOf(context);
     final String? episodeTitle = _currentEpisode?.title?.trim();
+    final String badge = _isMovie
+        ? l10n.typeMovie
+        : numbers.text(l10n.episodeBadge(number));
     final String line = episodeTitle == null || episodeTitle.isEmpty
-        ? numbers.text(l10n.episodeBadge(number))
-        : '${numbers.text(l10n.episodeBadge(number))} • $episodeTitle';
+        ? badge
+        : '$badge • $episodeTitle';
     final Duration fade = motionDuration(
       context,
       const Duration(milliseconds: 300),

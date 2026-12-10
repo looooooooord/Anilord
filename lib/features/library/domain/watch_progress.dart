@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/enums.dart';
 
 Map<String, Object?> _asMap(Object? value) => value is Map
     ? value.map<String, Object?>(
@@ -40,6 +41,7 @@ class WatchProgress {
     this.coverUrl = '',
     this.nextEpisodeRef,
     this.nextEpisodeNumber,
+    this.animeType = AnimeType.unknown,
   });
 
   final AnimeRef animeRef;
@@ -54,6 +56,9 @@ class WatchProgress {
   /// label an entry or to hand the player its first frame.
   final String animeTitle;
   final String coverUrl;
+
+  /// The work's own type, so «تابع المشاهدة» says «فيلم» for a film.
+  final AnimeType animeType;
 
   /// The episode after [episodeRef], recorded while the player had the full
   /// list in memory, so a finished episode can offer the next one.
@@ -93,6 +98,7 @@ class WatchProgress {
       coverUrl: coverUrl,
       nextEpisodeRef: nextEpisodeRef,
       nextEpisodeNumber: nextEpisodeNumber,
+      animeType: animeType,
     );
   }
 
@@ -106,6 +112,7 @@ class WatchProgress {
     'updatedAt': updatedAt.toIso8601String(),
     'animeTitle': animeTitle,
     'coverUrl': coverUrl,
+    'animeType': animeType.name,
     if (nextEpisodeRef != null) 'nextEpisodeRef': nextEpisodeRef!.toJson(),
     if (nextEpisodeNumber != null) 'nextEpisodeNumber': nextEpisodeNumber,
   };
@@ -120,6 +127,7 @@ class WatchProgress {
     updatedAt: _parseDate(json['updatedAt']) ?? DateTime.now(),
     animeTitle: json['animeTitle'] as String? ?? '',
     coverUrl: json['coverUrl'] as String? ?? '',
+    animeType: AnimeType.fromRaw(json['animeType']?.toString()),
     nextEpisodeRef: json['nextEpisodeRef'] is Map
         ? EpisodeRef.fromJson(_asMap(json['nextEpisodeRef']))
         : null,

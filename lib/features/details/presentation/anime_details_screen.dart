@@ -13,6 +13,7 @@ import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/format/episode_number.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/widgets/cover_frame.dart';
+import 'package:anilord/features/details/data/upcoming_reminders.dart';
 import 'package:anilord/features/details/domain/franchise.dart';
 import 'package:anilord/features/details/presentation/widgets/poster_viewer.dart';
 import 'package:anilord/features/details/presentation/widgets/share_sheet.dart';
@@ -36,6 +37,7 @@ import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/visible_ticker.dart';
@@ -44,9 +46,11 @@ import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
+import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
+import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_button.dart';
 import 'package:anilord/features/auth/presentation/widgets/guest_prompt.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_sheets.dart';
@@ -204,6 +208,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
 
     final AnimeSummary summary = details.summary;
     final bool movie = isMovieWork(summary);
+    final bool upcoming = isUpcomingWork(summary);
+    if (!upcoming) _releaseIfAvailable(summary);
     final List<WatchProgress> progresses =
         <WatchProgress>[
           for (final WatchProgress item in progress)
@@ -262,21 +268,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       details.synopsis!.trim().isNotEmpty)
                     _synopsis(details.synopsis!, l10n),
                   if (_infoRows(details).isNotEmpty) _infoCard(details, l10n),
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                      child: Image.asset(
-                        'assets/branding/logo_mark.png',
-                        height: 28,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                  if (franchise.length > 1)
+                  if (franchise.length > 1 && !movie && !upcoming)
                     _franchiseChips(summary, franchise, l10n),
                   // A film has no episodes, so none of the shelf's controls
                   // exist on its page at all.
-                  if (!movie) ...<Widget>[
+                  if (!movie && !upcoming) ...<Widget>[
                     _episodesHeader(episodes.length, visible, summary, l10n),
                     if (rangeCount > 1)
                       _ranges(chronological, activeRange, rangeCount, l10n),
@@ -563,7 +559,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               );
             },
             icon: const Icon(PhosphorIconsRegular.flag),
-            tooltip: 'الإبلاغ عن مشكلة',
+            tooltip: AppLocalizations.of(context).reportProblemAction,
           ),
         ],
       ),
@@ -585,13 +581,14 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final AppNumbers numbers = ref.watch(appNumbersProvider);
 
     final bool movie = isMovieWork(summary);
+    final bool upcoming = isUpcomingWork(summary);
     final Duration? runtime = details?.episodeDuration;
     final List<String> meta = <String>[
       if (summary.year != null) numbers.integer(summary.year!),
       if (summary.type != AnimeType.unknown) _typeLabel(l10n, summary.type),
       if (movie && runtime != null)
         movieRuntimeLabel(l10n, numbers, runtime)
-      else if (!movie && details?.totalEpisodes != null)
+      else if (!movie && !upcoming && details?.totalEpisodes != null)
         numbers.text(l10n.episodeCountLabel(details!.totalEpisodes!)),
     ];
 
@@ -700,7 +697,15 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.xs),
-                  _StatusPill(status: summary.status, l10n: l10n),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xxs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      _StatusPill(status: summary.status, l10n: l10n),
+                      if (movie) _TypePill(label: l10n.typeMovie),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -813,6 +818,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
         : _fractionOf(progresses, plan.ref);
     final bool continued = plan?.started ?? false;
     final bool movie = isMovieWork(summary);
+    if (isUpcomingWork(summary)) {
+      return _upcomingActions(summary, details);
+    }
     final AppNumbers numbers = ref.watch(appNumbersProvider);
     final String label = movie
         ? (continued ? l10n.continueMovie : l10n.watchMovie)
@@ -947,6 +955,103 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
         ],
       ),
     );
+  }
+
+  /// An unreleased title offers one action: a reminder that can be cancelled.
+  /// Nothing here can be watched, saved or downloaded yet.
+  Widget _upcomingActions(AnimeSummary summary, AnimeDetails details) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final bool reminded = ref
+        .watch(upcomingRemindersProvider)
+        .contains(summary.ref.opaque);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: FilledButton.tonalIcon(
+              onPressed: () async {
+                final bool was = reminded;
+                await ref
+                    .read(upcomingRemindersProvider.notifier)
+                    .toggle(summary);
+                if (!mounted) return;
+                AppToast.show(
+                  context,
+                  was ? l10n.remindMeCancel : l10n.remindMeOn,
+                );
+              },
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 52),
+                backgroundColor: reminded
+                    ? scheme.primary.withValues(alpha: 0.16)
+                    : scheme.surfaceContainerHighest,
+                foregroundColor: reminded
+                    ? scheme.primary
+                    : scheme.onSurface,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadii.pillShape,
+                ),
+                textStyle: theme.textTheme.labelLarge,
+              ),
+              icon: Icon(
+                reminded
+                    ? PhosphorIconsFill.bellRinging
+                    : PhosphorIconsRegular.bell,
+                size: 19,
+              ),
+              label: Text(
+                reminded ? l10n.remindMeCancel : l10n.remindMe,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _RoundAction(
+            tooltip: l10n.shareAction,
+            icon: PhosphorIconsRegular.shareNetwork,
+            onPressed: () => showShareSheet(
+              context,
+              summary: summary,
+              details: details,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A reminded title that has arrived enters the library and rings once.
+  void _releaseIfAvailable(AnimeSummary summary) {
+    final UpcomingRemindersController reminders = ref.read(
+      upcomingRemindersProvider.notifier,
+    );
+    if (!reminders.isReminded(summary.ref)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final AppLocalizations l10n = AppLocalizations.of(context);
+      await ref.read(upcomingRemindersProvider.notifier).remove(summary.ref);
+      await ref
+          .read(libraryRepositoryProvider)
+          .add(summary, LibrarySection.watching);
+      await const DownloadNotifications().completed(
+        title: summary.title,
+        body: isMovieWork(summary)
+            ? l10n.notificationMovieAvailable
+            : l10n.notificationUpcomingAvailable,
+        coverUrl: summary.coverUrl,
+        route: '/anime/${summary.ref.opaque}',
+      );
+    });
   }
 
   Widget _genres(AnimeSummary summary, AppLocalizations l10n) {
@@ -1822,6 +1927,8 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // An unknown status says nothing instead of pretending «قريباً».
+    if (status == AnimeStatus.unknown) return const SizedBox.shrink();
     final ThemeData theme = Theme.of(context);
     final bool isDark = theme.brightness == Brightness.dark;
 
@@ -1858,6 +1965,35 @@ class _StatusPill extends StatelessWidget {
             color: color,
             fontWeight: FontWeight.w600,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TypePill extends StatelessWidget {
+  const _TypePill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 4,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.primary.withValues(alpha: 0.12),
+        borderRadius: AppRadii.pillShape,
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: scheme.primary,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

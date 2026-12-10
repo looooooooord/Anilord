@@ -8,6 +8,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
@@ -75,12 +76,18 @@ Widget _option(
 Future<DownloadService> _serviceOf(WidgetRef ref) =>
     ref.read(downloadServiceProvider.future);
 
+/// «فيلم» for a film, the episode line for a series.
+String downloadLineLabel(AppLocalizations l10n, DownloadItem item) =>
+    item.anime.type == AnimeType.movie
+    ? l10n.typeMovie
+    : l10n.downloadEpisodeLine(item.episodeNumber, item.quality);
+
 void showDownloadProgressHint(BuildContext context, DownloadItem item) {
   final AppLocalizations l10n = AppLocalizations.of(context);
   final AppNumbers numbers = appNumbersOf(context);
   AppToast.show(
     context,
-    '${numbers.text(l10n.downloadEpisodeLine(item.episodeNumber, item.quality))}'
+    '${numbers.text(downloadLineLabel(l10n, item))}'
     ' • ${numbers.percent(item.progress.clamp(0, 1))}',
   );
 }
@@ -94,7 +101,7 @@ Future<void> showActiveDownloadSheet(
   final AppLocalizations l10n = AppLocalizations.of(context);
   await _sheet<void>(
     context,
-    l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
+    downloadLineLabel(l10n, item),
     <Widget>[
       _option(
         context,
@@ -133,7 +140,7 @@ Future<void> showDownloadItemSheet(
   final AppLocalizations l10n = AppLocalizations.of(context);
   await _sheet<void>(
     context,
-    l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
+    downloadLineLabel(l10n, item),
     <Widget>[
       _option(
         context,
@@ -184,7 +191,7 @@ Future<void> showCompletedDownloadSheet(
   final AppLocalizations l10n = AppLocalizations.of(context);
   final bool? action = await _sheet<bool>(
     context,
-    l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
+    downloadLineLabel(l10n, item),
     <Widget>[
       _option(
         context,
