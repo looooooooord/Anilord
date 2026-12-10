@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:floating/floating.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +15,7 @@ import 'package:volume_controller/volume_controller.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
@@ -320,7 +320,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
       if (created == null) return;
       _video = VideoController(created);
-      _debugMpv(created);
       _watchPip();
       _fatal = false;
       _listen();
@@ -842,6 +841,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _onError(String message) {
     if (!mounted || _error != null) return;
+    // The stream and nothing else: the address never reaches the log.
+    DiagnosticsLog.instance.event('playback', 'stream error');
     _failover();
   }
 
@@ -876,19 +877,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     platform.setProperty('http-header-fields', '');
     platform.setProperty('user-agent', kSourceUserAgent);
     platform.setProperty('referrer', '');
-  }
-
-  /// Debug builds only: mpv failures become visible in the console.
-  void _debugMpv(Player player) {
-    if (!kDebugMode) return;
-    final platform = player.platform;
-    if (platform is NativePlayer) {
-      platform.setProperty('terminal', 'yes');
-      platform.setProperty('msg-level', 'all=warn');
-    }
-    player.stream.log.listen((log) {
-      debugPrint('[mpv] ${log.prefix}: ${log.text}');
-    });
   }
 
   /// Waits for the new media to report a duration so a seek lands.

@@ -1035,20 +1035,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationNever => 'Not yet';
 
   @override
-  String get notificationSendTest => 'Send a test notification';
-
-  @override
   String get notificationCheckNow => 'Check now';
 
   @override
   String get notificationChecking => 'Checking…';
-
-  @override
-  String get notificationTestTitle => 'Anilord';
-
-  @override
-  String get notificationTestBody =>
-      'This is a test notification from Anilord.';
 
   @override
   String notificationCheckDone(int count) {
@@ -1067,13 +1057,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationBatteryLater => 'Later';
-
-  @override
-  String get notificationDiagnosticsTitle => 'Notification log';
-
-  @override
-  String get notificationDiagnosticsHint =>
-      'Stored on this device only, with no source names or tokens. Tap to export.';
 
   @override
   String notificationEpisodeAvailable(int number) {
@@ -1836,11 +1819,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diagnosticsTitle => 'Diagnostics';
 
   @override
-  String get diagnosticsHint =>
-      'An internal log of states, errors and timings. It holds no source names or addresses.';
+  String get diagnosticsCopy => 'Copy log';
 
   @override
-  String get diagnosticsExport => 'Export log';
+  String get diagnosticsCopied => 'Log copied';
+
+  @override
+  String get diagnosticsShare => 'Share as a file';
 
   @override
   String get diagnosticsClear => 'Clear log';
@@ -2268,17 +2253,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountDeletedTitle => 'This account was deleted';
 
   @override
-  String get diagnosticsSyncTitle => 'Sync inspector';
-
-  @override
-  String get syncNow => 'Sync now';
-
-  @override
   String get syncRetry => 'Retry';
-
-  @override
-  String get syncFailureHint =>
-      'Your changes stay on this device and upload when the connection returns.';
 
   @override
   String syncStatusSyncedAt(String time) {
@@ -2287,19 +2262,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncStatusError => 'Sync failed';
-
-  @override
-  String syncPendingChanges(String count) {
-    return 'Pending changes · $count';
-  }
-
-  @override
-  String syncLastError(String code) {
-    return 'Last error: $code';
-  }
-
-  @override
-  String get syncNeverSynced => 'Not synced yet';
 
   @override
   String get cooldownCanChangeNow => 'You can change it now';

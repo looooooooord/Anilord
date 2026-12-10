@@ -28,7 +28,6 @@ import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
-import 'package:anilord/features/sync/presentation/sync_status_tile.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
@@ -604,7 +603,6 @@ Future<void> _chooseLanguage(String code) async {
                       ],
                     ),
                   ),
-                  const SyncStatusTile(),
                   SettingsRow(
                     icon: PhosphorIconsRegular.devices,
                     title: l10n.devicesTitle,

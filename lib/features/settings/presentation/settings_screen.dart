@@ -9,7 +9,6 @@ import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/notifications/presentation/widgets/notification_bell.dart';
 import 'package:anilord/features/privacy/presentation/privacy_section.dart';
-import 'package:anilord/features/sync/presentation/sync_status_tile.dart';
 import 'package:anilord/features/settings/presentation/sections/about_section.dart';
 import 'package:anilord/features/settings/presentation/sections/appearance_section.dart';
 import 'package:anilord/features/settings/presentation/sections/content_section.dart';
@@ -18,7 +17,6 @@ import 'package:anilord/features/settings/presentation/sections/notifications_se
 import 'package:anilord/features/settings/presentation/sections/player_section.dart';
 import 'package:anilord/features/settings/presentation/settings_detail_screens.dart';
 import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
-import 'package:anilord/features/settings/presentation/widgets/diagnostics_sheet.dart';
 import 'package:anilord/features/settings/presentation/widgets/profile_header.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
@@ -72,9 +70,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           children: <Widget>[
             const ProfileHeader(),
-            // The account's sync state, right under the account, so a change
-            // that did not reach the server is visible without a diagnosis.
-            const SyncStatusTile(),
             const SizedBox(height: AppSpacing.md),
             const WatchStatsQuickGlance(),
             Padding(
@@ -124,7 +119,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             children: <Widget>[
               const ProfileHeader(),
-              const SyncStatusTile(),
               const SizedBox(height: AppSpacing.md),
               const WatchStatsQuickGlance(),
               const SizedBox(height: AppSpacing.xl),
@@ -282,11 +276,6 @@ class _HelpInline extends StatelessWidget {
             context,
             builder: (BuildContext context) => const ProblemReportSheet(),
           ),
-        ),
-        SettingsRow(
-          icon: PhosphorIconsRegular.bug,
-          title: l10n.diagnosticsTitle,
-          onTap: () => showDiagnosticsSheet(context),
         ),
         SettingsRow(
           icon: PhosphorIconsRegular.shieldCheck,

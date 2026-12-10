@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
@@ -17,7 +16,6 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/franchise/franchise_engine.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/sources/support/feed_cache.dart';
-import 'package:anilord/core/sources/support/source_timing.dart';
 import 'package:anilord/core/sources/title_affinity.dart';
 
 /// The single entry point the interface uses for every catalogue.
@@ -571,7 +569,7 @@ class AnimeRepository {
   ) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        return await timedSource(source.id, step, call).timeout(timeout);
+        return await call().timeout(timeout);
       } on Object catch (error) {
         _log(source, step, error);
         if (attempt == 0) await _backoff();
@@ -590,7 +588,7 @@ class AnimeRepository {
     Object? error;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        return await timedSource(source.id, step, call).timeout(timeout);
+        return await call().timeout(timeout);
       } on Object catch (failure) {
         error = failure;
         _log(source, step, failure);
@@ -644,8 +642,11 @@ class AnimeRepository {
   }
 
   void _log(AnimeSource source, String step, Object error) {
-    if (!kDebugMode) return;
-    debugPrint('[source:${source.id}] $step failed with ${error.runtimeType}');
+    // The catalogue is named only by its position, never by its own name.
+    final int index = _sources.indexOf(source);
+    DiagnosticsLog.instance
+      ..event('source', 'S${index < 0 ? '?' : index + 1} $step failed')
+      ..error('source', error);
   }
 }
 

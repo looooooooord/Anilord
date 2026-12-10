@@ -453,11 +453,8 @@
   "notificationBatteryOff": "Restricted",
   "notificationLastCheckRow": "Last check",
   "notificationNever": "Not yet",
-  "notificationSendTest": "Send a test notification",
   "notificationCheckNow": "Check now",
   "notificationChecking": "Checking…",
-  "notificationTestTitle": "Anilord",
-  "notificationTestBody": "This is a test notification from Anilord.",
   "notificationCheckDone": "{count} new episodes",
   "@notificationCheckDone": {
     "placeholders": {
@@ -470,8 +467,6 @@
   "notificationBatteryAskBody": "The system may delay the episode check to save battery. Let Anilord run without limits so alerts arrive on time.",
   "notificationBatteryAllow": "Allow",
   "notificationBatteryLater": "Later",
-  "notificationDiagnosticsTitle": "Notification log",
-  "notificationDiagnosticsHint": "Stored on this device only, with no source names or tokens. Tap to export.",
   "notificationEpisodeAvailable": "Episode {number} is now available",
   "notificationEpisodesCount": "{count} new episodes",
   "settingsCheckUpdates": "Check for updates",
@@ -897,8 +892,9 @@
     }
   },
   "diagnosticsTitle": "Diagnostics",
-  "diagnosticsHint": "An internal log of states, errors and timings. It holds no source names or addresses.",
-  "diagnosticsExport": "Export log",
+  "diagnosticsCopy": "Copy log",
+  "diagnosticsCopied": "Log copied",
+  "diagnosticsShare": "Share as a file",
   "diagnosticsClear": "Clear log",
   "diagnosticsCleared": "Log cleared",
   "diagnosticsEmpty": "No log yet",
@@ -1067,10 +1063,7 @@
   "thisWeek": "This week",
   "trySearch": "Try",
   "accountDeletedTitle": "This account was deleted",
-  "diagnosticsSyncTitle": "Sync inspector",
-  "syncNow": "Sync now",
   "syncRetry": "Retry",
-  "syncFailureHint": "Your changes stay on this device and upload when the connection returns.",
   "syncStatusSyncedAt": "Synced · {time}",
   "@syncStatusSyncedAt": {
     "placeholders": {
@@ -1080,23 +1073,6 @@
     }
   },
   "syncStatusError": "Sync failed",
-  "syncPendingChanges": "Pending changes · {count}",
-  "@syncPendingChanges": {
-    "placeholders": {
-      "count": {
-        "type": "String"
-      }
-    }
-  },
-  "syncLastError": "Last error: {code}",
-  "@syncLastError": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "syncNeverSynced": "Not synced yet",
   "cooldownCanChangeNow": "You can change it now",
   "completionNameTitle": "Your name",
   "completionPhotoTitle": "Your photo",

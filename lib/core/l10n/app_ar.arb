@@ -488,11 +488,8 @@
   "notificationBatteryOff": "مقيّد",
   "notificationLastCheckRow": "آخر فحص",
   "notificationNever": "لم يحدث بعد",
-  "notificationSendTest": "إرسال إشعار تجريبي",
   "notificationCheckNow": "فحص الآن",
   "notificationChecking": "جارٍ الفحص…",
-  "notificationTestTitle": "Anilord",
-  "notificationTestBody": "هذا إشعار تجريبي من Anilord.",
   "notificationCheckDone": "{count} حلقة جديدة",
   "@notificationCheckDone": {
     "placeholders": {
@@ -505,8 +502,6 @@
   "notificationBatteryAskBody": "قد يؤجل النظام فحص الحلقات لتوفير البطارية. اسمح لـ Anilord بالعمل دون قيود لتصلك التنبيهات في وقتها.",
   "notificationBatteryAllow": "السماح",
   "notificationBatteryLater": "لاحقاً",
-  "notificationDiagnosticsTitle": "سجل الإشعارات",
-  "notificationDiagnosticsHint": "يُحفظ على الجهاز فقط، بلا أسماء مصادر أو رموز. اضغط للتصدير.",
   "notificationEpisodeAvailable": "الحلقة {number} متاحة الآن",
   "@notificationEpisodeAvailable": {
     "placeholders": {
@@ -970,8 +965,9 @@
     }
   },
   "diagnosticsTitle": "التشخيص",
-  "diagnosticsHint": "سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.",
-  "diagnosticsExport": "تصدير السجل",
+  "diagnosticsCopy": "نسخ السجل",
+  "diagnosticsCopied": "تم نسخ السجل",
+  "diagnosticsShare": "مشاركة كملف",
   "diagnosticsClear": "مسح السجل",
   "diagnosticsCleared": "تم مسح السجل",
   "diagnosticsEmpty": "لا يوجد سجل بعد",
@@ -1140,10 +1136,7 @@
   "thisWeek": "هذا الأسبوع",
   "trySearch": "جرّب",
   "accountDeletedTitle": "تم حذف هذا الحساب",
-  "diagnosticsSyncTitle": "حالة المزامنة",
-  "syncNow": "مزامنة الآن",
   "syncRetry": "إعادة المحاولة",
-  "syncFailureHint": "تبقى تغييراتك على هذا الجهاز وتُرفع عند عودة الاتصال.",
   "syncStatusSyncedAt": "تمت المزامنة · {time}",
   "@syncStatusSyncedAt": {
     "placeholders": {
@@ -1153,23 +1146,6 @@
     }
   },
   "syncStatusError": "تعذّرت المزامنة",
-  "syncPendingChanges": "تغييرات معلّقة · {count}",
-  "@syncPendingChanges": {
-    "placeholders": {
-      "count": {
-        "type": "String"
-      }
-    }
-  },
-  "syncLastError": "آخر خطأ: {code}",
-  "@syncLastError": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "syncNeverSynced": "لم تتم المزامنة بعد",
   "cooldownCanChangeNow": "يمكنك التغيير الآن",
   "completionNameTitle": "اسمك",
   "completionPhotoTitle": "صورتك",

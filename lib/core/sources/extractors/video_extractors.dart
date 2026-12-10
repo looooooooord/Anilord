@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:html/parser.dart' as html;
-import 'package:flutter/foundation.dart';
 
 import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
 
@@ -232,8 +232,9 @@ class VideoExtraction {
   }
 
   static void _log(String step, Object error) {
-    if (!kDebugMode) return;
-    debugPrint('[extractor:$step] ${error.runtimeType}');
+    DiagnosticsLog.instance
+      ..event('source', 'extract $step failed')
+      ..error('source', error);
   }
 }
 

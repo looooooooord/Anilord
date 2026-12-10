@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -106,12 +104,6 @@ class SourceConfigController extends Notifier<SourceConfig> {
     }
   }
 
-  /// Used by the diagnostics screen and by tests; never shown to the user.
-  @visibleForTesting
-  String describe() => jsonEncode(<String, Object?>{
-    'version': state.version,
-    'sources': state.sources.length,
-  });
 }
 
 final sourceConfigProvider =

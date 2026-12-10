@@ -30,11 +30,6 @@ import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
 class GoogleCompletionFlow extends ConsumerStatefulWidget {
   const GoogleCompletionFlow({required this.onCompleted, super.key});
 
-  /// Counts full-page builds, so a test can prove a keystroke does not cause
-  /// one.
-  @visibleForTesting
-  static int debugBuilds = 0;
-
   final VoidCallback onCompleted;
 
   @override
@@ -349,7 +344,6 @@ class _GoogleCompletionFlowState extends ConsumerState<GoogleCompletionFlow> {
 
   @override
   Widget build(BuildContext context) {
-    GoogleCompletionFlow.debugBuilds++;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;

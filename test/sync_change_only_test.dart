@@ -250,15 +250,6 @@ void main() {
     expect(service.documentsWritten, baseline + 1);
   });
 
-  test('the inspector reports the listener, pulls and pushes', () async {
-    await service.attach('u1', enabled: true);
-    final Map<String, SyncCollectionInfo> info = service.inspectorSnapshot();
-    expect(service.isAllowed, isTrue);
-    expect(info['library']!.listener, 'attached');
-    expect(info['library']!.lastPushAt, isNotNull);
-    expect(info['settings']!.lastPullAt, isNotNull);
-  });
-
   test('a removal on one device removes the item on the other in seconds',
       () async {
     final FakeFirebaseFirestore firestore = FakeFirebaseFirestore();

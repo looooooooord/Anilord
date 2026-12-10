@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -95,9 +93,7 @@ class LatestEnricher {
       try {
         return await _repository.details(ref);
       } on Object catch (error) {
-        if (kDebugMode) {
-          debugPrint('[enrich] ${ref.sourceId} ${error.runtimeType}');
-        }
+        DiagnosticsLog.instance.error('source', error);
         return null;
       }
     });

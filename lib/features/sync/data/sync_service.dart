@@ -19,28 +19,6 @@ import 'package:anilord/features/watch_stats/domain/watch_stats_repository.dart'
 /// The live state shown under the sync switch.
 enum SyncStatus { off, syncing, synced, offline, error }
 
-/// What one synced collection is doing right now. The hidden diagnostics
-/// export prints one line per collection so a silent failure is impossible.
-class SyncCollectionInfo {
-  const SyncCollectionInfo({
-    this.lastPushAt,
-    this.lastPullAt,
-    this.outboxSize = 0,
-    this.deadLetters = 0,
-    this.lastError,
-    this.listener = 'detached',
-  });
-
-  final DateTime? lastPushAt;
-  final DateTime? lastPullAt;
-  final int outboxSize;
-  final int deadLetters;
-
-  /// The last failure with its Firestore code and the exact document path.
-  final String? lastError;
-  final String listener;
-}
-
 /// One document write, kept together with the operation kind so a failed write
 /// can wait in the outbox and be retried later.
 class _DocWrite {
@@ -127,16 +105,6 @@ class SyncService {
   /// The last failure, shown with its document path in the sync status.
   final ValueNotifier<String?> lastError = ValueNotifier<String?>(null);
 
-  static const List<String> _inspectorCollections = <String>[
-    'library',
-    'progress',
-    'stats',
-    'settings',
-    'searches',
-    'profile',
-    'devices',
-  ];
-
   final Map<String, _CollectionState> _collections =
       <String, _CollectionState>{};
 
@@ -202,60 +170,6 @@ class SyncService {
   /// Whether writes are still waiting in the outbox. The sign-out warning asks
   /// this before the account's local data is removed.
   bool get hasPendingWrites => pendingWriteCount > 0;
-
-  /// The full state of every collection, for the hidden diagnostics export.
-  Map<String, SyncCollectionInfo> inspectorSnapshot() {
-    final List<Map<String, Object?>> outbox = _readOutbox();
-    int outboxFor(String collection) => outbox
-        .where(
-          (Map<String, Object?> item) =>
-              item['collection'] == collection && item['dead'] != true,
-        )
-        .length;
-    int deadFor(String collection) => outbox
-        .where(
-          (Map<String, Object?> item) =>
-              item['collection'] == collection && item['dead'] == true,
-        )
-        .length;
-    return <String, SyncCollectionInfo>{
-      for (final String name in _inspectorCollections)
-        name: SyncCollectionInfo(
-          lastPushAt: _state(name).lastPushAt,
-          lastPullAt: _state(name).lastPullAt,
-          outboxSize: outboxFor(name),
-          deadLetters: deadFor(name),
-          lastError: _state(name).lastError,
-          listener: _ready ? _state(name).listener : 'detached',
-        ),
-    };
-  }
-
-  /// Whether sync is allowed at all: attached to a verified, complete account
-  /// with the switch on. The inspector prints this alongside the rest.
-  bool get isAllowed => _ready;
-
-  /// One line per collection, written into the diagnostics log before the
-  /// file is exported.
-  Future<void> logInspector(String Function(DateTime? at) formatTime) async {
-    final Map<String, SyncCollectionInfo> info = inspectorSnapshot();
-    DiagnosticsLog.instance.event(
-      'sync',
-      'allowed=$isAllowed status=${status.value.name} '
-      'outbox=${info.values.fold<int>(0, (int sum, SyncCollectionInfo c) => sum + c.outboxSize)} '
-      'dead=${info.values.fold<int>(0, (int sum, SyncCollectionInfo c) => sum + c.deadLetters)}',
-    );
-    for (final MapEntry<String, SyncCollectionInfo> entry in info.entries) {
-      final SyncCollectionInfo value = entry.value;
-      DiagnosticsLog.instance.event(
-        'sync',
-        '${entry.key} push=${formatTime(value.lastPushAt)} '
-        'pull=${formatTime(value.lastPullAt)} outbox=${value.outboxSize} '
-        'dead=${value.deadLetters} listener=${value.listener} '
-        'error=${value.lastError ?? 'none'}',
-      );
-    }
-  }
 
   /// Local changes are ignored only while a remote document is being applied.
   /// The payload maps above already stop an imported document from being sent
@@ -497,7 +411,10 @@ class SyncService {
     final String message = _describeError(error, path);
     _state(collection).lastError = message;
     lastError.value = message;
-    DiagnosticsLog.instance.event('sync', 'write failed $message');
+    // The path holds the account id, so only the collection is written.
+    DiagnosticsLog.instance
+      ..event('sync', 'write failed $collection')
+      ..error('sync-$collection', error);
   }
 
   String _describeError(Object error, String path) {

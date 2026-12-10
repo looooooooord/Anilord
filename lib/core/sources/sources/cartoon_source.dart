@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -736,8 +737,9 @@ class CartoonSource implements AnimeSource {
   }
 
   void _log(String step, Object error) {
-    if (!kDebugMode) return;
-    debugPrint('[${catalogue.label}:$step] ${error.runtimeType}');
+    DiagnosticsLog.instance
+      ..event('source', '$step failed')
+      ..error('source', error);
   }
 }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import 'package:anilord/core/updates/update_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+import 'package:anilord/features/settings/presentation/widgets/diagnostics_sheet.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 
 final appInfoProvider = FutureProvider<PackageInfo>(
@@ -26,7 +28,20 @@ class AboutSection extends ConsumerStatefulWidget {
 }
 
 class _AboutSectionState extends ConsumerState<AboutSection> {
+  static const int _tapsForDiagnostics = 7;
+
   bool _checking = false;
+  int _taps = 0;
+
+  /// Seven taps on the version open the hidden diagnostics panel. Nothing on
+  /// the screen hints at it.
+  void _onVersionTap() {
+    _taps++;
+    if (_taps < _tapsForDiagnostics) return;
+    _taps = 0;
+    HapticFeedback.mediumImpact();
+    showDiagnosticsSheet(context);
+  }
 
   void _message(String text) {
     AppToast.show(context, text);
@@ -86,16 +101,20 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    ref.watch(appInfoProvider);
+    final PackageInfo? info = ref.watch(appInfoProvider).asData?.value;
+    final String version = info?.version ?? '';
+    final String build = info?.buildNumber ?? '';
+    final String versionText = version.isEmpty
+        ? build
+        : (build.isEmpty ? version : '$version ($build)');
 
     return SettingsSection(
       title: l10n.settingsSectionAbout,
       children: <Widget>[
         SettingsRow(
           icon: PhosphorIconsRegular.info,
-          title: 'Version ${ref.watch(appInfoProvider).asData?.value.version ?? ''} '
-              '(${ref.watch(appInfoProvider).asData?.value.buildNumber ?? ''})',
-          onTap: null,
+          title: l10n.versionLabel(versionText),
+          onTap: _onVersionTap,
         ),
         SettingsRow(
           icon: PhosphorIconsRegular.arrowClockwise,

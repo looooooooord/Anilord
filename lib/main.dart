@@ -39,29 +39,29 @@ import 'package:anilord/features/notifications/data/notification_worker.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // The hidden log starts before any handler is installed, so a crash during
+  // start-up still reaches it. It runs in release too.
+  await DiagnosticsLog.instance.initialize();
+
   // A failing frame shows the calm placeholder instead of the red screen.
   ErrorWidget.builder = (FlutterErrorDetails details) =>
       const AppErrorFallback();
 
-  if (kReleaseMode) {
-    FlutterError.onError = (FlutterErrorDetails details) {
+  FlutterError.onError = (FlutterErrorDetails details) {
+    DiagnosticsLog.instance.error('crash', details.exception, details.stack);
+    if (kReleaseMode) {
       FirebaseCrashlytics.instance.recordFlutterFatalError(details);
-      FlutterError.presentError(details);
-    };
-    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    }
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    DiagnosticsLog.instance.error('crash', error, stack);
+    if (kReleaseMode) {
       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
-  } else {
-    FlutterError.onError = (FlutterErrorDetails details) {
-      FlutterError.presentError(details);
-    };
-    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-      return true;
-    };
-  }
-
-  WidgetsFlutterBinding.ensureInitialized();
+    }
+    return true;
+  };
   // Covers are small; a bounded image cache keeps a long scroll from holding
   // whole posters in memory until the process is killed.
   PaintingBinding.instance.imageCache
@@ -84,8 +84,6 @@ Future<void> main() async {
   // A sign-out that could not finish its cache wipe retries here, before any
   // screen can read a document of the previous account.
   await clearPendingFirestoreWipe();
-  // The diagnostics log runs in release too; it only holds internal ids.
-  await DiagnosticsLog.instance.initialize();
   await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
     DeviceOrientation.portraitUp,
   ]);

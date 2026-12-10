@@ -7,7 +7,6 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:internet_connection_checker_plus/internet_connection_checker_plus.dart';
 import 'package:disk_space_plus/disk_space_plus.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
@@ -1271,7 +1270,7 @@ class HttpDownloadService implements DownloadService {
     if (size != total) throw _Unsupported();
     await _saveResume(item.id, null, clear: true, force: true);
     await _complete(item, target.path, size, size, stream.quality);
-    _logSpeed('mp4-chunks', total, clock.elapsed, ranges.length);
+
   }
 
   Future<void> _runChunk({
@@ -1628,7 +1627,7 @@ class HttpDownloadService implements DownloadService {
     await _saveResume(item.id, null, clear: true, force: true);
     final int finalSize = await target.length();
     await _complete(item, target.path, finalSize, finalSize, stream.quality);
-    _logSpeed('mp4-single', downloaded, clock.elapsed, 1);
+
   }
 
   // ------------------------------------------------------------------ hls
@@ -1772,7 +1771,7 @@ class HttpDownloadService implements DownloadService {
       // fetches exactly those.
       throw _Unsupported();
     }
-    _logSpeed('hls-segments', bytes, clock.elapsed, _segmentWorkers);
+
 
     final List<String> names = <String>[
       for (int index = 0; index < count; index++) _segmentName(index),
@@ -2250,25 +2249,8 @@ class HttpDownloadService implements DownloadService {
   }
 
   static void _log(String step, Object error) {
-    if (!kDebugMode) return;
-    debugPrint('[download:$step] ${error.runtimeType}');
-  }
-
-  /// Debug-only throughput line, used for the speed measurements.
-  static void _logSpeed(
-    String label,
-    int bytes,
-    Duration elapsed,
-    int connections,
-  ) {
-    if (!kDebugMode) return;
-    final double seconds = elapsed.inMilliseconds / 1000;
-    if (seconds <= 0 || bytes <= 0) return;
-    final double mbps = bytes / 1024 / 1024 / seconds;
-    debugPrint(
-      '[download] $label ${mbps.toStringAsFixed(2)} MB/s '
-      '($bytes bytes, ${seconds.toStringAsFixed(1)}s, '
-      '$connections connections)',
-    );
+    DiagnosticsLog.instance
+      ..event('download', '$step failed')
+      ..error('download', error);
   }
 }

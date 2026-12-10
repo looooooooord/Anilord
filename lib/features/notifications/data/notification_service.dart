@@ -32,7 +32,6 @@ class NotificationService {
   /// the summary below them.
   static const String episodeGroupKey = 'anilord_episodes';
   static const int summaryNotificationId = 9100;
-  static const int testNotificationId = 9110;
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -502,34 +501,6 @@ class NotificationService {
               lines,
               contentTitle: title,
             ),
-            color: const Color(0xFFF50417),
-          ),
-        ),
-      );
-    } on Object catch (error, stack) {
-      DiagnosticsLog.instance.error('notify', error, stack);
-    }
-  }
-
-  /// A card the reader asks for, to prove the shade works.
-  Future<void> showTest({
-    required String title,
-    required String body,
-  }) async {
-    if (!await _ensureReady()) return;
-    try {
-      await _plugin.show(
-        id: testNotificationId,
-        title: title,
-        body: body,
-        payload: jsonEncode(<String, String>{'r': '/settings'}),
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            episodesChannelId,
-            _episodesChannelName,
-            importance: Importance.defaultImportance,
-            priority: Priority.defaultPriority,
-            autoCancel: true,
             color: const Color(0xFFF50417),
           ),
         ),

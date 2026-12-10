@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
@@ -411,8 +412,9 @@ class StreamResolver {
   }
 
   static void _log(String step, Object error) {
-    if (!kDebugMode) return;
-    debugPrint('[resolver:$step] ${error.runtimeType}');
+    DiagnosticsLog.instance
+      ..event('source', 'resolve $step failed')
+      ..error('source', error);
   }
 }
 

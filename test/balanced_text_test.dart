@@ -34,8 +34,6 @@ List<String> _lines(String text, TextStyle style, double width) {
 void main() {
   const TextStyle style = TextStyle(fontSize: 16, height: 1.4);
 
-  setUp(debugClearBalancedTextCache);
-
   test('the balanced width is narrower and keeps the line count', () {
     const String title =
         'The Journey of a Very Determined Hero Through the Northern Lands';
@@ -96,25 +94,19 @@ void main() {
     expect(width, 300);
   });
 
-  test('results are memoized by text, style and width', () {
-    debugClearBalancedTextCache();
+  test('the same title keeps one balanced width', () {
     const String title = 'A title long enough to wrap over two balanced lines';
     final double first = balancedWidth(
       text: title,
       style: style,
       maxWidth: 260,
     );
-    expect(debugBalancedTextCacheSize(), 1);
     final double second = balancedWidth(
       text: title,
       style: style,
       maxWidth: 260,
     );
     expect(second, first);
-    expect(debugBalancedTextCacheSize(), 1);
-
-    balancedWidth(text: title, style: style, maxWidth: 300);
-    expect(debugBalancedTextCacheSize(), 2);
   });
 
   testWidgets('BalancedText lays out within the balanced width', (

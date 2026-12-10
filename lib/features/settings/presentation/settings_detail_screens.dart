@@ -25,7 +25,6 @@ import 'package:anilord/features/settings/presentation/sections/downloads_sectio
 import 'package:anilord/features/settings/presentation/sections/notifications_section.dart';
 import 'package:anilord/features/settings/presentation/sections/player_section.dart';
 import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
-import 'package:anilord/features/settings/presentation/widgets/diagnostics_sheet.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 
@@ -167,11 +166,6 @@ class HelpScreen extends StatelessWidget {
                 context,
                 builder: (BuildContext context) => const ProblemReportSheet(),
               ),
-            ),
-            SettingsRow(
-              icon: PhosphorIconsRegular.bug,
-              title: l10n.diagnosticsTitle,
-              onTap: () => showDiagnosticsSheet(context),
             ),
             SettingsRow(
               icon: PhosphorIconsRegular.shieldCheck,

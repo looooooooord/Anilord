@@ -1928,12 +1928,6 @@ abstract class AppLocalizations {
   /// **'لم يحدث بعد'**
   String get notificationNever;
 
-  /// No description provided for @notificationSendTest.
-  ///
-  /// In ar, this message translates to:
-  /// **'إرسال إشعار تجريبي'**
-  String get notificationSendTest;
-
   /// No description provided for @notificationCheckNow.
   ///
   /// In ar, this message translates to:
@@ -1945,18 +1939,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'جارٍ الفحص…'**
   String get notificationChecking;
-
-  /// No description provided for @notificationTestTitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'Anilord'**
-  String get notificationTestTitle;
-
-  /// No description provided for @notificationTestBody.
-  ///
-  /// In ar, this message translates to:
-  /// **'هذا إشعار تجريبي من Anilord.'**
-  String get notificationTestBody;
 
   /// No description provided for @notificationCheckDone.
   ///
@@ -1987,18 +1969,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'لاحقاً'**
   String get notificationBatteryLater;
-
-  /// No description provided for @notificationDiagnosticsTitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'سجل الإشعارات'**
-  String get notificationDiagnosticsTitle;
-
-  /// No description provided for @notificationDiagnosticsHint.
-  ///
-  /// In ar, this message translates to:
-  /// **'يُحفظ على الجهاز فقط، بلا أسماء مصادر أو رموز. اضغط للتصدير.'**
-  String get notificationDiagnosticsHint;
 
   /// No description provided for @notificationEpisodeAvailable.
   ///
@@ -3326,17 +3296,23 @@ abstract class AppLocalizations {
   /// **'التشخيص'**
   String get diagnosticsTitle;
 
-  /// No description provided for @diagnosticsHint.
+  /// No description provided for @diagnosticsCopy.
   ///
   /// In ar, this message translates to:
-  /// **'سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.'**
-  String get diagnosticsHint;
+  /// **'نسخ السجل'**
+  String get diagnosticsCopy;
 
-  /// No description provided for @diagnosticsExport.
+  /// No description provided for @diagnosticsCopied.
   ///
   /// In ar, this message translates to:
-  /// **'تصدير السجل'**
-  String get diagnosticsExport;
+  /// **'تم نسخ السجل'**
+  String get diagnosticsCopied;
+
+  /// No description provided for @diagnosticsShare.
+  ///
+  /// In ar, this message translates to:
+  /// **'مشاركة كملف'**
+  String get diagnosticsShare;
 
   /// No description provided for @diagnosticsClear.
   ///
@@ -4076,29 +4052,11 @@ abstract class AppLocalizations {
   /// **'تم حذف هذا الحساب'**
   String get accountDeletedTitle;
 
-  /// No description provided for @diagnosticsSyncTitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'حالة المزامنة'**
-  String get diagnosticsSyncTitle;
-
-  /// No description provided for @syncNow.
-  ///
-  /// In ar, this message translates to:
-  /// **'مزامنة الآن'**
-  String get syncNow;
-
   /// No description provided for @syncRetry.
   ///
   /// In ar, this message translates to:
   /// **'إعادة المحاولة'**
   String get syncRetry;
-
-  /// No description provided for @syncFailureHint.
-  ///
-  /// In ar, this message translates to:
-  /// **'تبقى تغييراتك على هذا الجهاز وتُرفع عند عودة الاتصال.'**
-  String get syncFailureHint;
 
   /// No description provided for @syncStatusSyncedAt.
   ///
@@ -4111,24 +4069,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تعذّرت المزامنة'**
   String get syncStatusError;
-
-  /// No description provided for @syncPendingChanges.
-  ///
-  /// In ar, this message translates to:
-  /// **'تغييرات معلّقة · {count}'**
-  String syncPendingChanges(String count);
-
-  /// No description provided for @syncLastError.
-  ///
-  /// In ar, this message translates to:
-  /// **'آخر خطأ: {code}'**
-  String syncLastError(String code);
-
-  /// No description provided for @syncNeverSynced.
-  ///
-  /// In ar, this message translates to:
-  /// **'لم تتم المزامنة بعد'**
-  String get syncNeverSynced;
 
   /// No description provided for @cooldownCanChangeNow.
   ///

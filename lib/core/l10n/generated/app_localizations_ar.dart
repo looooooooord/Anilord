@@ -1049,19 +1049,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationNever => 'لم يحدث بعد';
 
   @override
-  String get notificationSendTest => 'إرسال إشعار تجريبي';
-
-  @override
   String get notificationCheckNow => 'فحص الآن';
 
   @override
   String get notificationChecking => 'جارٍ الفحص…';
-
-  @override
-  String get notificationTestTitle => 'Anilord';
-
-  @override
-  String get notificationTestBody => 'هذا إشعار تجريبي من Anilord.';
 
   @override
   String notificationCheckDone(int count) {
@@ -1080,13 +1071,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get notificationBatteryLater => 'لاحقاً';
-
-  @override
-  String get notificationDiagnosticsTitle => 'سجل الإشعارات';
-
-  @override
-  String get notificationDiagnosticsHint =>
-      'يُحفظ على الجهاز فقط، بلا أسماء مصادر أو رموز. اضغط للتصدير.';
 
   @override
   String notificationEpisodeAvailable(int number) {
@@ -1855,11 +1839,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get diagnosticsTitle => 'التشخيص';
 
   @override
-  String get diagnosticsHint =>
-      'سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.';
+  String get diagnosticsCopy => 'نسخ السجل';
 
   @override
-  String get diagnosticsExport => 'تصدير السجل';
+  String get diagnosticsCopied => 'تم نسخ السجل';
+
+  @override
+  String get diagnosticsShare => 'مشاركة كملف';
 
   @override
   String get diagnosticsClear => 'مسح السجل';
@@ -2289,17 +2275,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get accountDeletedTitle => 'تم حذف هذا الحساب';
 
   @override
-  String get diagnosticsSyncTitle => 'حالة المزامنة';
-
-  @override
-  String get syncNow => 'مزامنة الآن';
-
-  @override
   String get syncRetry => 'إعادة المحاولة';
-
-  @override
-  String get syncFailureHint =>
-      'تبقى تغييراتك على هذا الجهاز وتُرفع عند عودة الاتصال.';
 
   @override
   String syncStatusSyncedAt(String time) {
@@ -2308,19 +2284,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get syncStatusError => 'تعذّرت المزامنة';
-
-  @override
-  String syncPendingChanges(String count) {
-    return 'تغييرات معلّقة · $count';
-  }
-
-  @override
-  String syncLastError(String code) {
-    return 'آخر خطأ: $code';
-  }
-
-  @override
-  String get syncNeverSynced => 'لم تتم المزامنة بعد';
 
   @override
   String get cooldownCanChangeNow => 'يمكنك التغيير الآن';

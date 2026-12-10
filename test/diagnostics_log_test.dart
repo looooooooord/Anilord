@@ -15,7 +15,6 @@ void main() {
   });
 
   tearDownAll(() async {
-    DiagnosticsLog.instance.stopFrameWatch();
     await DiagnosticsLog.instance.clear();
     await directory.delete(recursive: true);
   });

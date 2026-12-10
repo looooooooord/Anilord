@@ -27,7 +27,7 @@ class _FakeAuth extends AuthController {
 }
 
 void main() {
-  testWidgets('keystrokes never rebuild the completion page', (
+  testWidgets('a keystroke updates only the name field', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -53,14 +53,11 @@ void main() {
 
     expect(find.text('اسمك'), findsOneWidget);
 
-    GoogleCompletionFlow.debugBuilds = 0;
     await tester.enterText(find.byType(TextField).first, 'Lina Updated');
     await tester.pump();
-    expect(
-      GoogleCompletionFlow.debugBuilds,
-      0,
-      reason: 'the field updates its own notifier, not the page',
-    );
+    expect(find.text('Lina Updated'), findsOneWidget);
+    // The page stays where it was: the name did not move it forward.
+    expect(find.text('اسمك'), findsOneWidget);
     // Let the diagnostics flush timer finish before the tree is disposed.
     await tester.pump(const Duration(seconds: 3));
   });

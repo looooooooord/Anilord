@@ -137,9 +137,3 @@ void _store(String key, double value) {
   }
 }
 
-/// Visible for tests: how many balances are currently remembered.
-@visibleForTesting
-int debugBalancedTextCacheSize() => _cache.length;
-
-@visibleForTesting
-void debugClearBalancedTextCache() => _cache.clear();

@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
@@ -10,42 +9,49 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
-import 'package:anilord/features/sync/data/sync_providers.dart';
-import 'package:anilord/features/sync/data/sync_service.dart';
 
-/// The hidden diagnostics panel: the version number opens it after seven taps.
+/// The hidden diagnostics panel. Nothing links to it: seven taps on the
+/// version in «حول التطبيق» open it.
 Future<void> showDiagnosticsSheet(BuildContext context) {
   final AppLocalizations l10n = AppLocalizations.of(context);
   return AppSheets.show<void>(
     context,
     title: l10n.diagnosticsTitle,
-    subtitle: l10n.diagnosticsHint,
     children: const <Widget>[_DiagnosticsActions()],
   );
 }
 
-class _DiagnosticsActions extends ConsumerWidget {
+class _DiagnosticsActions extends ConsumerStatefulWidget {
   const _DiagnosticsActions();
 
-  static String _time(DateTime? at) =>
-      at == null ? '-' : at.toIso8601String();
+  @override
+  ConsumerState<_DiagnosticsActions> createState() => _DiagnosticsActionsState();
+}
 
-  Future<void> _export(BuildContext context, WidgetRef ref) async {
+class _DiagnosticsActionsState extends ConsumerState<_DiagnosticsActions> {
+  Future<void> _copy(BuildContext context) async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    // The inspector is part of the export, so a sync failure is never a
-    // mystery when the log is read.
-    await ref.read(syncServiceProvider).logInspector(_time);
-    final String? path = await DiagnosticsLog.instance.filePath();
-    if (path == null) {
-      if (context.mounted) AppToast.error(context, l10n.diagnosticsExportFailed);
-      return;
-    }
-    final File file = File(path);
-    if (!await file.exists() || await file.length() == 0) {
+    final DiagnosticsLog log = DiagnosticsLog.instance;
+    if (!await log.hasEntries()) {
       if (context.mounted) AppToast.show(context, l10n.diagnosticsEmpty);
       return;
     }
-    await DiagnosticsLog.instance.flush();
+    await log.flush();
+    await Clipboard.setData(ClipboardData(text: log.read()));
+    if (context.mounted) AppToast.success(context, l10n.diagnosticsCopied);
+  }
+
+  Future<void> _share(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final DiagnosticsLog log = DiagnosticsLog.instance;
+    final String? path = await log.filePath();
+    if (path == null || !await log.hasEntries()) {
+      if (context.mounted) {
+        AppToast.error(context, l10n.diagnosticsExportFailed);
+      }
+      return;
+    }
+    await log.flush();
     if (!context.mounted) return;
     try {
       await SharePlus.instance.share(
@@ -55,7 +61,9 @@ class _DiagnosticsActions extends ConsumerWidget {
         ),
       );
     } on Object {
-      if (context.mounted) AppToast.error(context, l10n.diagnosticsExportFailed);
+      if (context.mounted) {
+        AppToast.error(context, l10n.diagnosticsExportFailed);
+      }
     }
   }
 
@@ -68,55 +76,70 @@ class _DiagnosticsActions extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final SyncService sync = ref.read(syncServiceProvider);
-    final Map<String, SyncCollectionInfo> info = sync.inspectorSnapshot();
+    final String text = DiagnosticsLog.instance.read();
+    final List<String> lines = text.isEmpty
+        ? const <String>[]
+        : text.split('\n');
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.lg,
-            AppSpacing.xs,
-            AppSpacing.lg,
-            AppSpacing.xs,
-          ),
-          child: Text(
-            l10n.diagnosticsSyncTitle,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        for (final MapEntry<String, SyncCollectionInfo> entry
-            in info.entries)
+        if (lines.isEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(
               AppSpacing.lg,
-              AppSpacing.xxs,
+              AppSpacing.xs,
               AppSpacing.lg,
-              AppSpacing.xxs,
+              AppSpacing.sm,
             ),
             child: Text(
-              '${entry.key}: ${entry.value.listener} '
-              'out=${entry.value.outboxSize} dead=${entry.value.deadLetters} '
-              'err=${entry.value.lastError ?? '-'}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
+              l10n.diagnosticsEmpty,
+              style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          Container(
+            margin: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            padding: const EdgeInsetsDirectional.all(AppSpacing.sm),
+            constraints: const BoxConstraints(maxHeight: 220),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+              borderRadius: AppRadii.mediumShape,
+            ),
+            child: SingleChildScrollView(
+              reverse: true,
+              child: SelectableText(
+                text,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontFamily: 'monospace',
+                  height: 1.4,
+                ),
               ),
             ),
           ),
         _row(
           context,
+          icon: PhosphorIconsRegular.copy,
+          label: l10n.diagnosticsCopy,
+          onTap: () => _copy(context),
+        ),
+        _row(
+          context,
           icon: PhosphorIconsRegular.export,
-          label: l10n.diagnosticsExport,
-          onTap: () => _export(context, ref),
+          label: l10n.diagnosticsShare,
+          onTap: () => _share(context),
         ),
         _row(
           context,

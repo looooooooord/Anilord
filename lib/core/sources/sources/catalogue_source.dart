@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/extractors/video_extractors.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
@@ -601,8 +602,9 @@ class CatalogueSource implements AnimeSource {
   }
 
   void _log(String step, Object error) {
-    if (!kDebugMode) return;
-    debugPrint('[catalogue:$step] ${error.runtimeType}');
+    DiagnosticsLog.instance
+      ..event('source', '$step failed')
+      ..error('source', error);
   }
 }
 
