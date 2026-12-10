@@ -1268,6 +1268,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           );
         },
         childCount: shown.length,
+        addAutomaticKeepAlives: false,
       ),
     );
   }

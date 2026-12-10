@@ -75,13 +75,17 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: <Widget>[
-                    Hero(
-                      tag: 'anime-cover:${anime.ref.opaque}',
-                      child: AppNetworkImage(
-                        url: cover,
-                        radius: AppRadii.medium,
-                        cacheWidth: (160 * ratio).round(),
-                        cacheHeight: (240 * ratio).round(),
+                    // The cover fades in and out on its own layer, so the
+                    // title and the badges never repaint with it.
+                    RepaintBoundary(
+                      child: Hero(
+                        tag: 'anime-cover:${anime.ref.opaque}',
+                        child: AppNetworkImage(
+                          url: cover,
+                          radius: AppRadii.medium,
+                          cacheWidth: (160 * ratio).round(),
+                          cacheHeight: (240 * ratio).round(),
+                        ),
                       ),
                     ),
                     PositionedDirectional(

@@ -726,6 +726,9 @@ class _SectionList extends ConsumerWidget {
         AppSpacing.xl,
       ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      // Rows are cheap to rebuild and expensive to keep alive: a long library
+      // must not hold a widget state for every entry.
+      addAutomaticKeepAlives: false,
       itemCount: items.length,
       itemBuilder: (BuildContext context, int index) {
         final LibraryEntry entry = items[index];
