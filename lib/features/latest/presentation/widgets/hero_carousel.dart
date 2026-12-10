@@ -61,14 +61,20 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   final CarouselSliderController _controller = CarouselSliderController();
 
   Timer? _timer;
+  Timer? _scrollTimer;
   int _index = 0;
   bool _touching = false;
   bool _visible = true;
   bool _inView = true;
 
+  /// The page is moving under the finger; rotation waits until it stops, so
+  /// the hero never animates two things at once.
+  bool _scrolling = false;
+
   bool get _autoplay =>
       widget.items.length > 1 &&
       !_touching &&
+      !_scrolling &&
       _visible &&
       _inView &&
       (ModalRoute.of(context)?.isCurrent ?? true);
@@ -77,7 +83,18 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.parallax?.addListener(_onScroll);
     _restart();
+  }
+
+  void _onScroll() {
+    _scrolling = true;
+    _stop();
+    _scrollTimer?.cancel();
+    _scrollTimer = Timer(const Duration(milliseconds: 900), () {
+      _scrolling = false;
+      _restart();
+    });
   }
 
   @override
@@ -92,6 +109,10 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   @override
   void didUpdateWidget(covariant HeroCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.parallax != widget.parallax) {
+      oldWidget.parallax?.removeListener(_onScroll);
+      widget.parallax?.addListener(_onScroll);
+    }
     if (_index >= widget.items.length) _index = 0;
     // A rebuild of the page that leaves the same titles in place must not
     // restart the rotation; only a new set does.
@@ -108,7 +129,9 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.parallax?.removeListener(_onScroll);
     _timer?.cancel();
+    _scrollTimer?.cancel();
     super.dispose();
   }
 
@@ -567,7 +590,6 @@ class _Poster extends StatelessWidget {
               radius: _posterRadius,
               fadeIn: true,
               cacheWidth: (width * ratio).round(),
-              cacheHeight: (height * ratio).round(),
             ),
           ),
         ),

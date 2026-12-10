@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,11 +15,13 @@ import 'package:anilord/core/sources/latest_enricher.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/system/connectivity_provider.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
+import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/utils/motion.dart';
@@ -566,6 +569,18 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       items,
       now: DateTime.now(),
     );
+    // One known row height per group: the cover is the tallest part, and a
+    // generous text allowance keeps a two-line title whole even at the
+    // largest app font. Every row in the list has the same extent, so the
+    // scrollbar and jump-to-day never guess.
+    final DensityTokens density = DensityTokens.of(
+      ref.watch(appSettingsProvider).density,
+    );
+    final double fontFactor = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final double rowExtent = math.max(
+      density.coverHeight + density.rowVerticalPadding * 2,
+      116 * fontFactor + density.rowVerticalPadding * 2 + 8,
+    );
     final List<Widget> slivers = <Widget>[];
     int base = 0;
     for (final EpisodeDayGroup group in groups) {
@@ -578,16 +593,27 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         ),
       );
       slivers.add(
-        SliverList.builder(
-          itemCount: group.items.length,
-          itemBuilder: (BuildContext context, int index) {
-            _prefetchIfNear(start + index);
-            // Each row paints into its own layer, so a cover fading in or a
-            // pressed card never repaints the whole viewport.
-            return RepaintBoundary(
-              child: _card(context, group.items[index], start + index),
-            );
-          },
+        SliverFixedExtentList(
+          itemExtent: rowExtent,
+          delegate: SliverChildBuilderDelegate(
+            (BuildContext context, int index) {
+              _prefetchIfNear(start + index);
+              final LatestEpisode item = group.items[index];
+              // Each row paints into its own layer, so a cover fading in or a
+              // pressed card never repaints the whole viewport.
+              return RepaintBoundary(
+                child: _card(
+                  context,
+                  item,
+                  start + index,
+                  key: ValueKey<String>('episode:${item.episodeRef.opaque}'),
+                ),
+              );
+            },
+            childCount: group.items.length,
+            addAutomaticKeepAlives: false,
+            addRepaintBoundaries: false,
+          ),
         ),
       );
     }
@@ -681,8 +707,14 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     return HeroCarousel(items: items, parallax: _offset);
   }
 
-  Widget _card(BuildContext context, LatestEpisode item, int index) {
+  Widget _card(
+    BuildContext context,
+    LatestEpisode item,
+    int index, {
+    Key? key,
+  }) {
     final Widget card = AnimeListCard.episode(
+      key: key,
       episode: item,
       pending: !_settled.contains(item.episodeRef.opaque),
       heroTag: item.episodeRef.opaque,

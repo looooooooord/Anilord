@@ -34,8 +34,12 @@ class AppNetworkImage extends ConsumerWidget {
   final double? height;
   final double radius;
 
-  /// Decode size, sized for the slot so memory stays low.
+  /// Decode width, sized for the slot so memory stays low.
   final int? cacheWidth;
+
+  /// Kept for callers that know only the height. It is treated as a decode
+  /// width too: giving the codec both dimensions squeezes the picture and
+  /// defeats `BoxFit.cover`.
   final int? cacheHeight;
   final bool fadeIn;
   final Alignment alignment;
@@ -51,11 +55,10 @@ class AppNetworkImage extends ConsumerWidget {
     final bool saver = ref.watch(dataSaverActiveProvider);
     int? scaled(int? value) =>
         value == null || !saver ? value : (value * 0.6).round();
-    // Only one decoded dimension is ever given: passing both makes the codec
-    // resize to a fixed width AND height, which squeezes the picture and
-    // defeats BoxFit.cover.
-    final int? targetWidth = scaled(cacheWidth);
-    final int? targetHeight = targetWidth == null ? scaled(cacheHeight) : null;
+    // One decoded dimension only: `memCacheWidth`. Passing both makes the
+    // codec resize to a fixed width AND height, which squeezes the picture
+    // and defeats BoxFit.cover.
+    final int? targetWidth = scaled(cacheWidth ?? cacheHeight);
     // Dark and black surfaces need a hairline to separate a poster from the
     // page; light already separates it. The border sits inside the same
     // frame and radius, so the layout is unchanged.
@@ -90,7 +93,6 @@ class AppNetworkImage extends ConsumerWidget {
         fit: BoxFit.cover,
         alignment: alignment,
         memCacheWidth: targetWidth,
-        memCacheHeight: targetHeight,
         fadeInDuration: fadeIn
             ? const Duration(milliseconds: 250)
             : Duration.zero,
