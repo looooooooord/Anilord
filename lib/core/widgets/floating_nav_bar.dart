@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,9 +7,11 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
-/// The floating pill navigation bar: a blurred, translucent surface hovering
-/// above the content, carrying the four tabs of the app behind one sliding
-/// pill.
+/// The floating pill navigation bar: a raised, solid surface hovering above
+/// the content, carrying the four tabs of the app behind one sliding pill.
+///
+/// There is no blur behind it: a blur costs a saveLayer on every frame the bar
+/// moves, and the bar moves with the scroll.
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
     required this.navigationShell,
@@ -47,49 +47,38 @@ class FloatingNavBar extends StatelessWidget {
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
+          color: scheme.surface.withValues(
+            alpha: isDark
+                ? AppNavBar.surfaceAlphaDark
+                : AppNavBar.surfaceAlphaLight,
+          ),
           borderRadius: AppRadii.pillShape,
+          border: isDark
+              ? Border.all(
+                  color: scheme.outlineVariant.withValues(
+                    alpha: AppNavBar.borderAlpha,
+                  ),
+                  width: AppNavBar.borderWidth,
+                )
+              : null,
           boxShadow: AppShadows.floating(theme.brightness),
         ),
         child: ClipRRect(
           borderRadius: AppRadii.pillShape,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: AppNavBar.blur,
-              sigmaY: AppNavBar.blur,
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surface.withValues(
-                  alpha: isDark
-                      ? AppNavBar.surfaceAlphaDark
-                      : AppNavBar.surfaceAlphaLight,
+          child: NavBarContent(
+            labels: <String>[
+              l10n.latestTab,
+              l10n.exploreTab,
+              l10n.libraryTab,
+              l10n.settingsTab,
+            ],
+            selectedIndex: navigationShell.currentIndex,
+            onSelected:
+                onSelected ??
+                (int index) => navigationShell.goBranch(
+                  index,
+                  initialLocation: index == navigationShell.currentIndex,
                 ),
-                borderRadius: AppRadii.pillShape,
-                border: isDark
-                    ? Border.all(
-                        color: scheme.outlineVariant.withValues(
-                          alpha: AppNavBar.borderAlpha,
-                        ),
-                        width: AppNavBar.borderWidth,
-                      )
-                    : null,
-              ),
-              child: NavBarContent(
-                labels: <String>[
-                  l10n.latestTab,
-                  l10n.exploreTab,
-                  l10n.libraryTab,
-                  l10n.settingsTab,
-                ],
-                selectedIndex: navigationShell.currentIndex,
-                onSelected:
-                    onSelected ??
-                    (int index) => navigationShell.goBranch(
-                      index,
-                      initialLocation: index == navigationShell.currentIndex,
-                    ),
-              ),
-            ),
           ),
         ),
       ),
