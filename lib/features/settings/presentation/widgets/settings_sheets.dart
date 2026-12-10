@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -14,100 +15,95 @@ class ChoiceOption<T> {
   final String label;
 }
 
-/// A rounded bottom sheet with a radio-style list; the choice applies the
-/// moment it is tapped.
+/// The one selection sheet of the settings: a wolt modal sheet with a
+/// radio-style list. The choice applies the moment it is tapped.
 Future<T?> showSettingsChoiceSheet<T>(
   BuildContext context, {
   required String title,
   required List<ChoiceOption<T>> options,
   required T selected,
 }) {
-  return AppSheets.show<T>(
-    context,
-    title: title,
-    showHeader: false,
-    body: _ChoiceSheet<T>(title: title, options: options, selected: selected),
+  final ValueNotifier<WoltModalSheetPageListBuilder> pages =
+      ValueNotifier<WoltModalSheetPageListBuilder>(
+        (BuildContext sheetContext) => <SliverWoltModalSheetPage>[
+          SliverWoltModalSheetPage(
+            hasTopBarLayer: true,
+            isTopBarLayerAlwaysVisible: true,
+            pageTitle: Text(title),
+            mainContentSliversBuilder: (BuildContext _) => <Widget>[
+              SliverList.builder(
+                itemCount: options.length,
+                itemBuilder: (BuildContext context, int index) {
+                  final ChoiceOption<T> option = options[index];
+                  return _ChoiceTile<T>(
+                    option: option,
+                    selected: option.value == selected,
+                    onTap: () =>
+                        Navigator.of(sheetContext).pop<T>(option.value),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      );
+
+  return Navigator.of(context).push<T>(
+    WoltModalSheetRoute<T>(
+      pageListBuilderNotifier: pages,
+      modalTypeBuilder: (BuildContext _) => const WoltBottomSheetType(),
+    ),
   );
 }
 
-class _ChoiceSheet<T> extends StatelessWidget {
-  const _ChoiceSheet({
-    required this.title,
-    required this.options,
+/// One choice: its label, then a check when it is the current value.
+class _ChoiceTile<T> extends StatelessWidget {
+  const _ChoiceTile({
+    required this.option,
     required this.selected,
+    required this.onTap,
   });
 
-  final String title;
-  final List<ChoiceOption<T>> options;
-  final T selected;
+  final ChoiceOption<T> option;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
 
-    return SafeArea(
-      top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _SheetHandle(),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.lg,
-              AppSpacing.xs,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: Text(title, style: theme.textTheme.titleMedium),
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.sm,
           ),
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.sm),
-              itemCount: options.length,
-              itemBuilder: (BuildContext context, int index) {
-                final ChoiceOption<T> option = options[index];
-                final bool isSelected = option.value == selected;
-                return InkWell(
-                  onTap: () => Navigator.of(context).pop(option.value),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      AppSpacing.lg,
-                      AppSpacing.sm + AppSpacing.xxs,
-                      AppSpacing.lg,
-                      AppSpacing.sm + AppSpacing.xxs,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            option.label,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: isSelected
-                                  ? scheme.primary
-                                  : scheme.onSurface,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                        if (isSelected)
-                          Icon(
-                            PhosphorIconsFill.checkCircle,
-                            size: 20,
-                            color: scheme.primary,
-                          ),
-                      ],
-                    ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  option.label,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: selected ? scheme.primary : scheme.onSurface,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   ),
-                );
-              },
-            ),
+                ),
+              ),
+              if (selected)
+                Icon(
+                  PhosphorIconsFill.checkCircle,
+                  size: 20,
+                  color: scheme.primary,
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

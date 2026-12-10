@@ -32,7 +32,6 @@ class PrivacySection extends ConsumerWidget {
         SettingsSwitchRow(
           icon: PhosphorIconsRegular.eyeSlash,
           title: l10n.incognitoMode,
-          subtitle: l10n.incognitoBody,
           value: incognito,
           onChanged: (bool value) async {
             await ref.read(incognitoProvider.notifier).set(value);
@@ -43,13 +42,11 @@ class PrivacySection extends ConsumerWidget {
             }
           },
         ),
-        SettingsDivider(),
         SettingsRow(
           icon: PhosphorIconsRegular.magnifyingGlass,
           title: l10n.clearRecentSearches,
           onTap: () => _clearSearches(context, ref, l10n),
         ),
-        SettingsDivider(),
         SettingsRow(
           icon: PhosphorIconsRegular.playCircle,
           title: l10n.clearContinueWatching,

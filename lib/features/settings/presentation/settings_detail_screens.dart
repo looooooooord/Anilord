@@ -43,27 +43,27 @@ class SettingsDetailScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: scheme.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(title),
-      ),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.xl,
+      // The same solid title bar on every sub-page: no tint, no shadow, the
+      // same height and the same back chevron as the rest of the app.
+      body: Column(
+        children: <Widget>[
+          SettingsPageTitle(title: title),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: ListView(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.xl,
+                ),
+                children: children,
+              ),
+            ),
           ),
-          children: children,
-        ),
+        ],
       ),
     );
   }
@@ -140,7 +140,7 @@ class PrivacySecurityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsDetailScaffold(
-      title: AppLocalizations.of(context).privacySecurityTitle,
+      title: AppLocalizations.of(context).privacyTitle,
       children: const <Widget>[PrivacySection()],
     );
   }

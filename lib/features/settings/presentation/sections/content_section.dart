@@ -212,12 +212,11 @@ class ContentSection extends ConsumerWidget {
         SettingsRow(
           icon: PhosphorIconsRegular.shieldChevron,
           title: l10n.adultContentTitle,
-          subtitle: unlocked ? null : l10n.adultContentHint,
+          showChevron: false,
           trailing: unlocked
-              ? Switch(
+              ? SettingsSwitch(
                   value: enabled,
                   onChanged: (bool value) => _toggleAdult(context, ref, value),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 )
               : Icon(
                   PhosphorIconsRegular.lockSimple,

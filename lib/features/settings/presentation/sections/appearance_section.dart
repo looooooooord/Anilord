@@ -109,7 +109,6 @@ class AppearanceSection extends ConsumerWidget {
         SettingsSwitchRow(
           icon: PhosphorIconsRegular.sparkle,
           title: l10n.settingsAmoled,
-          subtitle: l10n.settingsAmoledHint,
           value: amoled,
           enabled: isDark,
           onChanged: (bool value) => SnapshotTransition.run(

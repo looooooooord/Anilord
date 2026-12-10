@@ -59,39 +59,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
-    return Stack(
+    return ListView(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
+      ),
       children: <Widget>[
-        ListView(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.md,
-            AppSpacing.xl,
-            AppSpacing.md,
-            FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
+        // The bell lives in the header, on the same line as the top of the
+        // profile block, so it can never float over a row.
+        const _SettingsHeader(),
+        const ProfileHeader(),
+        const SizedBox(height: AppSpacing.lg),
+        const WatchStatsQuickGlance(),
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            vertical: AppSpacing.xl,
           ),
-          children: <Widget>[
-            const ProfileHeader(),
-            const SizedBox(height: AppSpacing.md),
-            const WatchStatsQuickGlance(),
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                vertical: AppSpacing.xl,
-              ),
-              child: Divider(
-                height: 0.5,
-                thickness: 0.5,
-                color: scheme.onSurface.withValues(alpha: 0.08),
-              ),
-            ),
-            _AppCard(l10n: l10n),
-            _WatchingCard(l10n: l10n),
-            _OtherCard(l10n: l10n),
-          ],
+          child: Divider(
+            height: 0.5,
+            thickness: 0.5,
+            color: scheme.onSurface.withValues(alpha: 0.08),
+          ),
         ),
-        const PositionedDirectional(
-          top: 0,
-          end: AppSpacing.sm,
-          child: NotificationBell(),
-        ),
+        _WatchingCard(l10n: l10n),
+        _AppCard(l10n: l10n),
+        _OtherCard(l10n: l10n),
       ],
     );
   }
@@ -101,8 +95,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _twoPane(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final List<String> titles = <String>[
-      l10n.settingsGroupApp,
       l10n.settingsGroupWatching,
+      l10n.settingsGroupApp,
       l10n.settingsGroupOther,
     ];
     return Row(
@@ -113,13 +107,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsetsDirectional.fromSTEB(
               AppSpacing.md,
-              AppSpacing.xl,
+              AppSpacing.xs,
               AppSpacing.sm,
               AppSpacing.xl,
             ),
             children: <Widget>[
+              const _SettingsHeader(),
               const ProfileHeader(),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               const WatchStatsQuickGlance(),
               const SizedBox(height: AppSpacing.xl),
               for (int index = 0; index < titles.length; index++)
@@ -147,14 +142,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             children: switch (_group) {
               0 => const <Widget>[
-                AppearanceSection(),
-                NotificationsSection(),
-                PrivacySection(),
-              ],
-              1 => const <Widget>[
                 PlayerSection(),
                 ContentSection(),
                 DownloadsSection(),
+              ],
+              1 => const <Widget>[
+                AppearanceSection(),
+                NotificationsSection(),
+                PrivacySection(),
               ],
               _ => <Widget>[
                 _HelpInline(l10n: l10n),
@@ -166,6 +161,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The top line of the settings: a quiet label and the bell, both inside the
+/// scrolling header instead of floating over the rows.
+class _SettingsHeader extends StatelessWidget {
+  const _SettingsHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+
+    return SizedBox(
+      height: 48,
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              l10n.settingsTab,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const NotificationBell(),
+        ],
+      ),
     );
   }
 }
@@ -224,7 +252,7 @@ class _AppCard extends StatelessWidget {
         ),
         SettingsRow(
           icon: PhosphorIconsRegular.shieldCheck,
-          title: l10n.privacySecurityTitle,
+          title: l10n.privacyTitle,
           onTap: () => context.push(AppRoutes.settingsPrivacy),
         ),
       ],
