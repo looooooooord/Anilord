@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,9 +62,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
     final NotificationTarget? target = notificationIntent.value;
     final AppUser? user = ref.read(authControllerProvider).asData?.value;
-    final bool configured =
-        ref.read(sharedPreferencesProvider).getBool(StorageKeys.setupDone) ??
-        false;
+    final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+    final bool markedDone =
+        preferences.getBool(StorageKeys.setupDone) ?? false;
+    // A phone that already holds a session was set up on an earlier version,
+    // before the first-run screen existed: it is marked as done here instead of
+    // being walked through the setup it has already lived with. A true fresh
+    // install has no session, so it still sees the setup exactly once.
+    final bool returning = !markedDone && user != null;
+    if (returning) {
+      unawaited(preferences.setBool(StorageKeys.setupDone, true));
+    }
+    final bool configured = markedDone || returning;
     final String next = target != null
         ? target.path
         : (!configured
