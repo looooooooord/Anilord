@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
-import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/latest_enricher.dart';
@@ -23,7 +22,6 @@ import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
@@ -533,7 +531,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
             child: SectionHeader(title: l10n.latestEpisodesSection),
           ),
           if (_controller.value.pages.isNotEmpty)
-            ..._groupedSlivers(l10n)
+            ..._episodeSlivers(l10n)
           else if (_controller.value.error != null)
             SliverToBoxAdapter(
               child: Padding(
@@ -557,22 +555,17 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     );
   }
 
-  /// Release days in feed order, each under a plain header. Nothing sticks
-  /// over the list, so the headings never pile up on top of the screen.
-  /// Appending a page only extends its day's list or adds a new day at the
-  /// end; nothing already on screen moves.
-  List<Widget> _groupedSlivers(AppLocalizations l10n) {
+  /// One continuous list in feed order: no day headers and nothing sticky,
+  /// so the newest episodes run together without lines between them. The
+  /// date printed on each card is unchanged.
+  List<Widget> _episodeSlivers(AppLocalizations l10n) {
     final List<LatestEpisode> items = <LatestEpisode>[
       for (final List<LatestEpisode> page in _controller.value.pages) ...page,
     ];
-    final List<EpisodeDayGroup> groups = groupEpisodesByDay(
-      items,
-      now: DateTime.now(),
-    );
-    // One known row height per group: the cover is the tallest part, and a
-    // generous text allowance keeps a two-line title whole even at the
-    // largest app font. Every row in the list has the same extent, so the
-    // scrollbar and jump-to-day never guess.
+    // One known row height: the cover is the tallest part, and a generous
+    // text allowance keeps a two-line title whole even at the largest app
+    // font. Every row in the list has the same extent, so the scrollbar
+    // never guesses.
     final DensityTokens density = DensityTokens.of(
       ref.watch(appSettingsProvider).density,
     );
@@ -581,42 +574,30 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       density.coverHeight + density.rowVerticalPadding * 2,
       116 * fontFactor + density.rowVerticalPadding * 2 + 8,
     );
-    final List<Widget> slivers = <Widget>[];
-    int base = 0;
-    for (final EpisodeDayGroup group in groups) {
-      final int start = base;
-      base += group.items.length;
-      slivers.add(
-        SliverToBoxAdapter(
-          key: ValueKey<DateTime>(group.day),
-          child: _DayHeader(group: group),
+    final List<Widget> slivers = <Widget>[
+      SliverFixedExtentList(
+        itemExtent: rowExtent,
+        delegate: SliverChildBuilderDelegate(
+          (BuildContext context, int index) {
+            _prefetchIfNear(index);
+            final LatestEpisode item = items[index];
+            // Each row paints into its own layer, so a cover fading in or a
+            // pressed card never repaints the whole viewport.
+            return RepaintBoundary(
+              child: _card(
+                context,
+                item,
+                index,
+                key: ValueKey<String>('episode:${item.episodeRef.opaque}'),
+              ),
+            );
+          },
+          childCount: items.length,
+          addAutomaticKeepAlives: false,
+          addRepaintBoundaries: false,
         ),
-      );
-      slivers.add(
-        SliverFixedExtentList(
-          itemExtent: rowExtent,
-          delegate: SliverChildBuilderDelegate(
-            (BuildContext context, int index) {
-              _prefetchIfNear(start + index);
-              final LatestEpisode item = group.items[index];
-              // Each row paints into its own layer, so a cover fading in or a
-              // pressed card never repaints the whole viewport.
-              return RepaintBoundary(
-                child: _card(
-                  context,
-                  item,
-                  start + index,
-                  key: ValueKey<String>('episode:${item.episodeRef.opaque}'),
-                ),
-              );
-            },
-            childCount: group.items.length,
-            addAutomaticKeepAlives: false,
-            addRepaintBoundaries: false,
-          ),
-        ),
-      );
-    }
+      ),
+    ];
     if (_controller.value.isLoading) {
       slivers.add(const SliverToBoxAdapter(child: PagingFooter()));
     } else if (_controller.value.error != null && items.isNotEmpty) {
@@ -799,43 +780,3 @@ class _HeroSkeleton extends StatelessWidget {
   }
 }
 
-/// A small neutral day header above the episodes of one release day.
-class _DayHeader extends StatelessWidget {
-  const _DayHeader({required this.group});
-
-  final EpisodeDayGroup group;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final String label = switch (group.bucket) {
-      ReleaseDayBucket.today => l10n.notificationsToday,
-      ReleaseDayBucket.yesterday => l10n.notificationsYesterday,
-      ReleaseDayBucket.thisWeek => l10n.thisWeek,
-      ReleaseDayBucket.earlier => appNumbersOf(context).date(group.day),
-      ReleaseDayBucket.undated => l10n.undatedReleases,
-    };
-    return Container(
-      height: 34,
-      alignment: AlignmentDirectional.centerStart,
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: context.palette.background,
-        border: Border(
-          bottom: BorderSide(color: context.palette.divider, width: 0.5),
-        ),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: context.palette.textSecondary,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
