@@ -210,7 +210,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           end: AppSpacing.md,
           bottom: showBar && !selecting
               ? FloatingNavBar.reservedHeight(context) + AppSpacing.xs
-              : MediaQuery.viewPaddingOf(context).bottom + AppSpacing.md,
+              : FloatingNavBar.bottomInset(context) + AppSpacing.md,
           child: ExcludeSemantics(
             excluding: selecting,
             child: AnimatedOpacity(
@@ -227,7 +227,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             bottom:
                 (showBar
                     ? FloatingNavBar.reservedHeight(context)
-                    : MediaQuery.viewPaddingOf(context).bottom) +
+                    : FloatingNavBar.bottomInset(context)) +
                 AppSpacing.sm,
             child: IgnorePointer(
               child: Center(

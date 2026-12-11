@@ -28,14 +28,30 @@ class FloatingNavBar extends StatelessWidget {
   /// active tab into a scroll to the top.
   final ValueChanged<int>? onSelected;
 
+  /// The bottom system inset the dock trusts.
+  ///
+  /// A navigation bar is never taller than a thumb. A value past that is a
+  /// keyboard height that stayed behind in `viewPadding` after the keyboard
+  /// closed, which happens on some Android devices under edge-to-edge.
+  /// Trusting it lifted the dock into the middle of the page and reserved a
+  /// whole screen of empty space under every list, so a broken value is
+  /// dropped instead.
+  static double bottomInset(BuildContext context) {
+    final double inset = MediaQuery.viewPaddingOf(context).bottom;
+    if (!inset.isFinite || inset <= 0 || inset > _maxBottomInset) return 0;
+    return inset;
+  }
+
+  static const double _maxBottomInset = 100;
+
   /// Vertical space the dock needs, including its margin and the safe area, so
   /// content and toasts can stay clear of it. A side rail takes no floor space.
   static double reservedHeight(BuildContext context) {
     final MediaQueryData media = MediaQuery.of(context);
     if (AppBreakpoints.usesSideRail(media.size.width)) {
-      return AppSpacing.md + media.viewPadding.bottom;
+      return AppSpacing.md + bottomInset(context);
     }
-    return MinimalDock.height + 12 + media.viewPadding.bottom;
+    return MinimalDock.height + 12 + bottomInset(context);
   }
 
   @override
@@ -45,7 +61,7 @@ class FloatingNavBar extends StatelessWidget {
       padding: EdgeInsetsDirectional.only(
         start: AppSpacing.md,
         end: AppSpacing.md,
-        bottom: MediaQuery.viewPaddingOf(context).bottom + 12,
+        bottom: FloatingNavBar.bottomInset(context) + 12,
       ),
       child: Center(
         child: MinimalDock(

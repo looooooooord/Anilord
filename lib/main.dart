@@ -293,9 +293,26 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
     } on Object {
       // The index is refreshed again when the library loads.
     }
-    // The newest episodes reach the shade as the app opens; waiting for the
-    // periodic check would leave a fresh launch silent.
-    unawaited(NotificationRunner.checkNow(preferences));
+    // The newest episodes reach the shade as the app opens, but never in the
+    // first seconds and never when a check already ran a short while ago. A
+    // second full read of every catalogue at launch competed with the newest
+    // feed for the network and the main thread, and the feed's skeleton stood
+    // still while both were parsing.
+    final DateTime? lastCheck = DateTime.tryParse(
+      preferences.getString(StorageKeys.notificationLastCheck) ?? '',
+    );
+    final bool checkDue =
+        lastCheck == null ||
+        DateTime.now().difference(lastCheck) >=
+            const Duration(minutes: 10);
+    if (checkDue) {
+      unawaited(
+        Future<void>.delayed(
+          const Duration(seconds: 12),
+          () => NotificationRunner.checkNow(preferences),
+        ),
+      );
+    }
   } on Object catch (error, stack) {
     // Notifications are an extra; the app itself always starts.
     DiagnosticsLog.instance.error('notify', error, stack);

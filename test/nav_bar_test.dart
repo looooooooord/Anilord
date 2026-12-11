@@ -109,6 +109,36 @@ void main() {
     expect(find.byType(InkResponse), findsNWidgets(4));
   });
 
+  testWidgets('a stale keyboard inset never lifts the dock or reserves it', (
+    WidgetTester tester,
+  ) async {
+    late double inset;
+    late double reserved;
+    await tester.pumpWidget(
+      MaterialApp(
+        // The height a keyboard leaves behind when the platform keeps it in
+        // viewPadding after it closed. The dock must stay on the floor.
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            size: const Size(360, 780),
+            viewPadding: const EdgeInsets.only(bottom: 335),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: Builder(
+          builder: (BuildContext context) {
+            inset = FloatingNavBar.bottomInset(context);
+            reserved = FloatingNavBar.reservedHeight(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    expect(inset, 0);
+    expect(reserved, MinimalDock.height + 12);
+  });
+
   testWidgets('the order follows the language direction', (
     WidgetTester tester,
   ) async {

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/latest_enricher.dart';
@@ -67,7 +68,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   bool _firstReadDone = false;
   bool _firstReadFailed = false;
   Timer? _watchdog;
-  static const Duration _launchLimit = Duration(seconds: 6);
+  static const Duration _launchLimit = Duration(seconds: 4);
 
   /// Enriched copies waiting for one shared frame. A background read per card
   /// used to rebuild the whole feed once per card; one burst now rebuilds it
@@ -117,6 +118,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
 
   void _onLaunchTimeout() {
     if (!mounted || _hasItems) return;
+    DiagnosticsLog.instance.event('latest', 'launch timeout, no items');
     setState(() {
       _firstReadDone = true;
       _firstReadFailed = true;
@@ -236,6 +238,10 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         _firstReadDone = true;
       } finally {
         _watchdog?.cancel();
+        DiagnosticsLog.instance.event(
+          'latest',
+          'first read done items=$_hasItems failed=$_firstReadFailed',
+        );
         if (mounted) setState(() {});
       }
       return const <LatestEpisode>[];
