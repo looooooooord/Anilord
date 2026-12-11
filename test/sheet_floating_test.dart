@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smooth_sheets/smooth_sheets.dart';
 
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -41,12 +40,16 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    final Rect sheet = tester.getRect(find.byType(Sheet));
+    final Rect sheet = tester.getRect(find.byKey(sheetSurfaceKey));
     final Size screen = tester.view.physicalSize / tester.view.devicePixelRatio;
 
     expect(sheet.left, AppMotion.sheetMargin);
     expect(sheet.right, screen.width - AppMotion.sheetMargin);
-    expect(sheet.bottom, screen.height - AppMotion.sheetMargin);
     expect(sheet.top, greaterThan(0));
+    // The card stops one margin plus the safe area above the bottom edge.
+    expect(
+      sheet.bottom,
+      lessThanOrEqualTo(screen.height - AppMotion.sheetMargin),
+    );
   });
 }

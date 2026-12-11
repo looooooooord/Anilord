@@ -51,6 +51,7 @@ Future<T?> showSettingsChoiceSheet<T>(
   return Navigator.of(context).push<T>(
     WoltModalSheetRoute<T>(
       pageListBuilderNotifier: pages,
+      modalBarrierColor: AppSheets.barrierColor(context),
       modalTypeBuilder: (BuildContext _) => const WoltBottomSheetType(),
     ),
   );

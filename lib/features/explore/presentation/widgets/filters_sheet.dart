@@ -8,6 +8,7 @@ import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 
 /// Opens the filters sheet and returns the chosen filters, or null when the
 /// sheet is dismissed.
@@ -47,6 +48,7 @@ Future<AnimeFilters?> showFiltersSheet(
   return Navigator.of(context).push<AnimeFilters>(
     WoltModalSheetRoute<AnimeFilters>(
       pageListBuilderNotifier: pages,
+      modalBarrierColor: AppSheets.barrierColor(context),
       modalTypeBuilder: (BuildContext _) => const WoltBottomSheetType(),
     ),
   );

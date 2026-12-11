@@ -66,11 +66,8 @@ abstract final class AppMotion {
   /// Horizontal travel of the tab crossfade, in logical pixels.
   static const double tabShift = 8;
 
-  /// Dim behind a floating sheet, before the blur.
-  static const double sheetBarrierAlpha = 0.38;
-
-  /// Blur radius of the sheet backdrop.
-  static const double sheetBarrierBlur = 8;
+  /// Dim behind every popup: soft enough that the page stays readable.
+  static const double sheetBarrierAlpha = 0.46;
 
   /// Distance a floating sheet keeps from the screen edges.
   static const double sheetMargin = 16;
@@ -144,7 +141,15 @@ abstract final class AppShadows {
             offset: Offset(0, 1),
           ),
         ],
-        Brightness.dark => const [],
+        // A dark bar still lifts a little: one wide, very soft black shadow,
+        // never a glow.
+        Brightness.dark => const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: AppSpacing.xl,
+            offset: Offset(0, AppSpacing.xs),
+          ),
+        ],
       };
 
   static List<BoxShadow> raised(Brightness brightness) => switch (brightness) {
