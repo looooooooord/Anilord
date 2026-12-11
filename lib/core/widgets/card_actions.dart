@@ -23,9 +23,9 @@ import 'package:anilord/features/downloads/presentation/widgets/download_selecti
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
-import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
+import 'package:anilord/features/library/presentation/widgets/library_control.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 
@@ -304,6 +304,8 @@ void _watch(BuildContext context, LatestEpisode item) {
   );
 }
 
+/// The same library behaviour as the button on every screen: a saved title
+/// leaves at once with «تراجع», and an unsaved one opens the picker.
 Future<void> _library(
   BuildContext context,
   WidgetRef ref,
@@ -311,44 +313,17 @@ Future<void> _library(
   LibraryEntry? saved,
 ) async {
   if (saved != null) {
-    await _removeFromLibrary(context, ref, saved);
+    await removeFromLibrary(context, ref, saved);
     return;
   }
-  final AppLocalizations l10n = AppLocalizations.of(context);
-  final LibraryRepository repository = ref.read(libraryRepositoryProvider);
-  const LibrarySection section = LibrarySection.watching;
-  try {
-    await repository.add(anime, section);
-    if (context.mounted) {
-      AppToast.success(context, l10n.libraryAddedTo(section.label(l10n)));
-    }
-  } on Object {
-    if (context.mounted) {
-      AppToast.error(context, l10n.librarySaveFailed);
-    }
-  }
+  await addToLibraryFlow(context, anime);
 }
 
 Future<void> _removeFromLibrary(
   BuildContext context,
   WidgetRef ref,
   LibraryEntry entry,
-) async {
-  final AppLocalizations l10n = AppLocalizations.of(context);
-  final LibraryRepository repository = ref.read(libraryRepositoryProvider);
-  try {
-    await repository.remove(entry.animeRef);
-    if (!context.mounted) return;
-    AppToast.show(
-      context,
-      l10n.libraryRemoved,
-      actionLabel: l10n.undo,
-      onAction: () => unawaited(repository.add(entry.snapshot, entry.section)),
-    );
-  } on Object {
-    if (context.mounted) AppToast.error(context, l10n.actionFailed);
-  }
-}
+) => removeFromLibrary(context, ref, entry);
 
 Future<void> _markWatched(
   WidgetRef ref,

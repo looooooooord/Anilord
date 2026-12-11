@@ -17,7 +17,7 @@ import 'package:anilord/features/details/data/upcoming_reminders.dart';
 import 'package:anilord/features/details/domain/franchise.dart';
 import 'package:anilord/features/details/presentation/widgets/poster_viewer.dart';
 import 'package:anilord/features/details/presentation/widgets/share_sheet.dart';
-import 'package:anilord/features/library/presentation/widgets/library_morph_icon.dart';
+import 'package:anilord/features/library/presentation/widgets/library_control.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -48,8 +48,6 @@ import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
-import 'package:anilord/features/library/presentation/library_labels.dart';
-import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_button.dart';
 import 'package:anilord/features/auth/presentation/widgets/guest_prompt.dart';
@@ -911,22 +909,20 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          _RoundAction(
-            tooltip: l10n.librarySheetTitle,
-            iconWidget: LibraryMorphIcon(
-              active: entry != null,
-              activeIcon:
-                  entry?.section.activeIcon ??
-                  PhosphorIconsRegular.bookmarkSimple,
-              size: 22,
-              inactiveColor: scheme.onSurfaceVariant,
+          SizedBox(
+            width: 52,
+            height: 52,
+            child: Material(
+              color: scheme.surfaceContainerHighest,
+              shape: const CircleBorder(),
+              child: Center(
+                child: LibraryControl(
+                  anime: summary,
+                  size: 22,
+                  inactiveColor: scheme.onSurfaceVariant,
+                ),
+              ),
             ),
-            active: entry != null,
-            onPressed: () async {
-              final blocked = await showGuestAccountPrompt(context, ref);
-              if (blocked || !mounted) return;
-              showLibrarySheet(context, summary);
-            },
           ),
           const SizedBox(width: AppSpacing.xs),
           _RoundAction(
@@ -1878,17 +1874,13 @@ class _BackButton extends StatelessWidget {
 class _RoundAction extends StatelessWidget {
   const _RoundAction({
     required this.tooltip,
-    this.icon,
-    this.iconWidget,
+    required this.icon,
     required this.onPressed,
-    this.active = false,
   });
 
   final String tooltip;
-  final IconData? icon;
-  final Widget? iconWidget;
+  final IconData icon;
   final VoidCallback onPressed;
-  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -1905,13 +1897,11 @@ class _RoundAction extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             customBorder: const CircleBorder(),
-            child:
-                iconWidget ??
-                Icon(
-                  icon,
-                  size: 22,
-                  color: active ? scheme.primary : scheme.onSurfaceVariant,
-                ),
+            child: Icon(
+              icon,
+              size: 22,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
