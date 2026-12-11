@@ -30,6 +30,7 @@ import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/latest/domain/episode_groups.dart';
+import 'package:anilord/features/latest/domain/load_phase.dart';
 import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
 import 'package:anilord/features/latest/presentation/widgets/hero_carousel.dart';
 import 'package:anilord/features/latest/presentation/widgets/episode_action_sheet.dart';
@@ -60,6 +61,13 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   bool _more = true;
   bool _prefetching = false;
   bool _retrying = false;
+
+  /// The launch state is settled by the first read or by the watchdog, so the
+  /// screen can leave the skeleton even when every catalogue stays silent.
+  bool _firstReadDone = false;
+  bool _firstReadFailed = false;
+  Timer? _watchdog;
+  static const Duration _launchLimit = Duration(seconds: 8);
 
   /// Enriched copies waiting for one shared frame. A background read per card
   /// used to rebuild the whole feed once per card; one burst now rebuilds it
@@ -94,6 +102,40 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     // its skeleton until another tab forced a rebuild.
     _controller.addListener(_rebuild);
     _controller.fetchNextPage();
+    // A catalogue that never answers must not keep the skeleton up for ever.
+    _watchdog = Timer(_launchLimit, _onLaunchTimeout);
+  }
+
+  bool get _hasItems =>
+      _controller.value.pages.any((List<LatestEpisode> page) => page.isNotEmpty);
+
+  FeedLoadPhase get _phase => feedLoadPhase(
+    hasItems: _hasItems,
+    failed: _firstReadFailed,
+    finished: _firstReadDone,
+  );
+
+  void _onLaunchTimeout() {
+    if (!mounted || _hasItems) return;
+    setState(() {
+      _firstReadDone = true;
+      _firstReadFailed = true;
+    });
+  }
+
+  /// Retry after an empty or failed launch: one fresh read, one skeleton, and
+  /// the same bounded wait as the first attempt.
+  void _retryLaunch() {
+    _watchdog?.cancel();
+    _more = true;
+    setState(() {
+      _firstReadDone = false;
+      _firstReadFailed = false;
+    });
+    _watchdog = Timer(_launchLimit, _onLaunchTimeout);
+    // refresh, not fetchNextPage: a first page that already settled (empty or
+    // failed) would otherwise be skipped and the list would ask for page two.
+    _controller.refresh();
   }
 
   @override
@@ -105,6 +147,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     _batch?.cancel();
     _replaceTimer?.cancel();
     _settleTimer?.cancel();
+    _watchdog?.cancel();
     _controller.removeListener(_rebuild);
     _controller.dispose();
     _scroll.removeListener(_onScroll);
@@ -139,9 +182,16 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     }
   }
 
-  /// Rebuilds for every page or item the paged controller reports.
+  /// Rebuilds for every page or item the paged controller reports, and stops
+  /// the watchdog as soon as one real card exists.
   void _rebuild() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_hasItems) {
+      _watchdog?.cancel();
+      _firstReadDone = true;
+      _firstReadFailed = false;
+    }
+    setState(() {});
   }
 
   /// When the internet comes back, re-reads the feed that failed while it was
@@ -171,8 +221,23 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   Future<List<LatestEpisode>> _fetchPage(int pageKey) async {
     if (pageKey == 0) {
       // Every batch lands in the list the moment it arrives, so this page adds
-      // nothing of its own; resolving it is what ends the first load.
-      await _readFirstPage();
+      // nothing of its own; resolving it is what ends the first load. The read
+      // is bounded: whatever the catalogues do, the skeleton goes away and the
+      // screen shows data, an empty message or a retry.
+      try {
+        await _readFirstPage().timeout(_launchLimit);
+        _firstReadDone = true;
+        if (!_hasItems) {
+          // A read that finished with nothing is an empty answer, not an error.
+          _firstReadDone = true;
+        }
+      } on Object {
+        if (!_hasItems) _firstReadFailed = true;
+        _firstReadDone = true;
+      } finally {
+        _watchdog?.cancel();
+        if (mounted) setState(() {});
+      }
       return const <LatestEpisode>[];
     }
 
@@ -479,18 +544,17 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       featuredBatchesProvider,
     );
 
-    final bool loading =
-        _controller.value.pages.isEmpty && _controller.value.error == null;
+    final FeedLoadPhase phase = _phase;
 
     return Scaffold(
       body: AnimatedSwitcher(
         duration: motionDuration(
           context,
-          const Duration(milliseconds: 300),
+          const Duration(milliseconds: 200),
         ),
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
-        child: loading
+        child: phase == FeedLoadPhase.loading
             ? KeyedSubtree(
                 key: const ValueKey<String>('latest-skeleton'),
                 child: _skeletonView(featured, l10n, scheme),
@@ -530,20 +594,38 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           SliverToBoxAdapter(
             child: SectionHeader(title: l10n.latestEpisodesSection),
           ),
-          if (_controller.value.pages.isNotEmpty)
+          if (_hasItems)
             ..._episodeSlivers(l10n)
-          else if (_controller.value.error != null)
+          else if (_phase == FeedLoadPhase.error ||
+              _controller.value.error != null)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(top: AppSpacing.xl),
                 child: PagingErrorRow(
                   message: l10n.errorUnexpected,
                   retryLabel: l10n.retry,
-                  onRetry: _controller.fetchNextPage,
+                  onRetry: _retryLaunch,
+                ),
+              ),
+            )
+          else if (_phase == FeedLoadPhase.empty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(top: AppSpacing.xl),
+                child: Center(
+                  child: Text(
+                    l10n.latestEmpty,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
             )
           else
+            // Only while the first read is still running. Once it settles this
+            // branch is unreachable, so a skeleton is never the final state.
             const SliverToBoxAdapter(child: CardsSkeleton()),
           SliverToBoxAdapter(
             child: SizedBox(

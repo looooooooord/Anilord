@@ -942,6 +942,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           _RoundAction(
             tooltip: l10n.shareAction,
             icon: PhosphorIconsRegular.shareNetwork,
+            busy: ref.watch(shareBusyProvider),
             onPressed: () => showShareSheet(
               context,
               summary: summary,
@@ -1015,6 +1016,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           _RoundAction(
             tooltip: l10n.shareAction,
             icon: PhosphorIconsRegular.shareNetwork,
+            busy: ref.watch(shareBusyProvider),
             onPressed: () => showShareSheet(
               context,
               summary: summary,
@@ -1876,11 +1878,15 @@ class _RoundAction extends StatelessWidget {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
+    this.busy = false,
   });
 
   final String tooltip;
   final IconData icon;
   final VoidCallback onPressed;
+
+  /// Draws a small ring in place of the icon while the action runs.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -1895,13 +1901,24 @@ class _RoundAction extends StatelessWidget {
           color: scheme.surfaceContainerHighest,
           shape: const CircleBorder(),
           child: InkWell(
-            onTap: onPressed,
+            onTap: busy ? null : onPressed,
             customBorder: const CircleBorder(),
-            child: Icon(
-              icon,
-              size: 22,
-              color: scheme.onSurfaceVariant,
-            ),
+            child: busy
+                ? Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : Icon(
+                    icon,
+                    size: 22,
+                    color: scheme.onSurfaceVariant,
+                  ),
           ),
         ),
       ),

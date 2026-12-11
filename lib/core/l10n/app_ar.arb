@@ -91,6 +91,7 @@
   "authErrorUserNotFound": "لا يوجد حساب بهذا البريد الإلكتروني.",
   "authErrorUnknown": "حدث خطأ غير متوقع. حاول مجددًا.",
   "latestEpisodesSection": "أحدث الحلقات",
+  "latestEmpty": "لا توجد حلقات جديدة الآن. اسحب للمحاولة مجددًا.",
   "heroWatchNow": "شاهد الآن",
   "episodeBadge": "الحلقة {number}",
   "@episodeBadge": {
@@ -144,6 +145,7 @@
   "shareAsImage": "مشاركة كصورة",
   "sharePreparing": "جارٍ تجهيز الصورة…",
   "shareFailed": "تعذر إنشاء الصورة. حاول مجددًا.",
+  "shareCardCta": "شاهده الآن على Anilord",
   "seasonChip": "الموسم {number}",
   "finalEpisodeTag": "الأخيرة",
   "jumpToEpisode": "اذهب إلى حلقة",

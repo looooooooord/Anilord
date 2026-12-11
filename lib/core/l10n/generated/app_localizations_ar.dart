@@ -257,6 +257,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get latestEpisodesSection => 'أحدث الحلقات';
 
   @override
+  String get latestEmpty => 'لا توجد حلقات جديدة الآن. اسحب للمحاولة مجددًا.';
+
+  @override
   String get heroWatchNow => 'شاهد الآن';
 
   @override
@@ -376,6 +379,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get shareFailed => 'تعذر إنشاء الصورة. حاول مجددًا.';
+
+  @override
+  String get shareCardCta => 'شاهده الآن على Anilord';
 
   @override
   String seasonChip(Object number) {

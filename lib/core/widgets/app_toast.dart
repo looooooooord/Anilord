@@ -6,6 +6,7 @@ import 'package:toastification/toastification.dart';
 import 'package:anilord/core/navigation/nav_bar_state.dart';
 import 'package:anilord/core/theme/app_palette.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/toast_ledger.dart';
 
 /// How a toast reads: the neutral surface of the current appearance with only
 /// its icon in the semantic colour.
@@ -30,7 +31,11 @@ abstract final class AppToast {
     '/settings',
   };
 
-  static const int _maxVisible = 2;
+  static const int _maxVisible = 1;
+
+  /// The same words are not said twice in a row. A state token is keyed by
+  /// itself, so a download's newer news still replaces its older news.
+  static final ToastLedger _ledger = ToastLedger();
   static const Duration _life = Duration(seconds: 3, milliseconds: 200);
 
   /// The toasts this service put up, by key, with the moment they went up.
@@ -125,6 +130,7 @@ abstract final class AppToast {
         '${kind.name}:${token == null ? message : 'token:$token'}';
 
     _sweep();
+    if (!_ledger.admit(key, DateTime.now())) return;
     // The same news replaces itself instead of stacking; a state token
     // replaces whatever its previous state said.
     final ({ToastificationItem item, DateTime at})? previous = _active.remove(

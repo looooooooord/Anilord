@@ -21,7 +21,7 @@ class SkeletonSwap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: motionDuration(context, const Duration(milliseconds: 300)),
+      duration: motionDuration(context, const Duration(milliseconds: 200)),
       switchInCurve: Curves.easeOut,
       switchOutCurve: Curves.easeIn,
       layoutBuilder: (Widget? current, List<Widget> previous) => Stack(

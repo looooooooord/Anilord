@@ -91,6 +91,7 @@
   "authErrorUserNotFound": "No account exists for that email.",
   "authErrorUnknown": "Something went wrong. Try again.",
   "latestEpisodesSection": "Latest episodes",
+  "latestEmpty": "No new episodes right now. Pull to try again.",
   "heroWatchNow": "Watch now",
   "episodeBadge": "Episode {number}",
   "@episodeBadge": {
@@ -144,6 +145,7 @@
   "shareAsImage": "Share as image",
   "sharePreparing": "Preparing the image…",
   "shareFailed": "Could not create the image. Try again.",
+  "shareCardCta": "Watch it now on Anilord",
   "seasonChip": "Season {number}",
   "finalEpisodeTag": "Final",
   "jumpToEpisode": "Go to episode",

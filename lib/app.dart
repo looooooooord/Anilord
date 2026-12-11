@@ -27,6 +27,7 @@ import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/updates/app_update.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_skeleton.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
@@ -352,7 +353,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       config: const ToastificationConfig(
         alignment: AlignmentDirectional.bottomCenter,
         animationDuration: AppDurations.toast,
-        maxToastLimit: 2,
+        maxToastLimit: 1,
         applyMediaQueryViewInsets: true,
       ),
       child: SnapshotBoundary(
@@ -388,7 +389,10 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
                 ),
                 child: OrientationGuard(
                   router: router,
-                  child: AppUpdateGate(child: child ?? const SizedBox.shrink()),
+                  child: AppSkeleton.root(
+                    context,
+                    AppUpdateGate(child: child ?? const SizedBox.shrink()),
+                  ),
                 ),
               ),
             ),

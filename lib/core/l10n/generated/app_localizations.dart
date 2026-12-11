@@ -506,6 +506,12 @@ abstract class AppLocalizations {
   /// **'أحدث الحلقات'**
   String get latestEpisodesSection;
 
+  /// No description provided for @latestEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد حلقات جديدة الآن. اسحب للمحاولة مجددًا.'**
+  String get latestEmpty;
+
   /// No description provided for @heroWatchNow.
   ///
   /// In ar, this message translates to:
@@ -739,6 +745,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تعذر إنشاء الصورة. حاول مجددًا.'**
   String get shareFailed;
+
+  /// No description provided for @shareCardCta.
+  ///
+  /// In ar, this message translates to:
+  /// **'شاهده الآن على Anilord'**
+  String get shareCardCta;
 
   /// No description provided for @seasonChip.
   ///

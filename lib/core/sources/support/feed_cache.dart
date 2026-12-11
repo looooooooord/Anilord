@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Small JSON store for the first page of a feed.
@@ -27,20 +28,10 @@ class FeedCache {
     try {
       final File? file = await _file(name);
       if (file == null || !await file.exists()) return null;
-      final Object? decoded = jsonDecode(await file.readAsString());
-      if (decoded is! Map) return null;
-      final DateTime? savedAt = DateTime.tryParse(
-        decoded['savedAt']?.toString() ?? '',
-      );
-      if (savedAt == null || DateTime.now().difference(savedAt) > maxAge) {
-        return null;
-      }
-      final Object? items = decoded['items'];
-      if (items is! List) return null;
-      return <Map<String, Object?>>[
-        for (final Object? item in items)
-          if (item is Map) item.cast<String, Object?>(),
-      ];
+      final String raw = await file.readAsString();
+      // A saved first page can hold hundreds of rows: it is decoded away from
+      // the frame loop, so the app does not stutter while the list paints.
+      return await compute(_decodeRows, raw);
     } on Object {
       return null;
     }
@@ -60,5 +51,29 @@ class FeedCache {
     } on Object {
       // A cache that cannot be written only costs one request next time.
     }
+  }
+}
+
+/// Runs off the main isolate: parses the saved page and drops it when it is too
+/// old or unreadable.
+List<Map<String, Object?>>? _decodeRows(String raw) {
+  try {
+    final Object? decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    final DateTime? savedAt = DateTime.tryParse(
+      decoded['savedAt']?.toString() ?? '',
+    );
+    if (savedAt == null ||
+        DateTime.now().difference(savedAt) > FeedCache.maxAge) {
+      return null;
+    }
+    final Object? items = decoded['items'];
+    if (items is! List) return null;
+    return <Map<String, Object?>>[
+      for (final Object? item in items)
+        if (item is Map) item.cast<String, Object?>(),
+    ];
+  } on Object {
+    return null;
   }
 }
