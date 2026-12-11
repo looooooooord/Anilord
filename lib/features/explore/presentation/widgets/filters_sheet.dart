@@ -45,13 +45,9 @@ Future<AnimeFilters?> showFiltersSheet(
         ],
       );
 
-  return Navigator.of(context).push<AnimeFilters>(
-    WoltModalSheetRoute<AnimeFilters>(
-      pageListBuilderNotifier: pages,
-      modalBarrierColor: AppSheets.barrierColor(context),
-      modalTypeBuilder: (BuildContext _) => const WoltBottomSheetType(),
-    ),
-  );
+  // The shared route, so the barrier, the transition and the root navigator
+  // are the same as every other popup in the app.
+  return AppSheets.page<AnimeFilters>(context, pages: pages.value);
 }
 
 /// What the sheet is choosing right now. It lives outside the widget so the

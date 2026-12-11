@@ -64,26 +64,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await prefs.setBool('guest.syncPromptShown', true);
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(l10n.guestSyncPromptTitle),
-        content: Text(l10n.guestSyncPromptBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              context.push(AppRoutes.register);
-            },
-            child: Text(l10n.registerAction),
-          ),
-        ],
-      ),
+    final bool? wantsAccount = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.guestSyncPromptTitle,
+      message: l10n.guestSyncPromptBody,
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.registerAction,
+      primaryValue: true,
     );
+    if (wantsAccount == true && mounted) context.push(AppRoutes.register);
   }
 
   void _message(String text) {
@@ -439,11 +429,11 @@ Future<void> _chooseLanguage(String code) async {
 
     if (!mounted) return;
     // A blocking progress dialog: the account, its data and the handle are
-    // removed in a batch, and the dialog stays until it finishes.
-    await showDialog<void>(
-      context: context,
-      useRootNavigator: true,
-      barrierDismissible: false,
+    // removed in a batch, and the dialog stays until it finishes. The shared
+    // helper also ignores the back button when it is not dismissible.
+    await AppSheets.centered<void>(
+      context,
+      dismissible: false,
       builder: (BuildContext dialogContext) => _DeleteProgressDialog(
         l10n: l10n,
         action: () async {
@@ -1742,40 +1732,28 @@ class _DeleteProgressDialogState extends State<_DeleteProgressDialog> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    return PopScope(
-      canPop: false,
-      child: Center(
-        child: Material(
-          color: AppSheets.surfaceColor(theme),
-          shape: AppSheets.surfaceShape(theme),
-          elevation: AppSheets.surfaceElevation(theme),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: scheme.primary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  widget.l10n.deleteAccountProgressing,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+    // The shared centred surface already provides the card, the padding and
+    // the back-button block.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.4,
+            color: scheme.primary,
           ),
         ),
-      ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          widget.l10n.deleteAccountProgressing,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }

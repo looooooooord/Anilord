@@ -48,9 +48,22 @@ abstract final class AppSheets {
       theme.brightness == Brightness.dark ? 0 : AppMotion.sheetElevation;
 
   /// The one veil behind every popup: black, soft, and the same over the
-  /// player as over a page.
-  static Color barrierColor(BuildContext context) =>
-      Colors.black.withValues(alpha: AppMotion.sheetBarrierAlpha);
+  /// player as over a page. Light mode dims to 45%; dark and AMOLED go to
+  /// 60%, so the page stays readable but the popup surface still separates.
+  static Color barrierColor(BuildContext context) => Colors.black.withValues(
+    alpha: Theme.of(context).brightness == Brightness.dark
+        ? AppMotion.sheetBarrierAlphaDark
+        : AppMotion.sheetBarrierAlphaLight,
+  );
+
+  /// The gap a floating popup keeps from the bottom edge: one margin, or the
+  /// system inset plus a small gap when that is larger, so the gesture bar or
+  /// the floating navigation bar never sits on the popup content.
+  static double bottomGap(BuildContext context) {
+    final double inset =
+        MediaQuery.viewPaddingOf(context).bottom + AppSpacing.xs;
+    return inset > AppMotion.sheetMargin ? inset : AppMotion.sheetMargin;
+  }
 
   /// A floating bottom sheet on the root navigator.
   ///
@@ -74,16 +87,22 @@ abstract final class AppSheets {
       context,
       dismissible: dismissible,
       dialog: false,
-      builder: (BuildContext sheetContext) => _AppSheetSurface(
-        title: title,
-        subtitle: subtitle,
-        body: body,
-        footer: footer,
-        scrollable: scrollable,
-        showHeader: showHeader,
-        theme: theme,
-        children: children,
-      ),
+      builder: (BuildContext sheetContext) {
+        final Widget surface = _AppSheetSurface(
+          title: title,
+          subtitle: subtitle,
+          body: body,
+          footer: footer,
+          scrollable: scrollable,
+          showHeader: showHeader,
+          theme: theme,
+          children: children,
+        );
+        // A popup that must not be dismissed also ignores the back button.
+        return dismissible
+            ? surface
+            : PopScope(canPop: false, child: surface);
+      },
     );
   }
 
@@ -124,12 +143,33 @@ abstract final class AppSheets {
       context,
       dismissible: dismissible,
       dialog: true,
-      builder: (BuildContext dialogContext) => _AppDialogSurface(
-        theme: theme,
-        maxWidth: 420,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Builder(builder: builder),
-      ),
+      builder: (BuildContext dialogContext) {
+        final Widget surface = _AppDialogSurface(
+          theme: theme,
+          maxWidth: 420,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Builder(builder: builder),
+        );
+        return dismissible
+            ? surface
+            : PopScope(canPop: false, child: surface);
+      },
+    );
+  }
+
+  /// The same floating route for content that builds its own wolt pages, such
+  /// as a page with a sticky action bar. The barrier, the transition and the
+  /// root navigator stay the shared ones.
+  static Future<T?> page<T>(
+    BuildContext context, {
+    required WoltModalSheetPageListBuilder pages,
+    bool dismissible = true,
+  }) {
+    return _open<T>(
+      context,
+      pages: ValueNotifier<WoltModalSheetPageListBuilder>(pages),
+      dismissible: dismissible,
+      dialog: false,
     );
   }
 
@@ -241,25 +281,40 @@ abstract final class AppSheets {
     required bool dismissible,
     required bool dialog,
   }) {
-    final ValueNotifier<WoltModalSheetPageListBuilder> pages =
-        ValueNotifier<WoltModalSheetPageListBuilder>(
-          (BuildContext sheetContext) => <SliverWoltModalSheetPage>[
-            SliverWoltModalSheetPage(
-              hasTopBarLayer: false,
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-              enableDrag: !dialog && dismissible,
-              resizeToAvoidBottomInset: true,
-              useSafeArea: false,
-              mainContentSliversBuilder: (BuildContext sheetContext) =>
-                  <Widget>[SliverToBoxAdapter(child: builder(sheetContext))],
-            ),
-          ],
-        );
+    return _open<T>(
+      context,
+      dismissible: dismissible,
+      dialog: dialog,
+      pages: ValueNotifier<WoltModalSheetPageListBuilder>(
+        (BuildContext sheetContext) => <SliverWoltModalSheetPage>[
+          SliverWoltModalSheetPage(
+            hasTopBarLayer: false,
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            enableDrag: !dialog && dismissible,
+            resizeToAvoidBottomInset: true,
+            useSafeArea: false,
+            mainContentSliversBuilder: (BuildContext sheetContext) =>
+                <Widget>[SliverToBoxAdapter(child: builder(sheetContext))],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Pushes the one shared route: root navigator, soft barrier, and the wolt
+  /// open and close animation that the barrier fades with.
+  static Future<T?> _open<T>(
+    BuildContext context, {
+    required ValueNotifier<WoltModalSheetPageListBuilder> pages,
+    required bool dismissible,
+    required bool dialog,
+  }) {
     return Navigator.of(context, rootNavigator: true).push<T>(
       WoltModalSheetRoute<T>(
         pageListBuilderNotifier: pages,
         modalBarrierColor: barrierColor(context),
+        barrierDismissible: dismissible,
         showDragHandle: false,
         enableDrag: !dialog && dismissible,
         modalTypeBuilder: (BuildContext _) => dialog
@@ -325,7 +380,7 @@ class _AppSheetSurface extends StatelessWidget {
         AppMotion.sheetMargin,
         AppSpacing.md,
         AppMotion.sheetMargin,
-        AppMotion.sheetMargin + keyboard,
+        AppSheets.bottomGap(context) + keyboard,
       ),
       child: Material(
         key: sheetSurfaceKey,

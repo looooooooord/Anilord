@@ -131,17 +131,32 @@ abstract final class AppTheme {
           ),
         ),
       ),
-      // One transition language everywhere. Android uses the predictive-back
-      // transition where the system offers it, and falls back to the same soft
-      // fade-forwards motion; the routes that set their own page keep theirs.
+      // One transition language everywhere, and one that never hides the page
+      // under a popup. Flutter's page transitions fade the covered page out
+      // over a full-screen `ColorScheme.surface`: a dialog or a sheet is a
+      // route too, so that painted the whole app black (dark and AMOLED) or
+      // white (light) behind every popup. These wrappers keep the page's
+      // entrance and drop its exit, so only the popup barrier dims it.
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.fuchsia: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.android: _PopupSafePageTransitions(
+            PredictiveBackPageTransitionsBuilder(),
+          ),
+          TargetPlatform.iOS: _PopupSafePageTransitions(
+            FadeForwardsPageTransitionsBuilder(),
+          ),
+          TargetPlatform.macOS: _PopupSafePageTransitions(
+            FadeForwardsPageTransitionsBuilder(),
+          ),
+          TargetPlatform.linux: _PopupSafePageTransitions(
+            FadeForwardsPageTransitionsBuilder(),
+          ),
+          TargetPlatform.windows: _PopupSafePageTransitions(
+            FadeForwardsPageTransitionsBuilder(),
+          ),
+          TargetPlatform.fuchsia: _PopupSafePageTransitions(
+            FadeUpwardsPageTransitionsBuilder(),
+          ),
         },
       ),
       primaryTextTheme: textTheme.apply(
@@ -197,7 +212,9 @@ abstract final class AppTheme {
         modalBackgroundColor: isDark
             ? scheme.surfaceContainerHigh
             : scheme.surfaceContainerLowest,
-        modalBarrierColor: Colors.black.withValues(alpha: 0.45),
+        modalBarrierColor: isDark
+            ? Colors.black.withValues(alpha: 0.60)
+            : Colors.black.withValues(alpha: 0.45),
         elevation: 0,
         shape: sheetShape,
         dragHandleColor: scheme.onSurfaceVariant.withValues(alpha: 0.3),
@@ -304,5 +321,36 @@ abstract final class AppTheme {
       return scheme.onSurface.withValues(alpha: 0.08);
     }
     return null;
+  }
+}
+
+/// A platform page transition that only animates its own page.
+///
+/// Every Flutter page transition also reacts to `secondaryAnimation`: while
+/// any route is pushed above, it fades its page out and paints a full-screen
+/// `ColorScheme.surface` behind it. A dialog or a sheet is a route too, so a
+/// popup turned the whole screen into that flat colour — black on the dark and
+/// AMOLED themes. This wrapper keeps the platform entrance and drops the exit,
+/// so the popup barrier is the only thing that dims the page below.
+final class _PopupSafePageTransitions extends PageTransitionsBuilder {
+  const _PopupSafePageTransitions(this._delegate);
+
+  final PageTransitionsBuilder _delegate;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return _delegate.buildTransitions<T>(
+      route,
+      context,
+      animation,
+      const AlwaysStoppedAnimation<double>(0),
+      child,
+    );
   }
 }

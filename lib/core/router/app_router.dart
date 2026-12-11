@@ -377,9 +377,11 @@ Page<void> _entranceTransition(GoRouterState state, Widget child) =>
             if (_reduceMotion(context)) return child;
             return FadeThroughTransition(
               animation: animation,
-              secondaryAnimation: secondaryAnimation,
-              // The theme surface, never transparent: the page under a
-              // transition must not show the window's white or black.
+              // A route pushed above this page — a popup included — must not
+              // fade the page out. The barrier is the only thing that dims it.
+              secondaryAnimation: const AlwaysStoppedAnimation<double>(0),
+              // The fill sits behind the page and only shows while the page
+              // itself fades in: never over the page under a popup.
               fillColor: Theme.of(context).colorScheme.surface,
               child: child,
             );
@@ -405,7 +407,9 @@ Page<void> _fadeTransition(GoRouterState state, Widget child) =>
             if (_reduceMotion(context)) return child;
             return FadeThroughTransition(
               animation: animation,
-              secondaryAnimation: secondaryAnimation,
+              // Never fade the covered page: a popup above it would otherwise
+              // replace the whole screen with the fill behind this page.
+              secondaryAnimation: const AlwaysStoppedAnimation<double>(0),
               fillColor: Theme.of(context).colorScheme.surface,
               child: child,
             );
@@ -429,11 +433,13 @@ Page<void> _authTransition(GoRouterState state, Widget child) =>
             if (_reduceMotion(context)) return child;
             return SharedAxisTransition(
               animation: animation,
-              secondaryAnimation: secondaryAnimation,
+              // Same rule as the fade through: the page behind a popup keeps
+              // its content. The fill only backs the page's own exit.
+              secondaryAnimation: const AlwaysStoppedAnimation<double>(0),
+              fillColor: Theme.of(context).colorScheme.surface,
               // The axis follows the reading direction, so Arabic moves the
               // way its eye reads.
               transitionType: SharedAxisTransitionType.horizontal,
-              fillColor: Theme.of(context).colorScheme.surface,
               child: child,
             );
           },

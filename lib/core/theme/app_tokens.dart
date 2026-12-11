@@ -67,7 +67,11 @@ abstract final class AppMotion {
   static const double tabShift = 8;
 
   /// Dim behind every popup: soft enough that the page stays readable.
-  static const double sheetBarrierAlpha = 0.46;
+  ///
+  /// Light mode dims to 45%; dark and AMOLED go to 60%, because a near-black
+  /// page would otherwise read as the popup covering it completely.
+  static const double sheetBarrierAlphaLight = 0.45;
+  static const double sheetBarrierAlphaDark = 0.60;
 
   /// Distance a floating sheet keeps from the screen edges.
   static const double sheetMargin = 16;

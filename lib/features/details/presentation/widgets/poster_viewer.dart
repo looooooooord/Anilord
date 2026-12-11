@@ -17,7 +17,8 @@ Future<void> showPoster(
   return Navigator.of(context, rootNavigator: true).push<void>(
     PageRouteBuilder<void>(
       opaque: false,
-      barrierColor: Colors.black,
+      // The viewer paints its own veil; the route adds no second, opaque one.
+      barrierColor: Colors.transparent,
       transitionDuration: reduce
           ? Duration.zero
           : const Duration(milliseconds: 280),
