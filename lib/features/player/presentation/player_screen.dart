@@ -2075,9 +2075,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
             // It fades in with the controls, eight seconds at a time, and
             // never past the first three minutes or after it was used.
+            // Both cards sit above the bottom controls: nothing covers the
+            // seek bar or the tool row on any screen.
             Positioned(
               right: AppSpacing.lg,
-              bottom: 96,
+              bottom: 148,
               child: IgnorePointer(
                 ignoring: !_skipIntroVisible,
                 child: AnimatedOpacity(
@@ -2091,7 +2093,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             if (next != null)
               Positioned(
                 right: AppSpacing.lg,
-                bottom: 96,
+                bottom: 148,
                 child: ValueListenableBuilder<Duration>(
                   valueListenable: _positionNow,
                   builder:
@@ -2472,6 +2474,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 tooltip: l10n.lockTooltip,
               ),
               _speedButton(l10n),
+              _RoundIcon(
+                icon: PhosphorIconsRegular.closedCaptioning,
+                onPressed: _openSettingsPanel,
+                tooltip: l10n.subtitlesTitle,
+              ),
               _RoundIcon(
                 icon: PhosphorIconsRegular.crop,
                 onPressed: _cycleFit,
