@@ -9,6 +9,7 @@ import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
+import 'package:anilord/core/layout/adaptive.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_flip_number.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
@@ -474,7 +475,9 @@ class _MainCards extends StatelessWidget {
       ),
     ];
     return GridView.count(
-      crossAxisCount: MediaQuery.of(context).size.width > 600 ? 4 : 2,
+      crossAxisCount: AppBreakpoints.statColumns(
+        MediaQuery.sizeOf(context).width,
+      ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: AppSpacing.sm,

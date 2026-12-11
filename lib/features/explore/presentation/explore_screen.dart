@@ -955,7 +955,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       state: _suggestions.value,
       fetchNextPage: _suggestions.fetchNextPage,
       padding: _gridPadding,
-      gridDelegate: animeGridDelegate,
+      gridDelegate: animeGridDelegateFor(context),
       builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
         itemBuilder: (BuildContext context, AnimeSummary item, int index) {
           _prefetchNear(_suggestions, index);
@@ -1002,7 +1002,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       state: results.value,
       fetchNextPage: results.fetchNextPage,
       padding: _gridPadding,
-      gridDelegate: animeGridDelegate,
+      gridDelegate: animeGridDelegateFor(context),
       builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
         itemBuilder: (BuildContext context, AnimeSummary item, int index) {
           _prefetchNear(results, index);

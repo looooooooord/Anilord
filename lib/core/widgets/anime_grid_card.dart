@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/layout/adaptive.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/movie_work.dart';
 import 'package:anilord/core/theme/app_palette.dart';
@@ -14,8 +15,8 @@ import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 
-/// Three posters per row, each a 2:3 cover with its status and rating over it
-/// and a two-line title below.
+/// Three posters per row on a phone, each a 2:3 cover with its status and
+/// rating over it and a two-line title below.
 const SliverGridDelegateWithFixedCrossAxisCount animeGridDelegate =
     SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: 3,
@@ -23,6 +24,20 @@ const SliverGridDelegateWithFixedCrossAxisCount animeGridDelegate =
       mainAxisSpacing: AppSpacing.md,
       childAspectRatio: 0.5,
     );
+
+/// The same poster grid, with as many columns as the window can hold. A phone
+/// gets the three it always had.
+SliverGridDelegate animeGridDelegateFor(BuildContext context) {
+  final double width = MediaQuery.sizeOf(context).width;
+  final int columns = AppBreakpoints.posterColumns(width);
+  if (columns == animeGridDelegate.crossAxisCount) return animeGridDelegate;
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    crossAxisSpacing: AppSpacing.sm,
+    mainAxisSpacing: AppSpacing.md,
+    childAspectRatio: 0.5,
+  );
+}
 
 
 

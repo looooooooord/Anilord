@@ -5,6 +5,7 @@ import 'package:motor/motor.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/layout/adaptive.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
 /// The floating pill navigation bar: a raised, solid surface hovering above
@@ -26,11 +27,15 @@ class FloatingNavBar extends StatelessWidget {
   final ValueChanged<int>? onSelected;
 
   /// Vertical space the bar occupies, including its margins and the device safe
-  /// area, so screen content can stay clear of it.
-  static double reservedHeight(BuildContext context) =>
-      AppNavBar.height +
-      AppSpacing.sm * 2 +
-      MediaQuery.viewPaddingOf(context).bottom;
+  /// area, so screen content can stay clear of it. A side rail takes no floor
+  /// space at all, so a tablet only keeps its safe area.
+  static double reservedHeight(BuildContext context) {
+    final MediaQueryData media = MediaQuery.of(context);
+    if (AppBreakpoints.usesSideRail(media.size.width)) {
+      return AppSpacing.md + media.viewPadding.bottom;
+    }
+    return AppNavBar.height + AppSpacing.sm * 2 + media.viewPadding.bottom;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,8 +89,9 @@ class FloatingNavBar extends StatelessWidget {
   }
 }
 
-/// The destinations, in the order the shell branches are declared.
-const List<({IconData icon, IconData activeIcon})> _destinations =
+/// The destinations, in the order the shell branches are declared. Shared by
+/// the floating bar and the tablet rail, so the two can never drift apart.
+const List<({IconData icon, IconData activeIcon})> navBarDestinations =
     <({IconData icon, IconData activeIcon})>[
       (icon: PhosphorIconsRegular.sparkle, activeIcon: PhosphorIconsFill.sparkle),
       (icon: PhosphorIconsRegular.compass, activeIcon: PhosphorIconsFill.compass),
@@ -165,7 +171,7 @@ class _NavBarContentState extends State<NavBarContent>
     final Color inactive = scheme.onSurfaceVariant.withValues(
       alpha: AppNavBar.inactiveIconAlpha,
     );
-    final int count = widget.labels.length.clamp(1, _destinations.length);
+    final int count = widget.labels.length.clamp(1, navBarDestinations.length);
 
     return SizedBox(
       height: AppNavBar.height,
@@ -230,7 +236,7 @@ class _NavBarContentState extends State<NavBarContent>
     required ThemeData theme,
   }) {
     final ({IconData icon, IconData activeIcon}) destination =
-        _destinations[index];
+        navBarDestinations[index];
     return Semantics(
       button: true,
       selected: selected,

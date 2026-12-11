@@ -677,7 +677,7 @@ class _SectionList extends ConsumerWidget {
           AppSpacing.md,
           AppSpacing.xl,
         ),
-        gridDelegate: animeGridDelegate,
+        gridDelegate: animeGridDelegateFor(context),
         itemCount: items.length,
         itemBuilder: (BuildContext context, int index) {
           final LibraryEntry entry = items[index];
