@@ -376,7 +376,15 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
             child: SystemUiFrame(
               child: MediaQuery(
                 data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(settings.textScale.factor),
+                  // Keep the device font size instead of replacing it, and let
+                  // the app's own «حجم الخط» multiply it. One cap at 1.3 keeps
+                  // every layout inside the range the app was checked for.
+                  textScaler: TextScaler.linear(
+                    resolveTextScale(
+                      MediaQuery.textScalerOf(context).scale(1),
+                      settings.textScale,
+                    ),
+                  ),
                 ),
                 child: OrientationGuard(
                   router: router,

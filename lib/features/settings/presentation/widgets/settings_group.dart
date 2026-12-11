@@ -242,10 +242,12 @@ class SettingsRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
+                      // The title and its value wrap instead of being cut: an
+                      // Arabic label at a large font keeps every letter, and
+                      // the row grows to hold it.
                       Text(
                         title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        softWrap: true,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: destructive ? scheme.error : scheme.onSurface,
                         ),
@@ -253,8 +255,7 @@ class SettingsRow extends StatelessWidget {
                       if (value != null && value!.isNotEmpty)
                         Text(
                           value!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          softWrap: true,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
@@ -263,8 +264,7 @@ class SettingsRow extends StatelessWidget {
                       if (subtitle != null && subtitle!.isNotEmpty)
                         Text(
                           subtitle!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          softWrap: true,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -376,8 +376,10 @@ class SettingsPageTitle extends StatelessWidget {
       color: scheme.surface,
       child: SafeArea(
         bottom: false,
-        child: SizedBox(
-          height: 56,
+        // A minimum, not a fixed height: a large font grows the bar instead
+        // of clipping its title.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
           child: Row(
             children: <Widget>[
               const SizedBox(width: AppSpacing.xxs),
@@ -400,8 +402,8 @@ class SettingsPageTitle extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                  softWrap: true,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),

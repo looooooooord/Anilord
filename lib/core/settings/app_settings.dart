@@ -36,6 +36,14 @@ enum AppTextScale {
   );
 }
 
+/// The text scale the app applies: the device font size times the app's own
+/// «حجم الخط», kept inside the range every layout is checked for.
+///
+/// The device value is never thrown away, so a phone set to a large font still
+/// reads larger; 1.3 is the cap the whole app is laid out and tested for.
+double resolveTextScale(double deviceScale, AppTextScale choice) =>
+    (deviceScale * choice.factor).clamp(0.9, 1.3);
+
 @immutable
 class AppSettings {
   const AppSettings({

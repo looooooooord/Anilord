@@ -12,6 +12,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/updates/update_downloader.dart';
 import 'package:anilord/core/updates/update_manifest.dart';
 import 'package:anilord/core/updates/update_service.dart';
+import 'package:anilord/core/widgets/app_buttons.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 
 /// Why the last attempt stopped, so the card can name it in the reader's
@@ -829,33 +830,15 @@ class _Actions extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
-        Row(
-          children: <Widget>[
+        AppActionRow(
+          actions: <AppAction>[
             if (secondaryLabel != null)
-              Expanded(
-                child: TextButton(
-                  onPressed: onSecondary,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 46),
-                    foregroundColor: scheme.onSurfaceVariant,
-                  ),
-                  child: Text(secondaryLabel!),
-                ),
+              AppAction(
+                label: secondaryLabel!,
+                variant: AppButtonVariant.text,
+                onPressed: onSecondary,
               ),
-            if (secondaryLabel != null) const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              flex: 2,
-              child: FilledButton(
-                onPressed: onPrimary,
-                style: FilledButton.styleFrom(
-                  backgroundColor: scheme.primary,
-                  foregroundColor: scheme.onPrimary,
-                  minimumSize: const Size(0, 46),
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(primaryLabel),
-              ),
-            ),
+            AppAction(label: primaryLabel, onPressed: onPrimary),
           ],
         ),
       ],

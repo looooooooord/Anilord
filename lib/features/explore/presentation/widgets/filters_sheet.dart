@@ -8,6 +8,7 @@ import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_buttons.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 
 /// Opens the filters sheet and returns the chosen filters, or null when the
@@ -399,35 +400,16 @@ class _FiltersActions extends StatelessWidget {
           ),
           child: ListenableBuilder(
             listenable: controller,
-            builder: (BuildContext context, Widget? child) => Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: controller.isClean ? null : controller.reset,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadii.pillShape,
-                      ),
-                      textStyle: theme.textTheme.labelLarge,
-                    ),
-                    child: Text(l10n.filtersReset),
-                  ),
+            builder: (BuildContext context, Widget? child) => AppActionRow(
+              actions: <AppAction>[
+                AppAction(
+                  label: l10n.filtersReset,
+                  variant: AppButtonVariant.outline,
+                  onPressed: controller.isClean ? null : controller.reset,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    onPressed: onApply,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadii.pillShape,
-                      ),
-                      textStyle: theme.textTheme.labelLarge,
-                    ),
-                    child: Text(l10n.filtersApply),
-                  ),
+                AppAction(
+                  label: l10n.filtersApply,
+                  onPressed: onApply,
                 ),
               ],
             ),

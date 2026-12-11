@@ -11,6 +11,7 @@ import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/utils/relative_time.dart';
+import 'package:anilord/core/widgets/app_buttons.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
@@ -153,56 +154,32 @@ class _EpisodeActions extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: <Widget>[
-              Expanded(
-                flex: 3,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.of(context, rootNavigator: true).pop();
-                    context.push(
-                      '/watch/${item.episodeRef.opaque}',
-                      extra: PlayerLaunch(
-                        anime: item.anime,
-                        episodeRef: item.episodeRef,
-                      ),
-                    );
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.primary,
-                    foregroundColor: scheme.onPrimary,
-                    minimumSize: const Size.fromHeight(52),
-                    shape: const StadiumBorder(),
-                  ),
-                  icon: const Icon(PhosphorIconsFill.play, size: 18),
-                  label: Text(
-                    l10n.watchNow,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+          // Side by side while both whole labels fit, stacked when the phone
+          // is narrow or the font is large — never cut to an ellipsis.
+          AppActionRow(
+            actions: <AppAction>[
+              AppAction(
+                label: l10n.watchNow,
+                icon: PhosphorIconsFill.play,
+                onPressed: () {
+                  Navigator.of(context, rootNavigator: true).pop();
+                  context.push(
+                    '/watch/${item.episodeRef.opaque}',
+                    extra: PlayerLaunch(
+                      anime: item.anime,
+                      episodeRef: item.episodeRef,
+                    ),
+                  );
+                },
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                flex: 2,
-                child: FilledButton.tonalIcon(
-                  onPressed: () {
-                    Navigator.of(context, rootNavigator: true).pop();
-                    context.push('/anime/${item.animeRef.opaque}');
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.surfaceContainerHighest,
-                    foregroundColor: scheme.onSurface,
-                    minimumSize: const Size.fromHeight(52),
-                    shape: const StadiumBorder(),
-                  ),
-                  icon: const Icon(PhosphorIconsRegular.info, size: 18),
-                  label: Text(
-                    l10n.detailsAction,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+              AppAction(
+                label: l10n.detailsAction,
+                icon: PhosphorIconsRegular.info,
+                variant: AppButtonVariant.tonal,
+                onPressed: () {
+                  Navigator.of(context, rootNavigator: true).pop();
+                  context.push('/anime/${item.animeRef.opaque}');
+                },
               ),
             ],
           ),

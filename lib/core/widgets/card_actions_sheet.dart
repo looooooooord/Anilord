@@ -112,8 +112,8 @@ class _CardActions extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
+                        softWrap: true,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -158,10 +158,10 @@ class _CardActionTile extends StatelessWidget {
         size: 20,
         color: action.destructive ? scheme.error : scheme.onSurfaceVariant,
       ),
+      // An action name is a short label: it wraps, it is never cut.
       title: Text(
         action.label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+        softWrap: true,
         style: theme.textTheme.bodyMedium?.copyWith(color: foreground),
       ),
       trailing: action.trailing == null
