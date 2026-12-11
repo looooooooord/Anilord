@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Small JSON store for the first page of a feed.
@@ -29,9 +28,9 @@ class FeedCache {
       final File? file = await _file(name);
       if (file == null || !await file.exists()) return null;
       final String raw = await file.readAsString();
-      // A saved first page can hold hundreds of rows: it is decoded away from
-      // the frame loop, so the app does not stutter while the list paints.
-      return await compute(_decodeRows, raw);
+      // Decoded here, not on another isolate: a spawn that stalls must never
+      // hold the first page (and therefore the whole feed) behind it.
+      return _decodeRows(raw);
     } on Object {
       return null;
     }

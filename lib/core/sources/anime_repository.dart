@@ -109,7 +109,14 @@ class AnimeRepository {
   /// has to read the catalogues, not replay yesterday's answer.
   Stream<PagedResult<LatestEpisode>> latestBatches({bool fresh = false}) async* {
     if (!fresh) {
-      final PagedResult<LatestEpisode>? cached = await cachedLatest();
+      // The saved page paints at once, but it may never hold up the network
+      // read: a storage call that stalls for any reason is simply skipped.
+      PagedResult<LatestEpisode>? cached;
+      try {
+        cached = await cachedLatest().timeout(const Duration(seconds: 2));
+      } on Object {
+        cached = null;
+      }
       if (cached != null) yield cached;
     }
     yield* _latest.batches(

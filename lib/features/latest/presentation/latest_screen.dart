@@ -67,7 +67,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   bool _firstReadDone = false;
   bool _firstReadFailed = false;
   Timer? _watchdog;
-  static const Duration _launchLimit = Duration(seconds: 8);
+  static const Duration _launchLimit = Duration(seconds: 6);
 
   /// Enriched copies waiting for one shared frame. A background read per card
   /// used to rebuild the whole feed once per card; one burst now rebuilds it
@@ -719,6 +719,11 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
                 child: _hero(featured, l10n),
               ),
             ),
+          ),
+          // The same section header as the real list, so the page reads as
+          // the feed it is about to become, and a pull here retries.
+          SliverToBoxAdapter(
+            child: SectionHeader(title: l10n.latestEpisodesSection),
           ),
           const SliverToBoxAdapter(
             child: Padding(

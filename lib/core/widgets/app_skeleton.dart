@@ -30,12 +30,11 @@ abstract final class AppSkeleton {
       containersColor: base,
       textBorderRadius: const TextBoneBorderRadius.fromHeightFactor(0.6),
       justifyMultiLineText: false,
-      enableSwitchAnimation: true,
-      switchAnimationConfig: const SwitchAnimationConfig(
-        duration: Duration(milliseconds: 200),
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-      ),
+      // The switch animation is off on purpose: it rebuilds the skeleton on
+      // every frame while it plays, and a placeholder that never gets content
+      // (a slow or failed source) would keep the whole page rebuilding. The
+      // crossfade from skeleton to content is the screen's own AnimatedSwitcher.
+      enableSwitchAnimation: false,
     );
   }
 

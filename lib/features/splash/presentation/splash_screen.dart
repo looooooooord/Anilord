@@ -56,7 +56,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     ]);
     await Future.wait<void>(<Future<void>>[
       Future<void>.delayed(_minimumDisplay),
-      ready,
+      // The mark never becomes a wall: a session or a storage step that stalls
+      // is left to finish behind the app, and the app opens anyway.
+      ready.timeout(
+        const Duration(seconds: 6),
+        onTimeout: () => const <void>[],
+      ),
     ]);
     if (!mounted) return;
 
