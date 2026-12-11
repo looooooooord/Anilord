@@ -1,18 +1,20 @@
+import 'dart:ui';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:motor/motor.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/layout/adaptive.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
-/// The floating pill navigation bar: a raised, solid surface hovering above
-/// the content, carrying the four tabs of the app behind one sliding pill.
+/// The app's only navigation control: a small floating capsule with one icon
+/// per tab.
 ///
-/// There is no blur behind it: a blur costs a saveLayer on every frame the bar
-/// moves, and the bar moves with the scroll.
+/// The capsule is centred and only as wide as its four tabs — it never spans
+/// the screen. It sits on a lightly translucent surface. A small blur is drawn
+/// behind the capsule alone; the rest of the page is never filtered.
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
     required this.navigationShell,
@@ -26,87 +28,44 @@ class FloatingNavBar extends StatelessWidget {
   /// active tab into a scroll to the top.
   final ValueChanged<int>? onSelected;
 
-  /// Vertical space the bar occupies, including its margins and the device safe
-  /// area, so screen content can stay clear of it. A side rail takes no floor
-  /// space at all, so a tablet only keeps its safe area.
+  /// Vertical space the dock needs, including its margin and the safe area, so
+  /// content and toasts can stay clear of it. A side rail takes no floor space.
   static double reservedHeight(BuildContext context) {
     final MediaQueryData media = MediaQuery.of(context);
     if (AppBreakpoints.usesSideRail(media.size.width)) {
       return AppSpacing.md + media.viewPadding.bottom;
     }
-    return AppNavBar.height + AppSpacing.sm * 2 + media.viewPadding.bottom;
+    return MinimalDock.height + 12 + media.viewPadding.bottom;
   }
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final bool isDark = theme.brightness == Brightness.dark;
-
     return Padding(
       padding: EdgeInsetsDirectional.only(
         start: AppSpacing.md,
         end: AppSpacing.md,
-        bottom: MediaQuery.viewPaddingOf(context).bottom + AppSpacing.sm,
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 12,
       ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.surface.withValues(
-            alpha: isDark
-                ? AppNavBar.surfaceAlphaDark
-                : AppNavBar.surfaceAlphaLight,
-          ),
-          borderRadius: AppRadii.pillShape,
-          border: Border.all(
-            color: scheme.outlineVariant.withValues(
-              alpha: AppNavBar.borderAlpha,
-            ),
-            width: AppNavBar.borderWidth,
-          ),
-          boxShadow: AppShadows.floating(theme.brightness),
-        ),
-        child: ClipRRect(
-          borderRadius: AppRadii.pillShape,
-          child: NavBarContent(
-            labels: <String>[
-              l10n.latestTab,
-              l10n.exploreTab,
-              l10n.libraryTab,
-              l10n.settingsTab,
-            ],
-            selectedIndex: navigationShell.currentIndex,
-            onSelected:
-                onSelected ??
-                (int index) => navigationShell.goBranch(
-                  index,
-                  initialLocation: index == navigationShell.currentIndex,
-                ),
-          ),
+      child: Center(
+        child: MinimalDock(
+          labels: _labels(l10n),
+          selectedIndex: navigationShell.currentIndex,
+          onSelected:
+              onSelected ??
+              (int index) => navigationShell.goBranch(
+                index,
+                initialLocation: index == navigationShell.currentIndex,
+              ),
         ),
       ),
     );
   }
 }
 
-/// The destinations, in the order the shell branches are declared. Shared by
-/// the floating bar and the tablet rail, so the two can never drift apart.
-const List<({IconData icon, IconData activeIcon})> navBarDestinations =
-    <({IconData icon, IconData activeIcon})>[
-      (icon: PhosphorIconsRegular.sparkle, activeIcon: PhosphorIconsFill.sparkle),
-      (icon: PhosphorIconsRegular.compass, activeIcon: PhosphorIconsFill.compass),
-      (icon: PhosphorIconsRegular.books, activeIcon: PhosphorIconsFill.books),
-      (
-        icon: PhosphorIconsRegular.gearSix,
-        activeIcon: PhosphorIconsFill.gearSix,
-      ),
-    ];
-
-/// The bar itself: one pill springs from tab to tab, the icon crossfades from
-/// the regular weight to the fill weight with a small pop, and the label of
-/// the selected tab unfolds inside its own fixed slot — so nothing ever shifts
-/// sideways.
-class NavBarContent extends StatefulWidget {
+/// The horizontal capsule, without page margins. Kept as the shell's stable
+/// entry point and used by the tests.
+class NavBarContent extends StatelessWidget {
   const NavBarContent({
     required this.labels,
     required this.selectedIndex,
@@ -119,235 +78,197 @@ class NavBarContent extends StatefulWidget {
   final ValueChanged<int> onSelected;
 
   @override
-  State<NavBarContent> createState() => _NavBarContentState();
+  Widget build(BuildContext context) => MinimalDock(
+    labels: labels,
+    selectedIndex: selectedIndex,
+    onSelected: onSelected,
+  );
 }
 
-class _NavBarContentState extends State<NavBarContent>
-    with SingleTickerProviderStateMixin {
-  /// The capsule's position, as a motor spring: it leaves at once and settles
-  /// with one small overshoot instead of stopping dead.
-  late final SingleMotionController _slide = SingleMotionController(
-    motion: const MaterialSpringMotion.expressiveSpatialDefault(),
-    vsync: this,
-    initialValue: widget.selectedIndex.toDouble(),
-  );
+List<String> _labels(AppLocalizations l10n) => <String>[
+  l10n.latestTab,
+  l10n.exploreTab,
+  l10n.libraryTab,
+  l10n.settingsTab,
+];
 
-  int? _target;
+/// The destinations, in the order the shell branches are declared. The bottom
+/// dock and the tablet rail share them, so the two can never drift apart.
+const List<({IconData icon, IconData activeIcon})> navBarDestinations =
+    <({IconData icon, IconData activeIcon})>[
+      (icon: PhosphorIconsRegular.house, activeIcon: PhosphorIconsFill.house),
+      (
+        icon: PhosphorIconsRegular.compass,
+        activeIcon: PhosphorIconsFill.compass,
+      ),
+      (
+        icon: PhosphorIconsRegular.bookmarks,
+        activeIcon: PhosphorIconsFill.bookmarks,
+      ),
+      (
+        icon: PhosphorIconsRegular.gearSix,
+        activeIcon: PhosphorIconsFill.gearSix,
+      ),
+    ];
 
-  @override
-  void didUpdateWidget(NavBarContent oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedIndex == widget.selectedIndex) return;
-    _springTo(widget.selectedIndex);
-  }
+/// The dock itself. One component for the phone capsule and the wide-screen
+/// rail: [axis] only changes the direction the tabs are laid out in.
+///
+/// A tab is 24px icon, no label, a 48px target and a shared `Semantics` label.
+/// The active tab alone changes: filled weight, brand colour, a 1.12 scale.
+class MinimalDock extends StatelessWidget {
+  const MinimalDock({
+    required this.labels,
+    required this.selectedIndex,
+    required this.onSelected,
+    this.axis = Axis.horizontal,
+    super.key,
+  });
 
-  @override
-  void dispose() {
-    _slide.dispose();
-    super.dispose();
-  }
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final Axis axis;
 
-  void _springTo(int index) {
-    if (_target == index) return;
-    _target = index;
-    _slide.animateTo(index.toDouble());
-  }
-
-  void _select(int index) {
-    if (index == widget.selectedIndex) {
-      widget.onSelected(index);
-      return;
-    }
-    HapticFeedback.selectionClick();
-    _springTo(index);
-    widget.onSelected(index);
-  }
+  static const double height = 56;
+  static const double itemSize = 64;
+  static const double iconSize = 24;
+  static const double _inset = 4;
+  static const Duration _motion = Duration(milliseconds: 220);
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final bool isDark = theme.brightness == Brightness.dark;
-    final Color inactive = scheme.onSurfaceVariant.withValues(
-      alpha: AppNavBar.inactiveIconAlpha,
-    );
-    final int count = widget.labels.length.clamp(1, navBarDestinations.length);
+    final bool amoled = theme.scaffoldBackgroundColor.computeLuminance() < 0.02;
+    final bool horizontal = axis == Axis.horizontal;
+    final int count = labels.length.clamp(1, navBarDestinations.length);
 
-    return SizedBox(
-      height: AppNavBar.height,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          const double inset = AppSpacing.xs;
-          final double slot =
-              (constraints.maxWidth - inset * 2) / count;
-          return Stack(
-            children: <Widget>[
-              AnimatedBuilder(
-                animation: _slide,
-                builder: (BuildContext context, Widget? child) {
-                  final double position = _slide.value.clamp(0.0, count - 1.0);
-                  return PositionedDirectional(
-                    start: inset + position * slot + 2,
-                    width: slot - 4,
-                    top: AppSpacing.xxs + 2,
-                    height: AppNavBar.height - AppSpacing.xxs * 2 - 4,
-                    child: child!,
-                  );
-                },
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(
-                      alpha: isDark
-                          ? AppNavBar.highlightAlphaDark
-                          : AppNavBar.highlightAlphaLight,
+    final Widget capsule = ClipRRect(
+      borderRadius: AppRadii.pillShape,
+      child: BackdropFilter(
+        // Behind the capsule only, and weak: the page stays sharp under it.
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surface.withValues(alpha: amoled ? 0.94 : 0.82),
+            borderRadius: AppRadii.pillShape,
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.28),
+              width: 0.8,
+            ),
+            boxShadow: amoled
+                ? const <BoxShadow>[]
+                : <BoxShadow>[
+                    BoxShadow(
+                      color: scheme.shadow.withValues(alpha: 0.10),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
                     ),
-                    borderRadius: AppRadii.pillShape,
-                  ),
-                ),
-              ),
-              Row(
-                children: <Widget>[
-                  for (int index = 0; index < count; index++)
-                    Expanded(
-                      child: _tab(
-                        index: index,
-                        label: widget.labels[index],
-                        selected: index == widget.selectedIndex,
-                        activeColor: scheme.primary,
-                        inactiveColor: inactive,
-                        theme: theme,
+                  ],
+          ),
+          child: RepaintBoundary(
+            child: SizedBox(
+              height: horizontal ? height : null,
+              width: horizontal ? count * itemSize + _inset * 2 : itemSize,
+              child: Padding(
+                padding: const EdgeInsets.all(_inset),
+                child: Flex(
+                  direction: axis,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (int index = 0; index < count; index++)
+                      _DockItem(
+                        label: labels[index],
+                        icon: navBarDestinations[index].icon,
+                        activeIcon: navBarDestinations[index].activeIcon,
+                        selected: index == selectedIndex,
+                        horizontal: horizontal,
+                        motion: _motion,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onSelected(index);
+                        },
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _tab({
-    required int index,
-    required String label,
-    required bool selected,
-    required Color activeColor,
-    required Color inactiveColor,
-    required ThemeData theme,
-  }) {
-    final ({IconData icon, IconData activeIcon}) destination =
-        navBarDestinations[index];
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: Tooltip(
-        message: label,
-        excludeFromSemantics: true,
-        child: InkResponse(
-          onTap: () => _select(index),
-          radius: AppNavBar.height / 2,
-          containedInkWell: false,
-          highlightShape: BoxShape.circle,
-          child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                _AnimatedNavIcon(
-                  active: selected,
-                  icon: destination.icon,
-                  activeIcon: destination.activeIcon,
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
-                AnimatedSwitcher(
-                  duration: AppDurations.tabSwitch,
-                  switchInCurve: AppCurves.standard,
-                  switchOutCurve: AppCurves.standard,
-                  transitionBuilder: (
-                    Widget child,
-                    Animation<double> animation,
-                  ) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(-0.12, 0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  child: selected
-                      ? Padding(
-                          key: const ValueKey<String>('label'),
-                          padding: const EdgeInsetsDirectional.only(
-                            start: AppSpacing.xs,
-                          ),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 64),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.center,
-                              child: Text(
-                                label,
-                                maxLines: 1,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: activeColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(
-                          key: ValueKey<String>('no-label'),
-                        ),
-                ),
-              ],
             ),
           ),
         ),
       ),
     );
+
+    return capsule;
   }
 }
 
-/// Swaps the regular icon for the fill weight as a tab becomes active, with a
-/// small pop as it lands.
-class _AnimatedNavIcon extends StatelessWidget {
-  const _AnimatedNavIcon({
-    required this.active,
+class _DockItem extends StatelessWidget {
+  const _DockItem({
+    required this.label,
     required this.icon,
     required this.activeIcon,
-    required this.activeColor,
-    required this.inactiveColor,
+    required this.selected,
+    required this.horizontal,
+    required this.motion,
+    required this.onTap,
   });
 
-  final bool active;
+  final String label;
   final IconData icon;
   final IconData activeIcon;
-  final Color activeColor;
-  final Color inactiveColor;
+  final bool selected;
+  final bool horizontal;
+  final Duration motion;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: AppDurations.fast,
-      switchInCurve: Curves.easeOutBack,
-      switchOutCurve: AppCurves.standard,
-      transitionBuilder: (Widget child, Animation<double> animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.78, end: 1).animate(animation),
-          child: child,
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color active = scheme.primary;
+    final Color inactive = scheme.onSurfaceVariant.withValues(alpha: 0.62);
+    final Curve curve = Curves.easeOutCubic;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: SizedBox(
+        width: horizontal ? MinimalDock.itemSize : null,
+        height: horizontal ? null : MinimalDock.itemSize,
+        child: Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          waitDuration: const Duration(milliseconds: 600),
+          child: InkResponse(
+            onTap: onTap,
+            radius: 24,
+            containedInkWell: false,
+            highlightShape: BoxShape.circle,
+            child: Center(
+              child: AnimatedScale(
+                scale: selected ? 1.12 : 1,
+                duration: motion,
+                curve: curve,
+                child: AnimatedSwitcher(
+                  duration: motion,
+                  switchInCurve: curve,
+                  switchOutCurve: curve,
+                  transitionBuilder:
+                      (Widget child, Animation<double> animation) =>
+                          FadeTransition(opacity: animation, child: child),
+                  child: Icon(
+                    selected ? activeIcon : icon,
+                    key: ValueKey<bool>(selected),
+                    size: MinimalDock.iconSize,
+                    color: selected ? active : inactive,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
-      child: Icon(
-        active ? activeIcon : icon,
-        key: ValueKey<bool>(active),
-        size: AppNavBar.iconSize,
-        color: active ? activeColor : inactiveColor,
       ),
     );
   }

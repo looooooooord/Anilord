@@ -57,9 +57,10 @@ void main() {
     expect(AppBreakpoints.posterColumns(4000), lessThanOrEqualTo(8));
   });
 
-  test('the rail replaces the floor bar from 600 wide', () {
+  test('the rail replaces the floor dock from 840 wide', () {
     expect(AppBreakpoints.usesSideRail(360), isFalse);
-    expect(AppBreakpoints.usesSideRail(700), isTrue);
+    expect(AppBreakpoints.usesSideRail(700), isFalse);
+    expect(AppBreakpoints.usesSideRail(840), isTrue);
     expect(AppBreakpoints.usesSideRail(1280), isTrue);
   });
 
@@ -96,7 +97,12 @@ void main() {
 
       expect(tester.takeException(), isNull);
       for (final String label in _labels) {
-        expect(find.text(label), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (Widget widget) => widget is Tooltip && widget.message == label,
+          ),
+          findsOneWidget,
+        );
       }
     });
 

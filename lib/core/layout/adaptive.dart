@@ -36,7 +36,11 @@ abstract final class AppBreakpoints {
   static AppWindowSize of(BuildContext context) =>
       sizeOf(MediaQuery.sizeOf(context).width);
 
-  static bool usesSideRail(double width) => width >= medium;
+  /// A wide tablet gets the standing rail; a phone — portrait or landscape —
+  /// keeps the floating dock.
+  static const double railBreakpoint = 840;
+
+  static bool usesSideRail(double width) => width >= railBreakpoint;
 
   static bool usesSideRailOf(BuildContext context) =>
       usesSideRail(MediaQuery.sizeOf(context).width);

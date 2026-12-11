@@ -16,13 +16,10 @@ Widget _host({
       child: Scaffold(
         body: Align(
           alignment: Alignment.bottomCenter,
-          child: SizedBox(
-            width: 400,
-            child: NavBarContent(
-              labels: labels,
-              selectedIndex: selected,
-              onSelected: onSelected,
-            ),
+          child: NavBarContent(
+            labels: labels,
+            selectedIndex: selected,
+            onSelected: onSelected,
           ),
         ),
       ),
@@ -30,10 +27,37 @@ Widget _host({
   );
 }
 
-void main() {
-  const List<String> labels = <String>['الأحدث', 'استكشاف', 'مكتبتي', 'الإعدادات'];
+Finder _tab(String label) => find.byWidgetPredicate(
+  (Widget widget) => widget is Tooltip && widget.message == label,
+);
 
-  testWidgets('a tap reports its tab and the fill icon takes over', (
+void main() {
+  const List<String> labels = <String>[
+    'الأحدث',
+    'استكشاف',
+    'مكتبتي',
+    'الإعدادات',
+  ];
+
+  testWidgets('the dock is a small capsule, not the screen width', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _host(labels: labels, selected: 0, onSelected: (_) {}),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final Size dock = tester.getSize(find.byType(NavBarContent));
+    expect(dock.height, MinimalDock.height);
+    expect(dock.width, lessThan(320));
+    expect(dock.width, greaterThan(240));
+  });
+
+  testWidgets('a tap reports its tab and the filled icon takes over', (
     WidgetTester tester,
   ) async {
     int selected = 0;
@@ -46,36 +70,66 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byIcon(PhosphorIconsFill.sparkle), findsOneWidget);
-    expect(find.text('الأحدث'), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsFill.house), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.house), findsNothing);
+    // No label is printed: the dock is icons only.
+    expect(find.text('الأحدث'), findsNothing);
 
-    await tester.tap(find.byIcon(PhosphorIconsRegular.compass));
+    await tester.tap(_tab('استكشاف'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(selected, 1);
     expect(find.byIcon(PhosphorIconsFill.compass), findsOneWidget);
-    expect(find.text('استكشاف'), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.compass), findsNothing);
   });
 
-  testWidgets('it keeps its shape and fits in a right-to-left layout', (
+  testWidgets('each tab keeps a 48 point target, a label and its meaning', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
+      _host(labels: labels, selected: 2, onSelected: (_) {}),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    for (final String label in labels) {
+      expect(_tab(label), findsOneWidget);
+      expect(
+        tester.getSize(
+          find.ancestor(
+            of: _tab(label),
+            matching: find.byType(SizedBox),
+          ).first,
+        ).height,
+        greaterThanOrEqualTo(48),
+      );
+    }
+    expect(find.byType(InkResponse), findsNWidgets(4));
+  });
+
+  testWidgets('the order follows the language direction', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(labels: labels, selected: 0, onSelected: (_) {}),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final double ltr = tester.getCenter(_tab('الأحدث')).dx;
+
+    await tester.pumpWidget(
       _host(
         labels: labels,
-        selected: 3,
+        selected: 0,
         onSelected: (_) {},
         direction: TextDirection.rtl,
       ),
     );
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 300));
+    final double rtl = tester.getCenter(_tab('الأحدث')).dx;
 
     expect(tester.takeException(), isNull);
-    expect(find.text('الإعدادات'), findsOneWidget);
-    expect(find.byIcon(PhosphorIconsFill.gearSix), findsOneWidget);
+    expect(rtl, greaterThan(ltr));
   });
 }

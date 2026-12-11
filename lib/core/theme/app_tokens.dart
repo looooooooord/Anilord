@@ -54,6 +54,9 @@ abstract final class AppDurations {
   static const Duration dialog = Duration(milliseconds: 220);
   static const Duration toast = Duration(milliseconds: 220);
   static const Duration tabSwitch = Duration(milliseconds: 200);
+
+  /// The dock's own show/hide and active-icon motion.
+  static const Duration dock = Duration(milliseconds: 220);
 }
 
 abstract final class AppCurves {
