@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
@@ -14,6 +15,8 @@ import 'package:anilord/features/settings/presentation/sections/appearance_secti
 import 'package:anilord/features/settings/presentation/sections/content_section.dart';
 import 'package:anilord/features/settings/presentation/sections/downloads_section.dart';
 import 'package:anilord/features/settings/presentation/sections/notifications_section.dart';
+import 'package:anilord/core/theme/theme_controller.dart';
+import 'package:anilord/features/player/domain/player_preferences.dart';
 import 'package:anilord/features/settings/presentation/sections/player_section.dart';
 import 'package:anilord/features/settings/presentation/settings_detail_screens.dart';
 import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
@@ -36,7 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// The group open on the right pane of a tablet.
   int _group = 0;
 
-  static const double _twoPaneBreakpoint = 720;
+  static const double _twoPaneBreakpoint = 840;
 
   @override
   Widget build(BuildContext context) {
@@ -199,19 +202,22 @@ class _SettingsHeader extends StatelessWidget {
 }
 
 /// «المشاهدة»: the player, what is shown, and downloads.
-class _WatchingCard extends StatelessWidget {
+class _WatchingCard extends ConsumerWidget {
   const _WatchingCard({required this.l10n});
 
   final AppLocalizations l10n;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PlayerPreferences prefs = ref.watch(playerPreferencesProvider);
+    final String quality = prefs.quality ?? l10n.qualityHighest;
     return SettingsSection(
       title: l10n.settingsGroupWatching,
       children: <Widget>[
         SettingsRow(
           icon: PhosphorIconsRegular.television,
           title: l10n.settingsSectionPlayer,
+          value: quality,
           onTap: () => context.push(AppRoutes.settingsPlayer),
         ),
         SettingsRow(
@@ -230,19 +236,25 @@ class _WatchingCard extends StatelessWidget {
 }
 
 /// «التطبيق»: appearance and language, notifications, privacy.
-class _AppCard extends StatelessWidget {
+class _AppCard extends ConsumerWidget {
   const _AppCard({required this.l10n});
 
   final AppLocalizations l10n;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final String themeLabel = switch (ref.watch(themeControllerProvider)) {
+      AppThemeMode.system => l10n.themeSystem,
+      AppThemeMode.light => l10n.themeLight,
+      AppThemeMode.dark => l10n.themeDark,
+    };
     return SettingsSection(
       title: l10n.settingsGroupApp,
       children: <Widget>[
         SettingsRow(
           icon: PhosphorIconsRegular.palette,
           title: l10n.settingsAppearanceLanguage,
+          value: themeLabel,
           onTap: () => context.push(AppRoutes.settingsAppearance),
         ),
         SettingsRow(

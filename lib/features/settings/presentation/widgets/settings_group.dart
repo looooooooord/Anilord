@@ -3,25 +3,25 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
-/// The one metric set of the settings: rows, icon tiles, radius and insets.
-/// The home and every sub-page read these, so nothing drifts apart.
+/// The one metric set of the settings. The home and every sub-page read these,
+/// so the list never drifts apart.
 abstract final class SettingsMetrics {
-  /// A row that only carries a title.
-  static const double rowHeight = 62;
+  /// Every row is at least this high, so a tap is never a small target.
+  static const double rowHeight = 56;
 
-  /// A row that also shows its current value under the title.
-  static const double rowValueHeight = 72;
+  /// A row that also carries a subtitle or a footer.
+  static const double rowValueHeight = 64;
 
-  /// The soft square that holds the leading icon, the same on every row.
-  static const double iconBox = 36;
-  static const double iconSize = 18;
+  static const double iconSize = 22;
 
-  /// The gap between the icon tile and the text.
+  /// The gap between the icon and the title.
   static const double iconGap = 14;
 
-  static const double chevronSize = 15;
+  static const double chevronSize = 16;
 
-  static const double cardRadius = AppRadii.large;
+  /// Where a divider starts, so it lines up under the title: inset by the icon
+  /// and the gap, not by the whole row.
+  static const double dividerStart = AppSpacing.md + iconSize + iconGap;
 
   static const EdgeInsetsDirectional rowPadding =
       EdgeInsetsDirectional.fromSTEB(
@@ -30,13 +30,10 @@ abstract final class SettingsMetrics {
     AppSpacing.md,
     AppSpacing.xs,
   );
-
-  static const EdgeInsetsDirectional dividerPadding =
-      EdgeInsetsDirectional.symmetric(horizontal: AppSpacing.md);
 }
 
-/// The visual unit of the settings: a small muted section title above one
-/// rounded surface holding its rows, split by hairlines.
+/// A calm section of the settings list: a small muted title, then rows sitting
+/// directly on the page with hairlines between them. No card, no box.
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
     required this.children,
@@ -55,7 +52,6 @@ class SettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final bool isDark = theme.brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xl),
@@ -70,51 +66,33 @@ class SettingsSection extends StatelessWidget {
           if (title != null)
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.xs,
-                0,
-                AppSpacing.xs,
-                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.xxs,
               ),
               child: Text(
                 title!,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+                maxLines: 2,
+                softWrap: true,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: isDark
-                  ? scheme.surfaceContainerHigh
-                  : scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(SettingsMetrics.cardRadius),
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: 0.16),
-              ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(SettingsMetrics.cardRadius),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  for (int index = 0; index < children.length; index++) ...<Widget>[
-                    children[index],
-                    if (index != children.length - 1)
-                      const SettingsDivider(),
-                  ],
-                ],
-              ),
-            ),
-          ),
+          for (int index = 0; index < children.length; index++) ...<Widget>[
+            children[index],
+            if (index != children.length - 1) const SettingsDivider(),
+          ],
         ],
       ),
     );
   }
 }
 
-/// The hairline between two settings rows: the same inset at both ends, so a
-/// stack of rows always looks centred inside its card.
+/// The hairline between two rows. It starts under the title and ends at the
+/// row's trailing margin, so it reads as a list, not a table.
 class SettingsDivider extends StatelessWidget {
   const SettingsDivider({super.key});
 
@@ -122,7 +100,10 @@ class SettingsDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: SettingsMetrics.dividerPadding,
+      padding: const EdgeInsetsDirectional.only(
+        start: SettingsMetrics.dividerStart,
+        end: AppSpacing.md,
+      ),
       child: Divider(
         height: 0.5,
         thickness: 0.5,
@@ -132,7 +113,8 @@ class SettingsDivider extends StatelessWidget {
   }
 }
 
-/// The soft square behind a row's icon. One size and one radius everywhere.
+/// The leading icon of a row: a plain line icon on the page, with no tile and
+/// no tint. Kept as a class so every row shares one size and colour.
 class SettingsIconTile extends StatelessWidget {
   const SettingsIconTile({
     required this.icon,
@@ -146,18 +128,16 @@ class SettingsIconTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color accent = destructive ? scheme.error : scheme.onSurfaceVariant;
-    return Container(
-      width: SettingsMetrics.iconBox,
-      height: SettingsMetrics.iconBox,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
+    return SizedBox(
+      width: SettingsMetrics.iconSize,
+      height: SettingsMetrics.iconSize,
+      child: Icon(
+        icon,
+        size: SettingsMetrics.iconSize,
         color: destructive
-            ? scheme.error.withValues(alpha: 0.12)
-            : scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadii.medium),
+            ? scheme.error
+            : scheme.onSurfaceVariant.withValues(alpha: 0.9),
       ),
-      child: Icon(icon, size: SettingsMetrics.iconSize, color: accent),
     );
   }
 }
@@ -173,13 +153,14 @@ class SettingsChevron extends StatelessWidget {
     return Icon(
       rtl ? PhosphorIconsRegular.caretLeft : PhosphorIconsRegular.caretRight,
       size: SettingsMetrics.chevronSize,
-      color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
+      color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
     );
   }
 }
 
-/// One settings row: the soft icon tile, the title, its current value under the
-/// title, then either the trailing control or a direction-aware chevron.
+/// One settings row: line icon, name, its current value in muted text, then a
+/// direction-aware chevron or the row's own control. The press state is a soft
+/// neutral ink, never the brand colour.
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     required this.icon,
@@ -198,8 +179,7 @@ class SettingsRow extends StatelessWidget {
   final IconData icon;
   final String title;
 
-  /// The current choice, shown under the title so it reads at a glance and
-  /// never competes with the title's width.
+  /// The current choice, on the trailing side of the row.
   final String? value;
   final String? subtitle;
   final Widget? footer;
@@ -216,81 +196,90 @@ class SettingsRow extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final bool hasSecondLine =
-        (value != null && value!.isNotEmpty) ||
-        (subtitle != null && subtitle!.isNotEmpty) ||
-        footer != null;
+        (subtitle != null && subtitle!.isNotEmpty) || footer != null;
     final bool chevron = showChevron ?? (onTap != null && trailing == null);
+    final bool hasValue = value != null && value!.isNotEmpty;
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: hasSecondLine
-            ? SettingsMetrics.rowValueHeight
-            : SettingsMetrics.rowHeight,
-      ),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
         onTap: enabled ? onTap : null,
+        splashColor: scheme.onSurface.withValues(alpha: 0.04),
+        highlightColor: scheme.onSurface.withValues(alpha: 0.03),
         child: Opacity(
           opacity: enabled ? 1 : 0.4,
-          child: Padding(
-            padding: SettingsMetrics.rowPadding,
-            child: Row(
-              children: <Widget>[
-                SettingsIconTile(icon: icon, destructive: destructive),
-                const SizedBox(width: SettingsMetrics.iconGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      // The title and its value wrap instead of being cut: an
-                      // Arabic label at a large font keeps every letter, and
-                      // the row grows to hold it.
-                      Text(
-                        title,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: hasSecondLine
+                  ? SettingsMetrics.rowValueHeight
+                  : SettingsMetrics.rowHeight,
+              minWidth: 48,
+            ),
+            child: Padding(
+              padding: SettingsMetrics.rowPadding,
+              child: Row(
+                children: <Widget>[
+                  SettingsIconTile(icon: icon, destructive: destructive),
+                  const SizedBox(width: SettingsMetrics.iconGap),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          title,
+                          softWrap: true,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: destructive ? scheme.error : scheme.onSurface,
+                          ),
+                        ),
+                        if (subtitle != null && subtitle!.isNotEmpty)
+                          Text(
+                            subtitle!,
+                            softWrap: true,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        if (footer != null) ...<Widget>[
+                          const SizedBox(height: AppSpacing.xxs),
+                          footer!,
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (hasValue) ...<Widget>[
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        value!,
+                        textAlign: TextAlign.end,
+                        maxLines: 2,
                         softWrap: true,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: destructive ? scheme.error : scheme.onSurface,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      if (value != null && value!.isNotEmpty)
-                        Text(
-                          value!,
-                          softWrap: true,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      if (subtitle != null && subtitle!.isNotEmpty)
-                        Text(
-                          subtitle!,
-                          softWrap: true,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      if (footer != null) ...<Widget>[
-                        const SizedBox(height: AppSpacing.xxs),
-                        footer!,
-                      ],
-                    ],
-                  ),
-                ),
-                if (trailing != null)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: AppSpacing.xs,
                     ),
-                    child: trailing,
-                  )
-                else if (chevron)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: AppSpacing.xs,
+                  ],
+                  if (trailing != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: AppSpacing.xs,
+                      ),
+                      child: trailing,
+                    )
+                  else if (chevron)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: AppSpacing.xs,
+                      ),
+                      child: const SettingsChevron(),
                     ),
-                    child: const SettingsChevron(),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -404,7 +393,7 @@ class SettingsPageTitle extends StatelessWidget {
                   title,
                   maxLines: 2,
                   softWrap: true,
-                  style: theme.textTheme.titleMedium?.copyWith(
+                  style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
