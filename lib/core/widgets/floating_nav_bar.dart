@@ -1,7 +1,7 @@
-import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:motor/motor.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -53,14 +53,12 @@ class FloatingNavBar extends StatelessWidget {
                 : AppNavBar.surfaceAlphaLight,
           ),
           borderRadius: AppRadii.pillShape,
-          border: isDark
-              ? Border.all(
-                  color: scheme.outlineVariant.withValues(
-                    alpha: AppNavBar.borderAlpha,
-                  ),
-                  width: AppNavBar.borderWidth,
-                )
-              : null,
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(
+              alpha: AppNavBar.borderAlpha,
+            ),
+            width: AppNavBar.borderWidth,
+          ),
           boxShadow: AppShadows.floating(theme.brightness),
         ),
         child: ClipRRect(
@@ -120,9 +118,12 @@ class NavBarContent extends StatefulWidget {
 
 class _NavBarContentState extends State<NavBarContent>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _slide = AnimationController.unbounded(
+  /// The capsule's position, as a motor spring: it leaves at once and settles
+  /// with one small overshoot instead of stopping dead.
+  late final SingleMotionController _slide = SingleMotionController(
+    motion: const MaterialSpringMotion.expressiveSpatialDefault(),
     vsync: this,
-    value: widget.selectedIndex.toDouble(),
+    initialValue: widget.selectedIndex.toDouble(),
   );
 
   int? _target;
@@ -140,19 +141,10 @@ class _NavBarContentState extends State<NavBarContent>
     super.dispose();
   }
 
-  /// A slightly under-damped spring: it arrives quickly and settles with one
-  /// small overshoot instead of stopping dead.
   void _springTo(int index) {
     if (_target == index) return;
     _target = index;
-    _slide.animateWith(
-      SpringSimulation(
-        const SpringDescription(mass: 1, stiffness: 340, damping: 26),
-        _slide.value,
-        index.toDouble(),
-        0,
-      ),
-    );
+    _slide.animateTo(index.toDouble());
   }
 
   void _select(int index) {
