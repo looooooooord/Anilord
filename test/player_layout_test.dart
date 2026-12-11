@@ -129,6 +129,38 @@ void main() {
     }
   });
 
+  testWidgets('the rail survives an unbounded Row width', (
+    WidgetTester tester,
+  ) async {
+    // A Row measures its children with no width limit. The rail must not turn
+    // that infinite width into a slot count.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          backgroundColor: Colors.black,
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                PlayerToolRail(
+                  tools: _tools,
+                  moreTooltip: 'More',
+                  onMore: _noop,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(IconButton), findsNWidgets(_tools.length));
+  });
+
   testWidgets('the panel is a bottom sheet in portrait', (
     WidgetTester tester,
   ) async {

@@ -357,7 +357,14 @@ class PlayerToolRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final int slots = (constraints.maxWidth / slot).floor();
+        // A Row hands its children an unbounded width, and an infinite one has
+        // no slot count: take the room the tools actually need in that case.
+        // Without this the floor() below threw and the whole chrome was
+        // replaced by the app error frame.
+        final double room = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : slot * (tools.length + 1);
+        final int slots = (room / slot).floor();
         if (tools.length <= slots) {
           return Row(
             mainAxisSize: MainAxisSize.min,

@@ -2493,15 +2493,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
           ),
+          // The rail reads the page width: a Row would hand it an unbounded
+          // one, and an infinite width has no slot count.
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                // One rail: server, quality, speed, episodes, lock, rotate and
-                // fit fit a wide screen; a narrow one moves the rest into
-                // «More», which opens the same panel.
-              PlayerToolRail(
+            child: PlayerToolRail(
                 moreTooltip: l10n.settingsTooltip,
                 onMore: _openSettingsPanel,
                 tools: <PlayerTool>[
@@ -2544,8 +2540,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 ],
               ),
-              ],
-            ),
           ),
         ],
       ),
