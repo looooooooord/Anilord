@@ -53,10 +53,16 @@ import 'package:anilord/features/privacy/domain/incognito.dart';
 import 'package:anilord/features/player/domain/player_memory.dart';
 import 'package:anilord/features/player/domain/title_card.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
+import 'package:anilord/features/player/domain/player_quality.dart';
 import 'package:anilord/features/player/presentation/widgets/player_panels.dart';
 import 'package:anilord/features/player/presentation/widgets/player_status_clock.dart';
 
-enum _Panel { none, settings }
+/// The one popup that can be open: the settings panel or the episode list.
+enum _Panel { none, settings, episodes }
+
+/// The one playback state the chrome reads. Loading and buffering share the
+/// play button's spinner, so two indicators can never appear at once.
+enum _Phase { loading, buffering, playing, paused, ended, error }
 
 class _Candidate {
   const _Candidate(this.server, this.stream);
@@ -636,14 +642,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
-  List<VideoStream> _ordered(VideoServer server) {
-    return <VideoStream>[...server.streams]
-      ..sort((VideoStream a, VideoStream b) {
-        final int rank = b.qualityRank.compareTo(a.qualityRank);
-        if (rank != 0) return rank;
-        return a.format.index.compareTo(b.format.index);
-      });
-  }
+  /// Highest first, one per distinct label: the panel never shows the same
+  /// quality twice and never lists a server as a quality.
+  List<VideoStream> _ordered(VideoServer server) =>
+      PlayerQuality.ordered(server.streams);
 
   int _preferred(List<VideoStream> streams) {
     final int chosen = _matchPreferred(streams);
@@ -707,6 +709,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
     }
     return result;
+  }
+
+  /// The one state of playback: loading, buffering, playing, paused, ended or
+  /// error. The chrome reads only this, so no two indicators overlap.
+  _Phase get _phase {
+    if (_error != null) return _Phase.error;
+    if (_loading) return _Phase.loading;
+    if (_switching) return _Phase.buffering;
+    if (_duration > Duration.zero && _position >= _duration) {
+      return _Phase.ended;
+    }
+    return _playing ? _Phase.playing : _Phase.paused;
   }
 
   VideoStream? get _currentStream {
@@ -1386,7 +1400,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _togglePlay() {
     HapticFeedback.selectionClick();
-    if (_playing) {
+    if (_phase == _Phase.ended) {
+      // The episode finished: the same button starts it again.
+      _seekTo(Duration.zero);
+      _player.play();
+    } else if (_playing) {
       _player.pause();
     } else {
       _player.play();
@@ -1544,8 +1562,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return ref.watch(animeDetailsProvider(_animeRef)).asData?.value.summary;
   }
 
-  /// Whether the skip-intro pill is on screen right now.
+  /// Whether the skip-intro pill is on screen right now. It never shows over a
+  /// stream that has not started: only the real first ten seconds count.
   bool get _skipIntroVisible =>
+      _ready &&
       _introShownAt != null &&
       shouldOfferSkipIntro(
         enabled: _prefs.skipIntro,
@@ -1901,19 +1921,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   color: nightFilterColor(prefs.nightFilter),
                 ),
               ),
-            if (_loading)
-              const Center(
-                child: SizedBox(
-                  width: 34,
-                  height: 34,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: Color(0xFFE50914),
-                  ),
-                ),
-              ),
             if (_error != null) _errorView(l10n),
-            if (!_loading && _error == null)
+            // The chrome is part of the same stack as the picture: it is there
+            // while loading too, so back and the tools never disappear.
+            if (_error == null)
               _overlayView(
                 l10n: l10n,
                 title: title,
@@ -1921,7 +1932,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 next: next,
                 prefs: prefs,
               ),
-            if (!_loading && _error == null && !_isMovie)
+            if (_error == null && !_isMovie)
               _titleCard(l10n, title, number),
             if (_locked && _lockHint)
               Center(
@@ -1939,6 +1950,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             if (_resumePill && _resumeTarget != null)
               _resumeView(_resumeTarget!, l10n),
             if (_panel == _Panel.settings) _settingsPanel(l10n),
+            if (_panel == _Panel.episodes) _episodesPanel(l10n),
           ],
         ),
       ),
@@ -2169,12 +2181,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          _downloadButton(l10n),
+          // The top carries the quiet tools and the status, the bottom the
+          // playback tools, so no row is crowded.
           _RoundIcon(
-            icon: PhosphorIconsRegular.stack,
-            onPressed: () => unawaited(_openEpisodes()),
-            tooltip: l10n.episodesTitle(_episodes.length),
+            icon: PhosphorIconsRegular.closedCaptioning,
+            onPressed: _openSettingsPanel,
+            tooltip: l10n.subtitlesTitle,
           ),
+          _downloadButton(l10n),
           _RoundIcon(
             icon: PhosphorIconsRegular.gearSix,
             onPressed: _openSettingsPanel,
@@ -2319,8 +2333,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   /// The only control with a circle behind it: play and pause, or a spinner
   /// while the next stream is still getting ready.
+  /// The one indicator of the player. It also shows loading and buffering, so
+  /// the picture never carries a second spinner on top of the chrome.
   Widget _playButton() {
-    final bool busy = _loading || _switching;
+    final _Phase phase = _phase;
+    final bool busy = phase == _Phase.loading || phase == _Phase.buffering;
+    final IconData icon = switch (phase) {
+      _Phase.playing => PhosphorIconsFill.pause,
+      _Phase.ended => PhosphorIconsRegular.arrowCounterClockwise,
+      _ => PhosphorIconsFill.play,
+    };
 
     return SizedBox(
       width: 64,
@@ -2329,7 +2351,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         color: Colors.white.withValues(alpha: 0.16),
         shape: const CircleBorder(),
         child: InkWell(
-          onTap: _togglePlay,
+          onTap: phase == _Phase.loading || phase == _Phase.error
+              ? null
+              : _togglePlay,
           customBorder: const CircleBorder(),
           child: Center(
             child: busy
@@ -2347,10 +2371,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         (Widget child, Animation<double> animation) =>
                             ScaleTransition(scale: animation, child: child),
                     child: Icon(
-                      _playing
-                          ? PhosphorIconsFill.pause
-                          : PhosphorIconsFill.play,
-                      key: ValueKey<bool>(_playing),
+                      icon,
+                      key: ValueKey<IconData>(icon),
                       size: 32,
                       color: Colors.white,
                     ),
@@ -2452,72 +2474,80 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               );
             },
           ),
-          Row(
-            children: <Widget>[
-              const SizedBox(width: AppSpacing.xxs),
-              Expanded(
-                child: Text(
-                  endsLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.55),
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
+          // The quiet line keeps its own width, so it never squeezes the
+          // rail and the rail never squeezes it.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: AppSpacing.xxs),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                endsLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.55),
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
                 ),
-              ),
-              _RoundIcon(
-                icon: PhosphorIconsRegular.lockSimple,
-                onPressed: _toggleLock,
-                tooltip: l10n.lockTooltip,
-              ),
-              _speedButton(l10n),
-              _RoundIcon(
-                icon: PhosphorIconsRegular.closedCaptioning,
-                onPressed: _openSettingsPanel,
-                tooltip: l10n.subtitlesTitle,
-              ),
-              _RoundIcon(
-                icon: PhosphorIconsRegular.crop,
-                onPressed: _cycleFit,
-                tooltip: l10n.aspectTooltip,
-              ),
-              _RoundIcon(
-                icon: PhosphorIconsRegular.pictureInpicture,
-                onPressed: _enterPip,
-                tooltip: l10n.pipTooltip,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The current speed, on a 48dp target; it opens the player panel.
-  Widget _speedButton(AppLocalizations l10n) {
-    final ThemeData theme = Theme.of(context);
-    return SizedBox(
-      width: 48,
-      height: 48,
-      child: Tooltip(
-        message: '${l10n.speedTitle} · ${_speedLabel(_speed)}',
-        child: InkWell(
-          onTap: _openSettingsPanel,
-          borderRadius: AppRadii.mediumShape,
-          child: Center(
-            child: Text(
-              _speedLabel(_speed),
-              maxLines: 1,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-        ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // One rail: server, quality, speed, episodes, lock, rotate and
+                // fit fit a wide screen; a narrow one moves the rest into
+                // «More», which opens the same panel.
+              PlayerToolRail(
+                moreTooltip: l10n.settingsTooltip,
+                onMore: _openSettingsPanel,
+                tools: <PlayerTool>[
+                  PlayerTool(
+                    icon: PhosphorIconsRegular.hardDrives,
+                    tooltip: l10n.serversTooltip,
+                    onPressed: _openSettingsPanel,
+                  ),
+                  PlayerTool(
+                    icon: PhosphorIconsRegular.monitorPlay,
+                    tooltip: l10n.qualityTitle,
+                    onPressed: _openSettingsPanel,
+                  ),
+                  PlayerTool(
+                    label: _speedLabel(_speed),
+                    tooltip: '${l10n.speedTitle} · ${_speedLabel(_speed)}',
+                    onPressed: _openSettingsPanel,
+                  ),
+                  PlayerTool(
+                    icon: PhosphorIconsRegular.stack,
+                    tooltip: l10n.episodesTitle(_episodes.length),
+                    onPressed: _openEpisodes,
+                  ),
+                  PlayerTool(
+                    icon: PhosphorIconsRegular.lockSimple,
+                    tooltip: l10n.lockTooltip,
+                    onPressed: _toggleLock,
+                  ),
+                  PlayerTool(
+                    icon: PhosphorIconsRegular.deviceRotate,
+                    tooltip: _rotationLocked
+                        ? l10n.rotationUnlockTooltip
+                        : l10n.rotationLockTooltip,
+                    onPressed: () => unawaited(_toggleRotationLock()),
+                  ),
+                  PlayerTool(
+                    icon: PhosphorIconsRegular.crop,
+                    tooltip: l10n.aspectTooltip,
+                    onPressed: _cycleFit,
+                  ),
+                ],
+              ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2941,7 +2971,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _panel = _Panel.none),
-        child: PlayerSidePanel(
+        child: PlayerPanelHost(
           title: l10n.settingsTooltip,
           onClose: () => setState(() => _panel = _Panel.none),
           children: [
@@ -2969,7 +2999,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ),
                             ),
                           Text(
-                            _servers[index].best?.quality ?? l10n.qualityAuto,
+                            PlayerQuality.valueLabel(
+                              _servers[index].best,
+                              l10n.qualityAuto,
+                            ),
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(color: Colors.white54),
                           ),
@@ -2983,14 +3016,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               title: l10n.qualityTitle,
               value: qualityValue,
               children: [
-                for (final VideoStream quality in qualities)
+                // The selected server's real renditions, one per label. When
+                // it publishes no label there is one honest choice: Auto.
+                if (qualities.isEmpty)
                   PlayerPanelOption(
-                    label: quality.quality.isEmpty
-                        ? l10n.qualityAuto
-                        : quality.quality,
-                    selected: stream == quality,
-                    onTap: () => _chooseQuality(quality),
-                  ),
+                    label: l10n.qualityAuto,
+                    selected: true,
+                    onTap: () {},
+                  )
+                else
+                  for (final VideoStream quality in qualities)
+                    PlayerPanelOption(
+                      label: PlayerQuality.label(quality, l10n.qualityAuto),
+                      selected: stream == quality,
+                      onTap: () => _chooseQuality(quality),
+                    ),
               ],
             ),
             PlayerPanelSection(
@@ -3146,6 +3186,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               onTap: _toggleRotationLock,
             ),
             PlayerPanelOption(
+              label: l10n.pipTooltip,
+              selected: _inPip,
+              onTap: _enterPip,
+            ),
+            PlayerPanelOption(
               label: l10n.incognitoMode,
               selected: ref.watch(incognitoProvider),
               onTap: () => ref
@@ -3179,9 +3224,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   String _serverLabel(AppLocalizations l10n) {
-    final String quality = _servers.isEmpty
-        ? l10n.qualityAuto
-        : (_servers[_serverIndex].best?.quality ?? l10n.qualityAuto);
+    final String quality = PlayerQuality.valueLabel(
+      _currentStream,
+      l10n.qualityAuto,
+    );
     return '${l10n.serverLabel(_serverIndex + 1)} · $quality';
   }
 
@@ -3211,38 +3257,43 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   /// The episode list, in the same sheet as every other list of the app.
-  Future<void> _openEpisodes() async {
+  /// The episode list in the same panel component as everything else: a side
+  /// panel on a wide screen, a bottom sheet in portrait.
+  void _openEpisodes() {
     if (_episodes.isEmpty) return;
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final AppNumbers numbers = appNumbersOf(context);
-    final NavigatorState root = Navigator.of(context, rootNavigator: true);
+    setState(() {
+      _panel = _Panel.episodes;
+      _overlay = true;
+    });
+  }
 
-    await AppSheets.show<void>(
-      context,
-      title: l10n.episodesTitle(_episodes.length),
-      children: <Widget>[
-        for (final Episode episode in _episodes)
-          ListTile(
-            dense: true,
-            leading: Icon(
-              episode.ref == _episodeRef
-                  ? PhosphorIconsFill.playCircle
-                  : PhosphorIconsRegular.playCircle,
-              size: 20,
-            ),
-            title: Text(numbers.text(l10n.episodeBadge(episode.number))),
-            subtitle: episode.title == null || episode.title!.trim().isEmpty
-                ? null
-                : Text(episode.title!.trim(), maxLines: 1),
-            selected: episode.ref == _episodeRef,
-            onTap: () {
-              root.pop();
-              if (episode.ref != _episodeRef) {
-                unawaited(_switchEpisode(episode));
-              }
-            },
-          ),
-      ],
+  Widget _episodesPanel(AppLocalizations l10n) {
+    final AppNumbers numbers = appNumbersOf(context);
+    return Positioned.fill(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _panel = _Panel.none),
+        child: PlayerPanelHost(
+          title: l10n.episodesTitle(_episodes.length),
+          onClose: () => setState(() => _panel = _Panel.none),
+          children: <Widget>[
+            for (final Episode episode in _episodes)
+              PlayerPanelOption(
+                label: episode.title == null || episode.title!.trim().isEmpty
+                    ? numbers.text(l10n.episodeBadge(episode.number))
+                    : '${numbers.text(l10n.episodeBadge(episode.number))} · '
+                          '${episode.title!.trim()}',
+                selected: episode.ref == _episodeRef,
+                onTap: () {
+                  setState(() => _panel = _Panel.none);
+                  if (episode.ref != _episodeRef) {
+                    unawaited(_switchEpisode(episode));
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
     );
   }
 

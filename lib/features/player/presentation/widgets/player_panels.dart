@@ -319,6 +319,220 @@ class PlayerPanelChip extends StatelessWidget {
   }
 }
 
+/// One tool on the player's tool rail.
+@immutable
+class PlayerTool {
+  const PlayerTool({
+    required this.tooltip,
+    required this.onPressed,
+    this.icon,
+    this.label,
+  }) : assert(icon != null || label != null);
+
+  final IconData? icon;
+
+  /// A short value instead of an icon, such as the current speed.
+  final String? label;
+  final String tooltip;
+  final VoidCallback onPressed;
+}
+
+/// The bottom tool rail: one 48dp target per tool, and a «More» target when the
+/// screen cannot hold them all. Nothing is ever clipped or made smaller.
+class PlayerToolRail extends StatelessWidget {
+  const PlayerToolRail({
+    required this.tools,
+    required this.moreTooltip,
+    required this.onMore,
+    super.key,
+  });
+
+  final List<PlayerTool> tools;
+  final String moreTooltip;
+  final VoidCallback onMore;
+
+  static const double slot = 48;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final int slots = (constraints.maxWidth / slot).floor();
+        if (tools.length <= slots) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final PlayerTool tool in tools) _button(tool),
+            ],
+          );
+        }
+        final int visible = (slots - 1).clamp(0, tools.length);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final PlayerTool tool in tools.take(visible)) _button(tool),
+            SizedBox(
+              width: slot,
+              height: slot,
+              child: IconButton(
+                onPressed: onMore,
+                tooltip: moreTooltip,
+                iconSize: 22,
+                color: Colors.white,
+                constraints: const BoxConstraints(
+                  minWidth: slot,
+                  minHeight: slot,
+                ),
+                icon: const Icon(PhosphorIconsRegular.dotsThreeOutline),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _button(PlayerTool tool) {
+    return SizedBox(
+      width: slot,
+      height: slot,
+      child: IconButton(
+        onPressed: tool.onPressed,
+        tooltip: tool.tooltip,
+        iconSize: 22,
+        color: Colors.white,
+        constraints: const BoxConstraints(minWidth: slot, minHeight: slot),
+        icon: tool.icon == null
+            ? Text(
+                tool.label!,
+                maxLines: 1,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : Icon(tool.icon),
+      ),
+    );
+  }
+}
+
+/// The one popup of the player: a side panel in landscape, a bottom sheet in
+/// portrait. Both keep the picture visible behind a transparent dim, scroll
+/// when the content is tall, and close from their own header or an outside tap.
+class PlayerPanelHost extends StatelessWidget {
+  const PlayerPanelHost({
+    required this.title,
+    required this.onClose,
+    required this.children,
+    super.key,
+  });
+
+  final String title;
+  final VoidCallback onClose;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final Size size = MediaQuery.sizeOf(context);
+    if (size.width > size.height) {
+      return PlayerSidePanel(
+        title: title,
+        onClose: onClose,
+        children: children,
+      );
+    }
+    final ThemeData theme = Theme.of(context);
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: size.height * 0.82),
+        child: Container(
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[Color(0xE6000000), Color(0xFF000000)],
+            ),
+            borderRadius: BorderRadiusDirectional.vertical(
+              top: Radius.circular(AppRadii.extraLarge),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 34,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.3),
+                      borderRadius: AppRadii.pillShape,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                    AppSpacing.xxs,
+                    AppSpacing.xxs,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: IconButton(
+                          onPressed: onClose,
+                          tooltip: MaterialLocalizations.of(
+                            context,
+                          ).closeButtonTooltip,
+                          icon: const Icon(
+                            PhosphorIconsRegular.x,
+                            size: 22,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.xl,
+                    ),
+                    children: children,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PlayerPanelDivider extends StatelessWidget {
   const PlayerPanelDivider({super.key});
 
