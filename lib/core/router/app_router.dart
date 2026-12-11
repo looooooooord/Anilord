@@ -378,7 +378,9 @@ Page<void> _entranceTransition(GoRouterState state, Widget child) =>
             return FadeThroughTransition(
               animation: animation,
               secondaryAnimation: secondaryAnimation,
-              fillColor: Colors.transparent,
+              // The theme surface, never transparent: the page under a
+              // transition must not show the window's white or black.
+              fillColor: Theme.of(context).colorScheme.surface,
               child: child,
             );
           },
@@ -404,7 +406,7 @@ Page<void> _fadeTransition(GoRouterState state, Widget child) =>
             return FadeThroughTransition(
               animation: animation,
               secondaryAnimation: secondaryAnimation,
-              fillColor: Colors.transparent,
+              fillColor: Theme.of(context).colorScheme.surface,
               child: child,
             );
           },
@@ -428,8 +430,10 @@ Page<void> _authTransition(GoRouterState state, Widget child) =>
             return SharedAxisTransition(
               animation: animation,
               secondaryAnimation: secondaryAnimation,
+              // The axis follows the reading direction, so Arabic moves the
+              // way its eye reads.
               transitionType: SharedAxisTransitionType.horizontal,
-              fillColor: Colors.transparent,
+              fillColor: Theme.of(context).colorScheme.surface,
               child: child,
             );
           },
