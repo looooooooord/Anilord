@@ -70,6 +70,28 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   Timer? _watchdog;
   static const Duration _launchLimit = Duration(seconds: 4);
 
+  /// When the launch started, kept outside the state on purpose. A screen that
+  /// is built again while it waits (a route replacement, a tab restore) must
+  /// inherit the wait it already spent; starting a new four seconds on every
+  /// build is how a placeholder could stay on screen for ever.
+  static DateTime? _launchStartedAt;
+
+  /// The part of [_launchLimit] this launch has left.
+  Duration get _launchRemaining {
+    final DateTime? started = _launchStartedAt;
+    if (started == null) return _launchLimit;
+    final Duration left = _launchLimit - DateTime.now().difference(started);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  void _startLaunchClock() {
+    _launchStartedAt ??= DateTime.now();
+    _watchdog?.cancel();
+    _watchdog = Timer(_launchRemaining, _onLaunchTimeout);
+  }
+
+  void _stopLaunchClock() => _launchStartedAt = null;
+
   /// Enriched copies waiting for one shared frame. A background read per card
   /// used to rebuild the whole feed once per card; one burst now rebuilds it
   /// once, which is what kept fast scrolling from freezing.
@@ -104,7 +126,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     _controller.addListener(_rebuild);
     _controller.fetchNextPage();
     // A catalogue that never answers must not keep the skeleton up for ever.
-    _watchdog = Timer(_launchLimit, _onLaunchTimeout);
+    _startLaunchClock();
   }
 
   bool get _hasItems =>
@@ -117,8 +139,13 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   );
 
   void _onLaunchTimeout() {
-    if (!mounted || _hasItems) return;
+    if (!mounted) return;
+    if (_hasItems) {
+      _stopLaunchClock();
+      return;
+    }
     DiagnosticsLog.instance.event('latest', 'launch timeout, no items');
+    _stopLaunchClock();
     setState(() {
       _firstReadDone = true;
       _firstReadFailed = true;
@@ -128,12 +155,14 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   /// Retry after an empty or failed launch: one fresh read, one skeleton, and
   /// the same bounded wait as the first attempt.
   void _retryLaunch() {
-    _watchdog?.cancel();
     _more = true;
     setState(() {
       _firstReadDone = false;
       _firstReadFailed = false;
     });
+    // A retry the reader asked for gets its own full wait.
+    _launchStartedAt = DateTime.now();
+    _watchdog?.cancel();
     _watchdog = Timer(_launchLimit, _onLaunchTimeout);
     // refresh, not fetchNextPage: a first page that already settled (empty or
     // failed) would otherwise be skipped and the list would ask for page two.
@@ -190,6 +219,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     if (!mounted) return;
     if (_hasItems) {
       _watchdog?.cancel();
+      _stopLaunchClock();
       _firstReadDone = true;
       _firstReadFailed = false;
     }
@@ -551,6 +581,27 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     );
 
     final FeedLoadPhase phase = _phase;
+    // Last resort: a launch that outlives its limit ends on this build, even
+    // if its timer was lost. Frames are running (the placeholder itself keeps
+    // animating), so the next frame can settle the state for good.
+    if (phase == FeedLoadPhase.loading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _hasItems) return;
+        final DateTime? started = _launchStartedAt;
+        if (started == null) return;
+        final Duration waited = DateTime.now().difference(started);
+        if (waited < _launchLimit) return;
+        DiagnosticsLog.instance.event(
+          'latest',
+          'launch deadline passed after ${waited.inMilliseconds}ms',
+        );
+        _stopLaunchClock();
+        setState(() {
+          _firstReadDone = true;
+          _firstReadFailed = true;
+        });
+      });
+    }
 
     return Scaffold(
       body: AnimatedSwitcher(

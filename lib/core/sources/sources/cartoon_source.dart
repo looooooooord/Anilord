@@ -448,7 +448,12 @@ class CartoonSource implements AnimeSource {
     try {
       final File? file = await _cacheFile();
       if (file == null || !await file.exists()) return null;
-      final Object? decoded = jsonDecode(await file.readAsString());
+      final String raw = await file.readAsString();
+      // The listing is big: parsing it on the UI thread held the first frame
+      // (and the feed's placeholder) still while the app opened.
+      final Object? decoded = raw.length < _isolateJsonThreshold
+          ? jsonDecode(raw)
+          : await compute(_decodeJsonInIsolate, raw);
       if (decoded is! Map) return null;
       final DateTime? fetchedAt = DateTime.tryParse(
         decoded['fetchedAt']?.toString() ?? '',
@@ -471,13 +476,14 @@ class CartoonSource implements AnimeSource {
     try {
       final File? file = await _cacheFile();
       if (file == null) return;
-      await file.writeAsString(
-        jsonEncode(<String, Object?>{
-          'fetchedAt': DateTime.now().toIso8601String(),
-          'shows': shows,
-        }),
-        flush: true,
-      );
+      final Map<String, Object?> payload = <String, Object?>{
+        'fetchedAt': DateTime.now().toIso8601String(),
+        'shows': shows,
+      };
+      final String encoded = shows.length < _isolateRecordThreshold
+          ? jsonEncode(payload)
+          : await compute(_encodeJsonInIsolate, payload);
+      await file.writeAsString(encoded, flush: true);
     } on Object {
       // A cache that cannot be written only costs a request next time.
     }
@@ -745,6 +751,17 @@ class CartoonSource implements AnimeSource {
 
 /// Above this many records the search order is computed in an isolate.
 const int _isolateThreshold = 300;
+
+/// A cached listing past this size is decoded off the UI thread.
+const int _isolateJsonThreshold = 64 * 1024;
+
+/// A listing past this many records is encoded off the UI thread.
+const int _isolateRecordThreshold = 300;
+
+Object? _decodeJsonInIsolate(String raw) => jsonDecode(raw);
+
+String _encodeJsonInIsolate(Map<String, Object?> payload) =>
+    jsonEncode(payload);
 
 /// Whether the failure is transient enough for another try on the same host.
 bool _retryable(DioException error) {
