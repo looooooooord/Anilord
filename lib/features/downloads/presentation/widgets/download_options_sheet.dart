@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -507,36 +506,28 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     final String? suffix = _approximateFor(_episodes.first) ?? false
         ? l10n.downloadApproximate
         : null;
-    return Skeletonizer(
-      enabled: _totalBytes == null && _totalDuration == null,
-      child: Row(
-        children: <Widget>[
-          if (size.isNotEmpty) ...<Widget>[
-            Text(
-              suffix == null ? size : '$size $suffix',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+    // A size that is still being measured prints nothing: the row grows into
+    // it when the answer lands instead of showing a made-up value.
+    return Row(
+      children: <Widget>[
+        if (size.isNotEmpty) ...<Widget>[
+          Text(
+            suffix == null ? size : '$size $suffix',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
-          if (clock.isNotEmpty)
-            Text(
-              clock,
-              textDirection: TextDirection.ltr,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          if (size.isEmpty && clock.isEmpty)
-            Text(
-              '${l10n.sizeMb('0.0')} • 0:00',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
         ],
-      ),
+        if (clock.isNotEmpty)
+          Text(
+            clock,
+            textDirection: TextDirection.ltr,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+      ],
     );
   }
 
@@ -603,22 +594,27 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 2),
-                Skeletonizer(
-                  enabled: loading,
-                  child: Text(
-                    <String>[
-                      if (bytes != null)
-                        formatFileSize(l10n, appNumbersOf(context), bytes),
-                      if (formatClock(duration, appNumbersOf(context)).isNotEmpty)
-                        formatClock(duration, appNumbersOf(context)),
-                      if (bytes == null &&
-                          formatClock(duration, appNumbersOf(context)).isEmpty)
-                        '—',
-                    ].join(' • '),
-                    textDirection: TextDirection.ltr,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                Text(
+                  loading
+                      ? l10n.downloadApproximate
+                      : <String>[
+                          if (bytes != null)
+                            formatFileSize(l10n, appNumbersOf(context), bytes),
+                          if (formatClock(
+                            duration,
+                            appNumbersOf(context),
+                          ).isNotEmpty)
+                            formatClock(duration, appNumbersOf(context)),
+                          if (bytes == null &&
+                              formatClock(
+                                duration,
+                                appNumbersOf(context),
+                              ).isEmpty)
+                            '—',
+                        ].join(' • '),
+                  textDirection: TextDirection.ltr,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],

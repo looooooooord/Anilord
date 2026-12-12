@@ -28,12 +28,17 @@ class AnimeRepository {
     required List<AnimeSource> sources,
     FeedCache? feedCache,
     FranchiseEngine? franchises,
-    this.timeout = const Duration(seconds: 15),
+    this.timeout = defaultTimeout,
     ContentGate Function()? gate,
   }) : _sources = List<AnimeSource>.unmodifiable(sources),
        _gateOf = gate ?? (() => ContentGate.open),
        _feedCache = feedCache ?? FeedCache(),
        franchises = franchises ?? FranchiseEngine();
+
+  /// The longest one catalogue may take for one request. A feed that waits
+  /// for a silent catalogue used to keep its loading mark on screen far
+  /// longer than the reader's patience; every request is now bounded here.
+  static const Duration defaultTimeout = Duration(seconds: 8);
 
   final List<AnimeSource> _sources;
   final ContentGate Function() _gateOf;
@@ -133,12 +138,26 @@ class AnimeRepository {
     if (rows == null || rows.isEmpty) return null;
     final List<LatestEpisode> items = <LatestEpisode>[];
     final Set<String> readable = _readableSourceIds;
+    var dropped = 0;
     for (final row in rows) {
-      final LatestEpisode item = LatestEpisode.fromJson(row);
+      final LatestEpisode? item = _parseRow(
+        () => LatestEpisode.fromJson(row),
+        'latest cache',
+      );
+      if (item == null) {
+        dropped++;
+        continue;
+      }
       if (!readable.contains(item.animeRef.sourceId)) continue;
       if (gate.allows(genres: item.genres, title: item.animeTitle)) {
         items.add(item);
       }
+    }
+    if (dropped > 0) {
+      DiagnosticsLog.instance.event(
+        'cache',
+        'latest dropped=$dropped kept=${items.length}',
+      );
     }
     return PagedResult<LatestEpisode>(items: items, hasNextPage: true);
   }
@@ -169,10 +188,24 @@ class AnimeRepository {
     if (rows == null || rows.isEmpty) return null;
     final Set<String> readable = _readableSourceIds;
     final List<AnimeSummary> items = <AnimeSummary>[];
+    var dropped = 0;
     for (final row in rows) {
-      final AnimeSummary item = AnimeSummary.fromJson(row);
+      final AnimeSummary? item = _parseRow(
+        () => AnimeSummary.fromJson(row),
+        'featured cache',
+      );
+      if (item == null) {
+        dropped++;
+        continue;
+      }
       if (!readable.contains(item.ref.sourceId)) continue;
       items.add(item);
+    }
+    if (dropped > 0) {
+      DiagnosticsLog.instance.event(
+        'cache',
+        'featured dropped=$dropped kept=${items.length}',
+      );
     }
     return PagedResult<AnimeSummary>(
       items: gate.filter(items),
@@ -569,20 +602,32 @@ class AnimeRepository {
 
   /// Runs one catalogue call with a timeout and one retry. Returns null so a
   /// feed can skip the catalogue silently.
+  /// One catalogue call, one bounded try. A feed never retries a silent or
+  /// failing catalogue inside its own read: the retry was a second full
+  /// timeout, which pushed the launch past its limit. The next pull asks
+  /// again.
   Future<T?> _attempt<T extends Object>(
     AnimeSource source,
     Future<T> Function() call,
     String step,
   ) async {
-    for (var attempt = 0; attempt < 2; attempt++) {
-      try {
-        return await call().timeout(timeout);
-      } on Object catch (error) {
-        _log(source, step, error);
-        if (attempt == 0) await _backoff();
-      }
+    try {
+      return await call().timeout(timeout);
+    } on Object catch (error) {
+      _log(source, step, error);
+      return null;
     }
-    return null;
+  }
+
+  /// Parses one cached row; a corrupt or old-format row is dropped instead of
+  /// throwing the whole stored page away (or hanging the read).
+  T? _parseRow<T extends Object>(T Function() parse, String scope) {
+    try {
+      return parse();
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('cache', error);
+      return null;
+    }
   }
 
   /// Runs one catalogue call with a timeout and one retry, then reports the
@@ -702,6 +747,8 @@ class _Feed<T extends Object> {
   bool get hasMore => _hasMoreAny;
 
   Future<PagedResult<T>> load({required bool next}) async {
+    // Every read is individually bounded, so this wait can never outlive one
+    // source timeout even when a catalogue never answers.
     await Future.wait(
       _repository.sources.map((source) {
         final sourceId = source.id;
@@ -709,7 +756,14 @@ class _Feed<T extends Object> {
           return Future<void>.value();
         }
         final page = next ? (_cursors[sourceId] ?? 0) + 1 : 0;
-        return _run(source, page);
+        return _run(source, page).timeout(
+          _repository.timeout,
+          onTimeout: () {
+            _hasMore[sourceId] = false;
+            DiagnosticsLog.instance.event('feed', 'read timed out');
+            return false;
+          },
+        );
       }),
     );
     _hasMoreAny = _hasMore.values.any((value) => value);
@@ -729,7 +783,9 @@ class _Feed<T extends Object> {
       return controller.stream;
     }
     var remaining = total;
+    var answered = 0;
     Timer? window;
+    Timer? guard;
     var queued = false;
 
     // Answers that land close together become one frame: three catalogues
@@ -741,17 +797,48 @@ class _Feed<T extends Object> {
       queued = false;
       _hasMoreAny = _hasMore.values.any((value) => value);
       final PagedResult<T> snapshot = _snapshot();
-      controller.add(snapshot);
+      // Not one catalogue answered: the page says so instead of pretending the
+      // answer was empty. One answer — even an empty one — is a real answer.
+      final bool allFailed = remaining == 0 && total > 0 && answered == 0;
+      if (allFailed) {
+        controller.addError(const NetworkFailure(), StackTrace.current);
+      } else {
+        controller.add(snapshot);
+      }
       if (remaining == 0) {
+        guard?.cancel();
         final persist = onFirstPage;
-        if (persist != null) unawaited(persist(snapshot));
+        if (persist != null && !allFailed) unawaited(persist(snapshot));
         unawaited(controller.close());
       }
     }
 
+    // The last resort: whatever the catalogues are doing, the first page is
+    // answered after one source timeout. Without this, a catalogue that never
+    // completes left the stream open and the feed waiting for ever.
+    guard = Timer(
+      _repository.timeout + const Duration(milliseconds: 250),
+      () {
+        if (controller.isClosed) return;
+        DiagnosticsLog.instance.event(
+          'feed',
+          'deadline with remaining=$remaining',
+        );
+        remaining = 0;
+        queued = true;
+        flush();
+      },
+    );
+
+    controller.onCancel = () {
+      guard?.cancel();
+      window?.cancel();
+    };
+
     for (final source in _repository.sources) {
       unawaited(
-        _run(source, 0).whenComplete(() {
+        _run(source, 0).then((bool ok) {
+          if (ok) answered++;
           remaining--;
           queued = true;
           if (remaining == 0) {
@@ -765,8 +852,9 @@ class _Feed<T extends Object> {
     return controller.stream;
   }
 
-  /// One catalogue, one page. Failures only stop that catalogue.
-  Future<void> _run(AnimeSource source, int page) async {
+  /// One catalogue, one page. Failures only stop that catalogue; the flag it
+  /// returns says whether the catalogue answered at all.
+  Future<bool> _run(AnimeSource source, int page) async {
     final sourceId = source.id;
     final int count = page == 0 ? firstPages : 1;
     final List<T> collected = <T>[];
@@ -797,13 +885,14 @@ class _Feed<T extends Object> {
       // A catalogue that failed keeps its previous items, and no further
       // page is requested from it.
       _hasMore[sourceId] = false;
-      return;
+      return false;
     }
     _cursors[sourceId] = cursor;
     _hasMore[sourceId] = more;
     _lists[sourceId] = page == 0
         ? <T>[...collected]
         : <T>[...?_lists[sourceId], ...collected];
+    return true;
   }
 
   PagedResult<T> _snapshot() {

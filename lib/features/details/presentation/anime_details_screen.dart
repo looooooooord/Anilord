@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/format/episode_number.dart';
@@ -40,6 +39,7 @@ import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/inline_loading.dart';
 import 'package:anilord/core/widgets/visible_ticker.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/section_header.dart';
@@ -201,7 +201,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
         );
       }
       if (known != null) return _loadingKnown(known);
-      return const _DetailsSkeleton();
+      return const Scaffold(body: SafeArea(child: InlineLoading()));
     }
 
     final AnimeSummary summary = details.summary;
@@ -276,10 +276,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       _ranges(chronological, activeRange, rangeCount, l10n),
                     if (episodes.length > 24) _jumpControl(l10n),
                     if (episodes.isEmpty && episodesAsync.isLoading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                        child: _EpisodeSkeletonList(),
-                      )
+                      const InlineLoading()
                     else
                       for (final Episode episode in visible)
                         _episodeTile(
@@ -1811,17 +1808,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _identity(summary, null),
-              const Skeletonizer(
-                ignorePointers: true,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  child: _DetailLines(),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: _EpisodeSkeletonList(),
-              ),
+              const InlineLoading(),
               SizedBox(
                 height:
                     MediaQuery.viewPaddingOf(context).bottom + AppSpacing.xl,
@@ -2054,212 +2041,8 @@ class _RelatedCard extends StatelessWidget {
   }
 }
 
-class _DetailLines extends StatelessWidget {
-  const _DetailLines();
 
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _line(scheme, width: 240),
-        const SizedBox(height: AppSpacing.xs),
-        _line(scheme, width: 180),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            _line(scheme, width: 120, height: 44, radius: AppRadii.pill),
-            const SizedBox(width: AppSpacing.sm),
-            _line(scheme, width: 44, height: 44, radius: AppRadii.pill),
-            const SizedBox(width: AppSpacing.sm),
-            _line(scheme, width: 44, height: 44, radius: AppRadii.pill),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        _line(scheme, width: 90),
-        const SizedBox(height: AppSpacing.xs),
-        _line(scheme, width: double.infinity),
-        const SizedBox(height: AppSpacing.xxs),
-        _line(scheme, width: double.infinity),
-      ],
-    );
-  }
-
-  Widget _line(
-    ColorScheme scheme, {
-    required double width,
-    double height = 12,
-    double radius = AppSpacing.xxs,
-  }) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-  }
-}
-
-class _EpisodeSkeletonList extends StatelessWidget {
-  const _EpisodeSkeletonList();
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-
-    return Skeletonizer(
-      ignorePointers: true,
-      child: Column(
-        children: [
-          for (int index = 0; index < 5; index++)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 128,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppRadii.medium),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 100,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Container(
-                          width: 160,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DetailsSkeleton extends StatelessWidget {
-  const _DetailsSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      body: Stack(
-        children: [
-          Skeletonizer(
-            ignorePointers: true,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                Container(
-                  height: MediaQuery.sizeOf(context).height * 0.35,
-                  color: scheme.surfaceContainerHighest,
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: _posterWidth,
-                        height: _posterHeight,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest,
-                          borderRadius: AppRadii.largeShape,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              height: 22,
-                              width: 200,
-                              decoration: BoxDecoration(
-                                color: scheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Container(
-                              height: 12,
-                              width: 140,
-                              decoration: BoxDecoration(
-                                color: scheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const _DetailLines(),
-                const _EpisodeSkeletonList(),
-              ],
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              child: Align(
-                alignment: AlignmentDirectional.topStart,
-                child: ClipOval(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: IconButton(
-                      onPressed: () => context.canPop()
-                          ? context.pop()
-                          : context.go(AppRoutes.latest),
-                      tooltip: l10n.backLabel,
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black.withValues(alpha: 0.3),
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(PhosphorIconsRegular.arrowLeft),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// Asks for an episode number and answers with it, or null.
 class _JumpSheet extends StatefulWidget {

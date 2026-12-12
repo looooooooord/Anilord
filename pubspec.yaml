@@ -29,7 +29,6 @@ dependencies:
   material_color_utilities: ^0.13.0
   phosphor_icons: ^3.0.1
   shared_preferences: ^2.5.6
-  skeletonizer: ^3.0.0
   smooth_page_indicator: ^3.0.0
   hive_ce: ^2.24.0
   hive_ce_flutter: ^2.6.0

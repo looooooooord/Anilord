@@ -1831,6 +1831,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diagnosticsCopied => 'Log copied';
 
   @override
+  String get latestCopyDiagnostics => 'Copy diagnostic log';
+
+  @override
   String get diagnosticsShare => 'Share as a file';
 
   @override

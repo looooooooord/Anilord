@@ -969,6 +969,7 @@
   "diagnosticsTitle": "التشخيص",
   "diagnosticsCopy": "نسخ السجل",
   "diagnosticsCopied": "تم نسخ السجل",
+  "latestCopyDiagnostics": "نسخ سجل التشخيص",
   "diagnosticsShare": "مشاركة كملف",
   "diagnosticsClear": "مسح السجل",
   "diagnosticsCleared": "تم مسح السجل",

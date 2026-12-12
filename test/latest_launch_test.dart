@@ -20,14 +20,15 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/system/connectivity_provider.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/inline_loading.dart';
 import 'package:anilord/features/latest/presentation/latest_screen.dart';
 
 /// One catalogue that answers far too late: the weak network case.
 class _SlowSource implements AnimeSource {
   const _SlowSource();
 
-  /// Longer than the four second launch limit, shorter than a test's wait.
-  static const Duration delay = Duration(seconds: 6);
+  /// Longer than the ten second launch limit, shorter than a test's wait.
+  static const Duration delay = Duration(seconds: 12);
 
   @override
   String get id => 'slow';
@@ -196,8 +197,8 @@ Future<void> _pump(WidgetTester tester, AnimeSource source) async {
   await tester.pump();
 }
 
-/// The whole-screen placeholder, not a small bone inside a card.
-Finder get _skeleton => find.byKey(const ValueKey<String>('latest-skeleton'));
+/// The one small loading mark inside the content area.
+Finder get _skeleton => find.byType(InlineLoading);
 
 void main() {
   // Read from the app's own table, so the test does not depend on a copy of an
@@ -210,8 +211,8 @@ void main() {
     await _pump(tester, const _SlowSource());
     expect(_skeleton, findsOneWidget);
 
-    // The launch limit is four seconds: nothing may stay a placeholder after.
-    await tester.pump(const Duration(seconds: 5));
+    // The launch limit is ten seconds: nothing may stay loading after it.
+    await tester.pump(const Duration(seconds: 11));
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(_skeleton, findsNothing);
@@ -225,7 +226,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await _pump(tester, const _FailingSource());
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 11));
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(_skeleton, findsNothing);
@@ -242,7 +243,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await _pump(tester, const _LiveSource(items: 0));
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 11));
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(_skeleton, findsNothing);

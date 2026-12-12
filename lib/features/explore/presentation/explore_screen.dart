@@ -27,10 +27,9 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/anime_grid_card.dart';
 import 'package:anilord/core/widgets/large_title_header.dart';
-import 'package:anilord/core/widgets/skeleton_swap.dart';
+import 'package:anilord/core/widgets/inline_loading.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
-import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/nav_bar_bottom_inset.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
@@ -969,7 +968,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           );
         },
         firstPageProgressIndicatorBuilder: (BuildContext context) =>
-            const CardsSkeleton(),
+            const InlineLoading(),
         firstPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
             AppErrorState(
               icon: PhosphorIconsRegular.wifiSlash,
@@ -1017,7 +1016,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           );
         },
         firstPageProgressIndicatorBuilder: (BuildContext context) =>
-            const CardsSkeleton(),
+            const InlineLoading(),
         firstPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
             AppErrorState(
               icon: PhosphorIconsRegular.wifiSlash,
@@ -1039,6 +1038,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     );
   }
 
+  /// One page, no cross-fade: the list itself draws its small loading mark
+  /// while its first page is still being read.
+  Widget _swap(
+    PagingController<int, AnimeSummary> controller,
+    Widget child,
+  ) => child;
+
   Widget _resultsView(AppLocalizations l10n, AnimeCardLayout layout) {
     final PagingController<int, AnimeSummary>? results = _results;
     if (results == null) return const SizedBox.shrink();
@@ -1047,7 +1053,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         ? _resultsGrid(l10n, results)
         : _resultsList(l10n);
 
-    return _dismissKeyboard(_swap(results, body));
+    return _dismissKeyboard(body);
   }
 
   /// The results: the best match first, then each franchise with a pinned
@@ -1072,7 +1078,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       return ListView(
         controller: _resultsScroll,
         padding: EdgeInsets.zero,
-        children: const <Widget>[CardsSkeleton()],
+        children: const <Widget>[InlineLoading()],
       );
     }
     final bool offline = ref.watch(offlineProvider);
@@ -1292,20 +1298,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     setState(() => _query = '');
   }
 
-
-  Widget _swap(
-    PagingController<int, AnimeSummary> controller,
-    Widget child,
-  ) {
-    return SkeletonSwap(
-      loading: controller.value.pages.isEmpty && controller.value.error == null,
-      skeleton: ListView(
-        padding: EdgeInsets.zero,
-        children: const <Widget>[CardsSkeleton()],
-      ),
-      child: child,
-    );
-  }
 
   Widget _dismissKeyboard(Widget child) {
     return NotificationListener<ScrollNotification>(

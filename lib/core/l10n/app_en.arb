@@ -896,6 +896,7 @@
   "diagnosticsTitle": "Diagnostics",
   "diagnosticsCopy": "Copy log",
   "diagnosticsCopied": "Log copied",
+  "latestCopyDiagnostics": "Copy diagnostic log",
   "diagnosticsShare": "Share as a file",
   "diagnosticsClear": "Clear log",
   "diagnosticsCleared": "Log cleared",

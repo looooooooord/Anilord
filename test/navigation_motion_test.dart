@@ -9,7 +9,6 @@ import 'package:anilord/core/navigation/tab_scroll_hub.dart';
 import 'package:anilord/core/utils/parallax.dart';
 import 'package:anilord/core/widgets/back_to_top_button.dart';
 import 'package:anilord/core/widgets/nav_bar_bottom_inset.dart';
-import 'package:anilord/core/widgets/skeleton_swap.dart';
 
 void main() {
   test('the bar hides after a downward run and returns on the way up', () {
@@ -91,26 +90,6 @@ void main() {
     expect(parallaxShift(100, 400), closeTo(-30, 0.001));
     expect(parallaxShift(0, 400), 0);
     expect(parallaxShift(10000, 400), closeTo(-140, 0.001));
-  });
-
-  testWidgets('skeleton and content cross-fade', (WidgetTester tester) async {
-    Widget app(bool loading) => MaterialApp(
-      home: Scaffold(
-        body: SkeletonSwap(
-          loading: loading,
-          skeleton: const Text('skeleton'),
-          child: const Text('content'),
-        ),
-      ),
-    );
-    await tester.pumpWidget(app(true));
-    expect(find.text('skeleton'), findsOneWidget);
-
-    await tester.pumpWidget(app(false));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('content'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('skeleton'), findsNothing);
   });
 
   testWidgets('back to top appears only when the tab is deep', (

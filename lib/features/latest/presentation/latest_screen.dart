@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -26,9 +26,10 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
-import 'package:anilord/core/widgets/cards_skeleton.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/core/widgets/inline_loading.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/latest/domain/episode_groups.dart';
 import 'package:anilord/features/latest/domain/load_phase.dart';
@@ -70,11 +71,18 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   bool _retrying = false;
 
   /// The launch state is settled by the first read or by the watchdog, so the
-  /// screen can leave the skeleton even when every catalogue stays silent.
+  /// loading mark always ends — even when every catalogue stays silent.
   bool _firstReadDone = false;
   bool _firstReadFailed = false;
   Timer? _watchdog;
-  static const Duration _launchLimit = Duration(seconds: 4);
+
+  /// The whole launch budget: no screen may still be loading after this.
+  static const Duration _launchLimit = Duration(seconds: 10);
+
+  /// How many times a rebuilt repository may restart a finished launch. The
+  /// source configuration and the age gate each rebuild it; a provider loop
+  /// must not restart the read for ever.
+  int _restarts = 0;
 
   /// When the launch started, kept outside the state on purpose. A screen that
   /// is built again while it waits (a route replacement, a tab restore) must
@@ -159,7 +167,10 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       _stopLaunchClock();
       return;
     }
-    DiagnosticsLog.instance.event('latest', 'launch timeout, no items');
+    DiagnosticsLog.instance.event(
+      'latest',
+      'launch timeout after ${_launchLimit.inSeconds}s, no items',
+    );
     _stopLaunchClock();
     setState(() {
       _firstReadDone = true;
@@ -167,8 +178,22 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     });
   }
 
-  /// Retry after an empty or failed launch: one fresh read, one skeleton, and
-  /// the same bounded wait as the first attempt.
+  /// A rebuilt repository belongs to a new source configuration or age gate.
+  /// A read already running belonged to the old one, so the feed is read once
+  /// more — at most twice, so a provider that keeps rebuilding can never
+  /// restart the launch for ever.
+  void _onRepositoryChanged() {
+    if (!mounted || _hasItems || _restarts >= 2) return;
+    _restarts++;
+    DiagnosticsLog.instance.event(
+      'latest',
+      'repository changed, restart $_restarts',
+    );
+    _retryLaunch();
+  }
+
+  /// Retry after an empty or failed launch: one fresh read, one loading mark,
+  /// and the same bounded wait as the first attempt.
   void _retryLaunch() {
     _more = true;
     setState(() {
@@ -269,8 +294,12 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     if (pageKey == 0) {
       // Every batch lands in the list the moment it arrives, so this page adds
       // nothing of its own; resolving it is what ends the first load. The read
-      // is bounded: whatever the catalogues do, the skeleton goes away and the
-      // screen shows data, an empty message or a retry.
+      // is bounded: whatever the catalogues do, the loading mark goes away and
+      // the screen shows data, an empty message or a retry.
+      final DiagnosticsSpan span = DiagnosticsLog.instance.startSpan(
+        'latest',
+        'first read',
+      );
       try {
         await _readFirstPage().timeout(_launchLimit);
         _firstReadDone = true;
@@ -283,6 +312,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         _firstReadDone = true;
       } finally {
         _watchdog?.cancel();
+        span.stop();
         DiagnosticsLog.instance.event(
           'latest',
           'first read done items=$_hasItems failed=$_firstReadFailed',
@@ -618,25 +648,18 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       });
     }
 
-    return Scaffold(
-      body: AnimatedSwitcher(
-        duration: motionDuration(
-          context,
-          const Duration(milliseconds: 200),
-        ),
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-        child: phase == FeedLoadPhase.loading
-            ? KeyedSubtree(
-                key: const ValueKey<String>('latest-skeleton'),
-                child: _skeletonView(featured, l10n, scheme),
-              )
-            : KeyedSubtree(
-                key: const ValueKey<String>('latest-content'),
-                child: _contentView(featured, l10n, scheme),
-              ),
-      ),
-    );
+    ref.listen<AnimeRepository>(animeRepositoryProvider, (
+      AnimeRepository? previous,
+      AnimeRepository next,
+    ) {
+      if (previous == null || identical(previous, next)) return;
+      _onRepositoryChanged();
+    });
+
+    // One page and one scroll view from the first frame to the last. The
+    // loading mark is an item of that list, never a layer above it: nothing
+    // can cover the page or take a tap, and the dock keeps its place.
+    return Scaffold(body: _contentView(featured, l10n, scheme));
   }
 
   Widget _contentView(
@@ -671,14 +694,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           else if (_phase == FeedLoadPhase.error ||
               _controller.value.error != null)
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(top: AppSpacing.xl),
-                child: PagingErrorRow(
-                  message: l10n.errorUnexpected,
-                  retryLabel: l10n.retry,
-                  onRetry: _retryLaunch,
-                ),
-              ),
+              child: _LaunchFailureCard(onRetry: _retryLaunch),
             )
           else if (_phase == FeedLoadPhase.empty)
             SliverToBoxAdapter(
@@ -696,9 +712,9 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
               ),
             )
           else
-            // Only while the first read is still running. Once it settles this
-            // branch is unreachable, so a skeleton is never the final state.
-            const SliverToBoxAdapter(child: CardsSkeleton()),
+            // Only while the first read is still running, inside the page's own
+            // scroll area: small, quiet and never over the dock.
+            const SliverToBoxAdapter(child: InlineLoading()),
           SliverToBoxAdapter(
             child: SizedBox(
               height: FloatingNavBar.reservedHeight(context) + AppSpacing.md,
@@ -768,51 +784,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     return slivers;
   }
 
-  /// The first load: the same hero and the same list shape, without touching
-  /// the content scroll controller, so the two states can cross-fade.
-  Widget _skeletonView(
-    AsyncValue<PagedResult<AnimeSummary>> featured,
-    AppLocalizations l10n,
-    ColorScheme scheme,
-  ) {
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      color: scheme.primary,
-      backgroundColor: scheme.surface,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: <Widget>[
-          SliverSafeArea(
-            top: true,
-            bottom: false,
-            sliver: SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
-                child: _hero(featured, l10n),
-              ),
-            ),
-          ),
-          // The same section header as the real list, so the page reads as
-          // the feed it is about to become, and a pull here retries.
-          SliverToBoxAdapter(
-            child: SectionHeader(title: l10n.latestEpisodesSection),
-          ),
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: CardsSkeleton(),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _hero(
     AsyncValue<PagedResult<AnimeSummary>> featured,
     AppLocalizations l10n,
@@ -832,7 +803,9 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
           ),
         );
       }
-      return const _HeroSkeleton();
+      // The list below already shows the one loading mark of the page; the
+      // hero simply takes its room when its titles arrive.
+      return const SizedBox.shrink();
     }
     // A wider pool, rotated into a new set every two hours: the hero does not
     // change on every rebuild, and does not stay the same all day.
@@ -874,68 +847,83 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   }
 }
 
-/// The hero's own loading shape, mirroring its rounded frame and lines.
-class _HeroSkeleton extends StatelessWidget {
-  const _HeroSkeleton();
+/// The launch did not settle in time: one calm message and two ways forward —
+/// read again, or copy the hidden log so a report can carry it. It sits inside
+/// the page, takes no more room than it needs, and names no catalogue.
+class _LaunchFailureCard extends StatelessWidget {
+  const _LaunchFailureCard({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  Future<void> _copy(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: DiagnosticsLog.instance.read()),
+      );
+      if (!context.mounted) return;
+      AppToast.show(context, l10n.diagnosticsCopied);
+    } on Object {
+      if (!context.mounted) return;
+      AppToast.show(context, l10n.diagnosticsExportFailed);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final double width = MediaQuery.sizeOf(context).width - AppSpacing.md * 2;
-    final double height = (width * 0.62).clamp(180.0, 320.0);
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: Skeletonizer(
-        ignorePointers: true,
-        child: SizedBox(
-          height: height,
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            alignment: AlignmentDirectional.bottomStart,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: AppRadii.extraLargeShape,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _bone(scheme, width: 62, height: 18),
-                    const SizedBox(width: AppSpacing.xs),
-                    _bone(scheme, width: 48, height: 18),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _bone(scheme, width: 220, height: 22),
-                const SizedBox(height: AppSpacing.xs),
-                _bone(scheme, width: 120, height: 22),
-                const SizedBox(height: AppSpacing.sm),
-                _bone(scheme, width: 120, height: 40, radius: AppRadii.pill),
-              ],
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.xl,
+        AppSpacing.xxl,
+        AppSpacing.xl,
+        AppSpacing.xxl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            PhosphorIconsRegular.wifiSlash,
+            size: 36,
+            color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.errorLoad,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _bone(
-    ColorScheme scheme, {
-    required double width,
-    required double height,
-    double radius = AppSpacing.xxs,
-  }) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(radius),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: <Widget>[
+              FilledButton.tonal(
+                onPressed: onRetry,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.pillShape,
+                  ),
+                  textStyle: theme.textTheme.labelLarge,
+                ),
+                child: Text(l10n.retry),
+              ),
+              TextButton.icon(
+                onPressed: () => _copy(context),
+                icon: const Icon(PhosphorIconsRegular.copy, size: 16),
+                label: Text(l10n.latestCopyDiagnostics),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
-

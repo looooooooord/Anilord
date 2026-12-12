@@ -181,9 +181,13 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: navigationShell,
         ),
         // A selection owns the bottom of the screen: the bar slides away and
-        // stops taking taps until the selection ends.
-        Align(
-          alignment: AlignmentDirectional.bottomCenter,
+        // stops taking taps until the selection ends. It is pinned to the
+        // bottom edge in every state — loading, empty, error and content — so
+        // no page can ever lift it into the middle.
+        PositionedDirectional(
+          start: 0,
+          end: 0,
+          bottom: 0,
           child: IgnorePointer(
             ignoring: selecting || !showBar,
             // One short slide and fade, on the dock alone: the page is never

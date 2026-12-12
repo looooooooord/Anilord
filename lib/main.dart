@@ -46,10 +46,17 @@ import 'package:anilord/features/notifications/domain/notification_preferences.d
 bool _crashlyticsReady = false;
 
 Future<void> main() async {
+  final Stopwatch launchClock = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
   // The hidden log starts before any handler is installed, so a crash during
-  // start-up still reaches it. It runs in release too.
-  await DiagnosticsLog.instance.initialize();
+  // start-up still reaches it. It runs in release too, and is bounded: a slow
+  // disk must never hold the first frame.
+  await _safe(
+    'start',
+    DiagnosticsLog.instance.initialize,
+    timeout: const Duration(seconds: 2),
+  );
+  DiagnosticsLog.instance.event('start', 'main');
 
   // A failing frame shows the calm placeholder instead of the red screen.
   ErrorWidget.builder = (FlutterErrorDetails details) =>
@@ -101,59 +108,69 @@ Future<void> main() async {
   }
 
   // Firebase brings Crashlytics and the account. A build whose configuration
-  // is missing or refused keeps running without it instead of closing.
+  // is missing or refused keeps running without it instead of closing, and a
+  // start that stalls stops waiting after [firebaseTimeout].
+  final DiagnosticsSpan firebaseSpan = DiagnosticsLog.instance.startSpan(
+    'start',
+    'firebase',
+  );
   _crashlyticsReady = await _safe(
     'firebase',
     () async {
       await Firebase.initializeApp();
       return true;
     },
+    timeout: const Duration(seconds: 6),
   ) ?? false;
+  firebaseSpan.stop();
   // A sign-out that could not finish its cache wipe retries here, before any
   // screen can read a document of the previous account.
-  await _safe('firestore', clearPendingFirestoreWipe);
+  await _safe('firestore', clearPendingFirestoreWipe, timeout: _quick);
   await _safe(
     'system',
     () => SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
       DeviceOrientation.portraitUp,
     ]),
+    timeout: _quick,
   );
   await _safe(
     'system',
     () => SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
+    timeout: _quick,
   );
   // The player is reachable straight from a notification, so its native
   // library is loaded before the first frame; it is cheap and local.
-  await _safe('player', () async {
-    MediaKit.ensureInitialized();
-  });
-  // Hive only needs its folder, not its boxes: this is the synchronous part.
-  await _safe('storage', Hive.initFlutter);
-  await openLibraryStorage();
-  // The gate answers before any provider is read.
-  await _safe('privacy', () async {
-    IncognitoGate.setActive(
-      preferences.getBool(StorageKeys.incognito) ?? false,
-    );
-  });
-
-  // The channels and the launch payload are ready before the first frame, so
-  // a tap on a notification that started the app is not lost while the splash
-  // decides where to go.
   await _safe(
-    'notify',
+    'player',
     () async {
-      final AppLocalizations l10n = _localizationsOf(preferences);
-      await NotificationService.instance.initialize(
-        episodesChannelName: l10n.notificationNewEpisodesChannel,
-        libraryChannelName: l10n.notificationLibraryChannel,
-        downloadsChannelName: l10n.downloadNotificationChannel,
-        updatesChannelName: l10n.notificationUpdatesChannel,
-      );
-      await NotificationService.instance.consumeLaunch();
+      MediaKit.ensureInitialized();
     },
+    timeout: _quick,
+  );
+  // Hive only needs its folder, not its boxes: this is the synchronous part.
+  await _safe('storage', Hive.initFlutter, timeout: _quick);
+  // The library read is not needed by the first frame: the feed is. A slow or
+  // broken box must not stop the app from opening.
+  await _safe(
+    'storage',
+    openLibraryStorage,
+    timeout: const Duration(seconds: 3),
+  );
+  // The gate answers before any provider is read.
+  await _safe(
+    'privacy',
+    () async {
+      IncognitoGate.setActive(
+        preferences.getBool(StorageKeys.incognito) ?? false,
+      );
+    },
+    timeout: _quick,
   );
 
+  DiagnosticsLog.instance.event(
+    'start',
+    'first frame ${launchClock.elapsedMilliseconds}ms',
+  );
   runApp(
     ProviderScope(
       overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
@@ -169,18 +186,28 @@ Future<void> main() async {
   });
 }
 
+/// How long a small start-up step may take before the app moves on.
+const Duration _quick = Duration(seconds: 2);
+
 /// Runs [step] and returns its value, or null after logging the failure: no
 /// start-up step may stop the app.
 Future<T?> _safe<T>(
   String scope,
   Future<T> Function() step, {
   T? orElse,
+  Duration? timeout,
 }) async {
+  final DiagnosticsSpan span = DiagnosticsLog.instance.startSpan(
+    scope,
+    'step',
+  );
   try {
-    return await step();
+    return await (timeout == null ? step() : step().timeout(timeout));
   } on Object catch (error, stack) {
     DiagnosticsLog.instance.error(scope, error, stack);
     return orElse;
+  } finally {
+    span.stop();
   }
 }
 
@@ -221,7 +248,25 @@ Future<void> _enableHighRefreshRate() async {
 ///
 /// Each step is independent: one failure never stops the next.
 Future<void> _afterFirstFrame(SharedPreferences preferences) async {
-  await _safe('system', _enableHighRefreshRate);
+  await _safe('system', _enableHighRefreshRate, timeout: _quick);
+  // The notification channels and the launch payload are only needed once the
+  // app is on screen; a tap is not lost, the splash reads the payload itself.
+  await _safe(
+    'notify',
+    () async {
+      final AppLocalizations l10n = _localizationsOf(preferences);
+      await NotificationService.instance
+          .initialize(
+            episodesChannelName: l10n.notificationNewEpisodesChannel,
+            libraryChannelName: l10n.notificationLibraryChannel,
+            downloadsChannelName: l10n.downloadNotificationChannel,
+            updatesChannelName: l10n.notificationUpdatesChannel,
+          )
+          .timeout(const Duration(seconds: 5));
+      await NotificationService.instance.consumeLaunch();
+    },
+    timeout: const Duration(seconds: 6),
+  );
   // The native splash follows the same appearance on the next launch.
   await _safe(
     'system',
@@ -230,13 +275,15 @@ Future<void> _afterFirstFrame(SharedPreferences preferences) async {
         preferences.getString(StorageKeys.themeMode),
       ).name,
     ),
+    timeout: _quick,
   );
   // Boxes no first frame reads: downloads, artwork, statistics and the
-  // notification centre.
-  await _safe('storage', openDownloadStorage);
-  await _safe('storage', openCoverArtStorage);
-  await _safe('storage', openWatchStatsStorage);
-  await _safe('notify', NotificationStore.open);
+  // notification centre. Each one is bounded, so a locked box cannot stall the
+  // steps behind it.
+  await _safe('storage', openDownloadStorage, timeout: _quick);
+  await _safe('storage', openCoverArtStorage, timeout: _quick);
+  await _safe('storage', openWatchStatsStorage, timeout: _quick);
+  await _safe('notify', NotificationStore.open, timeout: _quick);
   await _backfillWatchStats();
   await _startNotifications(preferences);
 }

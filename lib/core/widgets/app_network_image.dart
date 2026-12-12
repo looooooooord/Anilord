@@ -153,29 +153,3 @@ class _ImageBlock extends StatelessWidget {
     );
   }
 }
-
-/// A plain surface block mirroring a slot, used inside skeletons.
-class SurfaceBlock extends StatelessWidget {
-  const SurfaceBlock({
-    this.width,
-    this.height,
-    this.radius = AppRadii.medium,
-    super.key,
-  });
-
-  final double? width;
-  final double? height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-  }
-}

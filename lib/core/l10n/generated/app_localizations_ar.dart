@@ -1851,6 +1851,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get diagnosticsCopied => 'تم نسخ السجل';
 
   @override
+  String get latestCopyDiagnostics => 'نسخ سجل التشخيص';
+
+  @override
   String get diagnosticsShare => 'مشاركة كملف';
 
   @override

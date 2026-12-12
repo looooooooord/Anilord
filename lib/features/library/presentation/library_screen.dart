@@ -13,13 +13,12 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/large_title_header.dart';
-import 'package:anilord/core/widgets/skeleton_swap.dart';
+import 'package:anilord/core/widgets/inline_loading.dart';
 import 'dart:async';
 
 import 'package:anilord/core/widgets/anime_grid_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
-import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
@@ -357,33 +356,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 controller: _tabs,
                 children: <Widget>[
                   for (final LibrarySection section in LibrarySection.values)
-                    SkeletonSwap(
+                    _SectionList(
+                      section: section,
+                      layout: layout,
+                      entries: entries,
+                      progress: progress,
+                      query: _query,
+                      sort: _sort,
+                      ascending: _ascending,
                       loading: entriesAsync.isLoading && entries.isEmpty,
-                      skeleton: ListView(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          AppSpacing.md,
-                          AppSpacing.xs,
-                          AppSpacing.md,
-                          AppSpacing.xl,
-                        ),
-                        children: const <Widget>[CardsSkeleton()],
-                      ),
-                      child: _SectionList(
-                        section: section,
-                        layout: layout,
-                        entries: entries,
-                        progress: progress,
-                        query: _query,
-                        sort: _sort,
-                        ascending: _ascending,
-                        loading: false,
-                        failed: entriesAsync.hasError && entries.isEmpty,
-                        onRetry: () => ref.invalidate(libraryEntriesProvider),
-                        selected: _selected,
-                        selecting: _selecting,
-                        onToggle: _toggleSelection,
-                        onSelectMode: _startSelection,
-                      ),
+                      failed: entriesAsync.hasError && entries.isEmpty,
+                      onRetry: () => ref.invalidate(libraryEntriesProvider),
+                      selected: _selected,
+                      selecting: _selecting,
+                      onToggle: _toggleSelection,
+                      onSelectMode: _startSelection,
                     ),
                 ],
               ),
@@ -619,7 +606,7 @@ class _SectionList extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
 
-    if (loading) return const CardsSkeleton();
+    if (loading) return const InlineLoading();
 
     if (failed) {
       return AppErrorState(

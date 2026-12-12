@@ -52,7 +52,7 @@ class AppAvatar extends StatelessWidget {
                       BuildContext context,
                       String url,
                     ) =>
-                        _skeleton(scheme),
+                        _photoBlock(scheme),
                     errorWidget: (
                       BuildContext context,
                       String url,
@@ -87,7 +87,7 @@ class AppAvatar extends StatelessWidget {
     );
   }
 
-  Widget _skeleton(ColorScheme scheme) {
+  Widget _photoBlock(ColorScheme scheme) {
     return ColoredBox(
       color: scheme.surfaceContainerHighest,
       child: const SizedBox.expand(),

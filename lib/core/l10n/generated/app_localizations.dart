@@ -3320,6 +3320,12 @@ abstract class AppLocalizations {
   /// **'تم نسخ السجل'**
   String get diagnosticsCopied;
 
+  /// No description provided for @latestCopyDiagnostics.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ سجل التشخيص'**
+  String get latestCopyDiagnostics;
+
   /// No description provided for @diagnosticsShare.
   ///
   /// In ar, this message translates to:

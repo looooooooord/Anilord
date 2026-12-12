@@ -10,7 +10,7 @@ import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
-import 'package:anilord/core/widgets/skeleton_swap.dart';
+import 'package:anilord/core/widgets/inline_loading.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/data/notification_center_providers.dart';
@@ -114,12 +114,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           ),
         ],
       ),
-      body: SkeletonSwap(
-        loading: items.isLoading,
-        skeleton: const _Skeleton(),
-        child: items.when(
-        loading: () => const SizedBox.shrink(),
-        error: (Object error, StackTrace stack) => const _Skeleton(),
+      body: items.when(
+        loading: () => const InlineLoading(),
+        error: (Object error, StackTrace stack) => const InlineLoading(),
         data: (List<AppNotification> list) {
           if (list.isEmpty) return _Empty(l10n: l10n);
           final List<Widget> children = <Widget>[];
@@ -157,7 +154,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             children: children,
           );
         },
-      ),
       ),
     );
   }
@@ -399,48 +395,6 @@ class _Empty extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  const _Skeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color tone = scheme.surfaceContainerHighest.withValues(alpha: 0.6);
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      children: <Widget>[
-        for (int i = 0; i < 6; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 44,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: tone,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Container(height: 10, width: 160, color: tone),
-                      const SizedBox(height: 8),
-                      Container(height: 10, width: 220, color: tone),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }
