@@ -57,23 +57,46 @@ class FloatingNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    return FloatingDockSlot(
+      child: MinimalDock(
+        labels: _labels(l10n),
+        selectedIndex: navigationShell.currentIndex,
+        onSelected:
+            onSelected ??
+            (int index) => navigationShell.goBranch(
+              index,
+              initialLocation: index == navigationShell.currentIndex,
+            ),
+      ),
+    );
+  }
+}
+
+/// Places [child] on the floor of its parent: the page margins, the system
+/// inset and a 12dp gap.
+///
+/// The slot is exactly as tall as the dock. A plain `Center` inside the
+/// shell's `Align(bottomCenter)` took every available pixel of height and
+/// centred the capsule in it, which painted the dock in the middle of the
+/// screen; [Align] with `heightFactor: 1` keeps the slot at the dock's own
+/// height, so the shell's own alignment puts it at the bottom.
+class FloatingDockSlot extends StatelessWidget {
+  const FloatingDockSlot({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsetsDirectional.only(
         start: AppSpacing.md,
         end: AppSpacing.md,
         bottom: FloatingNavBar.bottomInset(context) + 12,
       ),
-      child: Center(
-        child: MinimalDock(
-          labels: _labels(l10n),
-          selectedIndex: navigationShell.currentIndex,
-          onSelected:
-              onSelected ??
-              (int index) => navigationShell.goBranch(
-                index,
-                initialLocation: index == navigationShell.currentIndex,
-              ),
-        ),
+      child: Align(
+        alignment: AlignmentDirectional.bottomCenter,
+        heightFactor: 1,
+        child: child,
       ),
     );
   }

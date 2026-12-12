@@ -139,6 +139,60 @@ void main() {
     expect(reserved, MinimalDock.height + 12);
   });
 
+  testWidgets('the dock sits on the floor, not in the middle of the screen', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    Future<void> pump({double inset = 0}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              size: const Size(360, 780),
+              viewPadding: EdgeInsets.only(bottom: inset),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
+          // The shell's own arrangement: the transparent page fills the screen
+          // and the slot is aligned to its bottom centre.
+          home: Scaffold(
+            body: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: FloatingDockSlot(
+                    child: NavBarContent(
+                      labels: labels,
+                      selectedIndex: 0,
+                      onSelected: (_) {},
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    await pump();
+    final Rect dock = tester.getRect(find.byType(NavBarContent));
+    // The capsule is 56 tall and 12 above the floor; anything higher means the
+    // slot took the whole page again.
+    expect(dock.height, MinimalDock.height);
+    expect(dock.bottom, moreOrLessEquals(768, epsilon: 0.5));
+    expect(dock.top, greaterThan(700));
+
+    await pump(inset: 24);
+    final Rect lifted = tester.getRect(find.byType(NavBarContent));
+    expect(lifted.bottom, moreOrLessEquals(744, epsilon: 0.5));
+  });
+
   testWidgets('the order follows the language direction', (
     WidgetTester tester,
   ) async {

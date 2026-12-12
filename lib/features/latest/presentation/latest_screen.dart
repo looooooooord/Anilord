@@ -54,6 +54,12 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   final ValueNotifier<double> _offset = ValueNotifier<double>(0);
   final ValueNotifier<bool> _deep = ValueNotifier<bool>(false);
   ScrollTopHandle? _handle;
+
+  /// The scroll hub, kept for the lifetime of the screen. `ref` cannot be read
+  /// from `dispose`: Riverpod 3 throws there, and the throw aborted the widget
+  /// tree's own unmount — the paging controller and the feed subscription of
+  /// the old screen were left running.
+  late final ScrollTopHub _hub;
   final Set<String> _entered = <String>{};
 
   /// Episodes whose background read finished, so their placeholder rows can
@@ -115,7 +121,8 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       scrollToTop: _scrollToTop,
       deep: _deep,
     );
-    ref.read(scrollTopHubProvider).register(AppTab.latest, _handle!);
+    _hub = ref.read(scrollTopHubProvider);
+    _hub.register(AppTab.latest, _handle!);
     _controller = PagingController<int, LatestEpisode>(
       getNextPageKey: _nextPageKey,
       fetchPage: _fetchPage,
@@ -132,11 +139,19 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   bool get _hasItems =>
       _controller.value.pages.any((List<LatestEpisode> page) => page.isNotEmpty);
 
-  FeedLoadPhase get _phase => feedLoadPhase(
-    hasItems: _hasItems,
-    failed: _firstReadFailed,
-    finished: _firstReadDone,
-  );
+  /// The one launch state. The deadline is part of the answer, not only of the
+  /// timer: any rebuild at all after the limit settles the screen, so a lost
+  /// timer cannot keep the placeholder up.
+  FeedLoadPhase get _phase {
+    if (_hasItems) return FeedLoadPhase.data;
+    if (_firstReadFailed) return FeedLoadPhase.error;
+    if (_firstReadDone) return FeedLoadPhase.empty;
+    final DateTime? started = _launchStartedAt;
+    if (started != null && DateTime.now().difference(started) >= _launchLimit) {
+      return FeedLoadPhase.error;
+    }
+    return FeedLoadPhase.loading;
+  }
 
   void _onLaunchTimeout() {
     if (!mounted) return;
@@ -173,7 +188,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
   void dispose() {
     final ScrollTopHandle? handle = _handle;
     if (handle != null) {
-      ref.read(scrollTopHubProvider).unregister(AppTab.latest, handle);
+      _hub.unregister(AppTab.latest, handle);
     }
     _batch?.cancel();
     _replaceTimer?.cancel();
