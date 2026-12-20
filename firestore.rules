@@ -1,10 +1,12 @@
 rules_version = '2';
 
-// Anilord — account and sync rules.
+// Anilord — least-privilege account and sync rules.
 //
-// Default deny. Every match below opens exactly the access the app needs:
-// the owner reads and writes their own profile, usernames are claimed once,
-// and cloud sync data requires a verified email address.
+// Default deny: there is no catch-all match. Every collection below is
+// matched explicitly and validates keys, types, sizes and server timestamps.
+// App Check is enforced from the Firebase console (Firestore → App Check),
+// not from these rules: Firestore rules cannot read the App Check token.
+// Enable App Check enforcement only after the app ships with a provider.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -18,8 +20,6 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // Sync data is only readable and writable from a verified account. The
-    // client calls getIdToken(true) after verification so the claim is fresh.
     function isVerified() {
       return signedIn() && request.auth.token.email_verified == true;
     }
@@ -28,28 +28,203 @@ service cloud.firestore {
       return value is string && value.size() >= min && value.size() <= max;
     }
 
-    // Server time only: the client clock can never set createdAt/updatedAt.
     function atServerTime(value) {
       return value is timestamp && value == request.time;
     }
 
-    // The email mirror must equal the address in the verified token.
-    function emailMirrorsToken() {
-      return !('email' in request.resource.data)
-          || (request.resource.data.email is string
-              && request.resource.data.email == request.auth.token.email);
+    // ------------------------------------------------------- shared shapes
+
+    // AnimeRef.toJson(): sourceId, key, path (nullable).
+    function validAnimeRef(value) {
+      return value is map
+          && value.keys().hasOnly(['sourceId', 'key', 'path'])
+          && value.keys().hasAll(['sourceId', 'key', 'path'])
+          && validString(value.sourceId, 1, 80)
+          && validString(value.key, 1, 400)
+          && (value.path == null || validString(value.path, 0, 500))
+          && value.size() == 3;
     }
 
-    // Age ≥ 13: a birth date at least 13 years old, and an age field if used.
-    function validAge() {
-      return (!('birthDate' in request.resource.data)
-              || (request.resource.data.birthDate is timestamp
-                  && request.time.toMillis()
-                      - request.resource.data.birthDate.toMillis()
-                      >= 409968000000))
-          && (!('age' in request.resource.data)
-              || (request.resource.data.age is int
-                  && request.resource.data.age >= 13));
+    // EpisodeRef.toJson(): sourceId, animeKey, key, animePath (nullable).
+    function validEpisodeRef(value) {
+      return value is map
+          && value.keys().hasOnly(['sourceId', 'animeKey', 'key', 'animePath'])
+          && value.keys().hasAll(['sourceId', 'animeKey', 'key', 'animePath'])
+          && validString(value.sourceId, 1, 80)
+          && validString(value.animeKey, 1, 400)
+          && validString(value.key, 1, 400)
+          && (value.animePath == null || validString(value.animePath, 0, 500))
+          && value.size() == 4;
+    }
+
+    // AnimeSummary.toJson(): full snapshot kept in the library.
+    function validSnapshot(value) {
+      return value is map
+          && value.keys().hasOnly([
+               'ref', 'title', 'alternativeTitle', 'coverUrl', 'bannerUrl',
+               'genres', 'rating', 'status', 'type', 'year', 'totalEpisodes',
+               'dubbed'
+             ])
+          && value.keys().hasAll([
+               'ref', 'title', 'alternativeTitle', 'coverUrl', 'bannerUrl',
+               'genres', 'rating', 'status', 'type', 'year', 'totalEpisodes',
+               'dubbed'
+             ])
+          && validAnimeRef(value.ref)
+          && validString(value.title, 0, 300)
+          && (value.alternativeTitle == null
+              || validString(value.alternativeTitle, 0, 300))
+          && validString(value.coverUrl, 0, 500)
+          && (value.bannerUrl == null || validString(value.bannerUrl, 0, 500))
+          && value.genres is list
+          && value.genres.size() <= 50
+          && (value.rating == null || value.rating is number)
+          && (value.status == null || validString(value.status, 0, 30))
+          && (value.type == null || validString(value.type, 0, 30))
+          && (value.year == null
+              || (value.year is int && value.year >= 1800 && value.year <= 2200))
+          && (value.totalEpisodes == null
+              || (value.totalEpisodes is int
+                  && value.totalEpisodes >= 0
+                  && value.totalEpisodes <= 100000))
+          && value.dubbed is bool
+          && value.size() == 12;
+    }
+
+    function validSchemaVersion(data) {
+      return data.schemaVersion is int && data.schemaVersion == 1;
+    }
+
+    function serverUpdatedAt(data) {
+      return 'updatedAt' in data && atServerTime(data.updatedAt);
+    }
+
+    // ---------------------------------------------------------- library
+
+    function validLibraryActive(data) {
+      return data.keys().hasOnly([
+               'animeRef', 'snapshot', 'section', 'addedAt', 'schemaVersion',
+               'updatedAt'
+             ])
+          && data.keys().hasAll([
+               'animeRef', 'snapshot', 'section', 'addedAt', 'schemaVersion',
+               'updatedAt'
+             ])
+          && validAnimeRef(data.animeRef)
+          && validSnapshot(data.snapshot)
+          && data.section in ['watching', 'later', 'completed', 'soon']
+          && validString(data.addedAt, 10, 40)
+          && validSchemaVersion(data)
+          && serverUpdatedAt(data)
+          && data.size() == 6;
+    }
+
+    function validLibraryTombstone(data) {
+      return data.keys().hasOnly(['deleted', 'animeRef', 'schemaVersion', 'updatedAt'])
+          && data.keys().hasAll(['deleted', 'animeRef', 'schemaVersion', 'updatedAt'])
+          && data.deleted == true
+          && validAnimeRef(data.animeRef)
+          && validSchemaVersion(data)
+          && serverUpdatedAt(data)
+          && data.size() == 4;
+    }
+
+    // ---------------------------------------------------------- progress
+
+    function validProgressActive(data) {
+      return data.keys().hasOnly([
+               'animeRef', 'episodeRef', 'episodeNumber', 'positionMs',
+               'durationMs', 'isWatched', 'animeTitle', 'coverUrl',
+               'nextEpisodeRef', 'nextEpisodeNumber', 'schemaVersion',
+               'updatedAt'
+             ])
+          && data.keys().hasAll([
+               'animeRef', 'episodeRef', 'episodeNumber', 'positionMs',
+               'durationMs', 'isWatched', 'animeTitle', 'coverUrl',
+               'schemaVersion', 'updatedAt'
+             ])
+          && validAnimeRef(data.animeRef)
+          && validEpisodeRef(data.episodeRef)
+          && data.episodeNumber is int
+          && data.episodeNumber >= 0
+          && data.episodeNumber <= 100000
+          && data.positionMs is int
+          && data.positionMs >= 0
+          && data.positionMs <= 1000000000
+          && data.durationMs is int
+          && data.durationMs >= 0
+          && data.durationMs <= 1000000000
+          && data.isWatched is bool
+          && validString(data.animeTitle, 0, 300)
+          && validString(data.coverUrl, 0, 500)
+          && (!('nextEpisodeRef' in data) || validEpisodeRef(data.nextEpisodeRef))
+          && (!('nextEpisodeNumber' in data)
+              || (data.nextEpisodeNumber is int
+                  && data.nextEpisodeNumber >= 0
+                  && data.nextEpisodeNumber <= 100000))
+          && validSchemaVersion(data)
+          && serverUpdatedAt(data);
+    }
+
+    function validProgressTombstone(data) {
+      return data.keys().hasOnly(['deleted', 'episodeRef', 'schemaVersion', 'updatedAt'])
+          && data.keys().hasAll(['deleted', 'episodeRef', 'schemaVersion', 'updatedAt'])
+          && data.deleted == true
+          && validEpisodeRef(data.episodeRef)
+          && validSchemaVersion(data)
+          && serverUpdatedAt(data)
+          && data.size() == 4;
+    }
+
+    // ------------------------------------------------------------- stats
+
+    function validStats(data) {
+      return data.keys().hasOnly([
+               'date', 'watchedSeconds', 'episodes', 'animeSeconds',
+               'genreSeconds', 'hourSeconds', 'schemaVersion', 'updatedAt'
+             ])
+          && data.keys().hasAll([
+               'date', 'watchedSeconds', 'episodes', 'animeSeconds',
+               'genreSeconds', 'hourSeconds', 'schemaVersion', 'updatedAt'
+             ])
+          && validString(data.date, 10, 40)
+          && data.watchedSeconds is int
+          && data.watchedSeconds >= 0
+          && data.watchedSeconds <= 1000000000
+          && data.episodes is int
+          && data.episodes >= 0
+          && data.episodes <= 1000000
+          && data.animeSeconds is map
+          && data.animeSeconds.size() <= 500
+          && data.genreSeconds is map
+          && data.genreSeconds.size() <= 100
+          && data.hourSeconds is list
+          && data.hourSeconds.size() == 24
+          && validSchemaVersion(data)
+          && serverUpdatedAt(data)
+          && data.size() == 8;
+    }
+
+    // ---------------------------------------------------------- settings
+
+    function validSettings(data) {
+      return data.keys().hasOnly(['values', 'schemaVersion', 'updatedAt'])
+          && data.keys().hasAll(['values', 'schemaVersion', 'updatedAt'])
+          && data.values is map
+          && data.values.size() <= 150
+          && validSchemaVersion(data)
+          && serverUpdatedAt(data)
+          && data.size() == 3;
+    }
+
+    // ------------------------------------------------------------- users
+
+    function userKeys() {
+      return [
+        'displayName', 'username', 'email', 'birthDate', 'age', 'country',
+        'preferredLanguage', 'providers', 'syncEnabled', 'profileComplete',
+        'createdAt', 'updatedAt', 'usernameChangedAt', 'displayNameChangedAt'
+      ];
     }
 
     function validUsername(value) {
@@ -61,184 +236,281 @@ service cloud.firestore {
                   && value.matches('.*[a-z0-9]$')));
     }
 
-    function userKeys() {
-      return ['displayName', 'username', 'email', 'birthDate', 'age',
-              'country', 'preferredLanguage', 'providers', 'syncEnabled',
-              'profileComplete', 'createdAt', 'updatedAt', 'usernameChangedAt',
-              'displayNameChangedAt'];
+    function validProviders(value) {
+      return value is list
+          && value.size() >= 1
+          && value.size() <= 2
+          && value[0] in ['email', 'google']
+          && (value.size() == 1 || value[1] in ['email', 'google']);
     }
 
-    function validUserFields() {
-      return request.resource.data.displayName is string
-          && request.resource.data.displayName.size() <= 30
-          && validUsername(request.resource.data.username)
-          && (!('country' in request.resource.data)
-              || validString(request.resource.data.country, 0, 8))
-          && (!('preferredLanguage' in request.resource.data)
-              || validString(request.resource.data.preferredLanguage, 2, 8))
-          && (!('providers' in request.resource.data)
-              || (request.resource.data.providers is list
-                  && request.resource.data.providers.size() <= 4))
-          && (!('syncEnabled' in request.resource.data)
-              || request.resource.data.syncEnabled is bool)
-          && (!('profileComplete' in request.resource.data)
-              || request.resource.data.profileComplete is bool)
-          && request.resource.data.size() <= 20;
+    // Age ≥ 13: a birth date at least 13 years old, and a plausible age.
+    function validAgeFields(data) {
+      return (!('birthDate' in data)
+              || (data.birthDate is timestamp
+                  && request.time.toMillis() - data.birthDate.toMillis()
+                      >= 409968000000))
+          && (!('age' in data)
+              || (data.age is int && data.age >= 13 && data.age <= 120));
+    }
+
+    function validUserFields(data) {
+      return data.displayName is string
+          && data.displayName.size() <= 30
+          && validUsername(data.username)
+          && data.email is string
+          && data.email == request.auth.token.email
+          && validProviders(data.providers)
+          && data.syncEnabled is bool
+          && data.profileComplete is bool
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp
+          && (!('country' in data) || validString(data.country, 0, 2))
+          && (!('preferredLanguage' in data)
+              || (data.preferredLanguage is string
+                  && data.preferredLanguage.size() >= 2
+                  && data.preferredLanguage.size() <= 8))
+          && validAgeFields(data)
+          && (!('usernameChangedAt' in data)
+              || data.usernameChangedAt is timestamp)
+          && (!('displayNameChangedAt' in data)
+              || data.displayNameChangedAt is timestamp);
+    }
+
+    // A completed profile has every required field, all properly shaped.
+    function completedProfileShape(data) {
+      return data.profileComplete == true
+          && data.displayName is string
+          && data.displayName.size() >= 1
+          && data.displayName.size() <= 30
+          && data.username is string
+          && data.username.size() >= 3
+          && data.username.size() <= 20
+          && data.username.matches('^[a-z][a-z0-9._]*$')
+          && data.username.matches('.*[a-z0-9]$')
+          && data.country is string
+          && data.country.matches('^[A-Z]{2}$')
+          && data.birthDate is timestamp
+          && request.time.toMillis() - data.birthDate.toMillis() >= 409968000000
+          && data.age is int
+          && data.age >= 13
+          && data.age <= 120;
     }
 
     // The username must be claimed in the same transaction/batch, and a
     // changed username must point back at this account.
     function usernameClaimedByOwner() {
-      return !('username' in request.resource.data)
-          || request.resource.data.username == ''
+      return request.resource.data.username == ''
           || getAfter(
                /databases/$(database)/documents/usernames/$(request.resource.data.username)
              ).data.uid == request.auth.uid;
     }
 
-    // One username change per 7 days, enforced here and in the client.
-    // First-time setting (empty -> value, or during profile completion) is
-    // not a change and needs no timestamp.
-    function usernameCooldown() {
-      return !('username' in request.resource.data)
-              || request.resource.data.username == resource.data.get('username', '')
-              || resource.data.get('username', '') == ''
-              || resource.data.get('profileComplete', true) == false
-              || (request.resource.data.get('usernameChangedAt', null) == request.time
-                  && (!('usernameChangedAt' in resource.data)
-                      || resource.data.usernameChangedAt <= request.time - duration.value(7, 'd')));
+    // The previous handle is released when a username changes (or when an old
+    // incomplete profile frees it during completion).
+    function oldUsernameReleased() {
+      return !('username' in resource.data)
+          || resource.data.username == ''
+          || resource.data.username == request.resource.data.username
+          || !existsAfter(
+               /databases/$(database)/documents/usernames/$(resource.data.username)
+             )
+          || getAfter(
+               /databases/$(database)/documents/usernames/$(resource.data.username)
+             ).data.uid != request.auth.uid;
     }
 
-    // One display-name change per 24 hours, enforced here and in the client.
-    function displayNameCooldown() {
-      return !('displayName' in request.resource.data)
-              || request.resource.data.displayName == resource.data.get('displayName', '')
-              || resource.data.get('displayName', '') == ''
-              || resource.data.get('profileComplete', true) == false
-              || (request.resource.data.get('displayNameChangedAt', null) == request.time
-                  && (!('displayNameChangedAt' in resource.data)
-                      || resource.data.displayNameChangedAt <= request.time - duration.value(24, 'h')));
+    function usernameCooldownValid() {
+      return resource.data.get('profileComplete', false) == false
+          || resource.data.get('username', '') == ''
+          || resource.data.get('username', '') == request.resource.data.username
+          || (request.resource.data.get('usernameChangedAt', null) == request.time
+              && (!('usernameChangedAt' in resource.data)
+                  || resource.data.usernameChangedAt
+                      <= request.time - duration.value(7, 'd')));
     }
 
-    // A change timestamp is either unchanged (same value as stored) or the
-    // server's request.time; a forged client clock is refused.
-    function changeStampsValid() {
-      return (!('usernameChangedAt' in request.resource.data)
+    function displayNameCooldownValid() {
+      return resource.data.get('profileComplete', false) == false
+          || resource.data.get('displayName', '') == ''
+          || resource.data.get('displayName', '') == request.resource.data.displayName
+          || (request.resource.data.get('displayNameChangedAt', null) == request.time
+              && (!('displayNameChangedAt' in resource.data)
+                  || resource.data.displayNameChangedAt
+                      <= request.time - duration.value(24, 'h')));
+    }
+
+    // Stamps cannot be added, removed or forged when the field did not change.
+    function changeStampsConsistent() {
+      return (request.resource.data.username == resource.data.get('username', '')
+              ? (request.resource.data.get('usernameChangedAt', null)
+                  == resource.data.get('usernameChangedAt', null))
+              : true)
+          && (request.resource.data.displayName == resource.data.get('displayName', '')
+              ? (request.resource.data.get('displayNameChangedAt', null)
+                  == resource.data.get('displayNameChangedAt', null))
+              : true)
+          && (!('usernameChangedAt' in request.resource.data)
               || atServerTime(request.resource.data.usernameChangedAt)
               || ('usernameChangedAt' in resource.data
-                  && request.resource.data.usernameChangedAt == resource.data.usernameChangedAt))
+                  && request.resource.data.usernameChangedAt
+                      == resource.data.usernameChangedAt))
           && (!('displayNameChangedAt' in request.resource.data)
               || atServerTime(request.resource.data.displayNameChangedAt)
               || ('displayNameChangedAt' in resource.data
-                  && request.resource.data.displayNameChangedAt == resource.data.displayNameChangedAt));
+                  && request.resource.data.displayNameChangedAt
+                      == resource.data.displayNameChangedAt));
     }
 
-    // The birth date and the country are written once: after the first value
-    // they are immutable, so the age behind the content gate can never be
-    // lowered later. An empty country still counts as unset.
-    function birthDateOnce() {
-      return !('birthDate' in request.resource.data)
-          || !('birthDate' in resource.data)
-          || request.resource.data.birthDate == resource.data.birthDate;
+    // birthDate and country are written once; after the first real value they
+    // cannot be removed or changed.
+    function birthDateImmutable() {
+      return !('birthDate' in resource.data)
+          || (('birthDate' in request.resource.data)
+              && request.resource.data.birthDate == resource.data.birthDate);
     }
 
-    function countryOnce() {
-      return !('country' in request.resource.data)
-          || !('country' in resource.data)
-          || request.resource.data.country == resource.data.country
-          || resource.data.country == '';
+    function countryImmutable() {
+      return !('country' in resource.data)
+          || resource.data.country == ''
+          || (('country' in request.resource.data)
+              && request.resource.data.country == resource.data.country);
     }
 
-    function userNameTaken(username) {
-      return exists(/databases/$(database)/documents/usernames/$(username));
+    // Profile completion transition and post-completion shape.
+    function profileTransitionValid() {
+      return resource.data.get('profileComplete', false) == false
+          ? (
+              (request.resource.data.profileComplete == false
+                  && request.resource.data.username == ''
+                  && !('birthDate' in request.resource.data)
+                  && !('age' in request.resource.data)
+                  && !('country' in request.resource.data)
+                  && !('usernameChangedAt' in request.resource.data)
+                  && !('displayNameChangedAt' in request.resource.data))
+              || (request.resource.data.profileComplete == true
+                  && completedProfileShape(request.resource.data)
+                  && !('usernameChangedAt' in request.resource.data)
+                  && !('displayNameChangedAt' in request.resource.data)
+                  && usernameClaimedByOwner())
+            )
+          : (
+              request.resource.data.profileComplete == true
+              && completedProfileShape(request.resource.data)
+            );
     }
 
-    // -------------------------------------------------------------- users
+    // ------------------------------------------------------- sync matches
 
     match /users/{uid} {
       allow get: if isOwner(uid);
       allow list: if false;
 
+      // Account creation always writes a minimal, incomplete profile. A
+      // username cannot be reserved here: completion claims it atomically.
       allow create: if isOwner(uid)
-          && request.resource.data.keys().hasAll(['displayName', 'username', 'createdAt', 'updatedAt'])
-          && request.resource.data.keys().hasOnly(userKeys())
-          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly([
+               'displayName', 'username', 'email', 'providers', 'syncEnabled',
+               'profileComplete', 'createdAt', 'updatedAt'
+             ])
+          && request.resource.data.keys().hasAll([
+               'displayName', 'username', 'email', 'providers', 'syncEnabled',
+               'profileComplete', 'createdAt', 'updatedAt'
+             ])
+          && validUserFields(request.resource.data)
+          && request.resource.data.username == ''
+          && request.resource.data.profileComplete == false
+          && request.resource.data.syncEnabled == true
           && atServerTime(request.resource.data.createdAt)
-          && atServerTime(request.resource.data.updatedAt)
-          && validUserFields()
-                        && emailMirrorsToken()
-              && validAge()
-              && !('usernameChangedAt' in request.resource.data)
-              && !('displayNameChangedAt' in request.resource.data)
-              && usernameClaimedByOwner();
+          && atServerTime(request.resource.data.updatedAt);
 
       allow update: if isOwner(uid)
           && request.resource.data.keys().hasOnly(userKeys())
-          && request.resource.data.keys().hasAll(['createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasAll([
+               'displayName', 'username', 'email', 'providers', 'syncEnabled',
+               'profileComplete', 'createdAt', 'updatedAt'
+             ])
+          && validUserFields(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt
           && atServerTime(request.resource.data.updatedAt)
-          && validUserFields()
-          && emailMirrorsToken()
-          && validAge()
-                        && birthDateOnce()
-              && countryOnce()
-              && changeStampsValid()
-              && usernameCooldown()
-              && displayNameCooldown()
-              && usernameClaimedByOwner();
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.email == request.auth.token.email
+          && birthDateImmutable()
+          && countryImmutable()
+          && profileTransitionValid()
+          && changeStampsConsistent()
+          && usernameCooldownValid()
+          && displayNameCooldownValid()
+          && usernameClaimedByOwner()
+          && oldUsernameReleased();
 
       allow delete: if isOwner(uid);
     }
 
-    // The avatar is a light document on the root of the account, also needed
-    // while the email is still unverified (registration).
-    match /users/{uid}/meta/{docId} {
+    // The avatar is a light document on the account, also needed while the
+    // email is still unverified (registration/completion).
+    match /users/{uid}/meta/avatar {
       allow get, list: if isOwner(uid);
-
       allow create, update: if isOwner(uid)
-          && (
-               (docId == 'avatar'
-                   && request.resource.data.keys().hasOnly(['data', 'contentType', 'updatedAt'])
-                   && request.resource.data.keys().hasAll(['data', 'updatedAt'])
-                   && validString(request.resource.data.data, 1, 55000)
-                   && (!('contentType' in request.resource.data)
-                       || validString(request.resource.data.contentType, 1, 40))
-                   && atServerTime(request.resource.data.updatedAt)
-                   && request.resource.data.size() <= 5)
-               || (docId == 'clock'
-                   && request.resource.data.keys().hasOnly(['updatedAt'])
-                   && request.resource.data.keys().hasAll(['updatedAt'])
-                   && atServerTime(request.resource.data.updatedAt)
-                   && request.resource.data.size() <= 2)
-             );
-
+          && request.resource.data.keys().hasOnly(['data', 'contentType', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['data', 'updatedAt'])
+          && validString(request.resource.data.data, 1, 55000)
+          && (!('contentType' in request.resource.data)
+              || validString(request.resource.data.contentType, 1, 40))
+          && atServerTime(request.resource.data.updatedAt)
+          && request.resource.data.size() <= 3;
       allow delete: if isOwner(uid);
     }
 
-    // Synced library, progress, settings, statistics and everything else the
-    // account keeps in the cloud: owner-only and verified-only.
-    match /users/{uid}/{subcollection}/{docId} {
-      allow get, list: if isOwner(uid)
-          && isVerified()
-          && subcollection != 'meta';
-
+    match /users/{uid}/meta/clock {
+      allow get, list: if isOwner(uid);
       allow create, update: if isOwner(uid)
-          && isVerified()
-          && subcollection != 'meta'
-          && request.resource.data.size() <= 50
-          && (!('updatedAt' in request.resource.data)
-              || request.resource.data.updatedAt is timestamp
-              || request.resource.data.updatedAt is string)
-          && (!('deleted' in request.resource.data)
-              || request.resource.data.deleted is bool)
-          && (!('schemaVersion' in request.resource.data)
-              || request.resource.data.schemaVersion is int);
-
-      allow delete: if isOwner(uid) && isVerified() && subcollection != 'meta';
+          && request.resource.data.keys().hasOnly(['updatedAt'])
+          && request.resource.data.keys().hasAll(['updatedAt'])
+          && atServerTime(request.resource.data.updatedAt)
+          && request.resource.data.size() == 1;
+      allow delete: if isOwner(uid);
     }
 
-    // One document per handle. Listing is closed so the collection can never
-    // be enumerated; a handle is claimed once, owned, and never updated.
+    // Owner-only, verified-only, schema-versioned sync documents. Every write
+    // carries server time as updatedAt; deletions travel as tombstones.
+    match /users/{uid}/library/{docId} {
+      allow get, list: if isOwner(uid) && isVerified();
+      allow create, update: if isOwner(uid)
+          && isVerified()
+          && (validLibraryActive(request.resource.data)
+              || validLibraryTombstone(request.resource.data));
+      allow delete: if isOwner(uid) && isVerified();
+    }
+
+    match /users/{uid}/progress/{docId} {
+      allow get, list: if isOwner(uid) && isVerified();
+      allow create, update: if isOwner(uid)
+          && isVerified()
+          && (validProgressActive(request.resource.data)
+              || validProgressTombstone(request.resource.data));
+      allow delete: if isOwner(uid) && isVerified();
+    }
+
+    match /users/{uid}/stats/{dayKey} {
+      allow get, list: if isOwner(uid) && isVerified();
+      allow create, update: if isOwner(uid)
+          && isVerified()
+          && dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && validStats(request.resource.data);
+      allow delete: if isOwner(uid) && isVerified();
+    }
+
+    match /users/{uid}/settings/app {
+      allow get, list: if isOwner(uid) && isVerified();
+      allow create, update: if isOwner(uid)
+          && isVerified()
+          && validSettings(request.resource.data);
+      allow delete: if isOwner(uid) && isVerified();
+    }
+
+    // One document per handle. Listing is closed; a handle is claimed once,
+    // owned, and never updated. It is released on rename/account deletion.
     match /usernames/{username} {
       allow get: if signedIn();
       allow list: if false;
@@ -248,19 +520,27 @@ service cloud.firestore {
           && username.size() <= 20
           && username.matches('^[a-z][a-z0-9._]*$')
           && username.matches('.*[a-z0-9]$')
-          && !userNameTaken(username)
+          && !exists(/databases/$(database)/documents/usernames/$(username))
           && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
           && request.resource.data.keys().hasAll(['uid', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
           && atServerTime(request.resource.data.createdAt)
-          && request.resource.data.size() <= 5
+          && request.resource.data.size() == 2
           && getAfter(
                /databases/$(database)/documents/users/$(request.auth.uid)
-             ).data.username == username;
+             ).data.username == username
+          && getAfter(
+               /databases/$(database)/documents/users/$(request.auth.uid)
+             ).data.profileComplete == true;
 
-      // Freed on rename and on account deletion, by the owner only.
       allow delete: if signedIn()
-          && resource.data.uid == request.auth.uid;
+          && resource.data.uid == request.auth.uid
+          && (!existsAfter(
+                /databases/$(database)/documents/users/$(request.auth.uid)
+              )
+              || getAfter(
+                   /databases/$(database)/documents/users/$(request.auth.uid)
+                 ).data.username != username);
 
       allow update: if false;
     }
@@ -268,14 +548,15 @@ service cloud.firestore {
     // Problem reports: signed-in, create only, never read back.
     match /reports/{reportId} {
       allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['type', 'note', 'uid', 'createdAt'])
+          && request.resource.data.keys().hasAll(['type', 'createdAt'])
           && validString(request.resource.data.type, 1, 40)
           && (!('note' in request.resource.data)
               || validString(request.resource.data.note, 0, 500))
-          && request.resource.data.keys().hasAll(['type', 'createdAt'])
-          && request.resource.data.size() <= 20
           && (!('uid' in request.resource.data)
               || request.resource.data.uid == request.auth.uid)
-          && atServerTime(request.resource.data.createdAt);
+          && atServerTime(request.resource.data.createdAt)
+          && request.resource.data.size() <= 4;
 
       allow get, list, update, delete: if false;
     }

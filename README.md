@@ -157,34 +157,70 @@ Files are stored under the app's private storage with opaque names.
 ## Firestore security rules
 
 The repository ships `firestore.rules` and `firestore.indexes.json`. The rules
-are strict and default-deny: an account can only read and write its own profile,
-a handle is claimed once, and cloud sync data requires a verified email address.
+are least-privilege and default-deny: there is no catch-all match, every
+collection is matched explicitly, and every write checks keys, types, sizes and
+server timestamps (`updatedAt`/`createdAt`/`createdAt` stamps must equal
+`request.time`; client clocks are refused).
 
 What they enforce:
 
-- `users/{uid}` — owner-only read; create/update only by the owner, with a key
-  whitelist, type checks, string length limits (display name ≤ 30, handle 3–20),
-  an immutable `createdAt`, `createdAt`/`updatedAt` equal to `request.time`
-  (server time only), `email` mirrored from the token, a birth date implying an
-  age of at least 13, and one handle change per 14 days (`usernameChangedAt`).
-- `users/{uid}/meta/avatar` — the compressed photo as a base64 string of at most
-  55 000 characters, written only by the owner.
-- `users/{uid}/{library,progress,settings,stats,…}` — owner-only **and** only
-  from a verified account. The client calls `getIdToken(true)` after
-  verification so the claim is fresh.
-- `usernames/{handle}` — public `get` only (never `list`), created only when
-  free, once, and together with `users/{uid}.username == handle` in the same
-  transaction/batch; deleted only by its owner; never updated.
-- `reports/{id}` — signed-in create only, with a strict field whitelist and
-  sizes (`type` 1–40, `note` ≤ 500), no reads, updates or deletes.
-- Everything else is denied.
+- `users/{uid}` — owner-only read and list denied. **Create only writes the
+  minimal incomplete profile** (`displayName`, empty `username`, token email,
+  allowed providers, `syncEnabled: true`, `profileComplete: false`). A handle
+  cannot be claimed on create.
+- **Profile completion** — `profileComplete` can go from `false` to `true` only
+  in one update that also writes a non-empty display name, a valid 3–20 handle
+  reserved in `usernames/{handle}` by the same transaction, a birth date
+  implying age ≥ 13, `age` 13–120 and a two-letter uppercase `country`. Skipping
+  any field is denied, and `profileComplete` can never go back to `false`.
+- **Immutable fields** — `createdAt`, `email` (must equal the token email and
+  cannot change), `birthDate` and `country` after first set. They cannot be
+  removed to be set again.
+- **Cooldowns** — handle changes require `usernameChangedAt == request.time`
+  and at least 7 days since the previous change; display-name changes require
+  at least 24 hours. First completion costs no cooldown. Stamps cannot be forged
+  or added when the value did not change. A rename must release the old handle
+  in the same batch.
+- `users/{uid}/meta/avatar` — owner-only compressed photo (≤ 55 000 chars,
+  allowed keys only). `users/{uid}/meta/clock` — server-time clock probe only.
+- **Sync collections** (`library`, `progress`, `stats`, `settings`) — matched
+  one by one, never by wildcard. Owner-only **and** verified-email-only. Each
+  has an exact top-level key list, type/range/length limits, string and map
+  size caps, `schemaVersion == 1`, and `updatedAt == request.time`. `library`
+  and `progress` accept only active records or `deleted: true` tombstones with
+  the matching reference. `stats` requires a `YYYY-MM-DD` document id and 24
+  hourly buckets. `settings/app` allows a `values` map of at most 150 entries.
+  Deletions are allowed only for the owner (used by account deletion).
+- `usernames/{handle}` — signed-in `get` only (`list` denied). Create requires
+  a valid free handle, `uid == request.auth.uid`, server time, and a profile
+  that already points at that handle as complete (same batch). Update is
+  denied. Delete is owner-only and refused while the profile still uses that
+  handle; account deletion removes the profile and handle in one batch.
+- `reports/{id}` — signed-in create only, strict field whitelist
+  (`type`, optional `note`, optional own `uid`, server `createdAt`), `type`
+  1–40, `note` ≤ 500; reads, updates and deletes are denied.
+- Everything else is denied by default.
+
+**App Check compatibility:** Firestore rules cannot inspect the App Check
+token. Turn on App Check enforcement for Cloud Firestore in the Firebase
+Console (after shipping a provider in the app); these rules are compatible with
+it because they only rely on `request.auth`, `request.time` and document data.
+
+**Known limits of rules language:** Firestore rules cannot loop over map values
+or list elements. Nested maps inside `stats` (`animeSeconds`, `genreSeconds`)
+and the `values` map in `settings` are bounded by key count, and nested settings
+values are validated by the client; top-level keys, types, sizes and server
+timestamps are enforced on the server.
 
 ### Rules tests
 
 The emulator test project lives in `firestore-tests/` and asserts both the
-allowed and the denied side of every rule above (owner vs. other user,
-unauthenticated, unverified sync writes, handle claims, immutable fields,
-oversized avatars, invalid ages, report validation, the 14-day cooldown).
+allowed and the denied side of every rule above: owner vs. other user and
+anonymous access, minimal-profile creation, atomic completion and skipped
+fields, immutable email/birth date/country/createdAt, 7-day handle and 24-hour
+display-name cooldowns, handle release rules, cross-user sync denial, unverified
+sync denial, valid/invalid payloads for every sync collection and tombstone,
+oversized avatars, and report validation (28 tests).
 
 ```bash
 cd firestore-tests
