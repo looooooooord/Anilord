@@ -14,9 +14,7 @@ import 'package:anilord/features/auth/presentation/profile_completion_sheet.dart
 /// The completion route: exactly one floating step-by-step sheet. Repeated auth
 /// listener callbacks or rebuilds can never stack a second sheet.
 class ProfileCompletionHost extends ConsumerStatefulWidget {
-  const ProfileCompletionHost({required this.googleMode, super.key});
-
-  final bool googleMode;
+  const ProfileCompletionHost({super.key});
 
   @override
   ConsumerState<ProfileCompletionHost> createState() =>

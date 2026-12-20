@@ -7,15 +7,8 @@ import 'package:flutter/foundation.dart';
 enum SyncMode { off, instant, hourly, sixHours, daily }
 
 extension SyncModeX on SyncMode {
-  /// Stable name used in preferences.
-  String get name => switch (this) {
-    SyncMode.off => 'off',
-    SyncMode.instant => 'instant',
-    SyncMode.hourly => 'hourly',
-    SyncMode.sixHours => 'sixHours',
-    SyncMode.daily => 'daily',
-  };
-
+  /// Stable name used in preferences. The enum's built-in name matches these
+  /// values, so no separate mapping is needed.
   static SyncMode fromName(String? value) {
     for (final SyncMode mode in SyncMode.values) {
       if (mode.name == value) return mode;

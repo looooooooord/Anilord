@@ -207,14 +207,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.complete,
-        pageBuilder: (BuildContext context, GoRouterState state) {
-          final AppUser? user = ref.read(authControllerProvider).asData?.value;
-          final bool google = user?.providers.contains('google') ?? false;
-          return _authTransition(
-            state,
-            ProfileCompletionHost(googleMode: google),
-          );
-        },
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _authTransition(
+              state,
+              const ProfileCompletionHost(),
+            ),
       ),
       GoRoute(
         path: '/anime/:ref',

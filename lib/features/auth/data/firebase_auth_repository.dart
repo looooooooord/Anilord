@@ -76,6 +76,25 @@ class FirebaseAuthRepository implements AuthRepository {
   /// certificate that does not match the registered OAuth client (ApiException
   /// 10, DEVELOPER_ERROR), a missing `serverClientId`, or Play Services that is
   /// too old; `clientConfigurationError` is the missing server client id.
+  /// Runs the Google chooser once and returns the ID token it produced. All
+  /// Google entry points share this so the chooser and the null-token check
+  /// cannot drift apart.
+  Future<({GoogleSignInAccount account, String idToken})>
+      _authenticateGoogle() async {
+    await _ensureGoogle();
+    try {
+      final GoogleSignInAccount account = await _googleSignIn.authenticate();
+      final String? idToken = account.authentication.idToken;
+      if (idToken == null) {
+        DiagnosticsLog.instance.event('auth', 'google auth has no idToken');
+        throw const AuthGoogleMissingTokenFailure();
+      }
+      return (account: account, idToken: idToken);
+    } on GoogleSignInException catch (error) {
+      throw _googleFailure(error);
+    }
+  }
+
   AuthFailure _googleFailure(GoogleSignInException error) {
     final AuthFailure failure = googleFailureFor(error.code);
     DiagnosticsLog.instance.event(
@@ -202,23 +221,15 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       // Ask Google first: cancelling the chooser must not sign the user into
       // the password account halfway through the link flow.
-      await _ensureGoogle();
-      final GoogleSignInAccount googleUser =
-          await _googleSignIn.authenticate();
-      final GoogleSignInAuthentication googleAuth =
-          googleUser.authentication;
-      final String? idToken = googleAuth.idToken;
-      if (idToken == null) {
-        DiagnosticsLog.instance.event('auth', 'google link has no idToken');
-        throw const AuthGoogleMissingTokenFailure();
-      }
+      final ({GoogleSignInAccount account, String idToken}) google =
+          await _authenticateGoogle();
       final UserCredential credential = await _auth.signInWithEmailAndPassword(
         email: _normalizeEmail(email),
         password: password,
       );
       final User user = credential.user!;
       final AuthCredential googleCredential = GoogleAuthProvider.credential(
-        idToken: idToken,
+        idToken: google.idToken,
       );
       await user.linkWithCredential(googleCredential);
       await _firestore.collection('users').doc(user.uid).set(
@@ -405,22 +416,12 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<AppUser> signInWithGoogle() async {
     try {
-      await _ensureGoogle();
       // No scopeHint: the ID token already carries the identity, and
       // email/profile are not authorization scopes for the button flow.
-      final GoogleSignInAccount googleUser =
-          await _googleSignIn.authenticate();
-      final GoogleSignInAuthentication googleAuth =
-          googleUser.authentication;
-      final String? idToken = googleAuth.idToken;
-      // Firebase Auth cannot exchange anything without the ID token: this is
-      // a configuration problem, not a user mistake, and it must be visible.
-      if (idToken == null) {
-        DiagnosticsLog.instance.event('auth', 'google auth has no idToken');
-        throw const AuthGoogleMissingTokenFailure();
-      }
+      final ({GoogleSignInAccount account, String idToken}) google =
+          await _authenticateGoogle();
       final OAuthCredential credential = GoogleAuthProvider.credential(
-        idToken: idToken,
+        idToken: google.idToken,
       );
       final UserCredential userCredential =
           await _auth.signInWithCredential(credential);
@@ -982,15 +983,10 @@ class FirebaseAuthRepository implements AuthRepository {
     if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
     try {
       if (provider == 'google') {
-        await _ensureGoogle();
-        final GoogleSignInAccount googleUser =
-            await _googleSignIn.authenticate();
-        final GoogleSignInAuthentication googleAuth =
-            googleUser.authentication;
-        final String? idToken = googleAuth.idToken;
-        if (idToken == null) throw const AuthGoogleMissingTokenFailure();
+        final ({GoogleSignInAccount account, String idToken}) google =
+            await _authenticateGoogle();
         final AuthCredential credential = GoogleAuthProvider.credential(
-          idToken: idToken,
+          idToken: google.idToken,
         );
         await firebaseUser.linkWithCredential(credential);
       } else if (provider == 'email') {
@@ -1109,13 +1105,10 @@ class FirebaseAuthRepository implements AuthRepository {
     if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
     try {
       if (google) {
-        await _ensureGoogle();
-        final GoogleSignInAccount googleUser =
-            await _googleSignIn.authenticate();
-        final GoogleSignInAuthentication googleAuth =
-            googleUser.authentication;
+        final ({GoogleSignInAccount account, String idToken}) google =
+            await _authenticateGoogle();
         final AuthCredential credential = GoogleAuthProvider.credential(
-          idToken: googleAuth.idToken,
+          idToken: google.idToken,
         );
         await firebaseUser.reauthenticateWithCredential(credential);
       } else if (password != null && firebaseUser.email != null) {
