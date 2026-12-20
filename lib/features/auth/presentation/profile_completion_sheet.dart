@@ -392,7 +392,6 @@ class _ProfileCompletionSheetState
     final Widget step = KeyedSubtree(
       key: ValueKey<int>(_step),
       child: Column(
-        key: const ValueKey<String>('completion-step-body'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[

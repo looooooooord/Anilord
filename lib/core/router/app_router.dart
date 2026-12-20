@@ -82,6 +82,38 @@ abstract final class AppRoutes {
   static const String terms = '/terms';
 }
 
+/// Pure guard for the current session state and requested path. The router
+/// calls this on every navigation and session change; tests assert it directly.
+String? sessionRedirect({
+  required AccountState accountState,
+  required String path,
+  required bool profileComplete,
+}) {
+  final bool onAuth = isAuthPath(path);
+  switch (accountState) {
+    case AccountState.signedOut:
+      // The first-run setup screen sends itself to sign-in.
+      if (path == AppRoutes.setup) return null;
+      return onAuth ? null : AppRoutes.signIn;
+    case AccountState.guest:
+      // A guest may open the auth screens to turn the session into an
+      // account, keeping the library and the progress on the device.
+      return onAuth ? AppRoutes.latest : null;
+    case AccountState.authenticatedUnverified:
+      // An incomplete account must finish the profile before verification.
+      if (!profileComplete) {
+        return path == AppRoutes.complete ? null : AppRoutes.complete;
+      }
+      return path == AppRoutes.verifyEmail ? null : AppRoutes.verifyEmail;
+    case AccountState.verifiedProfileIncomplete:
+      // While the profile is incomplete, nothing else in the app is
+      // reachable — not even the verification screen.
+      return path == AppRoutes.complete ? null : AppRoutes.complete;
+    case AccountState.complete:
+      return onAuth ? AppRoutes.latest : null;
+  }
+}
+
 /// Bumps the router whenever the session changes, so redirect reruns.
 final _authRefreshProvider = Provider<ValueNotifier<int>>((ref) {
   final ValueNotifier<int> refresh = ValueNotifier<int>(0);
@@ -118,36 +150,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (auth.isLoading) return null;
 
       final AccountState accountState = accountStateOf(auth.asData?.value);
-      final bool onAuth = isAuthPath(path);
 
       // Never pull an in-progress registration off the register screen;
       // otherwise it restarts at the password step.
       if (path == AppRoutes.register) return null;
 
-      switch (accountState) {
-        case AccountState.signedOut:
-          // The first-run setup screen sends itself to sign-in.
-          if (path == AppRoutes.setup) return null;
-          return onAuth ? null : AppRoutes.signIn;
-        case AccountState.guest:
-          // A guest may open the auth screens to turn the session into an
-          // account, keeping the library and the progress on the device.
-          return onAuth ? AppRoutes.latest : null;
-        case AccountState.authenticatedUnverified:
-          // The first missing step comes first: a registration left after the
-          // account was created resumes at the profile instead of dropping the
-          // person on the mail screen with nothing to do there.
-          if (auth.asData?.value?.profileComplete == false) {
-            return path == AppRoutes.complete ? null : AppRoutes.complete;
-          }
-          return path == AppRoutes.verifyEmail ? null : AppRoutes.verifyEmail;
-        case AccountState.verifiedProfileIncomplete:
-          // While the profile is incomplete, nothing else in the app is
-          // reachable — not even the verification screen.
-          return path == AppRoutes.complete ? null : AppRoutes.complete;
-        case AccountState.complete:
-          return onAuth ? AppRoutes.latest : null;
-      }
+      return sessionRedirect(
+        accountState: accountState,
+        path: path,
+        profileComplete: auth.asData?.value?.profileComplete ?? false,
+      );
     },
     routes: [
       GoRoute(
