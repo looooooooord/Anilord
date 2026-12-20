@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Fresh install in light mode: the light launcher alias is the one entry. -->
+    <!-- Manifest defaults. Values read from the manifest cannot vary by night
+         mode, so these are fixed: the light alias is the install-time entry.
+         NightMode.applyLauncherIcon switches to the dark alias at app start
+         when the effective appearance is dark. -->
     <bool name="launcher_light_enabled">true</bool>
     <bool name="launcher_dark_enabled">false</bool>
 </resources>

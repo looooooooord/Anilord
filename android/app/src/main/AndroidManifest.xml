@@ -49,8 +49,8 @@
         </activity>
         <!-- One launcher entry per appearance variant. Only one is enabled at
              a time; NightMode.applyLauncherIcon keeps the state in step with
-             the effective theme. The manifest default follows the device theme
-             at install. -->
+             the effective theme. The manifest default is the light entry,
+             because values read from the manifest cannot vary by night mode. -->
         <activity-alias
             android:name=".LightIcon"
             android:targetActivity=".MainActivity"

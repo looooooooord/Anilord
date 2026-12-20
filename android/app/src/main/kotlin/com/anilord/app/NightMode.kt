@@ -86,9 +86,8 @@ object NightMode {
     }
 
     /// Keeps exactly one of the two launcher aliases enabled. The manifest
-    /// default follows the device theme at install; this only writes when the
-    /// effective appearance differs, so a start never causes a component change
-    /// or a restart.
+    /// default is always the light alias; this writes only when the effective
+    /// appearance is dark, so a light start never causes a component change.
     fun applyLauncherIcon(
         context: Context,
         dark: Boolean = isDark(context)
@@ -110,8 +109,8 @@ object NightMode {
         if (desiredState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
             otherState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
         ) {
-            // The resource default in the manifest already selected the right
-            // alias at install: leave the default state untouched.
+            // Both aliases are still at the manifest default (light alias on):
+            // leave the default state untouched when light is the right one.
             if (activeLauncherAlias(context) == desired) return
         }
         // Enable the wanted alias first, then disable the other one, so the
