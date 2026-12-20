@@ -284,9 +284,6 @@ List<AnimeSummary> rankSimilar({
     if (shared == 0) continue;
     final int union = candidate.tags.union(profile.tags).length;
     final double ratio = union == 0 ? 0 : shared / union;
-    final bool sameStudio =
-        profile.studio != null &&
-        profile.studio == foldTitle('${anime.ref.sourceId}');
     final int? subjectYear = profile.summary.year;
     final int? year = anime.year;
     final bool closeYear =
@@ -296,7 +293,6 @@ List<AnimeSummary> rankSimilar({
         shared >= 2 || (shared == 1 && (ratio >= 0.5 || closeYear));
     if (!strong) continue;
     double score = shared * 10 + ratio * 4;
-    if (sameStudio) score += 2;
     if (closeYear) score += 2;
     if (score < minScore) continue;
     final String slot =

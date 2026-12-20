@@ -102,14 +102,16 @@ const String _ordinalPattern =
     'first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth';
 
 final RegExp _arabicMarker = RegExp(
-  r'(?:^|\s)(?:ال)?(?:موسم|جزء|بارت)\s*[:#\-]?\s*'
-  r'(?:ال)?($ordinalPattern|[0-9]{1,2})(?![0-9])',
+  '${r'(?:^|\s)(?:ال)?(?:موسم|جزء|بارت)\s*[:#\-]?\s*(?:ال)?('}'
+  '$_ordinalPattern'
+  '${r'|[0-9]{1,2})(?![0-9])'}',
   caseSensitive: false,
 );
 
 final RegExp _englishMarker = RegExp(
-  r'(?:^|\s)(?:season|part)\s*[:#\-]?\s*'
-  r'($ordinalPattern|[0-9]{1,2}|xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)\b',
+  '${r'(?:^|\s)(?:season|part)\s*[:#\-]?\s*('}'
+  '$_ordinalPattern'
+  '${r'|[0-9]{1,2}|xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)\b'}',
   caseSensitive: false,
 );
 

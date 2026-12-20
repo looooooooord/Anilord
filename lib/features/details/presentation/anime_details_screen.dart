@@ -20,6 +20,7 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
