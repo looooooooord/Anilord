@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:toastification/toastification.dart';
 
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
 /// How a toast reads: a neutral surface with only its icon in colour.
@@ -89,10 +90,15 @@ abstract final class AppToast {
     final ThemeData? theme = context == null ? null : Theme.of(context);
     final ColorScheme? scheme = theme?.colorScheme;
     final bool dark = theme?.brightness == Brightness.dark;
+    final AppSemanticColors? semantic = theme?.extension<AppSemanticColors>();
     final Color? accent = switch (kind) {
-      AppToastKind.success => scheme?.primary,
+      AppToastKind.success =>
+        semantic?.success ??
+            (dark ? AppColors.successOnDark : AppColors.successOnLight),
       AppToastKind.info => scheme?.onSurfaceVariant,
-      AppToastKind.warning => const Color(0xFFE0A03C),
+      AppToastKind.warning =>
+        semantic?.warning ??
+            (dark ? AppColors.warningOnDark : AppColors.warningOnLight),
       AppToastKind.error => scheme?.error,
     };
     final IconData icon = switch (kind) {

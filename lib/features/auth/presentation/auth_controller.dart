@@ -45,6 +45,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// sync starts so nothing of the previous one is written or read.
   Future<void>? _transition;
 
+  /// Cached correction between the device clock and server time.
+  Duration? _serverOffset;
+
   @override
   Future<AppUser?> build() async {
     final AuthRepository repository = ref.watch(authRepositoryProvider);
@@ -242,6 +245,31 @@ class AuthController extends AsyncNotifier<AppUser?> {
     );
     state = AsyncData(user);
     return user;
+  }
+
+  /// Changes only the display name; the 24-hour limit is enforced on the
+  /// server and rechecked in the repository transaction.
+  Future<AppUser> updateDisplayName(String displayName) async {
+    final AppUser user = await _repository.updateDisplayName(displayName);
+    state = AsyncData(user);
+    return user;
+  }
+
+  /// Changes only the username; the reservation and the 7-day limit are
+  /// enforced atomically in the repository transaction.
+  Future<AppUser> updateUsername(String username) async {
+    final AppUser user = await _repository.updateUsername(username);
+    state = AsyncData(user);
+    return user;
+  }
+
+  /// The one-time server-clock offset for the change-limit countdowns.
+  Future<DateTime> serverNow({bool refresh = false}) async {
+    if (_serverOffset == null || refresh) {
+      final DateTime server = await _repository.fetchServerTime();
+      _serverOffset = server.toUtc().difference(DateTime.now().toUtc());
+    }
+    return DateTime.now().toUtc().add(_serverOffset!);
   }
 
   Future<AppUser> updateDetails({

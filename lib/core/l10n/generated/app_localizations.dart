@@ -3790,6 +3790,72 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.'**
   String authLinkGoogleBody(String email);
+
+  /// No description provided for @editDisplayNameTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الاسم الظاهر'**
+  String get editDisplayNameTitle;
+
+  /// No description provided for @editUsernameTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل اسم المستخدم'**
+  String get editUsernameTitle;
+
+  /// No description provided for @displayNameUpdated.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تحديث الاسم الظاهر'**
+  String get displayNameUpdated;
+
+  /// No description provided for @usernameUpdated.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تحديث اسم المستخدم'**
+  String get usernameUpdated;
+
+  /// No description provided for @okAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسناً'**
+  String get okAction;
+
+  /// No description provided for @countdownDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوم'**
+  String get countdownDays;
+
+  /// No description provided for @countdownHours.
+  ///
+  /// In ar, this message translates to:
+  /// **'ساعة'**
+  String get countdownHours;
+
+  /// No description provided for @countdownMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'دقيقة'**
+  String get countdownMinutes;
+
+  /// No description provided for @countdownSeconds.
+  ///
+  /// In ar, this message translates to:
+  /// **'ثانية'**
+  String get countdownSeconds;
+
+  /// No description provided for @nextChangeDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكنك التغيير في {date}'**
+  String nextChangeDate(String date);
+
+  /// No description provided for @authErrorDisplayNameCooldown.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكنك تغيير الاسم الظاهر بدءًا من {date}.'**
+  String authErrorDisplayNameCooldown(String date);
 }
 
 class _AppLocalizationsDelegate

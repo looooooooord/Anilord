@@ -999,5 +999,30 @@
         "type": "int"
       }
     }
+  },
+  "editDisplayNameTitle": "Edit display name",
+  "editUsernameTitle": "Edit username",
+  "displayNameUpdated": "Display name updated",
+  "usernameUpdated": "Username updated",
+  "okAction": "OK",
+  "countdownDays": "days",
+  "countdownHours": "hours",
+  "countdownMinutes": "min",
+  "countdownSeconds": "sec",
+  "nextChangeDate": "Available again on {date}",
+  "@nextChangeDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "authErrorDisplayNameCooldown": "You can change your display name from {date}.",
+  "@authErrorDisplayNameCooldown": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

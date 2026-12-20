@@ -342,8 +342,11 @@ class _ProgressiveRegisterScreenState
             failure,
             numbers: appNumbersOf(context),
           ));
-      if (failure is AuthUsernameTakenFailure ||
-          failure is AuthUsernameCooldownFailure) {
+      if (failure is AuthUsernameTakenFailure) {
+        // Let the shared field re-check the handle and show «مأخوذ».
+        _username = '';
+        _goTo(_usernameStep);
+      } else if (failure is AuthUsernameCooldownFailure) {
         _goTo(_usernameStep);
       }
     } catch (_) {
@@ -840,6 +843,7 @@ class _ProgressiveRegisterScreenState
           controller: _usernameCtrl,
           focusNode: _usernameFocus,
           initialUsername: _username,
+          displayNameHint: _displayName,
           enabled: !_busy,
           label: l10n.labelUsername,
           onStatusChanged: (String available) {

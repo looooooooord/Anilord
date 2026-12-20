@@ -2139,4 +2139,41 @@ class AppLocalizationsAr extends AppLocalizations {
   String authLinkGoogleBody(String email) {
     return 'هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.';
   }
+
+  @override
+  String get editDisplayNameTitle => 'تعديل الاسم الظاهر';
+
+  @override
+  String get editUsernameTitle => 'تعديل اسم المستخدم';
+
+  @override
+  String get displayNameUpdated => 'تم تحديث الاسم الظاهر';
+
+  @override
+  String get usernameUpdated => 'تم تحديث اسم المستخدم';
+
+  @override
+  String get okAction => 'حسناً';
+
+  @override
+  String get countdownDays => 'يوم';
+
+  @override
+  String get countdownHours => 'ساعة';
+
+  @override
+  String get countdownMinutes => 'دقيقة';
+
+  @override
+  String get countdownSeconds => 'ثانية';
+
+  @override
+  String nextChangeDate(String date) {
+    return 'يمكنك التغيير في $date';
+  }
+
+  @override
+  String authErrorDisplayNameCooldown(String date) {
+    return 'يمكنك تغيير الاسم الظاهر بدءًا من $date.';
+  }
 }

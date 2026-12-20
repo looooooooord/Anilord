@@ -9,6 +9,7 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/change_limits.dart';
 import 'package:anilord/features/auth/domain/google_client_id.dart';
 import 'package:anilord/features/auth/domain/google_failure_mapping.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
@@ -217,6 +218,7 @@ class FirebaseAuthRepository implements AuthRepository {
       preferredLanguage: data?['preferredLanguage'] as String?,
       joinedAt: _asDate(data?['createdAt']),
       usernameChangedAt: _asDate(data?['usernameChangedAt']),
+      displayNameChangedAt: _asDate(data?['displayNameChangedAt']),
       providers: providers.isEmpty
           ? (data?['providers'] is List
               ? (data!['providers'] as List).whereType<String>().toList()
@@ -483,9 +485,36 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       final DocumentSnapshot<Map<String, dynamic>> snap =
           await _firestore.collection('usernames').doc(normalized).get();
-      return !snap.exists;
+      if (!snap.exists) return true;
+      // The account's own current handle is never reported as taken.
+      final String? owner = snap.data()?['uid'] as String?;
+      return owner != null && owner == _auth.currentUser?.uid;
     } catch (_) {
-      return false;
+      // A lookup that failed cannot prove availability.
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<DateTime> fetchServerTime() async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
+    try {
+      final DocumentReference<Map<String, dynamic>> clockRef =
+          _firestore.doc('users/${firebaseUser.uid}/meta/clock');
+      await clockRef.set(<String, Object?>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      final DocumentSnapshot<Map<String, dynamic>> snap = await clockRef.get(
+        const GetOptions(source: Source.server),
+      );
+      final Object? value = snap.data()?['updatedAt'];
+      if (value is Timestamp) return value.toDate().toUtc();
+      throw const AuthUnknownFailure();
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      throw const AuthUnknownFailure();
     }
   }
 
@@ -506,74 +535,126 @@ class FirebaseAuthRepository implements AuthRepository {
     required String username,
     String? avatarUrl,
     bool clearAvatar = false,
+  }) => _updateIdentity(
+    displayName: displayName.trim(),
+    username: username.trim().toLowerCase(),
+    avatarUrl: avatarUrl,
+    clearAvatar: clearAvatar,
+  );
+
+  @override
+  Future<AppUser> updateDisplayName(String displayName) =>
+      _updateIdentity(displayName: displayName.trim());
+
+  @override
+  Future<AppUser> updateUsername(String username) =>
+      _updateIdentity(username: username.trim().toLowerCase());
+
+  Future<AppUser> _updateIdentity({
+    String? displayName,
+    String? username,
+    String? avatarUrl,
+    bool clearAvatar = false,
   }) async {
     final User? firebaseUser = _auth.currentUser;
     if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
+    if (username != null && !isValidUsername(username)) {
+      throw const AuthUsernameTakenFailure();
+    }
     try {
-      final String normalizedUsername = username.trim().toLowerCase();
-      await firebaseUser.updateDisplayName(displayName.trim());
       final DocumentReference<Map<String, dynamic>> userRef =
           _firestore.collection('users').doc(firebaseUser.uid);
+      String? resolvedDisplayName;
       await _firestore.runTransaction((Transaction transaction) async {
         // Read inside the transaction so a concurrent rename cannot slip
-        // between the cooldown check and the write.
+        // between the cooldown check, the reservation and the write.
         final DocumentSnapshot<Map<String, dynamic>> userSnap =
             await transaction.get(userRef);
-        final Map<String, dynamic>? userData = userSnap.data();
-        final String? currentUsername = userData?['username'] as String?;
-        final DateTime? changedAt = _asDate(userData?['usernameChangedAt']);
-        final bool renaming = currentUsername != null &&
-            currentUsername.isNotEmpty &&
-            currentUsername != normalizedUsername;
-        if (renaming) {
-          final DateTime? next = usernameChangeAllowedAt(changedAt);
-          if (next != null) {
-            throw AuthUsernameCooldownFailure(nextAllowed: next);
+        final Map<String, dynamic> data = userSnap.data() ?? const {};
+        final String currentDisplayName =
+            (data['displayName'] as String?) ?? '';
+        final String currentUsername = (data['username'] as String?) ?? '';
+        final bool onboarding = data['profileComplete'] == false;
+        final String nextDisplayName = displayName ?? currentDisplayName;
+        final String nextUsername = username ?? currentUsername;
+        resolvedDisplayName = nextDisplayName;
+        final bool displayChanging =
+            nextDisplayName.isNotEmpty && nextDisplayName != currentDisplayName;
+        final bool usernameChanging =
+            nextUsername.isNotEmpty && nextUsername != currentUsername;
+
+        if (usernameChanging) {
+          final bool firstClaim = currentUsername.isEmpty;
+          if (!firstClaim && !onboarding) {
+            final DateTime? next = changeAllowedAt(
+              _asDate(data['usernameChangedAt']),
+              cooldown: kUsernameCooldownLimit,
+            );
+            if (next != null) {
+              throw AuthUsernameCooldownFailure(nextAllowed: next);
+            }
           }
-          transaction.delete(
-            _firestore.collection('usernames').doc(currentUsername),
-          );
+          final DocumentReference<Map<String, dynamic>> newRef =
+              _firestore.collection('usernames').doc(nextUsername);
           final DocumentSnapshot<Map<String, dynamic>> existing =
-              await transaction.get(
-            _firestore.collection('usernames').doc(normalizedUsername),
-          );
-          if (existing.exists) throw const AuthUsernameTakenFailure();
-          transaction.set(
-            _firestore.collection('usernames').doc(normalizedUsername),
-            <String, Object?>{
+              await transaction.get(newRef);
+          if (existing.exists) {
+            final String? owner = existing.data()?['uid'] as String?;
+            if (owner != firebaseUser.uid) {
+              throw const AuthUsernameTakenFailure();
+            }
+          } else {
+            transaction.set(newRef, <String, Object?>{
               'uid': firebaseUser.uid,
               'createdAt': FieldValue.serverTimestamp(),
-            },
-          );
-        } else if (currentUsername == null || currentUsername.isEmpty) {
-          // A profile that never claimed a handle claims one now.
-          final DocumentSnapshot<Map<String, dynamic>> existing =
-              await transaction.get(
-            _firestore.collection('usernames').doc(normalizedUsername),
-          );
-          if (existing.exists) throw const AuthUsernameTakenFailure();
-          transaction.set(
-            _firestore.collection('usernames').doc(normalizedUsername),
-            <String, Object?>{
-              'uid': firebaseUser.uid,
-              'createdAt': FieldValue.serverTimestamp(),
-            },
-          );
+            });
+          }
+          if (!firstClaim) {
+            transaction.delete(
+              _firestore.collection('usernames').doc(currentUsername),
+            );
+          }
         }
+
+        if (displayChanging && currentDisplayName.isNotEmpty && !onboarding) {
+          final DateTime? next = changeAllowedAt(
+            _asDate(data['displayNameChangedAt']),
+            cooldown: kDisplayNameCooldownLimit,
+          );
+          if (next != null) {
+            throw AuthDisplayNameCooldownFailure(nextAllowed: next);
+          }
+        }
+
         final Map<String, Object?> updates = <String, Object?>{
-          'displayName': displayName.trim(),
-          'username': normalizedUsername,
+          'displayName': nextDisplayName,
+          'username': nextUsername,
           'profileComplete': true,
           'updatedAt': FieldValue.serverTimestamp(),
           // Avatar moved to meta/avatar; drop the legacy field.
           'avatarUrl': FieldValue.delete(),
         };
-        if (renaming) {
+        if (usernameChanging &&
+            currentUsername.isNotEmpty &&
+            !onboarding) {
           updates['usernameChangedAt'] = FieldValue.serverTimestamp();
         }
+        if (displayChanging &&
+            currentDisplayName.isNotEmpty &&
+            !onboarding) {
+          updates['displayNameChangedAt'] = FieldValue.serverTimestamp();
+        }
         transaction.update(userRef, updates);
-        // Avatar doc handled outside the transaction below.
       });
+      // The Auth profile mirrors the chosen name; a failure here never undoes
+      // the Firestore write.
+      if (resolvedDisplayName != null &&
+          resolvedDisplayName!.isNotEmpty &&
+          firebaseUser.displayName != resolvedDisplayName) {
+        try {
+          await firebaseUser.updateDisplayName(resolvedDisplayName);
+        } catch (_) {}
+      }
       // Write/remove the avatar in its own document.
       final DocumentReference<Map<String, dynamic>> avatarRef =
           _firestore.doc('users/${firebaseUser.uid}/meta/avatar');

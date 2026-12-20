@@ -97,6 +97,9 @@ abstract final class AppTheme {
     return base.copyWith(
       colorScheme: scheme,
       textTheme: textTheme,
+      extensions: <ThemeExtension<dynamic>>[
+        isDark ? AppSemanticColors.dark : AppSemanticColors.light,
+      ],
       // One transition language everywhere. Android uses the predictive-back
       // transition where the system offers it, and falls back to the same soft
       // fade-forwards motion; the routes that set their own page keep theirs.

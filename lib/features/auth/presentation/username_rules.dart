@@ -2,6 +2,8 @@
 /// edit. No Flutter/UI dependencies so they can be unit-tested directly.
 library;
 
+import 'package:anilord/features/auth/domain/change_limits.dart';
+
 const Set<String> kReservedUsernames = <String>{
   'admin',
   'anilord',
@@ -77,14 +79,11 @@ bool containsBlockedWord(String username) =>
 const int kMinimumAge = 13;
 
 /// One handle change per this window, enforced here and in Firestore rules.
-const Duration kUsernameChangeCooldown = Duration(days: 14);
+const Duration kUsernameChangeCooldown = kUsernameCooldownLimit;
 
 /// The first moment another handle can be chosen, or null when one can be.
-DateTime? usernameChangeAllowedAt(DateTime? changedAt, {DateTime? now}) {
-  if (changedAt == null) return null;
-  final DateTime next = changedAt.add(kUsernameChangeCooldown);
-  return next.isAfter(now ?? DateTime.now()) ? next : null;
-}
+DateTime? usernameChangeAllowedAt(DateTime? changedAt, {DateTime? now}) =>
+    nextUsernameChangeAt(changedAt, now: now);
 
 /// Whether [age] (in whole years) reaches the minimum.
 bool isOldEnough(int age) => age >= kMinimumAge;
@@ -151,49 +150,59 @@ String? usernameInvalidReason(String raw) {
   return null;
 }
 
-/// Generates 3–5 available-looking suggestion candidates from the typed name
-/// and the display name. Callers must verify availability before showing.
-List<String> suggestUsernames(String typed, String displayName) {
-  final String base = normalizeUsername(typed.isNotEmpty ? typed : displayName);
-  final String seed = base.isEmpty
-      ? 'user'
-      : base.replaceAll(RegExp(r'[^a-z0-9]'), '');
-  final String safe = seed.isEmpty ? 'user' : seed;
-  final String trimmed = safe.length > 12 ? safe.substring(0, 12) : safe;
-  final int year = DateTime.now().year % 100;
-      final List<String> candidates = <String>[
-    '${trimmed}_$year',
-    '$trimmed.$year',
-    '$trimmed${year + 1}',
-    '${trimmed}_official'.replaceAll('official', 'me'),
-    'the_$trimmed',
+String _stemFrom(String raw) {
+  String value = raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  if (value.isEmpty) value = 'user';
+  if (!RegExp(r'^[a-z]').hasMatch(value)) value = 'user$value';
+  if (value.length > 15) value = value.substring(0, 15);
+  return value;
+}
+
+String _clipUsername(String value) {
+  String clipped = value.length > 20 ? value.substring(0, 20) : value;
+  clipped = clipped.replaceAll(RegExp(r'[._]+$'), '');
+  return clipped;
+}
+
+/// Deterministic available-looking candidates from the typed name and the
+/// display name: base + number, underscore variant, shortened and extended
+/// variants. Callers must verify each candidate before showing it.
+List<String> suggestUsernames(
+  String typed,
+  String displayName, {
+  DateTime? now,
+}) {
+  final String primary = normalizeUsername(typed);
+  final String fallback = normalizeUsername(displayName);
+  final String stem = _stemFrom(primary.isNotEmpty ? primary : fallback);
+  final String short = stem.length > 7 ? stem.substring(0, 6) : stem;
+  final DateTime clock = now ?? DateTime.now();
+  final String twoDigitYear = (clock.year % 100).toString().padLeft(2, '0');
+  final String fourDigitYear = clock.year.toString();
+  final List<String> rawCandidates = <String>[
+    '${stem}_$twoDigitYear',
+    '$stem.$twoDigitYear',
+    '$stem$fourDigitYear',
+    '${short}_$twoDigitYear',
+    'the_$stem',
+    '${stem}_${twoDigitYear}1',
+    '${stem}_real',
+    '$short$fourDigitYear',
   ];
-  // Deduplicate, trim to length, filter invalid, keep up to 5.
   final Set<String> seen = <String>{};
   final List<String> result = <String>[];
-  for (final String c in candidates) {
-    final String n = normalizeUsername(c);
-    if (n.length < 3 || n.length > 20) continue;
-    if (!isValidUsernameFormat(n)) continue;
-    if (isReservedUsername(n)) continue;
-    if (seen.contains(n)) continue;
-    seen.add(n);
-    result.add(n);
-    if (result.length >= 5) break;
+  for (final String raw in rawCandidates) {
+    final String candidate = normalizeUsername(_clipUsername(raw));
+    if (candidate == primary) continue;
+    if (!isValidUsername(candidate)) continue;
+    if (!RegExp(r'^[a-z][a-z0-9._]*$').hasMatch(candidate)) continue;
+    if (candidate.contains('..') || candidate.contains('__')) continue;
+    if (candidate.endsWith('.') || candidate.endsWith('_')) continue;
+    if (!seen.add(candidate)) continue;
+    result.add(candidate);
+    if (result.length >= 6) break;
   }
-  // Ensure at least 3.
-  int i = 0;
-  while (result.length < 3) {
-    i++;
-    final String cand = '$trimmed$i';
-    final String n = normalizeUsername(cand);
-    if (n.length >= 3 && n.length <= 20 && isValidUsernameFormat(n) && !isReservedUsername(n) && !seen.contains(n)) {
-      seen.add(n);
-      result.add(n);
-    }
-    if (i > 20) break;
-  }
-  return result.take(5).toList(growable: false);
+  return result;
 }
 
 /// Input formatter logic: convert uppercase to lowercase; drop disallowed chars.

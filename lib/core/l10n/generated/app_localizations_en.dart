@@ -2117,4 +2117,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String authLinkGoogleBody(String email) {
     return 'That email already has a password. Enter it to link Google to the account.';
   }
+
+  @override
+  String get editDisplayNameTitle => 'Edit display name';
+
+  @override
+  String get editUsernameTitle => 'Edit username';
+
+  @override
+  String get displayNameUpdated => 'Display name updated';
+
+  @override
+  String get usernameUpdated => 'Username updated';
+
+  @override
+  String get okAction => 'OK';
+
+  @override
+  String get countdownDays => 'days';
+
+  @override
+  String get countdownHours => 'hours';
+
+  @override
+  String get countdownMinutes => 'min';
+
+  @override
+  String get countdownSeconds => 'sec';
+
+  @override
+  String nextChangeDate(String date) {
+    return 'Available again on $date';
+  }
+
+  @override
+  String authErrorDisplayNameCooldown(String date) {
+    return 'You can change your display name from $date.';
+  }
 }

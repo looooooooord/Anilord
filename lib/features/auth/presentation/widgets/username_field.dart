@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
@@ -13,222 +15,210 @@ import 'package:anilord/features/auth/presentation/username_checker.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
 
-/// The handle field shared by registration, Google completion and profile
-/// edit: live availability, verified suggestions and the 14-day cooldown
-/// rule in one widget.
+/// The one handle field shared by registration, Google completion and the
+/// profile username editor: live availability, verified suggestions and the
+/// semantic feedback states.
 class UsernameField extends ConsumerStatefulWidget {
   const UsernameField({
     required this.controller,
     required this.onStatusChanged,
     this.focusNode,
     this.initialUsername,
+    this.displayNameHint = '',
     this.enabled = true,
+    this.autofocus = false,
     this.textInputAction = TextInputAction.next,
     this.nextFocus,
     this.onFieldSubmitted,
     this.label,
     this.showSuggestions = true,
-    this.usernameChangedAt,
     super.key,
   });
 
   final TextEditingController controller;
   final FocusNode? focusNode;
 
-  /// Called with the current handle whenever its status changes. Only a
-  /// confirmed «available» handle may be submitted.
+  /// Called with the current handle whenever it is verified available, or with
+  /// an empty string for any other state. Only an available handle is passed.
   final ValueChanged<String> onStatusChanged;
+
+  /// The account's own current handle: it is always available and never shown
+  /// as taken.
   final String? initialUsername;
+
+  /// Used to generate suggestions when the typed text is empty.
+  final String displayNameHint;
   final bool enabled;
+  final bool autofocus;
   final TextInputAction textInputAction;
   final FocusNode? nextFocus;
   final ValueChanged<String>? onFieldSubmitted;
   final String? label;
   final bool showSuggestions;
 
-  /// When the handle last changed, for the cooldown message.
-  final DateTime? usernameChangedAt;
-
   @override
-  ConsumerState<UsernameField> createState() => _UsernameFieldState();
+  ConsumerState<UsernameField> createState() => UsernameFieldState();
 }
 
-class _UsernameFieldState extends ConsumerState<UsernameField> {
-  static final UsernameCheckCache _cache = UsernameCheckCache();
+class UsernameFieldState extends ConsumerState<UsernameField> {
   static final UsernameCheckThrottle _throttle = UsernameCheckThrottle();
 
+  final UsernameAvailabilityMachine _machine = UsernameAvailabilityMachine();
+  late final String _ownUsername = widget.initialUsername ?? '';
   Timer? _debounce;
-  int _requestId = 0;
-  String _text = '';
-  UsernameStatus _status = UsernameStatus.empty;
-  String? _reason;
-  List<String> _suggestions = const <String>[];
-  int _takenCount = 0;
+  Timer? _throttleTimer;
   bool _disposed = false;
+
+  UsernameAvailability get _state => _machine.state;
 
   @override
   void initState() {
     super.initState();
-    _text = normalizeUsername(widget.controller.text);
-    if (_text.isNotEmpty && _text == normalizeUsername(widget.initialUsername ?? '')) {
-      // The handle is already this account's own: it is available.
-      _status = UsernameStatus.available;
-    } else if (_text.isNotEmpty) {
-      _evaluate(_text);
+    final String initial = normalizeUsername(widget.controller.text);
+    if (initial.isNotEmpty &&
+        widget.controller.selection.isCollapsed &&
+        widget.controller.selection.baseOffset < 0) {
+      widget.controller.selection = TextSelection.collapsed(
+        offset: widget.controller.text.length,
+      );
     }
+    final UsernameAvailability state = _machine.begin(
+      initial,
+      ownUsername: _ownUsername,
+    );
+    if (state.needsLookup) {
+      final int requestId = state.requestId;
+      _debounce = Timer(const Duration(milliseconds: 400), () {
+        _lookup(state.username, requestId);
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _notifyParent());
   }
 
   @override
   void dispose() {
     _disposed = true;
     _debounce?.cancel();
+    _throttleTimer?.cancel();
     super.dispose();
   }
 
-  bool get _isFree => _status == UsernameStatus.available;
-
-  void _setStatus(
-    UsernameStatus status, {
-    String? reason,
-    List<String>? suggestions,
-  }) {
+  void _notifyParent() {
     if (_disposed || !mounted) return;
-    setState(() {
-      _status = status;
-      _reason = reason;
-      if (suggestions != null) _suggestions = suggestions;
-    });
-    widget.onStatusChanged(_isFree ? _text : '');
+    final UsernameAvailability state = _machine.state;
+    widget.onStatusChanged(state.isAvailable ? state.username : '');
   }
 
-  void _evaluate(String value) {
-    final String username = normalizeUsername(value);
-    final String? reason = usernameInvalidReason(username);
-    if (username.isEmpty) {
-      _setStatus(UsernameStatus.empty);
-      return;
-    }
-    if (reason != null) {
-      _setStatus(UsernameStatus.invalid, reason: reason);
-      return;
-    }
-    final bool? cached = _cache.result(username);
-    if (cached != null) {
-      _takenCount = cached ? 0 : _takenCount + 1;
-      _setStatus(
-        cached ? UsernameStatus.available : UsernameStatus.taken,
-        suggestions: cached ? const <String>[] : _suggestions,
-      );
-      if (!cached) _loadSuggestions(username);
-      return;
-    }
-    _lookup(username);
+  void _publish() {
+    if (_disposed || !mounted) return;
+    setState(() {});
+    _notifyParent();
   }
 
   void _onChanged(String value) {
     _debounce?.cancel();
+    _throttleTimer?.cancel();
     final String username = normalizeUsername(value);
-    _text = username;
-    _requestId++;
-    if (username.isEmpty) {
-      _setStatus(UsernameStatus.empty);
-      return;
+    final UsernameAvailability state = _machine.begin(
+      username,
+      ownUsername: _ownUsername,
+    );
+    if (state.needsLookup) {
+      final int requestId = state.requestId;
+      _debounce = Timer(const Duration(milliseconds: 400), () {
+        _lookup(state.username, requestId);
+      });
     }
-    final String? reason = usernameInvalidReason(username);
-    if (reason != null) {
-      _setStatus(UsernameStatus.invalid, reason: reason);
-      return;
-    }
-    final bool? cached = _cache.result(username);
-    if (cached != null) {
-      _takenCount = cached ? 0 : _takenCount + 1;
-      _setStatus(
-        cached ? UsernameStatus.available : UsernameStatus.taken,
-        suggestions: cached ? const <String>[] : _suggestions,
-      );
-      if (!cached) _loadSuggestions(username);
-      return;
-    }
-    _setStatus(UsernameStatus.checking);
-    _debounce = Timer(const Duration(milliseconds: 400), () {
-      if (!mounted) return;
-      _lookup(username);
-    });
+    _publish();
   }
 
-  Future<void> _lookup(String username) async {
-    final int request = ++_requestId;
-    // Only the latest request may write a result.
+  Future<void> _lookup(String username, int requestId) async {
+    if (_disposed || !mounted) return;
+    if (_machine.state.requestId != requestId ||
+        _machine.state.username != username ||
+        _machine.state.status != UsernameStatus.checking) {
+      return;
+    }
     if (!_throttle.canCheck) {
-      final Duration wait = _throttle.wait;
-      if (mounted) {
-        _setStatus(UsernameStatus.unknown);
-        _debounce?.cancel();
-        _debounce = Timer(wait, () {
-          if (mounted && normalizeUsername(_text) == username) {
-            _lookup(username);
-          }
-        });
-      }
+      _throttleTimer?.cancel();
+      _throttleTimer = Timer(_throttle.wait, () {
+        if (_disposed || !mounted) return;
+        if (_machine.state.requestId == requestId) _retryLookup();
+      });
       return;
     }
     _throttle.record();
-    _setStatus(UsernameStatus.checking);
     try {
       final bool available = await ref
           .read(authControllerProvider.notifier)
           .checkUsernameAvailable(username);
-      if (_disposed || request != _requestId) return;
-      if (normalizeUsername(_text) != username) return;
-      _cache.put(username, available);
-      if (available) {
-        _takenCount = 0;
-        _setStatus(UsernameStatus.available, suggestions: const <String>[]);
-      } else {
-        _takenCount++;
-        _setStatus(UsernameStatus.taken);
-        _loadSuggestions(username);
+      if (_disposed || !mounted) return;
+      if (!_machine.resolve(requestId, available: available)) return;
+      _publish();
+      if (!available) {
+        unawaited(_loadSuggestions(username, _machine.state.requestId));
       }
     } catch (_) {
-      if (_disposed || request != _requestId) return;
-      // A failed lookup is never shown as available.
-      _setStatus(UsernameStatus.unknown);
+      if (_disposed || !mounted) return;
+      if (!_machine.fail(requestId)) return;
+      _publish();
     }
   }
 
-  void _retry() {
+  void _retryLookup() {
     _debounce?.cancel();
-    _lookup(normalizeUsername(_text));
+    _throttleTimer?.cancel();
+    if (_machine.state.username.isEmpty) return;
+    final UsernameAvailability state = _machine.restartLookup();
+    _publish();
+    unawaited(_lookup(state.username, state.requestId));
   }
 
-  Future<void> _loadSuggestions(String username) async {
-    if (!widget.showSuggestions || _takenCount < 2) return;
+  Future<void> _loadSuggestions(String username, int requestId) async {
+    if (!widget.showSuggestions || _disposed) return;
     final List<String> candidates = suggestUsernames(
       username,
-      widget.controller.text,
+      widget.displayNameHint,
     );
-    final List<String> verified = <String>[];
-    for (final String candidate in candidates) {
-      final String name = normalizeUsername(candidate);
-      bool? cached = _cache.result(name);
-      if (cached == null) {
-        if (!_throttle.canCheck) break;
+    final List<String> verified = await verifiedUsernameSuggestions(
+      candidates: candidates,
+      limit: 3,
+      isCurrent: () =>
+          !_disposed &&
+          mounted &&
+          _machine.state.requestId == requestId &&
+          _machine.state.username == username &&
+          _machine.state.status == UsernameStatus.taken,
+      check: (String name) async {
+        if (!_throttle.canCheck) return false;
         _throttle.record();
-        try {
-          final bool available = await ref
-              .read(authControllerProvider.notifier)
-              .checkUsernameAvailable(name);
-          _cache.put(name, available);
-          cached = available;
-        } catch (_) {
-          continue;
-        }
-      }
-      if (cached == true && !_disposed) verified.add(name);
-      if (verified.length >= 5) break;
+        return ref
+            .read(authControllerProvider.notifier)
+            .checkUsernameAvailable(name);
+      },
+    );
+    if (_disposed || !mounted || verified.isEmpty) return;
+    if (!_machine.setSuggestions(
+      username,
+      verified,
+      requestId: requestId,
+    )) {
+      return;
     }
-    if (!mounted || _disposed || verified.length < 3) return;
-    setState(() => _suggestions = verified);
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  /// Called by an editor when the server rejected the save because another
+  /// account claimed the handle in a race. Shows «مأخوذ» immediately and
+  /// starts verifying fresh suggestions.
+  void markTaken() {
+    final UsernameAvailability state = _machine.markTaken();
+    if (state.username.isEmpty) return;
+    _debounce?.cancel();
+    _throttleTimer?.cancel();
+    _publish();
+    unawaited(_loadSuggestions(state.username, state.requestId));
   }
 
   void _pick(String suggestion) {
@@ -244,10 +234,27 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
+    final AppSemanticColors semantic = AppSemanticColors.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final DateTime? nextChange = usernameChangeAllowedAt(
-      widget.usernameChangedAt,
-    );
+    final UsernameAvailability state = _state;
+
+    final Color statusColor = switch (state.status) {
+      UsernameStatus.available => semantic.success,
+      UsernameStatus.taken => scheme.error,
+      UsernameStatus.invalid => semantic.warning,
+      UsernameStatus.checking =>
+        scheme.onSurfaceVariant.withValues(alpha: 0.85),
+      UsernameStatus.unknown => scheme.onSurfaceVariant,
+      UsernameStatus.empty => scheme.onSurfaceVariant,
+    };
+    final String statusText = switch (state.status) {
+      UsernameStatus.checking => l10n.usernameChecking,
+      UsernameStatus.available => l10n.usernameAvailable,
+      UsernameStatus.taken => l10n.usernameTaken,
+      UsernameStatus.invalid => usernameReasonMessage(l10n, state.reason!),
+      UsernameStatus.unknown => l10n.usernameCheckFailed,
+      UsernameStatus.empty => '',
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,6 +262,7 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
         AuthTextField(
           controller: widget.controller,
           focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
           label: widget.label ?? l10n.labelUsername,
           icon: PhosphorIconsRegular.at,
           prefixText: '@',
@@ -268,15 +276,21 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
             TextInputFormatter.withFunction(
               (TextEditingValue oldValue, TextEditingValue newValue) {
                 final String text = formatUsernameInput(newValue.text);
+                if (text == newValue.text) return newValue;
+                final int offset = newValue.selection.isValid
+                    ? math.min(newValue.selection.baseOffset, text.length)
+                    : text.length;
                 return newValue.copyWith(
                   text: text,
-                  selection: TextSelection.collapsed(offset: text.length),
+                  selection: TextSelection.collapsed(
+                    offset: offset.clamp(0, text.length),
+                  ),
                 );
               },
             ),
           ],
         ),
-        if (_status != UsernameStatus.empty)
+        if (state.status != UsernameStatus.empty)
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start: AppSpacing.xs,
@@ -284,56 +298,44 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
               bottom: AppSpacing.xxs,
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                if (_status == UsernameStatus.checking)
-                  const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else if (_status == UsernameStatus.available)
-                  Icon(
-                    PhosphorIconsRegular.check,
-                    size: 14,
-                    color: scheme.primary,
-                  )
-                else if (_status == UsernameStatus.unknown)
-                  Icon(
-                    PhosphorIconsRegular.cloudSlash,
-                    size: 14,
-                    color: scheme.onSurfaceVariant,
+                if (state.status == UsernameStatus.checking)
+                  SizedBox(
+                    width: 13,
+                    height: 13,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
                   )
                 else
                   Icon(
-                    PhosphorIconsRegular.x,
-                    size: 14,
-                    color: scheme.error,
+                    switch (state.status) {
+                      UsernameStatus.available => PhosphorIconsFill.checkCircle,
+                      UsernameStatus.taken => PhosphorIconsFill.xCircle,
+                      UsernameStatus.invalid =>
+                        PhosphorIconsRegular.warningCircle,
+                      UsernameStatus.unknown => PhosphorIconsRegular.cloudSlash,
+                      UsernameStatus.empty => PhosphorIconsRegular.circle,
+                      UsernameStatus.checking => PhosphorIconsRegular.circle,
+                    },
+                    size: 15,
+                    color: statusColor,
                   ),
                 const SizedBox(width: AppSpacing.xxs),
                 Expanded(
                   child: Text(
-                    _status == UsernameStatus.checking
-                        ? l10n.usernameChecking
-                        : _status == UsernameStatus.available
-                            ? l10n.usernameAvailable
-                            : _status == UsernameStatus.unknown
-                                ? l10n.usernameCheckFailed
-                                : (_reason != null
-                                    ? usernameReasonMessage(l10n, _reason!)
-                                    : l10n.usernameTaken),
+                    statusText,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: _status == UsernameStatus.available
-                          ? scheme.primary
-                          : _status == UsernameStatus.unknown
-                              ? scheme.onSurfaceVariant
-                              : scheme.error,
+                      color: statusColor,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                if (_status == UsernameStatus.unknown)
+                if (state.status == UsernameStatus.unknown)
                   TextButton(
-                    onPressed: _retry,
+                    onPressed: widget.enabled ? _retryLookup : null,
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 28),
                       padding: const EdgeInsets.symmetric(
@@ -346,48 +348,39 @@ class _UsernameFieldState extends ConsumerState<UsernameField> {
               ],
             ),
           ),
-        if (_suggestions.isNotEmpty)
+        if (state.status == UsernameStatus.taken && state.suggestions.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start: AppSpacing.xs,
-              bottom: AppSpacing.sm,
+              top: AppSpacing.xxs,
+              bottom: AppSpacing.xs,
             ),
             child: Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xxs,
               children: <Widget>[
-                for (final String suggestion in _suggestions)
+                for (final String suggestion in state.suggestions.take(3))
                   ActionChip(
+                    avatar: Icon(
+                      PhosphorIconsRegular.plus,
+                      size: 13,
+                      color: scheme.primary,
+                    ),
                     label: Text(
                       '@$suggestion',
+                      textDirection: TextDirection.ltr,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    backgroundColor: scheme.primary.withValues(alpha: 0.1),
+                    backgroundColor: scheme.primary.withValues(alpha: 0.08),
                     side: BorderSide(
-                      color: scheme.primary.withValues(alpha: 0.35),
+                      color: scheme.primary.withValues(alpha: 0.28),
                     ),
                     onPressed: widget.enabled ? () => _pick(suggestion) : null,
                   ),
               ],
-            ),
-          ),
-        if (nextChange != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: AppSpacing.xs,
-              bottom: AppSpacing.xs,
-            ),
-            child: Text(
-              l10n.authErrorUsernameCooldown(
-                MaterialLocalizations.of(context)
-                    .formatShortDate(nextChange),
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
             ),
           ),
       ],

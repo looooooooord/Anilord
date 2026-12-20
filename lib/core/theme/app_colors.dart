@@ -37,4 +37,58 @@ abstract final class AppColors {
     secondary: neutralOnDark,
     brightness: Brightness.dark,
   );
+
+  /// Green for «available» / success, never the brand red.
+  static const Color successOnLight = Color(0xFF167A3E);
+  static const Color successOnDark = Color(0xFF6EDD94);
+
+  /// Amber for invalid / warning feedback.
+  static const Color warningOnLight = Color(0xFF8A5A00);
+  static const Color warningOnDark = Color(0xFFF2B84B);
+}
+
+/// Semantic feedback colours that are not part of the Material [ColorScheme].
+///
+/// `error` stays on `ColorScheme.error`; [success] and [warning] keep enough
+/// contrast on white, charcoal and true-black surfaces.
+@immutable
+class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
+  const AppSemanticColors({required this.success, required this.warning});
+
+  static const AppSemanticColors light = AppSemanticColors(
+    success: AppColors.successOnLight,
+    warning: AppColors.warningOnLight,
+  );
+
+  static const AppSemanticColors dark = AppSemanticColors(
+    success: AppColors.successOnDark,
+    warning: AppColors.warningOnDark,
+  );
+
+  final Color success;
+  final Color warning;
+
+  /// Reads the active theme's semantic colours, falling back to the brightness
+  /// when a bare ThemeData is used in a test.
+  static AppSemanticColors of(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return theme.extension<AppSemanticColors>() ??
+        (theme.brightness == Brightness.dark ? dark : light);
+  }
+
+  @override
+  AppSemanticColors copyWith({Color? success, Color? warning}) =>
+      AppSemanticColors(
+        success: success ?? this.success,
+        warning: warning ?? this.warning,
+      );
+
+  @override
+  AppSemanticColors lerp(ThemeExtension<AppSemanticColors>? other, double t) {
+    if (other is! AppSemanticColors) return this;
+    return AppSemanticColors(
+      success: Color.lerp(success, other.success, t) ?? success,
+      warning: Color.lerp(warning, other.warning, t) ?? warning,
+    );
+  }
 }

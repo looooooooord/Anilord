@@ -64,7 +64,8 @@ service cloud.firestore {
     function userKeys() {
       return ['displayName', 'username', 'email', 'birthDate', 'age',
               'country', 'preferredLanguage', 'providers', 'syncEnabled',
-              'profileComplete', 'createdAt', 'updatedAt', 'usernameChangedAt'];
+              'profileComplete', 'createdAt', 'updatedAt', 'usernameChangedAt',
+              'displayNameChangedAt'];
     }
 
     function validUserFields() {
@@ -95,13 +96,41 @@ service cloud.firestore {
              ).data.uid == request.auth.uid;
     }
 
-    // One username change per 14 days, enforced here and in the client.
+    // One username change per 7 days, enforced here and in the client.
+    // First-time setting (empty -> value, or during profile completion) is
+    // not a change and needs no timestamp.
     function usernameCooldown() {
       return !('username' in request.resource.data)
               || request.resource.data.username == resource.data.get('username', '')
-              || (request.resource.data.usernameChangedAt == request.time
+              || resource.data.get('username', '') == ''
+              || resource.data.get('profileComplete', true) == false
+              || (request.resource.data.get('usernameChangedAt', null) == request.time
                   && (!('usernameChangedAt' in resource.data)
-                      || resource.data.usernameChangedAt <= request.time - duration.value(14, 'd')));
+                      || resource.data.usernameChangedAt <= request.time - duration.value(7, 'd')));
+    }
+
+    // One display-name change per 24 hours, enforced here and in the client.
+    function displayNameCooldown() {
+      return !('displayName' in request.resource.data)
+              || request.resource.data.displayName == resource.data.get('displayName', '')
+              || resource.data.get('displayName', '') == ''
+              || resource.data.get('profileComplete', true) == false
+              || (request.resource.data.get('displayNameChangedAt', null) == request.time
+                  && (!('displayNameChangedAt' in resource.data)
+                      || resource.data.displayNameChangedAt <= request.time - duration.value(24, 'h')));
+    }
+
+    // A change timestamp is either unchanged (same value as stored) or the
+    // server's request.time; a forged client clock is refused.
+    function changeStampsValid() {
+      return (!('usernameChangedAt' in request.resource.data)
+              || atServerTime(request.resource.data.usernameChangedAt)
+              || ('usernameChangedAt' in resource.data
+                  && request.resource.data.usernameChangedAt == resource.data.usernameChangedAt))
+          && (!('displayNameChangedAt' in request.resource.data)
+              || atServerTime(request.resource.data.displayNameChangedAt)
+              || ('displayNameChangedAt' in resource.data
+                  && request.resource.data.displayNameChangedAt == resource.data.displayNameChangedAt));
     }
 
     // The birth date and the country are written once: after the first value
@@ -137,9 +166,11 @@ service cloud.firestore {
           && atServerTime(request.resource.data.createdAt)
           && atServerTime(request.resource.data.updatedAt)
           && validUserFields()
-          && emailMirrorsToken()
-          && validAge()
-          && usernameClaimedByOwner();
+                        && emailMirrorsToken()
+              && validAge()
+              && !('usernameChangedAt' in request.resource.data)
+              && !('displayNameChangedAt' in request.resource.data)
+              && usernameClaimedByOwner();
 
       allow update: if isOwner(uid)
           && request.resource.data.keys().hasOnly(userKeys())
@@ -149,10 +180,12 @@ service cloud.firestore {
           && validUserFields()
           && emailMirrorsToken()
           && validAge()
-          && birthDateOnce()
-          && countryOnce()
-          && usernameCooldown()
-          && usernameClaimedByOwner();
+                        && birthDateOnce()
+              && countryOnce()
+              && changeStampsValid()
+              && usernameCooldown()
+              && displayNameCooldown()
+              && usernameClaimedByOwner();
 
       allow delete: if isOwner(uid);
     }
@@ -163,14 +196,21 @@ service cloud.firestore {
       allow get, list: if isOwner(uid);
 
       allow create, update: if isOwner(uid)
-          && docId == 'avatar'
-          && request.resource.data.keys().hasOnly(['data', 'contentType', 'updatedAt'])
-          && request.resource.data.keys().hasAll(['data', 'updatedAt'])
-          && validString(request.resource.data.data, 1, 55000)
-          && (!('contentType' in request.resource.data)
-              || validString(request.resource.data.contentType, 1, 40))
-          && atServerTime(request.resource.data.updatedAt)
-          && request.resource.data.size() <= 5;
+          && (
+               (docId == 'avatar'
+                   && request.resource.data.keys().hasOnly(['data', 'contentType', 'updatedAt'])
+                   && request.resource.data.keys().hasAll(['data', 'updatedAt'])
+                   && validString(request.resource.data.data, 1, 55000)
+                   && (!('contentType' in request.resource.data)
+                       || validString(request.resource.data.contentType, 1, 40))
+                   && atServerTime(request.resource.data.updatedAt)
+                   && request.resource.data.size() <= 5)
+               || (docId == 'clock'
+                   && request.resource.data.keys().hasOnly(['updatedAt'])
+                   && request.resource.data.keys().hasAll(['updatedAt'])
+                   && atServerTime(request.resource.data.updatedAt)
+                   && request.resource.data.size() <= 2)
+             );
 
       allow delete: if isOwner(uid);
     }
@@ -206,6 +246,8 @@ service cloud.firestore {
       allow create: if signedIn()
           && username.size() >= 3
           && username.size() <= 20
+          && username.matches('^[a-z][a-z0-9._]*$')
+          && username.matches('.*[a-z0-9]$')
           && !userNameTaken(username)
           && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
           && request.resource.data.keys().hasAll(['uid', 'createdAt'])

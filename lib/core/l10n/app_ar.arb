@@ -1056,6 +1056,31 @@
   "deleteAccountProgressing": "جارٍ حذف الحساب…",
   "authLinkGoogleTitle": "ربط جوجل بالحساب",
   "authLinkGoogleBody": "هذا البريد مسجّل بكلمة مرور. أدخل كلمة المرور لربط جوجل.",
+  "editDisplayNameTitle": "تعديل الاسم الظاهر",
+  "editUsernameTitle": "تعديل اسم المستخدم",
+  "displayNameUpdated": "تم تحديث الاسم الظاهر",
+  "usernameUpdated": "تم تحديث اسم المستخدم",
+  "okAction": "حسناً",
+  "countdownDays": "يوم",
+  "countdownHours": "ساعة",
+  "countdownMinutes": "دقيقة",
+  "countdownSeconds": "ثانية",
+  "nextChangeDate": "يمكنك التغيير في {date}",
+  "@nextChangeDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "authErrorDisplayNameCooldown": "يمكنك تغيير الاسم الظاهر بدءًا من {date}.",
+  "@authErrorDisplayNameCooldown": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "@authLinkGoogleBody": {
     "placeholders": {
       "email": {

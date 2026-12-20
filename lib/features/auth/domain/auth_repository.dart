@@ -54,7 +54,9 @@ abstract interface class AuthRepository {
   /// Triggers Firebase's verify-before-update flow for a new email.
   Future<void> verifyBeforeUpdateEmail(String newEmail);
 
-  /// Whether [username] is free to claim.
+  /// Whether [username] is free to claim. The account's own current handle is
+  /// always free. Throws a typed failure when the backend cannot be reached;
+  /// a failed lookup is never reported as available.
   Future<bool> checkUsernameAvailable(String username);
 
   /// Updates the signed-in account's profile. A null [avatarUrl] keeps the
@@ -65,6 +67,17 @@ abstract interface class AuthRepository {
     String? avatarUrl,
     bool clearAvatar = false,
   });
+
+  /// Changes only the display name, enforcing the 24-hour limit on the server.
+  Future<AppUser> updateDisplayName(String displayName);
+
+  /// Changes only the username with an atomic server-side reservation and the
+  /// 7-day limit.
+  Future<AppUser> updateUsername(String username);
+
+  /// One server timestamp for the device-clock offset correction used by the
+  /// change-limit countdowns.
+  Future<DateTime> fetchServerTime();
 
   /// Saves the optional profile fields edited on the Profile screen.
   ///

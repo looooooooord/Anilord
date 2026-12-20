@@ -56,11 +56,19 @@ final class AuthGoogleNetworkFailure extends AuthFailure {
   const AuthGoogleNetworkFailure();
 }
 
-/// The handle was already changed within the last 14 days.
+/// The handle was already changed within the last 7 days.
 final class AuthUsernameCooldownFailure extends AuthFailure {
   const AuthUsernameCooldownFailure({required this.nextAllowed});
 
-  /// The first day a new handle can be chosen.
+  /// The first moment a new handle can be chosen.
+  final DateTime nextAllowed;
+}
+
+/// The display name was already changed within the last 24 hours.
+final class AuthDisplayNameCooldownFailure extends AuthFailure {
+  const AuthDisplayNameCooldownFailure({required this.nextAllowed});
+
+  /// The first moment a new display name can be chosen.
   final DateTime nextAllowed;
 }
 

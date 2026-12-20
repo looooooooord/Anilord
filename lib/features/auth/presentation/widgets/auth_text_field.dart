@@ -26,6 +26,7 @@ class AuthTextField extends StatelessWidget {
     this.inputFormatters,
     this.prefixText,
     this.nextFocus,
+    this.autofocus = false,
     super.key,
   });
 
@@ -54,6 +55,9 @@ class AuthTextField extends StatelessWidget {
   /// Focus node to move to on «next»; submitting happens on «done».
   final FocusNode? nextFocus;
 
+  /// Whether the field takes focus as soon as it opens.
+  final bool autofocus;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -68,6 +72,7 @@ class AuthTextField extends StatelessWidget {
     return TextFormField(
       controller: controller,
       focusNode: focusNode,
+      autofocus: autofocus,
       enabled: enabled,
       keyboardType: keyboardType,
       textInputAction: textInputAction,

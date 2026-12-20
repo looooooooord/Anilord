@@ -14,12 +14,12 @@ import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
-import 'package:flutter/services.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_buttons.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -37,6 +37,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final TextEditingController _confirm = TextEditingController();
   final FocusNode _displayNameFocus = FocusNode();
   final FocusNode _usernameFocus = FocusNode();
+  final GlobalKey<UsernameFieldState> _usernameFieldKey =
+      GlobalKey<UsernameFieldState>();
   final FocusNode _emailFocus = FocusNode();
   final FocusNode _passwordFocus = FocusNode();
   final FocusNode _confirmFocus = FocusNode();
@@ -45,18 +47,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscure = true;
   _Action? _pending;
 
-  Timer? _usernameTimer;
-  bool? _usernameAvailable;
-  bool _checkingUsername = false;
-  int _takenCount = 0;
-  List<String> _suggestions = const <String>[];
-  String? _usernameReason;
+  String _verifiedUsername = '';
 
   bool get _busy => _pending != null;
 
   @override
   void dispose() {
-    _usernameTimer?.cancel();
     _displayName.dispose();
     _username.dispose();
     _email.dispose();
@@ -73,6 +69,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _register() async {
     if (_busy) return;
     setState(() => _submitted = true);
+    if (_verifiedUsername.isEmpty ||
+        _verifiedUsername != normalizeUsername(_username.text)) {
+      _show(const AuthUsernameTakenFailure());
+      return;
+    }
     final FormState? form = _formKey.currentState;
     if (form == null || !form.validate()) return;
     FocusScope.of(context).unfocus();
@@ -98,6 +99,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (failure is AuthEmailInUseFailure) {
         await _offerResume(password);
       } else {
+        if (failure is AuthUsernameTakenFailure) {
+          setState(() => _verifiedUsername = '');
+          _usernameFieldKey.currentState?.markTaken();
+        }
         _show(failure);
       }
     } finally {
@@ -146,57 +151,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     } finally {
       _finish();
     }
-  }
-
-  void _onUsernameChanged(String value) {
-    _usernameTimer?.cancel();
-    final String text = normalizeUsername(value);
-    final String? reason = usernameInvalidReason(text);
-    if (text.isEmpty) {
-      setState(() {
-        _usernameAvailable = null;
-        _usernameReason = null;
-        _suggestions = const <String>[];
-      });
-      return;
-    }
-    if (reason != null) {
-      setState(() {
-        _usernameAvailable = false;
-        _usernameReason = reason;
-        _suggestions = const <String>[];
-      });
-      return;
-    }
-    setState(() {
-      _checkingUsername = true;
-      _usernameAvailable = null;
-      _usernameReason = null;
-    });
-    _usernameTimer = Timer(const Duration(milliseconds: 400), () async {
-      if (!mounted) return;
-      try {
-        final bool available = await ref
-            .read(authControllerProvider.notifier)
-            .checkUsernameAvailable(text);
-        if (!mounted) return;
-        setState(() {
-          _checkingUsername = false;
-          _usernameAvailable = available;
-          if (!available) {
-            _takenCount++;
-            if (_takenCount >= 2) {
-              _suggestions = suggestUsernames(text, _displayName.text.trim());
-            }
-          } else {
-            _suggestions = const <String>[];
-          }
-        });
-      } catch (_) {
-        if (!mounted) return;
-        setState(() => _checkingUsername = false);
-      }
-    });
   }
 
   Future<void> _signInWithGoogle() async {
@@ -268,101 +222,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 validator: (String? value) => validateDisplayName(l10n, value),
               ),
               const SizedBox(height: AppSpacing.sm),
-              AuthTextField(
+              UsernameField(
+                key: _usernameFieldKey,
                 controller: _username,
                 focusNode: _usernameFocus,
+                initialUsername: _verifiedUsername,
+                displayNameHint: _displayName.text.trim(),
                 label: l10n.labelUsername,
-                icon: PhosphorIconsRegular.at,
-                prefixText: '@',
-                textInputAction: TextInputAction.next,
-                autofillHints: const <String>[AutofillHints.username],
                 enabled: !_busy,
+                textInputAction: TextInputAction.next,
                 nextFocus: _emailFocus,
-                inputFormatters: <TextInputFormatter>[
-                  TextInputFormatter.withFunction(
-                    (TextEditingValue oldValue, TextEditingValue newValue) =>
-                        newValue.copyWith(
-                          text: formatUsernameInput(newValue.text),
-                          selection: TextSelection.collapsed(
-                            offset: formatUsernameInput(newValue.text).length,
-                          ),
-                        ),
-                  ),
-                ],
-                onChanged: _onUsernameChanged,
-                validator: (String? value) => validateUsername(l10n, value),
+                onStatusChanged: (String available) {
+                  if (available != _verifiedUsername) {
+                    setState(() => _verifiedUsername = available);
+                  }
+                },
               ),
-              if (_checkingUsername ||
-                  _usernameAvailable != null ||
-                  _usernameReason != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpacing.xs,
-                    bottom: AppSpacing.xs,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      if (_checkingUsername)
-                        const SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      else if (_usernameAvailable == true)
-                        Icon(
-                          PhosphorIconsRegular.check,
-                          size: 14,
-                          color: theme.colorScheme.primary,
-                        )
-                      else
-                        Icon(
-                          PhosphorIconsRegular.x,
-                          size: 14,
-                          color: theme.colorScheme.error,
-                        ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          _checkingUsername
-                              ? l10n.usernameChecking
-                              : (_usernameAvailable == true
-                                    ? l10n.usernameAvailable
-                                    : (_usernameReason != null
-                                          ? usernameReasonMessage(
-                                              l10n,
-                                              _usernameReason!,
-                                            )
-                                          : l10n.usernameTaken)),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: _usernameAvailable == true
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (_suggestions.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpacing.xs,
-                    bottom: AppSpacing.sm,
-                  ),
-                  child: Wrap(
-                    spacing: AppSpacing.xs,
-                    children: <Widget>[
-                      for (final String s in _suggestions)
-                        ActionChip(
-                          label: Text(s),
-                          onPressed: () {
-                            _username.text = s;
-                            _onUsernameChanged(s);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
               const SizedBox(height: AppSpacing.sm),
               AuthTextField(
                 controller: _email,
@@ -418,7 +293,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         AuthPrimaryButton(
           label: l10n.registerAction,
           loading: _pending == _Action.email,
-          onPressed: _busy ? null : _register,
+          onPressed:
+              _busy ||
+                  _verifiedUsername.isEmpty ||
+                  _verifiedUsername != normalizeUsername(_username.text)
+              ? null
+              : _register,
         ).animate().fadeIn(
           delay: 160.ms,
           duration: 300.ms,

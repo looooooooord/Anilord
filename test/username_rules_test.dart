@@ -52,10 +52,10 @@ void main() {
   });
 
   group('suggestUsernames', () {
-    test('returns 3-5 candidates, all valid & unique', () {
+    test('returns 3-6 candidates, all valid & unique', () {
       final List<String> s = suggestUsernames('takenname', 'Display Name');
       expect(s.length, greaterThanOrEqualTo(3));
-      expect(s.length, lessThanOrEqualTo(5));
+      expect(s.length, lessThanOrEqualTo(6));
       for (final String c in s) {
         expect(isValidUsername(c), isTrue);
       }

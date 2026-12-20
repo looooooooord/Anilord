@@ -36,6 +36,16 @@ String authFailureMessage(
             next,
           ),
         ),
+      AuthDisplayNameCooldownFailure(nextAllowed: final DateTime next) =>
+        l10n.authErrorDisplayNameCooldown(
+          _formatDate(
+            numbers ??
+                AppNumbers(
+                  languageCode: l10n.localeName == 'en' ? 'en' : 'ar',
+                ),
+            next,
+          ),
+        ),
       AuthAgeRestrictedFailure() => l10n.authErrorAgeRestricted,
       AuthAccountExistsWithDifferentCredentialFailure() =>
         l10n.authErrorDifferentCredential,

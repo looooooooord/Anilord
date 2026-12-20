@@ -184,27 +184,16 @@ describe('users/{uid} profile document', () => {
     );
   });
 
-  it('enforces the one-change-per-14-days username cooldown', async () => {
+  it('enforces the one-change-per-7-days username cooldown', async () => {
     await assertSucceeds(
-      createProfile(aliceDb(), profile({ username: 'alice1' })),
+      createProfile(
+        aliceDb(),
+        profile({ username: 'alice1', profileComplete: true }),
+      ),
     );
-
-    // A rename right after a change is refused.
-    await assertFails(
-      updateDoc(doc(aliceDb(), 'users/alice'), {
-        username: 'alice2',
-        usernameChangedAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }),
-    );
-
-    // Seed a change that happened 15 days ago: the next rename is allowed.
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      await updateDoc(doc(context.firestore(), 'users/alice'), {
-        usernameChangedAt: Timestamp.fromDate(new Date(Date.now() - 15 * DAY_MS)),
-      });
-    });
     const db = aliceDb();
+
+    // The first change after registration is allowed and starts the window.
     await assertSucceeds(
       writeBatch(db)
         .set(doc(db, 'usernames/alice2'), {
@@ -218,6 +207,132 @@ describe('users/{uid} profile document', () => {
         })
         .commit(),
     );
+
+    // A second rename inside 7 days is refused, even with a server stamp.
+    await assertFails(
+      writeBatch(db)
+        .set(doc(db, 'usernames/alice3'), {
+          uid: 'alice',
+          createdAt: serverTimestamp(),
+        })
+        .update(doc(db, 'users/alice'), {
+          username: 'alice3',
+          usernameChangedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+        .commit(),
+    );
+
+    // A forged client timestamp is refused too.
+    await assertFails(
+      writeBatch(db)
+        .set(doc(db, 'usernames/alice3'), {
+          uid: 'alice',
+          createdAt: serverTimestamp(),
+        })
+        .update(doc(db, 'users/alice'), {
+          username: 'alice3',
+          usernameChangedAt: Timestamp.fromDate(new Date(0)),
+          updatedAt: serverTimestamp(),
+        })
+        .commit(),
+    );
+
+    // Seed a change that happened 8 days ago: the next rename is allowed.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'users/alice'), {
+        usernameChangedAt: Timestamp.fromDate(new Date(Date.now() - 8 * DAY_MS)),
+      });
+    });
+    await assertSucceeds(
+      writeBatch(db)
+        .set(doc(db, 'usernames/alice3'), {
+          uid: 'alice',
+          createdAt: serverTimestamp(),
+        })
+        .update(doc(db, 'users/alice'), {
+          username: 'alice3',
+          usernameChangedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+        .commit(),
+    );
+  });
+
+  it('enforces the one-change-per-24-hours display name cooldown', async () => {
+    await assertSucceeds(
+      createProfile(aliceDb(), profile({ profileComplete: true })),
+    );
+    const db = aliceDb();
+
+    // First change after registration is allowed and starts the window.
+    await assertSucceeds(
+      updateDoc(doc(db, 'users/alice'), {
+        displayName: 'Alice A.',
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // A second change inside 24 hours is refused.
+    await assertFails(
+      updateDoc(doc(db, 'users/alice'), {
+        displayName: 'Alice B.',
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // A client clock stamp cannot bypass the rule.
+    await assertFails(
+      updateDoc(doc(db, 'users/alice'), {
+        displayName: 'Alice B.',
+        displayNameChangedAt: Timestamp.fromDate(new Date(0)),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+
+    // 25 hours later the next change is allowed.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'users/alice'), {
+        displayNameChangedAt: Timestamp.fromDate(
+          new Date(Date.now() - 25 * 60 * 60 * 1000),
+        ),
+      });
+    });
+    await assertSucceeds(
+      updateDoc(doc(db, 'users/alice'), {
+        displayName: 'Alice B.',
+        displayNameChangedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('does not count first-time setting during completion as a change', async () => {
+    await assertSucceeds(
+      createProfile(
+        aliceDb(),
+        profile({ displayName: '', username: '', profileComplete: false }),
+      ),
+    );
+    const db = aliceDb();
+    await assertSucceeds(
+      writeBatch(db)
+        .set(doc(db, 'usernames/alice1'), {
+          uid: 'alice',
+          createdAt: serverTimestamp(),
+        })
+        .update(doc(db, 'users/alice'), {
+          displayName: 'Alice',
+          username: 'alice1',
+          profileComplete: true,
+          updatedAt: serverTimestamp(),
+        })
+        .commit(),
+    );
+    // No change timestamps were needed for the first-time values.
+    await assertSucceeds(getDoc(doc(db, 'users/alice')));
   });
 });
 
@@ -352,6 +467,26 @@ describe('email verification gate', () => {
 });
 
 describe('avatar document', () => {
+  it('accepts a server clock document only with server time', async () => {
+    await assertSucceeds(createProfile(aliceDb(), profile()));
+    const db = aliceDb();
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/meta/clock'), {
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users/alice/meta/clock'), {
+        updatedAt: Timestamp.fromDate(new Date()),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(bobDb(), 'users/alice/meta/clock'), {
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
   it('accepts a compressed image and refuses an oversized one', async () => {
     await assertSucceeds(createProfile(aliceDb(), profile()));
 

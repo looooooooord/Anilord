@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/change_limits.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 
@@ -147,7 +148,19 @@ class LocalAuthRepository implements AuthRepository {
   Future<void> verifyBeforeUpdateEmail(String newEmail) async {}
 
   @override
-  Future<bool> checkUsernameAvailable(String username) async => true;
+  Future<bool> checkUsernameAvailable(String username) async {
+    final String normalized = username.trim().toLowerCase();
+    if (normalized.isEmpty) return false;
+    final AppUser? session = _readSession();
+    return !_readAccounts().any(
+      (account) =>
+          account.username == normalized &&
+          (session == null || account.id != session.id),
+    );
+  }
+
+  @override
+  Future<DateTime> fetchServerTime() async => DateTime.now().toUtc();
 
   @override
   Future<void> sendPasswordReset(String email) async {
@@ -160,31 +173,85 @@ class LocalAuthRepository implements AuthRepository {
     required String username,
     String? avatarUrl,
     bool clearAvatar = false,
+  }) => _updateIdentity(
+    displayName: displayName.trim(),
+    username: username.trim().toLowerCase(),
+    avatarUrl: avatarUrl,
+    clearAvatar: clearAvatar,
+  );
+
+  @override
+  Future<AppUser> updateDisplayName(String displayName) =>
+      _updateIdentity(displayName: displayName.trim());
+
+  @override
+  Future<AppUser> updateUsername(String username) =>
+      _updateIdentity(username: username.trim().toLowerCase());
+
+  Future<AppUser> _updateIdentity({
+    String? displayName,
+    String? username,
+    String? avatarUrl,
+    bool clearAvatar = false,
   }) async {
     await _wait(_profileLatency);
     final AppUser? session = _readSession();
     if (session == null) throw const AuthInvalidCredentialsFailure();
 
-    final normalizedUsername = username.trim().toLowerCase();
-    if (!_usernamePattern.hasMatch(normalizedUsername)) {
+    final accounts = _readAccounts();
+    final int index = accounts.indexWhere((account) => account.id == session.id);
+    if (index == -1) throw const AuthInvalidCredentialsFailure();
+    final _LocalAccount current = accounts[index];
+    final String nextDisplayName = displayName ?? current.displayName;
+    final String nextUsername = username ?? current.username;
+    if (username != null && !isValidUsername(nextUsername)) {
       throw const AuthUsernameTakenFailure();
     }
-
-    final accounts = _readAccounts();
-    final index = accounts.indexWhere((account) => account.id == session.id);
-    if (index == -1) throw const AuthInvalidCredentialsFailure();
     if (accounts.any(
       (account) =>
-          account.id != session.id && account.username == normalizedUsername,
+          account.id != session.id && account.username == nextUsername,
     )) {
       throw const AuthUsernameTakenFailure();
     }
 
-    final account = accounts[index].copyWith(
-      displayName: displayName.trim(),
-      username: normalizedUsername,
+    final DateTime now = DateTime.now().toUtc();
+    final bool onboarding = !current.profileComplete;
+    final bool displayChanging =
+        nextDisplayName.isNotEmpty && nextDisplayName != current.displayName;
+    final bool usernameChanging =
+        nextUsername.isNotEmpty && nextUsername != current.username;
+    DateTime? displayNameChangedAt = current.displayNameChangedAt;
+    DateTime? usernameChangedAt = current.usernameChangedAt;
+
+    if (usernameChanging && current.username.isNotEmpty && !onboarding) {
+      final DateTime? next = changeAllowedAt(
+        current.usernameChangedAt,
+        cooldown: kUsernameCooldownLimit,
+        now: now,
+      );
+      if (next != null) throw AuthUsernameCooldownFailure(nextAllowed: next);
+      usernameChangedAt = now;
+    }
+    if (displayChanging && current.displayName.isNotEmpty && !onboarding) {
+      final DateTime? next = changeAllowedAt(
+        current.displayNameChangedAt,
+        cooldown: kDisplayNameCooldownLimit,
+        now: now,
+      );
+      if (next != null) {
+        throw AuthDisplayNameCooldownFailure(nextAllowed: next);
+      }
+      displayNameChangedAt = now;
+    }
+
+    final account = current.copyWith(
+      displayName: nextDisplayName,
+      username: nextUsername,
       avatarUrl: avatarUrl,
       clearAvatar: clearAvatar,
+      usernameChangedAt: usernameChangedAt,
+      displayNameChangedAt: displayNameChangedAt,
+      profileComplete: true,
     );
     accounts[index] = account;
     await _writeAccounts(accounts);
@@ -439,6 +506,8 @@ class _LocalAccount {
     this.countryCode,
     this.preferredLanguage,
     this.joinedAt,
+    this.usernameChangedAt,
+    this.displayNameChangedAt,
     this.providers = const <String>[],
     this.syncEnabled = true,
     this.profileComplete = true,
@@ -454,6 +523,8 @@ class _LocalAccount {
   final String? countryCode;
   final String? preferredLanguage;
   final DateTime? joinedAt;
+  final DateTime? usernameChangedAt;
+  final DateTime? displayNameChangedAt;
   final List<String> providers;
   final bool syncEnabled;
   final bool profileComplete;
@@ -470,6 +541,8 @@ class _LocalAccount {
     int? age,
     String? countryCode,
     String? preferredLanguage,
+    DateTime? usernameChangedAt,
+    DateTime? displayNameChangedAt,
     bool? syncEnabled,
     List<String>? providers,
     bool? profileComplete,
@@ -484,6 +557,8 @@ class _LocalAccount {
     countryCode: countryCode ?? this.countryCode,
     preferredLanguage: preferredLanguage ?? this.preferredLanguage,
     joinedAt: joinedAt,
+    usernameChangedAt: usernameChangedAt ?? this.usernameChangedAt,
+    displayNameChangedAt: displayNameChangedAt ?? this.displayNameChangedAt,
     providers: providers ?? this.providers,
     syncEnabled: syncEnabled ?? this.syncEnabled,
     profileComplete: profileComplete ?? this.profileComplete,
@@ -499,6 +574,8 @@ class _LocalAccount {
     countryCode: countryCode,
     preferredLanguage: preferredLanguage,
     joinedAt: joinedAt,
+    usernameChangedAt: usernameChangedAt,
+    displayNameChangedAt: displayNameChangedAt,
     providers: providers,
     syncEnabled: syncEnabled,
     profileComplete: profileComplete,
@@ -515,6 +592,8 @@ class _LocalAccount {
     'countryCode': countryCode,
     'preferredLanguage': preferredLanguage,
     'joinedAt': joinedAt?.toIso8601String(),
+    'usernameChangedAt': usernameChangedAt?.toIso8601String(),
+    'displayNameChangedAt': displayNameChangedAt?.toIso8601String(),
     'providers': providers,
     'syncEnabled': syncEnabled,
     'profileComplete': profileComplete,
@@ -531,6 +610,12 @@ class _LocalAccount {
     countryCode: json['countryCode'] as String?,
     preferredLanguage: json['preferredLanguage'] as String?,
     joinedAt: DateTime.tryParse(json['joinedAt'] as String? ?? ''),
+    usernameChangedAt: DateTime.tryParse(
+      json['usernameChangedAt'] as String? ?? '',
+    ),
+    displayNameChangedAt: DateTime.tryParse(
+      json['displayNameChangedAt'] as String? ?? '',
+    ),
     providers: <String>[
       for (final Object? provider in
           (json['providers'] as List<Object?>?) ?? const <Object?>[])

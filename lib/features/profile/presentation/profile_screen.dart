@@ -11,6 +11,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_avatar.dart';
@@ -19,6 +20,7 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/change_limits.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
@@ -43,6 +45,11 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _busy = false;
   bool _guestPromptChecked = false;
+  bool _serverOffsetLoading = false;
+  bool _serverOffsetLoaded = false;
+  Duration _serverOffset = Duration.zero;
+  Timer? _unlockTimer;
+  DateTime? _scheduledUnlockAt;
 
   AppUser get _user =>
       ref.read(authControllerProvider).asData?.value ?? const AppUser.guest();
@@ -50,9 +57,68 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _maybeShowGuestSyncPrompt(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowGuestSyncPrompt();
+      unawaited(_ensureServerOffset());
+    });
+  }
+
+  @override
+  void dispose() {
+    _unlockTimer?.cancel();
+    super.dispose();
+  }
+
+  DateTime _now() => DateTime.now().toUtc().add(_serverOffset);
+
+  Future<void> _ensureServerOffset() async {
+    if (_serverOffsetLoaded || _serverOffsetLoading) return;
+    final AppUser user =
+        ref.read(authControllerProvider).asData?.value ?? const AppUser.guest();
+    if (user.isGuest) return;
+    _serverOffsetLoading = true;
+    try {
+      // One server timestamp per session: the countdown is based on server
+      // time even when the device clock is wrong.
+      final DateTime server = await ref
+          .read(authControllerProvider.notifier)
+          .serverNow();
+      final Duration offset = server.toUtc().difference(DateTime.now().toUtc());
+      if (!mounted) return;
+      setState(() {
+        _serverOffset = offset;
+        _serverOffsetLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _serverOffsetLoaded = true);
+    } finally {
+      _serverOffsetLoading = false;
+    }
+  }
+
+  void _scheduleUnlockRefresh(DateTime? a, DateTime? b) {
+    DateTime? earliest;
+    for (final DateTime? candidate in <DateTime?>[a, b]) {
+      if (candidate == null) continue;
+      if (earliest == null || candidate.isBefore(earliest)) {
+        earliest = candidate;
+      }
+    }
+    if (earliest == null) {
+      _unlockTimer?.cancel();
+      _unlockTimer = null;
+      _scheduledUnlockAt = null;
+      return;
+    }
+    if (_scheduledUnlockAt == earliest) return;
+    _scheduledUnlockAt = earliest;
+    _unlockTimer?.cancel();
+    Duration delay = earliest.difference(_now());
+    if (delay.isNegative) delay = Duration.zero;
+    _unlockTimer = Timer(delay + const Duration(milliseconds: 150), () {
+      _scheduledUnlockAt = null;
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _maybeShowGuestSyncPrompt() async {
@@ -176,24 +242,71 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   // --------------------------------------------------------------- sheets
 
-  Future<void> _editIdentity() async {
+  Future<bool?> _showLockedPopup({
+    required String fieldName,
+    required DateTime nextChangeAt,
+  }) {
+    return AppSheets.centered<bool>(
+      context,
+      builder: (BuildContext context) => _ChangeLockedPopup(
+        fieldName: fieldName,
+        nextChangeAt: nextChangeAt,
+        now: _now,
+      ),
+    );
+  }
+
+  Future<void> _editDisplayName() async {
+    if (_busy) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AppUser user = _user;
-    final _Identity? result = await AppSheets.raw<_Identity>(
-      context,
-      builder: (BuildContext context) => _IdentitySheet(user: user),
+    await _ensureServerOffset();
+    if (!mounted) return;
+    final DateTime? next = nextDisplayNameChangeAt(
+      user.displayNameChangedAt,
+      now: _now(),
     );
-    if (result == null || !mounted) return;
-    await _guard(() async {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateProfile(
-            displayName: result.displayName,
-            username: result.username,
-            avatarUrl: user.avatarUrl,
-          );
-      if (mounted) _message(l10n.profileSaved);
-    });
+    if (next != null) {
+      final bool? unlocked = await _showLockedPopup(
+        fieldName: l10n.displayNameLabel,
+        nextChangeAt: next,
+      );
+      if (unlocked == true && mounted) await _editDisplayName();
+      return;
+    }
+    await AppSheets.show<void>(
+      context,
+      title: l10n.editDisplayNameTitle,
+      body: _DisplayNameEditor(current: user.displayName),
+    );
+  }
+
+  Future<void> _editUsername() async {
+    if (_busy) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppUser user = _user;
+    await _ensureServerOffset();
+    if (!mounted) return;
+    final DateTime? next = nextUsernameChangeAt(
+      user.usernameChangedAt,
+      now: _now(),
+    );
+    if (next != null) {
+      final bool? unlocked = await _showLockedPopup(
+        fieldName: l10n.usernameLabel,
+        nextChangeAt: next,
+      );
+      if (unlocked == true && mounted) await _editUsername();
+      return;
+    }
+    await AppSheets.show<void>(
+      context,
+      title: l10n.editUsernameTitle,
+      body: _UsernameEditor(
+        current: user.username ?? '',
+        displayNameHint: user.displayName,
+      ),
+    );
   }
 
   Future<void> _editAge() async {
@@ -400,6 +513,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const AppUser.guest();
     final String language = ref.watch(localeControllerProvider).languageCode;
     final AppCountry? country = countryByCode(user.countryCode);
+    final DateTime? nextDisplayName = user.isGuest
+        ? null
+        : nextDisplayNameChangeAt(user.displayNameChangedAt, now: _now());
+    final DateTime? nextUsername = user.isGuest
+        ? null
+        : nextUsernameChangeAt(user.usernameChangedAt, now: _now());
+    if (!user.isGuest) {
+      _scheduleUnlockRefresh(nextDisplayName, nextUsername);
+      if (!_serverOffsetLoaded) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(_ensureServerOffset());
+        });
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -443,13 +570,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     icon: PhosphorIconsRegular.identificationBadge,
                     title: l10n.displayNameLabel,
                     value: user.displayName,
-                    onTap: _busy ? null : _editIdentity,
+                    trailing: nextDisplayName == null
+                        ? null
+                        : const _LockedClockIcon(),
+                    onTap: _busy ? null : _editDisplayName,
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.at,
                     title: l10n.usernameLabel,
                     value: user.username == null ? null : '@${user.username}',
-                    onTap: _busy ? null : _editIdentity,
+                    trailing: nextUsername == null
+                        ? null
+                        : const _LockedClockIcon(),
+                    onTap: _busy ? null : _editUsername,
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.envelopeSimple,
@@ -816,120 +949,566 @@ class _AvatarSheet extends StatelessWidget {
   }
 }
 
-/// The name and handle answered by the identity sheet.
-class _Identity {
-  const _Identity(this.displayName, this.username);
-
-  final String displayName;
-  final String username;
-}
-
-class _IdentitySheet extends ConsumerStatefulWidget {
-  const _IdentitySheet({required this.user});
-
-  final AppUser user;
+class _LockedClockIcon extends StatelessWidget {
+  const _LockedClockIcon();
 
   @override
-  ConsumerState<_IdentitySheet> createState() => _IdentitySheetState();
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Icon(
+      PhosphorIconsRegular.clock,
+      size: 15,
+      color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+    );
+  }
 }
 
-class _IdentitySheetState extends ConsumerState<_IdentitySheet> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name = TextEditingController(
-    text: widget.user.displayName,
-  );
-  late final TextEditingController _username = TextEditingController(
-    text: widget.user.username ?? '',
-  );
-  final FocusNode _usernameFocus = FocusNode();
-  late bool _usernameOk = (widget.user.username ?? '').isNotEmpty;
+/// Small live countdown shown when a locked field is tapped. The timer lives
+/// only while this popup is mounted. At zero it closes with `true`, so the
+/// caller opens the editor without a restart.
+class _ChangeLockedPopup extends StatefulWidget {
+  const _ChangeLockedPopup({
+    required this.fieldName,
+    required this.nextChangeAt,
+    required this.now,
+  });
+
+  final String fieldName;
+  final DateTime nextChangeAt;
+  final DateTime Function() now;
+
+  @override
+  State<_ChangeLockedPopup> createState() => _ChangeLockedPopupState();
+}
+
+class _ChangeLockedPopupState extends State<_ChangeLockedPopup> {
+  Timer? _timer;
+  Duration _remaining = Duration.zero;
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _remaining = remainingChangeDelay(widget.nextChangeAt, widget.now());
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
 
   @override
   void dispose() {
-    _name.dispose();
-    _username.dispose();
-    _usernameFocus.dispose();
+    _timer?.cancel();
+    _timer = null;
     super.dispose();
   }
 
-  bool get _canSave => _usernameOk;
-
-  void _save() {
-    final FormState? form = _formKey.currentState;
-    if (form == null || !form.validate() || !_canSave) return;
-    if (normalizeUsername(_username.text).isEmpty) return;
-    Navigator.of(context)
-        .pop(_Identity(_name.text.trim(), normalizeUsername(_username.text)));
+  void _tick() {
+    if (!mounted || _closed) return;
+    final Duration left = remainingChangeDelay(
+      widget.nextChangeAt,
+      widget.now(),
+    );
+    if (left <= Duration.zero) {
+      _timer?.cancel();
+      _timer = null;
+      _closed = true;
+      Navigator.of(context).pop(true);
+      return;
+    }
+    if (left != _remaining) setState(() => _remaining = left);
   }
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppNumbers numbers = appNumbersOf(context);
+    final MaterialLocalizations material = MaterialLocalizations.of(context);
+    final CountdownParts parts = CountdownParts.fromDuration(_remaining);
+    final DateTime local = widget.nextChangeAt.toLocal();
+    final String nextText =
+        '${material.formatShortDate(local)} ${material.formatTimeOfDay(TimeOfDay.fromDateTime(local), alwaysUse24HourFormat: true)}';
+
+    Widget cell(String value, String label) => SizedBox(
+      width: 58,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          AnimatedSwitcher(
+            duration: AppDurations.fast,
+            switchInCurve: AppCurves.standard,
+            switchOutCurve: AppCurves.standard,
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.35),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              );
+            },
+            child: Text(
+              numbers.text(value),
+              key: ValueKey<String>(value),
+              textDirection: TextDirection.ltr,
+              style: AppTextStyles.numeric(
+                theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final Widget colon = Padding(
+      padding: const EdgeInsetsDirectional.only(top: 2),
+      child: Text(
+        ':',
+        style: AppTextStyles.numeric(
+          theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Center(
+            child: Container(
+              width: 54,
+              height: 54,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                PhosphorIconsRegular.lockSimple,
+                size: 26,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            widget.fieldName,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  cell(CountdownParts.twoDigits(parts.days), l10n.countdownDays),
+                  colon,
+                  cell(
+                    CountdownParts.twoDigits(parts.hours),
+                    l10n.countdownHours,
+                  ),
+                  colon,
+                  cell(
+                    CountdownParts.twoDigits(parts.minutes),
+                    l10n.countdownMinutes,
+                  ),
+                  colon,
+                  cell(
+                    CountdownParts.twoDigits(parts.seconds),
+                    l10n.countdownSeconds,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.nextChangeDate(nextText),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 46),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            child: Text(l10n.okAction),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DisplayNameEditor extends ConsumerStatefulWidget {
+  const _DisplayNameEditor({required this.current});
+
+  final String current;
+
+  @override
+  ConsumerState<_DisplayNameEditor> createState() => _DisplayNameEditorState();
+}
+
+class _DisplayNameEditorState extends ConsumerState<_DisplayNameEditor> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.current,
+  );
+  final FocusNode _focus = FocusNode();
+  bool _saving = false;
+  bool _saved = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.selection = TextSelection.collapsed(
+      offset: _controller.text.length,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
+      _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  bool _isValid(AppLocalizations l10n) {
+    return validateDisplayName(l10n, _controller.text) == null &&
+        _controller.text.trim() != widget.current.trim();
+  }
+
+  Future<void> _save() async {
+    if (_saving || _saved) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    if (!_isValid(l10n)) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateDisplayName(_controller.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saved = true;
+      });
+      AppToast.success(context, l10n.displayNameUpdated);
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      final String message = authFailureMessage(
+        l10n,
+        failure,
+        numbers: appNumbersOf(context),
+      );
+      setState(() {
+        _saving = false;
+        _error = message;
+      });
+      AppToast.error(context, message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = l10n.authErrorUnknown;
+      });
+      AppToast.error(context, l10n.authErrorUnknown);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String? validation = _controller.text.trim().isEmpty
+        ? null
+        : validateDisplayName(l10n, _controller.text);
+    final String? shownError = _error ?? validation;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          AuthTextField(
+            controller: _controller,
+            focusNode: _focus,
+            autofocus: true,
+            label: l10n.displayNameLabel,
+            icon: PhosphorIconsRegular.user,
+            textInputAction: TextInputAction.done,
+            autofillHints: const <String>[AutofillHints.name],
+            enabled: !_saving && !_saved,
+            onChanged: (_) => setState(() => _error = null),
+            onFieldSubmitted: (_) => _save(),
+          ),
+          if (shownError != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              shownError,
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: _isValid(l10n) && !_saving && !_saved ? _save : null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : _saved
+                ? const Icon(PhosphorIconsRegular.check, size: 20)
+                : Text(l10n.saveChanges),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UsernameEditor extends ConsumerStatefulWidget {
+  const _UsernameEditor({
+    required this.current,
+    required this.displayNameHint,
+  });
+
+  final String current;
+  final String displayNameHint;
+
+  @override
+  ConsumerState<_UsernameEditor> createState() => _UsernameEditorState();
+}
+
+class _UsernameEditorState extends ConsumerState<_UsernameEditor> {
+  final GlobalKey<UsernameFieldState> _fieldKey = GlobalKey<UsernameFieldState>();
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.current,
+  );
+  final FocusNode _focus = FocusNode();
+  late String _verified = normalizeUsername(widget.current);
+  bool _saving = false;
+  bool _saved = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.selection = TextSelection.collapsed(
+      offset: _controller.text.length,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
+      _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String get _normalized => normalizeUsername(_controller.text);
+
+  bool get _canSave {
+    final String typed = _normalized;
+    if (typed.isEmpty || _saving || _saved) return false;
+    if (typed == normalizeUsername(widget.current)) return false;
+    return _verified.isNotEmpty && _verified == typed;
+  }
+
+  Future<void> _save() async {
+    if (!_canSave) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String username = _normalized;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateUsername(username);
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saved = true;
+      });
+      AppToast.success(context, l10n.usernameUpdated);
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    } on AuthUsernameTakenFailure catch (failure) {
+      if (!mounted) return;
+      // The race was lost: show «مأخوذ» and fresh verified suggestions.
+      _fieldKey.currentState?.markTaken();
+      final String message = authFailureMessage(
+        l10n,
+        failure,
+        numbers: appNumbersOf(context),
+      );
+      setState(() {
+        _saving = false;
+        _verified = '';
+        _error = message;
+      });
+      AppToast.error(context, message);
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      final String message = authFailureMessage(
+        l10n,
+        failure,
+        numbers: appNumbersOf(context),
+      );
+      setState(() {
+        _saving = false;
+        _error = message;
+      });
+      AppToast.error(context, message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = l10n.authErrorUnknown;
+      });
+      AppToast.error(context, l10n.authErrorUnknown);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
 
     return Padding(
-      padding: EdgeInsetsDirectional.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
       ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
-          AppSpacing.xl,
-        ),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                l10n.editProfile,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              AuthTextField(
-                controller: _name,
-                label: l10n.displayNameLabel,
-                icon: PhosphorIconsRegular.user,
-                textInputAction: TextInputAction.next,
-                nextFocus: _usernameFocus,
-                autofillHints: const <String>[AutofillHints.name],
-                validator: (String? value) => validateDisplayName(l10n, value),
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              UsernameField(
-                controller: _username,
-                focusNode: _usernameFocus,
-                initialUsername: widget.user.username,
-                usernameChangedAt: widget.user.usernameChangedAt,
-                label: l10n.usernameLabel,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _save(),
-                onStatusChanged: (String available) {
-                  if (available.isNotEmpty != _usernameOk) {
-                    setState(() => _usernameOk = available.isNotEmpty);
-                  }
-                },
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              FilledButton(
-                onPressed: _canSave ? _save : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadii.pillShape,
-                  ),
-                  textStyle: theme.textTheme.labelLarge,
-                ),
-                child: Text(l10n.saveChanges),
-              ),
-            ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          UsernameField(
+            key: _fieldKey,
+            controller: _controller,
+            focusNode: _focus,
+            autofocus: true,
+            initialUsername: widget.current,
+            displayNameHint: widget.displayNameHint,
+            label: l10n.usernameLabel,
+            enabled: !_saving && !_saved,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _save(),
+            onStatusChanged: (String available) {
+              if (!mounted) return;
+              if (available != _verified) {
+                setState(() {
+                  _verified = available;
+                  _error = null;
+                });
+              }
+            },
           ),
-        ),
+          if (_error != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              _error!,
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: _canSave ? _save : null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : _saved
+                ? const Icon(PhosphorIconsRegular.check, size: 20)
+                : Text(l10n.saveChanges),
+          ),
+        ],
       ),
     );
   }
