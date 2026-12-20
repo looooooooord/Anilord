@@ -32,6 +32,27 @@ class _FakeAuthController extends AuthController {
   }
 
   @override
+  Future<AppUser> completeProfile({
+    required String username,
+    required String displayName,
+    required DateTime birthDate,
+    required String countryCode,
+    String? avatarUrl,
+  }) async {
+    return AppUser(
+      id: 'test',
+      email: '',
+      displayName: displayName,
+      username: username,
+      age: 20,
+      countryCode: countryCode,
+      isGuest: false,
+      emailVerified: false,
+      profileComplete: true,
+    );
+  }
+
+  @override
   Future<AppUser> updateProfile({
     required String displayName,
     required String username,

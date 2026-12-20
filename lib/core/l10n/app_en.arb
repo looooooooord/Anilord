@@ -1077,5 +1077,19 @@
   "syncNowAction": "Sync now",
   "syncNowSuccess": "Sync completed",
   "syncNowFailed": "Sync failed. Check your connection and try again.",
-  "syncModeScheduledHint": "Changes stay local and upload/download on schedule"
+  "syncModeScheduledHint": "Changes stay local and upload/download on schedule",
+  "authErrorPermissionDenied": "The data could not be saved because of account permissions. Update the app or check Firestore rules.",
+  "authErrorWrongPassword": "The password is wrong. Check it and try again.",
+  "authErrorExpiredLink": "This link has expired or was already used. Request a new one.",
+  "completionContinue": "Continue",
+  "completionFinish": "Finish",
+  "completionUsernameTitle": "Choose a username",
+  "completionDisplayTitle": "Display name",
+  "completionBirthTitle": "Birth date",
+  "completionCountryTitle": "Country",
+  "completionPhotoChange": "Change photo",
+  "completionPhotoRemove": "Remove photo",
+  "completionErrorTitle": "Could not complete your profile",
+  "completionSignOutConfirmTitle": "Sign out?",
+  "completionSignOutConfirmBody": "If you sign out now your account stays incomplete. You will finish the profile when you sign in again."
 }

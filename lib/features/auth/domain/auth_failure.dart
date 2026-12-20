@@ -126,3 +126,18 @@ final class AuthUserDisabledFailure extends AuthFailure {
 final class AuthRequiresRecentLoginFailure extends AuthFailure {
   const AuthRequiresRecentLoginFailure();
 }
+
+/// Firestore refused the write (rules or permission configuration).
+final class AuthPermissionDeniedFailure extends AuthFailure {
+  const AuthPermissionDeniedFailure();
+}
+
+/// The password is wrong for an existing account.
+final class AuthWrongPasswordFailure extends AuthFailure {
+  const AuthWrongPasswordFailure();
+}
+
+/// An email action link (verification or reset) is expired or already used.
+final class AuthExpiredLinkFailure extends AuthFailure {
+  const AuthExpiredLinkFailure();
+}

@@ -3994,6 +3994,90 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'التغييرات تُحفظ محلياً وتُرفع وتُنزّل في الوقت المحدد'**
   String get syncModeScheduledHint;
+
+  /// No description provided for @authErrorPermissionDenied.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ البيانات بسبب صلاحيات الحساب. حدّث التطبيق أو تحقق من إعدادات Firestore.'**
+  String get authErrorPermissionDenied;
+
+  /// No description provided for @authErrorWrongPassword.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلمة المرور غير صحيحة. تحقق منها وحاول مجددًا.'**
+  String get authErrorWrongPassword;
+
+  /// No description provided for @authErrorExpiredLink.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت صلاحية الرابط أو تم استخدامه. اطلب رابطًا جديدًا.'**
+  String get authErrorExpiredLink;
+
+  /// No description provided for @completionContinue.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة'**
+  String get completionContinue;
+
+  /// No description provided for @completionFinish.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنهاء'**
+  String get completionFinish;
+
+  /// No description provided for @completionUsernameTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر اسم المستخدم'**
+  String get completionUsernameTitle;
+
+  /// No description provided for @completionDisplayTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم الظاهر'**
+  String get completionDisplayTitle;
+
+  /// No description provided for @completionBirthTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الميلاد'**
+  String get completionBirthTitle;
+
+  /// No description provided for @completionCountryTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدولة'**
+  String get completionCountryTitle;
+
+  /// No description provided for @completionPhotoChange.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الصورة'**
+  String get completionPhotoChange;
+
+  /// No description provided for @completionPhotoRemove.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة الصورة'**
+  String get completionPhotoRemove;
+
+  /// No description provided for @completionErrorTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إكمال الملف الشخصي'**
+  String get completionErrorTitle;
+
+  /// No description provided for @completionSignOutConfirmTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج؟'**
+  String get completionSignOutConfirmTitle;
+
+  /// No description provided for @completionSignOutConfirmBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'إذا خرجت الآن سيبقى حسابك ناقصًا، وسنطلب منك إكمال الملف عند الدخول مرة أخرى.'**
+  String get completionSignOutConfirmBody;
 }
 
 class _AppLocalizationsDelegate

@@ -2231,4 +2231,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncModeScheduledHint =>
       'Changes stay local and upload/download on schedule';
+
+  @override
+  String get authErrorPermissionDenied =>
+      'The data could not be saved because of account permissions. Update the app or check Firestore rules.';
+
+  @override
+  String get authErrorWrongPassword =>
+      'The password is wrong. Check it and try again.';
+
+  @override
+  String get authErrorExpiredLink =>
+      'This link has expired or was already used. Request a new one.';
+
+  @override
+  String get completionContinue => 'Continue';
+
+  @override
+  String get completionFinish => 'Finish';
+
+  @override
+  String get completionUsernameTitle => 'Choose a username';
+
+  @override
+  String get completionDisplayTitle => 'Display name';
+
+  @override
+  String get completionBirthTitle => 'Birth date';
+
+  @override
+  String get completionCountryTitle => 'Country';
+
+  @override
+  String get completionPhotoChange => 'Change photo';
+
+  @override
+  String get completionPhotoRemove => 'Remove photo';
+
+  @override
+  String get completionErrorTitle => 'Could not complete your profile';
+
+  @override
+  String get completionSignOutConfirmTitle => 'Sign out?';
+
+  @override
+  String get completionSignOutConfirmBody =>
+      'If you sign out now your account stays incomplete. You will finish the profile when you sign in again.';
 }

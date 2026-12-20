@@ -31,6 +31,17 @@ abstract interface class AuthRepository {
 
   Future<AppUser> signInWithGoogle();
 
+  /// Completes the profile in one atomic transaction: all required fields,
+  /// `profileComplete = true` and the username reservation together. Repeated
+  /// calls with the same completed profile are idempotent.
+  Future<AppUser> completeProfile({
+    required String username,
+    required String displayName,
+    required DateTime birthDate,
+    required String countryCode,
+    String? avatarUrl,
+  });
+
   /// Links Google to an existing email/password account after Google
   /// sign-in reported an account with a different credential.
   Future<AppUser> completeGoogleLink({
@@ -82,7 +93,9 @@ abstract interface class AuthRepository {
   /// Saves the optional profile fields edited on the Profile screen.
   ///
   /// [birthDate] is stored as a server timestamp and must imply an age of at
-  /// least 13; [age] is kept alongside it for quick reads.
+  /// least 13; [age] is kept alongside it for quick reads. This method never
+  /// marks an incomplete profile as complete; completion has its own atomic
+  /// write.
   Future<AppUser> updateDetails({
     int? age,
     DateTime? birthDate,

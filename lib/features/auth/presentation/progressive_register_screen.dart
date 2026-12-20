@@ -97,6 +97,8 @@ class _ProgressiveRegisterScreenState
   final FocusNode _nameFocus = FocusNode();
   final FocusNode _usernameFocus = FocusNode();
   final GlobalKey _activeKey = GlobalKey();
+  final GlobalKey<UsernameFieldState> _usernameFieldKey =
+      GlobalKey<UsernameFieldState>();
   final ScrollController _scroll = ScrollController();
 
   @override
@@ -314,18 +316,12 @@ class _ProgressiveRegisterScreenState
     try {
       await ref
           .read(authControllerProvider.notifier)
-          .updateProfile(
+          .completeProfile(
             displayName: _displayName,
             username: _username,
+            birthDate: birthDate!,
+            countryCode: _countryCode!,
             avatarUrl: _avatarDataUrl,
-          );
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateDetails(
-            age: _computeAge(),
-            birthDate: birthDate,
-            countryCode: _countryCode,
-            profileComplete: true,
           );
       if (!mounted) return;
       if (widget.onCompleted != null) {
@@ -343,9 +339,12 @@ class _ProgressiveRegisterScreenState
             numbers: appNumbersOf(context),
           ));
       if (failure is AuthUsernameTakenFailure) {
-        // Let the shared field re-check the handle and show «مأخوذ».
+        // Keep the other data; return to the handle step with «مأخوذ».
         _username = '';
         _goTo(_usernameStep);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _usernameFieldKey.currentState?.markTaken();
+        });
       } else if (failure is AuthUsernameCooldownFailure) {
         _goTo(_usernameStep);
       }
@@ -840,6 +839,7 @@ class _ProgressiveRegisterScreenState
         );
       case _usernameStep:
         return UsernameField(
+          key: _usernameFieldKey,
           controller: _usernameCtrl,
           focusNode: _usernameFocus,
           initialUsername: _username,

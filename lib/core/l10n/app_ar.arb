@@ -1147,5 +1147,19 @@
       }
     }
   },
-  "syncModeScheduledHint": "التغييرات تُحفظ محلياً وتُرفع وتُنزّل في الوقت المحدد"
+  "syncModeScheduledHint": "التغييرات تُحفظ محلياً وتُرفع وتُنزّل في الوقت المحدد",
+  "authErrorPermissionDenied": "تعذّر حفظ البيانات بسبب صلاحيات الحساب. حدّث التطبيق أو تحقق من إعدادات Firestore.",
+  "authErrorWrongPassword": "كلمة المرور غير صحيحة. تحقق منها وحاول مجددًا.",
+  "authErrorExpiredLink": "انتهت صلاحية الرابط أو تم استخدامه. اطلب رابطًا جديدًا.",
+  "completionContinue": "متابعة",
+  "completionFinish": "إنهاء",
+  "completionUsernameTitle": "اختر اسم المستخدم",
+  "completionDisplayTitle": "الاسم الظاهر",
+  "completionBirthTitle": "تاريخ الميلاد",
+  "completionCountryTitle": "الدولة",
+  "completionPhotoChange": "تغيير الصورة",
+  "completionPhotoRemove": "إزالة الصورة",
+  "completionErrorTitle": "تعذّر إكمال الملف الشخصي",
+  "completionSignOutConfirmTitle": "تسجيل الخروج؟",
+  "completionSignOutConfirmBody": "إذا خرجت الآن سيبقى حسابك ناقصًا، وسنطلب منك إكمال الملف عند الدخول مرة أخرى."
 }

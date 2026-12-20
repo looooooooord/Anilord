@@ -2251,4 +2251,50 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get syncModeScheduledHint =>
       'التغييرات تُحفظ محلياً وتُرفع وتُنزّل في الوقت المحدد';
+
+  @override
+  String get authErrorPermissionDenied =>
+      'تعذّر حفظ البيانات بسبب صلاحيات الحساب. حدّث التطبيق أو تحقق من إعدادات Firestore.';
+
+  @override
+  String get authErrorWrongPassword =>
+      'كلمة المرور غير صحيحة. تحقق منها وحاول مجددًا.';
+
+  @override
+  String get authErrorExpiredLink =>
+      'انتهت صلاحية الرابط أو تم استخدامه. اطلب رابطًا جديدًا.';
+
+  @override
+  String get completionContinue => 'متابعة';
+
+  @override
+  String get completionFinish => 'إنهاء';
+
+  @override
+  String get completionUsernameTitle => 'اختر اسم المستخدم';
+
+  @override
+  String get completionDisplayTitle => 'الاسم الظاهر';
+
+  @override
+  String get completionBirthTitle => 'تاريخ الميلاد';
+
+  @override
+  String get completionCountryTitle => 'الدولة';
+
+  @override
+  String get completionPhotoChange => 'تغيير الصورة';
+
+  @override
+  String get completionPhotoRemove => 'إزالة الصورة';
+
+  @override
+  String get completionErrorTitle => 'تعذّر إكمال الملف الشخصي';
+
+  @override
+  String get completionSignOutConfirmTitle => 'تسجيل الخروج؟';
+
+  @override
+  String get completionSignOutConfirmBody =>
+      'إذا خرجت الآن سيبقى حسابك ناقصًا، وسنطلب منك إكمال الملف عند الدخول مرة أخرى.';
 }

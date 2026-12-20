@@ -142,10 +142,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           }
           return path == AppRoutes.verifyEmail ? null : AppRoutes.verifyEmail;
         case AccountState.verifiedProfileIncomplete:
-          if (path == AppRoutes.complete || path == AppRoutes.verifyEmail) {
-            return null;
-          }
-          return AppRoutes.complete;
+          // While the profile is incomplete, nothing else in the app is
+          // reachable — not even the verification screen.
+          return path == AppRoutes.complete ? null : AppRoutes.complete;
         case AccountState.complete:
           return onAuth ? AppRoutes.latest : null;
       }

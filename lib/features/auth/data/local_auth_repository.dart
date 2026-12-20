@@ -86,18 +86,18 @@ class LocalAuthRepository implements AuthRepository {
       throw const AuthUsernameTakenFailure();
     }
 
-    final bool complete =
-        displayName.trim().isNotEmpty && normalizedUsername.isNotEmpty;
     final account = _LocalAccount(
       id: 'local-${DateTime.now().microsecondsSinceEpoch}',
-      displayName: displayName.trim(),
-      username: normalizedUsername,
+      displayName: displayName.trim().length <= 30
+          ? displayName.trim()
+          : displayName.trim().substring(0, 30),
+      username: '',
       email: normalizedEmail,
       avatarUrl: null,
       secret: _seal(password),
       joinedAt: DateTime.now(),
       providers: const <String>['email'],
-      profileComplete: complete,
+      profileComplete: false,
     );
     accounts.add(account);
     await _writeAccounts(accounts);
@@ -107,16 +107,66 @@ class LocalAuthRepository implements AuthRepository {
   @override
   Future<AppUser> signInWithGoogle() async {
     await _wait(_googleLatency);
-    return _persist(
-      AppUser(
+    final accounts = _readAccounts();
+    const String email = 'ahmed.google@anilord.app';
+    int index = accounts.indexWhere((_LocalAccount a) => a.email == email);
+    if (index == -1) {
+      final _LocalAccount account = _LocalAccount(
         id: 'google-sample-account',
         displayName: 'أحمد العتيبي',
-        username: 'ahmed',
-        email: 'ahmed.google@anilord.app',
+        username: '',
+        email: email,
+        secret: '',
         joinedAt: DateTime.now(),
         providers: const <String>['google'],
-      ),
+        profileComplete: false,
+      );
+      accounts.add(account);
+      await _writeAccounts(accounts);
+      return _persist(account.toUser());
+    }
+    return _persist(accounts[index].toUser());
+  }
+
+  @override
+  Future<AppUser> completeProfile({
+    required String username,
+    required String displayName,
+    required DateTime birthDate,
+    required String countryCode,
+    String? avatarUrl,
+  }) async {
+    await _wait(_profileLatency);
+    final String normalized = normalizeUsername(username);
+    final String name = displayName.trim();
+    if (!isValidUsername(normalized) || name.length < 2 || name.length > 30) {
+      throw const AuthUsernameTakenFailure();
+    }
+    final int age = ageFromBirthDate(birthDate);
+    if (!isOldEnough(age)) throw const AuthAgeRestrictedFailure();
+    final AppUser? session = _readSession();
+    if (session == null) throw const AuthInvalidCredentialsFailure();
+    final accounts = _readAccounts();
+    final int index = accounts.indexWhere((_LocalAccount a) => a.id == session.id);
+    if (index == -1) throw const AuthInvalidCredentialsFailure();
+    final _LocalAccount current = accounts[index];
+    if (current.profileComplete) return _persist(current.toUser());
+    if (accounts.any(
+      (_LocalAccount a) => a.id != current.id && a.username == normalized,
+    )) {
+      throw const AuthUsernameTakenFailure();
+    }
+    final _LocalAccount updated = current.copyWith(
+      displayName: name,
+      username: normalized,
+      avatarUrl: avatarUrl,
+      age: age,
+      countryCode: countryCode,
+      profileComplete: true,
     );
+    accounts[index] = updated;
+    await _writeAccounts(accounts);
+    return _persist(updated.toUser());
   }
 
   @override
@@ -282,10 +332,7 @@ class LocalAuthRepository implements AuthRepository {
       countryCode: countryCode,
       preferredLanguage: preferredLanguage,
       syncEnabled: syncEnabled,
-      profileComplete: profileComplete ??
-          (age != null || countryCode != null || preferredLanguage != null
-              ? true
-              : null),
+      profileComplete: profileComplete,
     );
     accounts[index] = account;
     await _writeAccounts(accounts);

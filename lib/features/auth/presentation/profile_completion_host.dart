@@ -7,12 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/domain/account_state.dart';
+import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
-import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
+import 'package:anilord/features/auth/presentation/profile_completion_sheet.dart';
 
-/// The Google completion route: the remaining profile steps open in one
-/// floating, non-dismissible sheet. The small sign-out action inside is the
-/// only exit besides finishing.
+/// The completion route: exactly one floating step-by-step sheet. Repeated auth
+/// listener callbacks or rebuilds can never stack a second sheet.
 class ProfileCompletionHost extends ConsumerStatefulWidget {
   const ProfileCompletionHost({required this.googleMode, super.key});
 
@@ -24,6 +24,9 @@ class ProfileCompletionHost extends ConsumerStatefulWidget {
 }
 
 class _ProfileCompletionHostState extends ConsumerState<ProfileCompletionHost> {
+  bool _opening = false;
+  bool _sheetOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -31,17 +34,25 @@ class _ProfileCompletionHostState extends ConsumerState<ProfileCompletionHost> {
   }
 
   Future<void> _open() async {
-    if (!mounted) return;
-    await AppSheets.raw<void>(
-      context,
-      dismissible: false,
-      builder: (BuildContext sheetContext) => ProgressiveRegisterScreen(
-        resumeMode: true,
-        googleMode: widget.googleMode,
-        inSheet: true,
-        onCompleted: () => Navigator.of(sheetContext).pop(),
-      ),
-    );
+    if (!mounted || _opening || _sheetOpen) return;
+    _opening = true;
+    try {
+      _sheetOpen = true;
+      await AppSheets.raw<void>(
+        context,
+        dismissible: false,
+        builder: (BuildContext sheetContext) => ProfileCompletionSheet(
+          onCompleted: () {
+            if (Navigator.of(sheetContext).canPop()) {
+              Navigator.of(sheetContext).pop();
+            }
+          },
+        ),
+      );
+    } finally {
+      _sheetOpen = false;
+      _opening = false;
+    }
     if (!mounted) return;
     final AccountState state = accountStateOf(
       ref.read(authControllerProvider).asData?.value,
@@ -60,11 +71,31 @@ class _ProfileCompletionHostState extends ConsumerState<ProfileCompletionHost> {
     }
   }
 
+  void _closeSheetIfOpen() {
+    if (!_sheetOpen || !mounted) return;
+    _sheetOpen = false;
+    final NavigatorState navigator = Navigator.of(context, rootNavigator: true);
+    if (navigator.canPop()) navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SizedBox.shrink(),
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    ref.listen<AsyncValue<AppUser?>>(authControllerProvider, (
+      AsyncValue<AppUser?>? previous,
+      AsyncValue<AppUser?> next,
+    ) {
+      final AppUser? user = next.asData?.value;
+      if (user == null || user.isGuest) {
+        _closeSheetIfOpen();
+      }
+    });
+    return Scaffold(
+      // A real surface behind the floating sheet, never a black page.
+      backgroundColor: scheme.surface,
+      body: SizedBox.expand(
+        child: ColoredBox(color: scheme.surface),
+      ),
     );
   }
 }

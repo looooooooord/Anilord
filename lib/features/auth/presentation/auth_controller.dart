@@ -225,6 +225,27 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<bool> checkUsernameAvailable(String username) =>
       _repository.checkUsernameAvailable(username);
 
+  /// Completes the profile in one atomic write and moves the session state
+  /// so the router leaves the completion flow immediately.
+  Future<AppUser> completeProfile({
+    required String username,
+    required String displayName,
+    required DateTime birthDate,
+    required String countryCode,
+    String? avatarUrl,
+  }) async {
+    final AppUser user = await _repository.completeProfile(
+      username: username,
+      displayName: displayName,
+      birthDate: birthDate,
+      countryCode: countryCode,
+      avatarUrl: avatarUrl,
+    );
+    state = AsyncData(user);
+    await _setCrashlyticsUser(user);
+    return user;
+  }
+
   Future<AppUser> updateProfile({
     required String displayName,
     required String username,

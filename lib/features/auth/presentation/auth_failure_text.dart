@@ -55,8 +55,10 @@ String authFailureMessage(
       AuthOperationNotAllowedFailure() =>
         l10n.authErrorOperationNotAllowed,
       AuthUserDisabledFailure() => l10n.authErrorUserDisabled,
-      AuthRequiresRecentLoginFailure() =>
-        l10n.authErrorRequiresRecentLogin,
+            AuthRequiresRecentLoginFailure() => l10n.authErrorRequiresRecentLogin,
+      AuthPermissionDeniedFailure() => l10n.authErrorPermissionDenied,
+      AuthWrongPasswordFailure() => l10n.authErrorWrongPassword,
+      AuthExpiredLinkFailure() => l10n.authErrorExpiredLink,
     };
 
 String _formatDate(AppNumbers numbers, DateTime date) {
