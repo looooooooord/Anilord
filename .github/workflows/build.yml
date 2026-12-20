@@ -204,15 +204,11 @@ jobs:
       - name: Build split APKs (arm64-v8a, armeabi-v7a)
         run: flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64
 
-      - name: Build universal APK
-        run: flutter build apk --release --no-pub
-
       - name: Rename APKs
         run: |
           cd build/app/outputs/flutter-apk
           mv app-arm64-v8a-release.apk "Anilord-v${{ steps.version.outputs.version }}-arm64-v8a.apk"
           mv app-armeabi-v7a-release.apk "Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk"
-          mv app-release.apk "Anilord-v${{ steps.version.outputs.version }}-universal.apk"
 
       - name: Report the certificate inside the built APKs
         run: |
@@ -265,13 +261,6 @@ jobs:
           name: Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a
           if-no-files-found: error
           path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk
-
-      - name: Upload universal APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: Anilord-v${{ steps.version.outputs.version }}-universal
-          if-no-files-found: error
-          path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-universal.apk
 
   release:
     name: Publish GitHub release
