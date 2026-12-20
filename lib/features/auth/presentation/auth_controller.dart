@@ -41,10 +41,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// session (and never clears the data twice).
   bool _intentionalSignOut = false;
 
-  /// The wipe a scope change is running, awaited before the new account's
-  /// sync starts so nothing of the previous one is written or read.
-  Future<void>? _transition;
-
   /// Cached correction between the device clock and server time.
   Duration? _serverOffset;
 
@@ -77,12 +73,14 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// disabled account signs out cleanly and its synced data is cleared.
   void _onSessionChanged(AppUser? user) {
     final AppUser? previous = state.asData?.value;
-    _transition = _adoptSession(
-      SessionScope.forUser(previous),
-      user,
-    ).catchError((Object error, StackTrace stack) {
-      DiagnosticsLog.instance.error('session', error);
-    });
+    unawaited(
+      _adoptSession(
+        SessionScope.forUser(previous),
+        user,
+      ).catchError((Object error, StackTrace stack) {
+        DiagnosticsLog.instance.error('session', error);
+      }),
+    );
   }
 
   /// Moves the device to the scope of [user], wiping the previous account's
@@ -150,7 +148,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
     await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
-    await _syncFor(user);
   }
 
   Future<void> registerWithEmail({
@@ -168,7 +165,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
     await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
-    await _syncFor(user);
   }
 
   Future<void> signInWithGoogle() async {
@@ -176,7 +172,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
     await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
-    await _syncFor(user);
   }
 
   Future<void> continueAsGuest() async {
@@ -201,7 +196,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
     await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
     await _setCrashlyticsUser(user);
-    await _syncFor(user);
     return user;
   }
 
@@ -439,23 +433,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
   }
 
   AuthRepository get _repository => ref.read(authRepositoryProvider);
-
-  Future<void> _syncFor(AppUser? user) async {
-    if (user == null || user.isGuest) return;
-    if (!user.syncEnabled) return;
-    // Never start the new account's sync before the previous one is wiped.
-    final Future<void>? transition = _transition;
-    if (transition != null) {
-      try {
-        await transition;
-      } catch (_) {}
-    }
-    try {
-      await ref.read(syncServiceProvider).attach(user.id, enabled: true);
-    } catch (_) {
-      // Sync is best-effort; the app works offline.
-    }
-  }
 
   Future<void> _setCrashlyticsUser(AppUser? user) async {
     try {

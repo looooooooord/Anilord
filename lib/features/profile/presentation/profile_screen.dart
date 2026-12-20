@@ -30,6 +30,7 @@ import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart'
 import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
+import 'package:anilord/features/sync/data/sync_scheduler.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
@@ -44,6 +45,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _busy = false;
+  bool _syncingNow = false;
   bool _guestPromptChecked = false;
   bool _serverOffsetLoading = false;
   bool _serverOffsetLoaded = false;
@@ -407,11 +409,140 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     });
   }
 
-  Future<void> _setSync(bool value) async {
-    await _guard(
-      () => ref
-          .read(authControllerProvider.notifier)
-          .updateDetails(syncEnabled: value),
+  SyncMode get _syncMode {
+    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
+    return SyncModeX.fromName(prefs.getString(SyncModeX.preferenceKey));
+  }
+
+  String _syncModeLabel(AppLocalizations l10n, SyncMode mode) =>
+      switch (mode) {
+        SyncMode.off => l10n.syncModeOff,
+        SyncMode.instant => l10n.syncModeInstant,
+        SyncMode.hourly => l10n.syncModeHourly,
+        SyncMode.sixHours => l10n.syncModeSixHours,
+        SyncMode.daily => l10n.syncModeDaily,
+      };
+
+  String _syncModeHint(AppLocalizations l10n, SyncMode mode) =>
+      switch (mode) {
+        SyncMode.off => l10n.syncModeOffHint,
+        SyncMode.instant => l10n.syncModeInstantHint,
+        SyncMode.hourly => l10n.syncModeScheduledHint,
+        SyncMode.sixHours => l10n.syncModeScheduledHint,
+        SyncMode.daily => l10n.syncModeScheduledHint,
+      };
+
+  Future<void> _chooseSyncMode() async {
+    if (_busy) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final SyncMode current = _syncMode;
+    final SyncMode? selected = await AppSheets.show<SyncMode>(
+      context,
+      title: l10n.syncModeTitle,
+      subtitle: l10n.syncModeSubtitle,
+      body: Builder(
+        builder: (BuildContext sheetContext) => _SyncModeList(
+          selected: current,
+          l10n: l10n,
+          onSelected: (SyncMode mode) =>
+              Navigator.of(sheetContext).pop(mode),
+        ),
+      ),
+    );
+    if (selected == null || selected == current || !mounted) return;
+    final AppUser user = _user;
+    if (user.isGuest) return;
+    await _guard(() async {
+      await ref
+          .read(sharedPreferencesProvider)
+          .setString(SyncModeX.preferenceKey, selected.name);
+      await ref
+          .read(syncServiceProvider)
+          .attach(user.id, enabled: true, mode: selected);
+      await SyncScheduler.apply(selected);
+      if (mounted) {
+        setState(() {});
+        _message(l10n.syncModeChanged);
+      }
+    });
+  }
+
+  Future<void> _syncNow() async {
+    if (_syncingNow || _busy) return;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppUser user = _user;
+    if (user.isGuest) return;
+    setState(() => _syncingNow = true);
+    try {
+      final bool ok = await ref
+          .read(syncServiceProvider)
+          .syncNow(uid: user.id);
+      if (!mounted) return;
+      _message(ok ? l10n.syncNowSuccess : l10n.syncNowFailed);
+    } catch (_) {
+      if (mounted) _message(l10n.syncNowFailed);
+    } finally {
+      if (mounted) setState(() => _syncingNow = false);
+    }
+  }
+
+  String _formatSyncTime(BuildContext context, DateTime? at) {
+    if (at == null) return AppLocalizations.of(context).syncNever;
+    final DateTime local = at.toLocal();
+    final MaterialLocalizations material = MaterialLocalizations.of(context);
+    final String date = material.formatMediumDate(local);
+    final String time = material.formatTimeOfDay(
+      TimeOfDay.fromDateTime(local),
+    );
+    return '$date • $time';
+  }
+
+  Widget _syncSection(BuildContext context, SyncState state) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final SyncMode mode = _syncMode;
+    final bool working =
+        _syncingNow || state.status == SyncStatus.syncing;
+    final String status = syncStatusText(l10n, mode, state.status);
+    return SettingsSection(
+      title: l10n.syncLabel,
+      children: <Widget>[
+        SettingsRow(
+          icon: PhosphorIconsRegular.arrowsClockwise,
+          title: l10n.syncModeTitle,
+          value: _syncModeLabel(l10n, mode),
+          subtitle: _syncModeHint(l10n, mode),
+          onTap: _busy ? null : _chooseSyncMode,
+        ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.clockCounterClockwise,
+          title: l10n.syncLastTimeTitle,
+          value: _formatSyncTime(context, state.lastSyncedAt),
+        ),
+        if (state.pendingChanges > 0)
+          SettingsRow(
+            icon: PhosphorIconsRegular.cloudArrowUp,
+            title: l10n.syncPendingTitle,
+            value: l10n.syncPendingCount(state.pendingChanges),
+          ),
+        SettingsRow(
+          icon: PhosphorIconsRegular.arrowClockwise,
+          title: l10n.syncNowAction,
+          subtitle: status,
+          enabled: !working && !_busy,
+          onTap: working ? null : _syncNow,
+          trailing: working
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: theme.colorScheme.primary,
+                  ),
+                )
+              : null,
+        ),
+      ],
     );
   }
 
@@ -639,6 +770,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ],
               ),
+              ValueListenableBuilder<SyncState>(
+                valueListenable: ref.read(syncServiceProvider).syncState,
+                builder:
+                    (
+                      BuildContext context,
+                      SyncState state,
+                      Widget? child,
+                    ) => _syncSection(context, state),
+              ),
               SettingsSection(
                 title: l10n.accountSettingsSection,
                 children: <Widget>[
@@ -667,22 +807,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ],
                     ),
-                  ),
-                  ValueListenableBuilder<SyncStatus>(
-                    valueListenable: ref.read(syncServiceProvider).status,
-                    builder:
-                        (
-                          BuildContext context,
-                          SyncStatus status,
-                          Widget? child,
-                        ) => SettingsSwitchRow(
-                          icon: PhosphorIconsRegular.arrowsClockwise,
-                          title: l10n.syncLabel,
-                          subtitle: syncStatusText(l10n, user, status),
-                          value: user.syncEnabled,
-                          enabled: !_busy,
-                          onChanged: _setSync,
-                        ),
                   ),
                   SettingsRow(
                     icon: PhosphorIconsRegular.signOut,
@@ -1876,9 +2000,13 @@ class _DeleteDialogState extends State<_DeleteDialog> {
   }
 }
 
-/// The line under the sync switch: what the sync is doing right now.
-String syncStatusText(AppLocalizations l10n, AppUser user, SyncStatus status) {
-  if (!user.syncEnabled) return l10n.syncStatusOff;
+/// The line under the sync control: what the sync is doing right now.
+String syncStatusText(
+  AppLocalizations l10n,
+  SyncMode mode,
+  SyncStatus status,
+) {
+  if (mode.isOff || status == SyncStatus.off) return l10n.syncStatusOff;
   switch (status) {
     case SyncStatus.off:
       return l10n.syncStatusOff;
@@ -1892,6 +2020,86 @@ String syncStatusText(AppLocalizations l10n, AppUser user, SyncStatus status) {
       return l10n.syncStatusOffline;
     case SyncStatus.error:
       return l10n.syncStatusError;
+  }
+}
+
+class _SyncModeList extends StatelessWidget {
+  const _SyncModeList({
+    required this.selected,
+    required this.l10n,
+    required this.onSelected,
+  });
+
+  final SyncMode selected;
+  final AppLocalizations l10n;
+  final ValueChanged<SyncMode> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    String label(SyncMode mode) => switch (mode) {
+      SyncMode.off => l10n.syncModeOff,
+      SyncMode.instant => l10n.syncModeInstant,
+      SyncMode.hourly => l10n.syncModeHourly,
+      SyncMode.sixHours => l10n.syncModeSixHours,
+      SyncMode.daily => l10n.syncModeDaily,
+    };
+    String hint(SyncMode mode) => switch (mode) {
+      SyncMode.off => l10n.syncModeOffHint,
+      SyncMode.instant => l10n.syncModeInstantHint,
+      SyncMode.hourly => l10n.syncModeScheduledHint,
+      SyncMode.sixHours => l10n.syncModeScheduledHint,
+      SyncMode.daily => l10n.syncModeScheduledHint,
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final SyncMode mode in SyncMode.values)
+          InkWell(
+            onTap: () => onSelected(mode),
+            borderRadius: AppRadii.largeShape,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    mode == selected
+                        ? PhosphorIconsFill.checkCircle
+                        : PhosphorIconsRegular.circle,
+                    size: 22,
+                    color: mode == selected
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          label(mode),
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          hint(mode),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 

@@ -1119,5 +1119,33 @@
     }
   },
   "syncStatusIdle": "بانتظار المزامنة",
-  "syncStatusError": "تعذّرت المزامنة"
+  "syncStatusError": "تعذّرت المزامنة",
+  "syncModeTitle": "وضع المزامنة",
+  "syncModeSubtitle": "اختر كيف تُزامن بيانات هذا الجهاز مع حسابك",
+  "syncModeOff": "إيقاف المزامنة",
+  "syncModeOffHint": "إيقاف الرفع والتنزيل والمستمعات مع بقاء بياناتك المحلية كما هي",
+  "syncModeInstant": "فورية (الافتراضي)",
+  "syncModeInstantHint": "تغييراتك تصل فوراً وتصل تغييرات الأجهزة الأخرى مباشرة",
+  "syncModeHourly": "كل ساعة",
+  "syncModeHourlyHint": "تُحفظ التغييرات محلياً وتُزامن كل ساعة",
+  "syncModeSixHours": "كل ٦ ساعات",
+  "syncModeSixHoursHint": "تُحفظ التغييرات محلياً وتُزامن كل ٦ ساعات",
+  "syncModeDaily": "كل يوم",
+  "syncModeDailyHint": "تُحفظ التغييرات محلياً وتُزامن مرة كل يوم",
+  "syncModeChanged": "تم تغيير وضع المزامنة",
+  "syncLastTimeTitle": "آخر مزامنة ناجحة",
+  "syncNever": "لم تتم بعد",
+  "syncPendingTitle": "تغييرات معلّقة",
+  "syncPendingCount": "{count}",
+  "syncNowAction": "مزامنة الآن",
+  "syncNowSuccess": "تمت المزامنة بنجاح",
+  "syncNowFailed": "تعذّرت المزامنة. تحقق من اتصالك وحاول مجددًا.",
+  "@syncPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncModeScheduledHint": "التغييرات تُحفظ محلياً وتُرفع وتُنزّل في الوقت المحدد"
 }

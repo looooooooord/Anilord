@@ -17,6 +17,8 @@ import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
+import 'package:anilord/features/sync/data/sync_scheduler.dart';
+import 'package:anilord/features/sync/domain/sync_mode.dart';
 
 const String _checkTask = 'anilord_episode_check';
 const String _flushTask = 'anilord_episode_flush';
@@ -28,6 +30,10 @@ void notificationCallbackDispatcher() {
     try {
       WidgetsFlutterBinding.ensureInitialized();
       DartPluginRegistrant.ensureInitialized();
+      if (task == SyncModeX.taskName) {
+        await SyncBackgroundRunner.run();
+        return true;
+      }
       await NotificationRunner.run(flushOnly: task == _flushTask);
     } on Object {
       // A failed check simply runs again on the next period.

@@ -3868,6 +3868,132 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تعذّرت المزامنة'**
   String get syncStatusError;
+
+  /// No description provided for @syncModeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'وضع المزامنة'**
+  String get syncModeTitle;
+
+  /// No description provided for @syncModeSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر كيف تُزامن بيانات هذا الجهاز مع حسابك'**
+  String get syncModeSubtitle;
+
+  /// No description provided for @syncModeOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف المزامنة'**
+  String get syncModeOff;
+
+  /// No description provided for @syncModeOffHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف الرفع والتنزيل والمستمعات مع بقاء بياناتك المحلية كما هي'**
+  String get syncModeOffHint;
+
+  /// No description provided for @syncModeInstant.
+  ///
+  /// In ar, this message translates to:
+  /// **'فورية (الافتراضي)'**
+  String get syncModeInstant;
+
+  /// No description provided for @syncModeInstantHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغييراتك تصل فوراً وتصل تغييرات الأجهزة الأخرى مباشرة'**
+  String get syncModeInstantHint;
+
+  /// No description provided for @syncModeHourly.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل ساعة'**
+  String get syncModeHourly;
+
+  /// No description provided for @syncModeHourlyHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تُحفظ التغييرات محلياً وتُزامن كل ساعة'**
+  String get syncModeHourlyHint;
+
+  /// No description provided for @syncModeSixHours.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل ٦ ساعات'**
+  String get syncModeSixHours;
+
+  /// No description provided for @syncModeSixHoursHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تُحفظ التغييرات محلياً وتُزامن كل ٦ ساعات'**
+  String get syncModeSixHoursHint;
+
+  /// No description provided for @syncModeDaily.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل يوم'**
+  String get syncModeDaily;
+
+  /// No description provided for @syncModeDailyHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تُحفظ التغييرات محلياً وتُزامن مرة كل يوم'**
+  String get syncModeDailyHint;
+
+  /// No description provided for @syncModeChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تغيير وضع المزامنة'**
+  String get syncModeChanged;
+
+  /// No description provided for @syncLastTimeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر مزامنة ناجحة'**
+  String get syncLastTimeTitle;
+
+  /// No description provided for @syncNever.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تتم بعد'**
+  String get syncNever;
+
+  /// No description provided for @syncPendingTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغييرات معلّقة'**
+  String get syncPendingTitle;
+
+  /// No description provided for @syncPendingCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count}'**
+  String syncPendingCount(int count);
+
+  /// No description provided for @syncNowAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'مزامنة الآن'**
+  String get syncNowAction;
+
+  /// No description provided for @syncNowSuccess.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت المزامنة بنجاح'**
+  String get syncNowSuccess;
+
+  /// No description provided for @syncNowFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّرت المزامنة. تحقق من اتصالك وحاول مجددًا.'**
+  String get syncNowFailed;
+
+  /// No description provided for @syncModeScheduledHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'التغييرات تُحفظ محلياً وتُرفع وتُنزّل في الوقت المحدد'**
+  String get syncModeScheduledHint;
 }
 
 class _AppLocalizationsDelegate

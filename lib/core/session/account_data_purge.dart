@@ -30,6 +30,9 @@ abstract final class AccountDataPurge {
     StorageKeys.cardLayout,
     StorageKeys.setupDone,
     StorageKeys.updateDismissedVersion,
+    // The sync mode and the device id belong to the device, not the account.
+    'sync.mode',
+    'sync.deviceId',
   };
 
   /// Prefixes that are never wiped with an account: the sign-in backend keeps

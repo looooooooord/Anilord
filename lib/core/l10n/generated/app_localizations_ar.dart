@@ -2182,4 +2182,73 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get syncStatusError => 'تعذّرت المزامنة';
+
+  @override
+  String get syncModeTitle => 'وضع المزامنة';
+
+  @override
+  String get syncModeSubtitle => 'اختر كيف تُزامن بيانات هذا الجهاز مع حسابك';
+
+  @override
+  String get syncModeOff => 'إيقاف المزامنة';
+
+  @override
+  String get syncModeOffHint =>
+      'إيقاف الرفع والتنزيل والمستمعات مع بقاء بياناتك المحلية كما هي';
+
+  @override
+  String get syncModeInstant => 'فورية (الافتراضي)';
+
+  @override
+  String get syncModeInstantHint =>
+      'تغييراتك تصل فوراً وتصل تغييرات الأجهزة الأخرى مباشرة';
+
+  @override
+  String get syncModeHourly => 'كل ساعة';
+
+  @override
+  String get syncModeHourlyHint => 'تُحفظ التغييرات محلياً وتُزامن كل ساعة';
+
+  @override
+  String get syncModeSixHours => 'كل ٦ ساعات';
+
+  @override
+  String get syncModeSixHoursHint =>
+      'تُحفظ التغييرات محلياً وتُزامن كل ٦ ساعات';
+
+  @override
+  String get syncModeDaily => 'كل يوم';
+
+  @override
+  String get syncModeDailyHint => 'تُحفظ التغييرات محلياً وتُزامن مرة كل يوم';
+
+  @override
+  String get syncModeChanged => 'تم تغيير وضع المزامنة';
+
+  @override
+  String get syncLastTimeTitle => 'آخر مزامنة ناجحة';
+
+  @override
+  String get syncNever => 'لم تتم بعد';
+
+  @override
+  String get syncPendingTitle => 'تغييرات معلّقة';
+
+  @override
+  String syncPendingCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String get syncNowAction => 'مزامنة الآن';
+
+  @override
+  String get syncNowSuccess => 'تمت المزامنة بنجاح';
+
+  @override
+  String get syncNowFailed => 'تعذّرت المزامنة. تحقق من اتصالك وحاول مجددًا.';
+
+  @override
+  String get syncModeScheduledHint =>
+      'التغييرات تُحفظ محلياً وتُرفع وتُنزّل في الوقت المحدد';
 }

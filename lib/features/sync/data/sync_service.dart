@@ -220,7 +220,18 @@ class SyncService {
     }
     final bool ok = await _syncOnce(target, generation);
     if (wasOff) {
+      final DateTime? last = _lastSynced(target);
+      final int pending = _outboxLength(target);
       await detach();
+      // Off keeps the last successful time visible and stops all listeners.
+      _setState(
+        SyncState(
+          status: SyncStatus.off,
+          mode: SyncMode.off,
+          lastSyncedAt: last,
+          pendingChanges: pending,
+        ),
+      );
     }
     return ok;
   }

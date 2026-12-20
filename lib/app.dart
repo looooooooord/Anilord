@@ -30,6 +30,8 @@ import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
+import 'package:anilord/features/sync/data/sync_scheduler.dart';
+import 'package:anilord/features/sync/domain/sync_mode.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
 import 'package:anilord/features/library/data/continue_watching.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -47,6 +49,9 @@ class AnilordApp extends ConsumerStatefulWidget {
 }
 
 class _AnilordAppState extends ConsumerState<AnilordApp> {
+  String? _syncedUserId;
+  SyncMode? _syncedMode;
+
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onResume: () => ref.read(sourceConfigProvider.notifier).refreshIfStale(),
     onPause: () {
@@ -79,13 +84,27 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       AsyncValue<AppUser?> next,
     ) {
       final AppUser? user = next.asData?.value;
-      if (user == null || user.isGuest || !user.syncEnabled) {
-        unawaited(ref.read(syncServiceProvider).detach());
+      if (user == null || user.isGuest) {
+        if (_syncedUserId != null) {
+          _syncedUserId = null;
+          _syncedMode = null;
+          unawaited(ref.read(syncServiceProvider).detach());
+          unawaited(SyncScheduler.apply(SyncMode.off));
+        }
         return;
       }
-      unawaited(
-        ref.read(syncServiceProvider).attach(user.id, enabled: true),
+      final SyncMode mode = SyncModeX.fromName(
+        ref.read(sharedPreferencesProvider).getString(
+          SyncModeX.preferenceKey,
+        ),
       );
+      if (_syncedUserId == user.id && _syncedMode == mode) return;
+      _syncedUserId = user.id;
+      _syncedMode = mode;
+      unawaited(
+        ref.read(syncServiceProvider).attach(user.id, enabled: true, mode: mode),
+      );
+      unawaited(SyncScheduler.apply(mode));
     });
     notificationIntent.addListener(_openNotification);
     downloadNotificationIntent.addListener(_applyDownloadIntent);

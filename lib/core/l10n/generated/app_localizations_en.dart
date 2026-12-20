@@ -2160,4 +2160,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncStatusError => 'Sync failed';
+
+  @override
+  String get syncModeTitle => 'Sync mode';
+
+  @override
+  String get syncModeSubtitle =>
+      'Choose how this device syncs with your account';
+
+  @override
+  String get syncModeOff => 'Sync off';
+
+  @override
+  String get syncModeOffHint =>
+      'Stop uploads, downloads and listeners; local data stays untouched';
+
+  @override
+  String get syncModeInstant => 'Instant (default)';
+
+  @override
+  String get syncModeInstantHint =>
+      'Your changes reach the cloud at once and other devices show up live';
+
+  @override
+  String get syncModeHourly => 'Every hour';
+
+  @override
+  String get syncModeHourlyHint => 'Changes stay local and sync every hour';
+
+  @override
+  String get syncModeSixHours => 'Every 6 hours';
+
+  @override
+  String get syncModeSixHoursHint =>
+      'Changes stay local and sync every 6 hours';
+
+  @override
+  String get syncModeDaily => 'Every day';
+
+  @override
+  String get syncModeDailyHint => 'Changes stay local and sync once a day';
+
+  @override
+  String get syncModeChanged => 'Sync mode changed';
+
+  @override
+  String get syncLastTimeTitle => 'Last successful sync';
+
+  @override
+  String get syncNever => 'Not yet';
+
+  @override
+  String get syncPendingTitle => 'Pending changes';
+
+  @override
+  String syncPendingCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String get syncNowAction => 'Sync now';
+
+  @override
+  String get syncNowSuccess => 'Sync completed';
+
+  @override
+  String get syncNowFailed =>
+      'Sync failed. Check your connection and try again.';
+
+  @override
+  String get syncModeScheduledHint =>
+      'Changes stay local and upload/download on schedule';
 }

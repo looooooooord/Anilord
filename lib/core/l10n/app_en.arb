@@ -1056,5 +1056,26 @@
     }
   },
   "syncStatusIdle": "Waiting to sync",
-  "syncStatusError": "Sync failed"
+  "syncStatusError": "Sync failed",
+  "syncModeTitle": "Sync mode",
+  "syncModeSubtitle": "Choose how this device syncs with your account",
+  "syncModeOff": "Sync off",
+  "syncModeOffHint": "Stop uploads, downloads and listeners; local data stays untouched",
+  "syncModeInstant": "Instant (default)",
+  "syncModeInstantHint": "Your changes reach the cloud at once and other devices show up live",
+  "syncModeHourly": "Every hour",
+  "syncModeHourlyHint": "Changes stay local and sync every hour",
+  "syncModeSixHours": "Every 6 hours",
+  "syncModeSixHoursHint": "Changes stay local and sync every 6 hours",
+  "syncModeDaily": "Every day",
+  "syncModeDailyHint": "Changes stay local and sync once a day",
+  "syncModeChanged": "Sync mode changed",
+  "syncLastTimeTitle": "Last successful sync",
+  "syncNever": "Not yet",
+  "syncPendingTitle": "Pending changes",
+  "syncPendingCount": "{count}",
+  "syncNowAction": "Sync now",
+  "syncNowSuccess": "Sync completed",
+  "syncNowFailed": "Sync failed. Check your connection and try again.",
+  "syncModeScheduledHint": "Changes stay local and upload/download on schedule"
 }
