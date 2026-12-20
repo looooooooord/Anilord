@@ -1,11 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -21,6 +15,11 @@ import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_buttons.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -51,10 +50,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       final prefs = ref.read(sharedPreferencesProvider);
       if (prefs.getBool('auth.sessionEnded') != true) return;
       unawaited(prefs.setBool('auth.sessionEnded', false));
-      showAuthMessage(
-        context,
-        AppLocalizations.of(context).authSessionEnded,
-      );
+      showAuthMessage(context, AppLocalizations.of(context).authSessionEnded);
     });
   }
 
@@ -75,10 +71,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _pending = _Action.email);
     try {
-      await ref.read(authControllerProvider.notifier).signInWithEmail(
-            _email.text.trim(),
-            _password.text,
-          );
+      await ref
+          .read(authControllerProvider.notifier)
+          .signInWithEmail(_email.text.trim(), _password.text);
     } on AuthFailure catch (failure) {
       _show(failure);
     } finally {
@@ -91,7 +86,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     setState(() => _pending = _Action.google);
     try {
       await ref.read(authControllerProvider.notifier).signInWithGoogle();
-      if (mounted) AppToast.success(context, AppLocalizations.of(context).googleSignedIn);
+      if (mounted) {
+        AppToast.success(context, AppLocalizations.of(context).googleSignedIn);
+      }
     } on AuthFailure catch (failure) {
       _show(failure);
     } finally {
@@ -125,11 +122,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       return;
     }
     final AppLocalizations l10n = AppLocalizations.of(context);
-    showAuthMessage(context, authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+    showAuthMessage(
+      context,
+      authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+    );
   }
 
   /// Google found an email account: ask for its password, sign in and link.
@@ -171,20 +167,17 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             width: 96,
             fit: BoxFit.contain,
           ),
-        ).animate().fadeIn(
-              duration: 350.ms,
-              curve: AppCurves.standard,
-            ),
+        ).animate().fadeIn(duration: 350.ms, curve: AppCurves.standard),
         const SizedBox(height: AppSpacing.xl),
         Text(
           l10n.signInTitle,
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineMedium,
         ).animate().fadeIn(
-              delay: 60.ms,
-              duration: 320.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 60.ms,
+          duration: 320.ms,
+          curve: AppCurves.standard,
+        ),
         const SizedBox(height: AppSpacing.xxl),
         if (offline)
           Padding(
@@ -209,90 +202,89 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             ),
           ),
         AutofillGroup(
-          child: Form(
-          key: _formKey,
-          autovalidateMode: _submitted
-              ? AutovalidateMode.always
-              : AutovalidateMode.disabled,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AuthTextField(
-                controller: _email,
-                focusNode: _emailFocus,
-                label: l10n.labelEmail,
-                icon: PhosphorIconsRegular.envelopeSimple,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const <String>[AutofillHints.email],
-                enabled: !_busy,
-                nextFocus: _passwordFocus,
-                validator: (String? value) => validateEmail(l10n, value),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AuthTextField(
-                controller: _password,
-                focusNode: _passwordFocus,
-                label: l10n.labelPassword,
-                icon: PhosphorIconsRegular.lockSimple,
-                obscureText: _obscure,
-                textInputAction: TextInputAction.done,
-                autofillHints: const <String>[AutofillHints.password],
-                enabled: !_busy,
-                visibilityLabel: l10n.passwordVisibility,
-                onToggleVisibility: () =>
-                    setState(() => _obscure = !_obscure),
-                onFieldSubmitted: (_) => _signIn(),
-                validator: (String? value) => validatePassword(l10n, value),
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
-                  onPressed: _busy || offline
-                      ? null
-                      : () => context.push(AppRoutes.forgotPassword),
-                  style: TextButton.styleFrom(
-                    textStyle: theme.textTheme.labelMedium,
-                  ),
-                  child: Text(l10n.forgotPassword),
+              child: Form(
+                key: _formKey,
+                autovalidateMode: _submitted
+                    ? AutovalidateMode.always
+                    : AutovalidateMode.disabled,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AuthTextField(
+                      controller: _email,
+                      focusNode: _emailFocus,
+                      label: l10n.labelEmail,
+                      icon: PhosphorIconsRegular.envelopeSimple,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const <String>[AutofillHints.email],
+                      enabled: !_busy,
+                      nextFocus: _passwordFocus,
+                      validator: (String? value) => validateEmail(l10n, value),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AuthTextField(
+                      controller: _password,
+                      focusNode: _passwordFocus,
+                      label: l10n.labelPassword,
+                      icon: PhosphorIconsRegular.lockSimple,
+                      obscureText: _obscure,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const <String>[AutofillHints.password],
+                      enabled: !_busy,
+                      visibilityLabel: l10n.passwordVisibility,
+                      onToggleVisibility: () =>
+                          setState(() => _obscure = !_obscure),
+                      onFieldSubmitted: (_) => _signIn(),
+                      validator: (String? value) =>
+                          validatePassword(l10n, value),
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: _busy || offline
+                            ? null
+                            : () => context.push(AppRoutes.forgotPassword),
+                        style: TextButton.styleFrom(
+                          textStyle: theme.textTheme.labelMedium,
+                        ),
+                        child: Text(l10n.forgotPassword),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-        ).animate().fadeIn(
-              delay: 100.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+            )
+            .animate()
+            .fadeIn(delay: 100.ms, duration: 300.ms, curve: AppCurves.standard),
         const SizedBox(height: AppSpacing.sm),
         AuthPrimaryButton(
           label: l10n.signInAction,
           loading: _pending == _Action.email,
           onPressed: _busy || offline ? null : _signIn,
         ).animate().fadeIn(
-              delay: 140.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 140.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           child: AuthOrDivider(label: l10n.orDivider),
         ).animate().fadeIn(
-              delay: 180.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 180.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         AuthGoogleButton(
           label: l10n.continueWithGoogle,
           loading: _pending == _Action.google,
           enabled: !_busy && !offline,
           onPressed: _signInWithGoogle,
         ).animate().fadeIn(
-              delay: 220.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 220.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         const SizedBox(height: AppSpacing.sm),
         TextButton(
           onPressed: _busy ? null : _continueAsGuest,
@@ -312,20 +304,20 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 )
               : Text(l10n.continueAsGuest),
         ).animate().fadeIn(
-              delay: 250.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 250.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         const SizedBox(height: AppSpacing.md),
         AuthFooterPrompt(
           prompt: l10n.noAccountPrompt,
           action: l10n.noAccountAction,
           onPressed: _busy ? null : () => context.push(AppRoutes.register),
         ).animate().fadeIn(
-              delay: 280.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 280.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
       ],
     );
   }

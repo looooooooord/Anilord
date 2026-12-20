@@ -1,10 +1,9 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
+import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum SnapshotRevealMode { circle, fade }
 
@@ -38,12 +37,11 @@ abstract final class SnapshotTransition {
       return;
     }
     final OverlayState? overlay = Overlay.maybeOf(context, rootOverlay: true);
-    final RenderObject? object =
-        boundaryKey.currentContext?.findRenderObject();
-    final RenderRepaintBoundary? boundary =
-        object is RenderRepaintBoundary ? object : null;
-    final double ratio =
-        MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0);
+    final RenderObject? object = boundaryKey.currentContext?.findRenderObject();
+    final RenderRepaintBoundary? boundary = object is RenderRepaintBoundary
+        ? object
+        : null;
+    final double ratio = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0);
     final Size size = MediaQuery.sizeOf(context);
     final double top = MediaQuery.viewPaddingOf(context).top;
     final Offset center =
@@ -178,14 +176,15 @@ class _RevealPainter extends CustomPainter {
     final Rect rect = Offset.zero & size;
     final double t = progress.value.clamp(0.0, 1.0);
     if (mode == SnapshotRevealMode.circle) {
-      final double far = <Offset>[
-        origin,
-        Offset(size.width, 0),
-        Offset(0, size.height),
-        Offset(size.width, size.height),
-      ].map((Offset point) => (point - origin).distance).reduce(
-        (double a, double b) => a > b ? a : b,
-      );
+      final double far =
+          <Offset>[
+                origin,
+                Offset(size.width, 0),
+                Offset(0, size.height),
+                Offset(size.width, size.height),
+              ]
+              .map((Offset point) => (point - origin).distance)
+              .reduce((double a, double b) => a > b ? a : b);
       final Path hole = Path()
         ..fillType = PathFillType.evenOdd
         ..addRect(rect)
@@ -231,10 +230,7 @@ class SnapshotBoundary extends StatelessWidget {
     return Listener(
       onPointerDown: (PointerDownEvent event) =>
           SnapshotTransition.notePointer(event.position),
-      child: RepaintBoundary(
-        key: SnapshotTransition.boundaryKey,
-        child: child,
-      ),
+      child: RepaintBoundary(key: SnapshotTransition.boundaryKey, child: child),
     );
   }
 }

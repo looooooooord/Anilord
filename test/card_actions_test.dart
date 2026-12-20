@@ -1,3 +1,9 @@
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/anime_list_card.dart';
+import 'package:anilord/core/widgets/card_actions_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,62 +11,54 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/utils/preferences.dart';
-
-import 'package:anilord/core/sources/models/anime_ref.dart';
-import 'package:anilord/core/sources/models/anime_summary.dart';
-import 'package:anilord/core/widgets/anime_list_card.dart';
-import 'package:anilord/core/widgets/card_actions_sheet.dart';
-
 void main() {
   testWidgets('an action closes the sheet on its own navigator', (
     WidgetTester tester,
   ) async {
     int runs = 0;
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
         child: MaterialApp(
-        home: Navigator(
-          onGenerateRoute: (RouteSettings settings) => MaterialPageRoute<void>(
-            settings: settings,
-            builder: (BuildContext context) => Scaffold(
-              body: Builder(
-                builder: (BuildContext inner) => Column(
-                  children: <Widget>[
-                    const Text('page'),
-                    TextButton(
-                      onPressed: () => showCardActions(
-                        inner,
-                        title: 'Title',
-                        coverUrl: '',
-                        actions: <CardAction>[
-                          CardAction(
-                            icon: PhosphorIconsRegular.info,
-                            label: 'Details',
-                            onSelected: () => runs++,
-                          ),
-                          CardAction(
-                            icon: PhosphorIconsRegular.trash,
-                            label: 'Remove',
-                            destructive: true,
-                            onSelected: () => runs += 10,
+          home: Navigator(
+            onGenerateRoute: (RouteSettings settings) =>
+                MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (BuildContext context) => Scaffold(
+                    body: Builder(
+                      builder: (BuildContext inner) => Column(
+                        children: <Widget>[
+                          const Text('page'),
+                          TextButton(
+                            onPressed: () => showCardActions(
+                              inner,
+                              title: 'Title',
+                              coverUrl: '',
+                              actions: <CardAction>[
+                                CardAction(
+                                  icon: PhosphorIconsRegular.info,
+                                  label: 'Details',
+                                  onSelected: () => runs++,
+                                ),
+                                CardAction(
+                                  icon: PhosphorIconsRegular.trash,
+                                  label: 'Remove',
+                                  destructive: true,
+                                  onSelected: () => runs += 10,
+                                ),
+                              ],
+                            ),
+                            child: const Text('open'),
                           ),
                         ],
                       ),
-                      child: const Text('open'),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
           ),
-        ),
         ),
       ),
     );
@@ -106,8 +104,7 @@ void main() {
     );
 
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
 
     await tester.pumpWidget(
       ProviderScope(
@@ -115,7 +112,7 @@ void main() {
         child: MaterialApp(
           locale: const Locale('en'),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
             AppLocalizations.delegate,
             ...GlobalMaterialLocalizations.delegates,
           ],

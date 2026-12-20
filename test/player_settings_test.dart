@@ -1,16 +1,19 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/features/player/domain/player_preferences.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('skip intro', () {
-    bool offer(Duration position, {bool enabled = true, bool used = false, bool movie = false}) =>
-        shouldOfferSkipIntro(
-          enabled: enabled,
-          isMovie: movie,
-          used: used,
-          position: position,
-        );
+    bool offer(
+      Duration position, {
+      bool enabled = true,
+      bool used = false,
+      bool movie = false,
+    }) => shouldOfferSkipIntro(
+      enabled: enabled,
+      isMovie: movie,
+      used: used,
+      position: position,
+    );
 
     test('is offered inside the first ten seconds only', () {
       expect(offer(Duration.zero), isTrue);
@@ -43,7 +46,9 @@ void main() {
       gestures: false,
     );
 
-    final PlayerPreferences restored = PlayerPreferences.fromJson(prefs.toJson());
+    final PlayerPreferences restored = PlayerPreferences.fromJson(
+      prefs.toJson(),
+    );
     expect(restored.quality, '720p');
     expect(restored.speed, 1.25);
     expect(restored.seekSeconds, 15);
@@ -62,7 +67,10 @@ void main() {
   });
 
   test('the seek duration and speed stay inside their range', () {
-    const PlayerPreferences prefs = PlayerPreferences(seekSeconds: 30, speed: 2);
+    const PlayerPreferences prefs = PlayerPreferences(
+      seekSeconds: 30,
+      speed: 2,
+    );
     expect(prefs.seekSeconds, 30);
     expect(prefs.copyWith(speed: 0.5).speed, 0.5);
     expect(prefs.copyWith(seekSeconds: 5).seekSeconds, 5);

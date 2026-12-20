@@ -1,9 +1,8 @@
 import 'dart:ui';
 
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
-
-import 'package:anilord/core/theme/app_tokens.dart';
 
 /// The app's floating sheet, dialog and menu surfaces.
 ///
@@ -428,9 +427,7 @@ class _AppSheetSurface extends StatelessWidget {
         size: SheetSize.fit,
         color: AppSheets.surfaceColor(theme),
         elevation: AppSheets.surfaceElevation(theme),
-        shadowColor: Colors.black.withValues(
-          alpha: AppMotion.sheetShadowAlpha,
-        ),
+        shadowColor: Colors.black.withValues(alpha: AppMotion.sheetShadowAlpha),
         shape: AppSheets.surfaceShape(theme),
         clipBehavior: Clip.antiAlias,
       ),

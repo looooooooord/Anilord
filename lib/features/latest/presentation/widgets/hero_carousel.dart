@@ -1,19 +1,11 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:carousel_slider/carousel_slider.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
-import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
@@ -27,6 +19,13 @@ import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:carousel_slider/carousel_slider.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The hero at the top of the Latest tab: a poster carousel built on
 /// `carousel_slider` over a blurred backdrop of the current title.
@@ -157,9 +156,11 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     }
 
     if (!mounted) return;
-    context.push(
-      '/watch/${target.opaque}',
-      extra: PlayerLaunch(anime: item, episodeRef: target),
+    unawaited(
+      context.push(
+        '/watch/${target.opaque}',
+        extra: PlayerLaunch(anime: item, episodeRef: target),
+      ),
     );
   }
 
@@ -282,11 +283,12 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                         enlargeFactor: 0.18,
                         pageSnapping: true,
                         autoPlay: false,
-                        onPageChanged: (int index, CarouselPageChangedReason _) {
-                          setState(() => _index = index);
-                          _precache();
-                          _restart();
-                        },
+                        onPageChanged:
+                            (int index, CarouselPageChangedReason _) {
+                              setState(() => _index = index);
+                              _precache();
+                              _restart();
+                            },
                       ),
                       itemBuilder:
                           (BuildContext context, int index, int pageIndex) {

@@ -1,10 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/watch_stats/data/hive_watch_stats_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 
 void main() {
   late Directory dir;
@@ -26,7 +25,7 @@ void main() {
 
   test('records watch seconds and counts episodes once', () async {
     final repo = HiveWatchStatsRepository(Hive.box<dynamic>('watch_stats'));
-    final anime = const AnimeRef(sourceId: 's', key: 'a');
+    const anime = AnimeRef(sourceId: 's', key: 'a');
     await repo.recordSeconds(
       at: DateTime(2025, 1, 1, 10),
       seconds: 120,
@@ -40,8 +39,14 @@ void main() {
     final totals = await repo.watchTotals().first;
     expect(totals.totalWatchedSeconds, 120);
 
-    final first = await repo.markEpisodeWatched('ep1', day: DateTime(2025, 1, 1));
-    final second = await repo.markEpisodeWatched('ep1', day: DateTime(2025, 1, 1));
+    final first = await repo.markEpisodeWatched(
+      'ep1',
+      day: DateTime(2025, 1, 1),
+    );
+    final second = await repo.markEpisodeWatched(
+      'ep1',
+      day: DateTime(2025, 1, 1),
+    );
     expect(first, isTrue);
     expect(second, isFalse);
     final totals2 = await repo.watchTotals().first;
@@ -51,7 +56,7 @@ void main() {
 
   test('streak counts a day with at least 5 minutes', () async {
     final repo = HiveWatchStatsRepository(Hive.box<dynamic>('watch_stats'));
-    final anime = const AnimeRef(sourceId: 's', key: 'a');
+    const anime = AnimeRef(sourceId: 's', key: 'a');
     await repo.recordSeconds(
       at: DateTime(2025, 1, 1, 10),
       seconds: 300,

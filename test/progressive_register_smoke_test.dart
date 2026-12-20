@@ -1,13 +1,12 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuthController extends AuthController {
   @override

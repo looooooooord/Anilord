@@ -1,40 +1,39 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
-import 'package:anilord/core/widgets/app_avatar.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/utils/preferences.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:anilord/core/widgets/app_avatar.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/change_limits.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
-import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
-import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
+import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
 import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
+import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
+import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
+import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
+import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
 import 'package:anilord/features/sync/data/sync_scheduler.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
-import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
-import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
-import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -176,11 +175,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } on AuthFailure catch (failure) {
       if (mounted) {
         _message(
-          authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ),
+          authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
         );
       }
     } on Object {
@@ -327,10 +322,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await _guard(() async {
       await ref
           .read(authControllerProvider.notifier)
-          .updateDetails(
-            age: age,
-            birthDate: birthDateFromAge(age),
-          );
+          .updateDetails(age: age, birthDate: birthDateFromAge(age));
       if (mounted) _message(l10n.profileSaved);
     });
   }
@@ -411,11 +403,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (confirmed != true || !mounted) return;
     await _guard(() async {
       try {
-        await ref.read(authControllerProvider.notifier).unlinkProvider(provider);
+        await ref
+            .read(authControllerProvider.notifier)
+            .unlinkProvider(provider);
       } on AuthRequiresRecentLoginFailure {
         await _reauthForSensitiveAction();
         if (!mounted) return;
-        await ref.read(authControllerProvider.notifier).unlinkProvider(provider);
+        await ref
+            .read(authControllerProvider.notifier)
+            .unlinkProvider(provider);
       }
       if (mounted) _message(l10n.providerUnlinked);
     });
@@ -425,11 +421,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AppUser user = _user;
     if (user.hasProvider('google') && !user.hasProvider('email')) {
-      await ref.read(authControllerProvider.notifier).reauthenticate(google: true);
+      await ref
+          .read(authControllerProvider.notifier)
+          .reauthenticate(google: true);
       return;
     }
     if (user.hasProvider('google') && user.hasProvider('email')) {
-      await ref.read(authControllerProvider.notifier).reauthenticate(google: true);
+      await ref
+          .read(authControllerProvider.notifier)
+          .reauthenticate(google: true);
       return;
     }
     final String? password = await AppSheets.raw<String>(
@@ -466,23 +466,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return SyncModeX.fromName(prefs.getString(SyncModeX.preferenceKey));
   }
 
-  String _syncModeLabel(AppLocalizations l10n, SyncMode mode) =>
-      switch (mode) {
-        SyncMode.off => l10n.syncModeOff,
-        SyncMode.instant => l10n.syncModeInstant,
-        SyncMode.hourly => l10n.syncModeHourly,
-        SyncMode.sixHours => l10n.syncModeSixHours,
-        SyncMode.daily => l10n.syncModeDaily,
-      };
+  String _syncModeLabel(AppLocalizations l10n, SyncMode mode) => switch (mode) {
+    SyncMode.off => l10n.syncModeOff,
+    SyncMode.instant => l10n.syncModeInstant,
+    SyncMode.hourly => l10n.syncModeHourly,
+    SyncMode.sixHours => l10n.syncModeSixHours,
+    SyncMode.daily => l10n.syncModeDaily,
+  };
 
-  String _syncModeHint(AppLocalizations l10n, SyncMode mode) =>
-      switch (mode) {
-        SyncMode.off => l10n.syncModeOffHint,
-        SyncMode.instant => l10n.syncModeInstantHint,
-        SyncMode.hourly => l10n.syncModeScheduledHint,
-        SyncMode.sixHours => l10n.syncModeScheduledHint,
-        SyncMode.daily => l10n.syncModeScheduledHint,
-      };
+  String _syncModeHint(AppLocalizations l10n, SyncMode mode) => switch (mode) {
+    SyncMode.off => l10n.syncModeOffHint,
+    SyncMode.instant => l10n.syncModeInstantHint,
+    SyncMode.hourly => l10n.syncModeScheduledHint,
+    SyncMode.sixHours => l10n.syncModeScheduledHint,
+    SyncMode.daily => l10n.syncModeScheduledHint,
+  };
 
   Future<void> _chooseSyncMode() async {
     if (_busy) return;
@@ -496,8 +494,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         builder: (BuildContext sheetContext) => _SyncModeList(
           selected: current,
           l10n: l10n,
-          onSelected: (SyncMode mode) =>
-              Navigator.of(sheetContext).pop(mode),
+          onSelected: (SyncMode mode) => Navigator.of(sheetContext).pop(mode),
         ),
       ),
     );
@@ -526,9 +523,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (user.isGuest) return;
     setState(() => _syncingNow = true);
     try {
-      final bool ok = await ref
-          .read(syncServiceProvider)
-          .syncNow(uid: user.id);
+      final bool ok = await ref.read(syncServiceProvider).syncNow(uid: user.id);
       if (!mounted) return;
       _message(ok ? l10n.syncNowSuccess : l10n.syncNowFailed);
     } catch (_) {
@@ -543,9 +538,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final DateTime local = at.toLocal();
     final MaterialLocalizations material = MaterialLocalizations.of(context);
     final String date = material.formatMediumDate(local);
-    final String time = material.formatTimeOfDay(
-      TimeOfDay.fromDateTime(local),
-    );
+    final String time = material.formatTimeOfDay(TimeOfDay.fromDateTime(local));
     return '$date • $time';
   }
 
@@ -553,8 +546,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ThemeData theme = Theme.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
     final SyncMode mode = _syncMode;
-    final bool working =
-        _syncingNow || state.status == SyncStatus.syncing;
+    final bool working = _syncingNow || state.status == SyncStatus.syncing;
     final String status = syncStatusText(l10n, mode, state.status);
     return SettingsSection(
       title: l10n.syncLabel,
@@ -824,12 +816,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
               ValueListenableBuilder<SyncState>(
                 valueListenable: ref.read(syncServiceProvider).syncState,
-                builder:
-                    (
-                      BuildContext context,
-                      SyncState state,
-                      Widget? child,
-                    ) => _syncSection(context, state),
+                builder: (
+                  BuildContext context,
+                  SyncState state,
+                  Widget? child,
+                ) => _syncSection(context, state),
               ),
               SettingsSection(
                 title: l10n.accountSettingsSection,
@@ -1324,7 +1315,10 @@ class _ChangeLockedPopupState extends State<_ChangeLockedPopup> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  cell(CountdownParts.twoDigits(parts.days), l10n.countdownDays),
+                  cell(
+                    CountdownParts.twoDigits(parts.days),
+                    l10n.countdownDays,
+                  ),
                   colon,
                   cell(
                     CountdownParts.twoDigits(parts.hours),
@@ -1526,10 +1520,7 @@ class _DisplayNameEditorState extends ConsumerState<_DisplayNameEditor> {
 }
 
 class _UsernameEditor extends ConsumerStatefulWidget {
-  const _UsernameEditor({
-    required this.current,
-    required this.displayNameHint,
-  });
+  const _UsernameEditor({required this.current, required this.displayNameHint});
 
   final String current;
   final String displayNameHint;
@@ -1539,7 +1530,8 @@ class _UsernameEditor extends ConsumerStatefulWidget {
 }
 
 class _UsernameEditorState extends ConsumerState<_UsernameEditor> {
-  final GlobalKey<UsernameFieldState> _fieldKey = GlobalKey<UsernameFieldState>();
+  final GlobalKey<UsernameFieldState> _fieldKey =
+      GlobalKey<UsernameFieldState>();
   late final TextEditingController _controller = TextEditingController(
     text: widget.current,
   );
@@ -1589,9 +1581,7 @@ class _UsernameEditorState extends ConsumerState<_UsernameEditor> {
       _error = null;
     });
     try {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateUsername(username);
+      await ref.read(authControllerProvider.notifier).updateUsername(username);
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -2013,11 +2003,11 @@ class _DeleteDialogState extends State<_DeleteDialog> {
               fillColor: scheme.surfaceContainerHighest.withValues(
                 alpha: theme.brightness == Brightness.dark ? 0.5 : 0.55,
               ),
-              border: OutlineInputBorder(
+              border: const OutlineInputBorder(
                 borderRadius: AppRadii.largeShape,
                 borderSide: BorderSide.none,
               ),
-              enabledBorder: OutlineInputBorder(
+              enabledBorder: const OutlineInputBorder(
                 borderRadius: AppRadii.largeShape,
                 borderSide: BorderSide.none,
               ),
@@ -2073,11 +2063,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
 }
 
 /// The line under the sync control: what the sync is doing right now.
-String syncStatusText(
-  AppLocalizations l10n,
-  SyncMode mode,
-  SyncStatus status,
-) {
+String syncStatusText(AppLocalizations l10n, SyncMode mode, SyncStatus status) {
   if (mode.isOff || status == SyncStatus.off) return l10n.syncStatusOff;
   switch (status) {
     case SyncStatus.off:
@@ -2152,10 +2138,7 @@ class _SyncModeList extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          label(mode),
-                          style: theme.textTheme.bodyLarge,
-                        ),
+                        Text(label(mode), style: theme.textTheme.bodyLarge),
                         const SizedBox(height: 2),
                         Text(
                           hint(mode),
@@ -2390,11 +2373,13 @@ class _DeleteProgressDialogState extends State<_DeleteProgressDialog> {
     } on AuthFailure catch (failure) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      widget.onFailed(authFailureMessage(
-              widget.l10n,
-              failure,
-              numbers: appNumbersOf(context),
-            ));
+      widget.onFailed(
+        authFailureMessage(
+          widget.l10n,
+          failure,
+          numbers: appNumbersOf(context),
+        ),
+      );
     } on Object {
       if (!mounted) return;
       Navigator.of(context).pop();

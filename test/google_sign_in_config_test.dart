@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/features/auth/domain/google_client_id.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// Guards the Google Sign-In configuration: the app talks to the same Firebase
 /// project as the checked-in google-services.json, the Android OAuth client is
@@ -15,7 +14,11 @@ void main() {
 
   setUpAll(() {
     final File file = File('android/app/google-services.json');
-    expect(file.existsSync(), isTrue, reason: 'google-services.json is missing');
+    expect(
+      file.existsSync(),
+      isTrue,
+      reason: 'google-services.json is missing',
+    );
     services = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
   });
 
@@ -23,7 +26,8 @@ void main() {
     final List<Map<String, dynamic>> all = <Map<String, dynamic>>[];
     for (final Object? client in services['client'] as List<dynamic>) {
       final Map<String, dynamic> entry = client! as Map<String, dynamic>;
-      for (final Object? oauth in entry['oauth_client'] as List<dynamic>? ?? const <dynamic>[]) {
+      for (final Object? oauth
+          in entry['oauth_client'] as List<dynamic>? ?? const <dynamic>[]) {
         all.add(oauth! as Map<String, dynamic>);
       }
     }
@@ -39,14 +43,13 @@ void main() {
       (Map<String, dynamic> c) =>
           (c['android_info'] as Map<String, dynamic>?)?['package_name'] ==
           kAndroidPackageName,
-      orElse: () => throw StateError(
-        'no android oauth_client for $kAndroidPackageName',
-      ),
+      orElse: () =>
+          throw StateError('no android oauth_client for $kAndroidPackageName'),
     );
     final String hash =
         ((match['android_info'] as Map<String, dynamic>)['certificate_hash']
-                as String? ??
-            '');
+            as String? ??
+        '');
     expect(
       hash.replaceAll(':', '').toLowerCase(),
       matches(RegExp(r'^[0-9a-f]{40}$')),
@@ -68,7 +71,8 @@ void main() {
   });
 
   test('the package name matches the Android application id', () {
-    final String gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    final String gradle = File('android/app/build.gradle.kts')
+        .readAsStringSync();
     expect(gradle, contains('applicationId = "$kAndroidPackageName"'));
   });
 }

@@ -1,5 +1,34 @@
 import 'dart:async';
 
+import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/settings/data_saver.dart';
+import 'package:anilord/core/sources/failures/anime_failure.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/sources/stream_resolver.dart';
+import 'package:anilord/core/sources/support/episode_number.dart';
+import 'package:anilord/core/sources/support/source_http.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/features/downloads/data/download_providers.dart';
+import 'package:anilord/features/downloads/data/download_service.dart';
+import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_state_icon.dart';
+import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:anilord/features/player/domain/player_launch.dart';
+import 'package:anilord/features/player/domain/player_preferences.dart';
+import 'package:anilord/features/player/presentation/widgets/player_panels.dart';
+import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
+import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:floating/floating.dart';
 import 'package:flutter/foundation.dart';
@@ -13,36 +42,6 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-
-import 'package:anilord/core/format/app_numbers.dart';
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/settings/data_saver.dart';
-import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
-import 'package:anilord/core/router/app_router.dart';
-import 'package:anilord/core/sources/failures/anime_failure.dart';
-import 'package:anilord/core/sources/models/anime_ref.dart';
-import 'package:anilord/core/sources/models/anime_summary.dart';
-import 'package:anilord/core/sources/models/enums.dart';
-import 'package:anilord/core/sources/models/episode.dart';
-import 'package:anilord/core/sources/models/video_stream.dart';
-import 'package:anilord/core/sources/providers.dart';
-import 'package:anilord/core/sources/stream_resolver.dart';
-import 'package:anilord/core/sources/support/source_http.dart';
-import 'package:anilord/core/sources/support/episode_number.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
-import 'package:anilord/features/downloads/data/download_providers.dart';
-import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
-import 'package:anilord/features/downloads/presentation/widgets/download_state_icon.dart';
-import 'package:anilord/features/downloads/data/download_service.dart';
-import 'package:anilord/features/downloads/domain/download_item.dart';
-import 'package:anilord/features/library/data/library_providers.dart';
-import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
-import 'package:anilord/features/library/domain/watch_progress.dart';
-import 'package:anilord/features/player/domain/player_launch.dart';
-import 'package:anilord/features/player/domain/player_preferences.dart';
-import 'package:anilord/features/player/presentation/widgets/player_panels.dart';
 
 enum _Panel { none, settings, servers }
 
@@ -1000,7 +999,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _buffer = Duration.zero;
     });
     await _loadServers();
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
   }
 
   // -------------------------------------------------------------- progress
@@ -1061,10 +1060,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _watchedMarked = true;
       await ref.read(watchProgressRepositoryProvider).markWatched(_episodeRef);
       unawaited(
-        ref.read(watchStatsRepositoryProvider).markEpisodeWatched(
-              _episodeRef.opaque,
-              day: DateTime.now(),
-            ),
+        ref
+            .read(watchStatsRepositoryProvider)
+            .markEpisodeWatched(_episodeRef.opaque, day: DateTime.now()),
       );
     }
 
@@ -1208,7 +1206,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _skipIntro() {
-    final Duration target = Duration(seconds: 85);
+    const Duration target = Duration(seconds: 85);
     _seekTo(
       _duration > Duration.zero && target > _duration ? _duration : target,
     );
@@ -1831,11 +1829,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             showModalBottomSheet<void>(
                               context: context,
                               isScrollControlled: true,
-                              builder: (BuildContext ctx) =>
-                                  ProblemReportSheet(
-                                    animeTitle: _animeSummary?.title,
-                                    episodeNumber: _currentEpisode?.number,
-                                  ),
+                              builder: (BuildContext ctx) => ProblemReportSheet(
+                                animeTitle: _animeSummary?.title,
+                                episodeNumber: _currentEpisode?.number,
+                              ),
                             );
                           },
                           tooltip: 'report',
@@ -2103,7 +2100,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.all(Radius.circular(AppRadii.small)),
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(AppRadii.small),
+                ),
                 child: SizedBox(
                   width: 64,
                   height: 36,
@@ -2205,7 +2204,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            const Icon(
               PhosphorIconsRegular.clockCounterClockwise,
               size: 16,
               color: Colors.white70,
@@ -2624,8 +2623,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return '$label×';
   }
 
-  String _format(Duration duration) =>
-      appNumbersOf(context).duration(duration);
+  String _format(Duration duration) => appNumbersOf(context).duration(duration);
 }
 
 class _Scrim extends StatelessWidget {
@@ -2844,7 +2842,7 @@ class _SeekBarState extends State<_SeekBar> {
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.all(
+                        borderRadius: const BorderRadius.all(
                           Radius.circular(AppRadii.small),
                         ),
                       ),

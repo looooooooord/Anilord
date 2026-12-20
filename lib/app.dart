@@ -1,20 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:toastification/toastification.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
-import 'package:anilord/core/sources/config/source_config_provider.dart';
-import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/session/session_scope.dart';
-import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/adult_content.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/sources/config/source_config_provider.dart';
+import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -24,22 +19,26 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
-import 'package:anilord/features/downloads/data/download_notifications.dart';
-import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/downloads/data/download_notifications.dart';
+import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
-import 'package:anilord/features/sync/data/sync_providers.dart';
-import 'package:anilord/features/sync/data/sync_scheduler.dart';
-import 'package:anilord/features/sync/domain/sync_mode.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
 import 'package:anilord/features/library/data/continue_watching.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
-import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
-import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
+import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
+import 'package:anilord/features/sync/data/sync_providers.dart';
+import 'package:anilord/features/sync/data/sync_scheduler.dart';
+import 'package:anilord/features/sync/domain/sync_mode.dart';
+import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:toastification/toastification.dart';
 
 class AnilordApp extends ConsumerStatefulWidget {
   const AnilordApp({super.key});
@@ -68,9 +67,9 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   void initState() {
     super.initState();
     // Verification and reset emails follow the app language.
-    ref.read(authControllerProvider.notifier).setLanguageCode(
-          ref.read(localeControllerProvider).languageCode,
-        );
+    ref
+        .read(authControllerProvider.notifier)
+        .setLanguageCode(ref.read(localeControllerProvider).languageCode);
     ref.listen<Locale>(localeControllerProvider, (
       Locale? previous,
       Locale next,
@@ -94,15 +93,15 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         return;
       }
       final SyncMode mode = SyncModeX.fromName(
-        ref.read(sharedPreferencesProvider).getString(
-          SyncModeX.preferenceKey,
-        ),
+        ref.read(sharedPreferencesProvider).getString(SyncModeX.preferenceKey),
       );
       if (_syncedUserId == user.id && _syncedMode == mode) return;
       _syncedUserId = user.id;
       _syncedMode = mode;
       unawaited(
-        ref.read(syncServiceProvider).attach(user.id, enabled: true, mode: mode),
+        ref
+            .read(syncServiceProvider)
+            .attach(user.id, enabled: true, mode: mode),
       );
       unawaited(SyncScheduler.apply(mode));
     });
@@ -225,31 +224,31 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       ),
       child: SnapshotBoundary(
         child: MaterialApp.router(
-        debugShowCheckedModeBanner: false,
-        onGenerateTitle: (BuildContext context) =>
-            AppLocalizations.of(context).appName,
-        theme: AppTheme.light,
-        darkTheme: amoled ? AppTheme.black : AppTheme.dark,
-        themeMode: themeMode.themeMode,
-        locale: locale,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: <LocalizationsDelegate<dynamic>>[
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        routerConfig: router,
-        scrollBehavior: const AppScrollBehavior(),
-        builder: (BuildContext context, Widget? child) => SystemUiFrame(
-          child: MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(settings.textScale.factor),
-            ),
-            child: OrientationGuard(
-              router: router,
-              child: AppUpdateGate(child: child ?? const SizedBox.shrink()),
+          debugShowCheckedModeBanner: false,
+          onGenerateTitle: (BuildContext context) =>
+              AppLocalizations.of(context).appName,
+          theme: AppTheme.light,
+          darkTheme: amoled ? AppTheme.black : AppTheme.dark,
+          themeMode: themeMode.themeMode,
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          routerConfig: router,
+          scrollBehavior: const AppScrollBehavior(),
+          builder: (BuildContext context, Widget? child) => SystemUiFrame(
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(settings.textScale.factor),
+              ),
+              child: OrientationGuard(
+                router: router,
+                child: AppUpdateGate(child: child ?? const SizedBox.shrink()),
+              ),
             ),
           ),
-        ),
         ),
       ),
     );

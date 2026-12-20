@@ -1,6 +1,5 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The one press feedback of the app: a 0.98 scale over 120ms, and a 2px
 /// neutral ring while the control holds keyboard focus.

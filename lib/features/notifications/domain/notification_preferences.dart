@@ -1,9 +1,8 @@
 import 'dart:convert';
 
+import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:anilord/core/constants/storage_keys.dart';
 
 /// What the notification worker is allowed to deliver, and when.
 @immutable
@@ -80,7 +79,9 @@ class NotificationPreferences {
   }
 
   static NotificationPreferences load(SharedPreferences preferences) {
-    final String? raw = preferences.getString(StorageKeys.notificationPreferences);
+    final String? raw = preferences.getString(
+      StorageKeys.notificationPreferences,
+    );
     if (raw == null) return const NotificationPreferences();
     try {
       final Object? decoded = jsonDecode(raw);

@@ -1,7 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/features/auth/domain/change_limits.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final DateTime now = DateTime.utc(2026, 6, 10, 12);
@@ -10,11 +9,17 @@ void main() {
     test('display name cooldown is 24 hours', () {
       expect(kDisplayNameCooldownLimit, const Duration(hours: 24));
       expect(
-        nextDisplayNameChangeAt(now.subtract(const Duration(hours: 23)), now: now),
+        nextDisplayNameChangeAt(
+          now.subtract(const Duration(hours: 23)),
+          now: now,
+        ),
         now.add(const Duration(hours: 1)),
       );
       expect(
-        nextDisplayNameChangeAt(now.subtract(const Duration(hours: 24)), now: now),
+        nextDisplayNameChangeAt(
+          now.subtract(const Duration(hours: 24)),
+          now: now,
+        ),
         isNull,
       );
       expect(nextDisplayNameChangeAt(null, now: now), isNull);
@@ -53,7 +58,10 @@ void main() {
         deviceTime: device,
       );
       expect(clock.offset, const Duration(hours: 1));
-      expect(clock.now(deviceNow: device), device.add(const Duration(hours: 1)));
+      expect(
+        clock.now(deviceNow: device),
+        device.add(const Duration(hours: 1)),
+      );
     });
 
     test('countdown parts split days, hours, minutes and seconds', () {

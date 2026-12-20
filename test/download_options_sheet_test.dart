@@ -1,17 +1,16 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
-import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/features/downloads/data/download_probe.dart';
 import 'package:anilord/features/downloads/domain/download_format.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const AnimeSummary _anime = AnimeSummary(
   ref: AnimeRef(sourceId: 's1', key: 'a1', path: '/anime/a1'),
@@ -58,25 +57,25 @@ Future<void> _pumpSheet(
     ProviderScope(
       overrides: [dataSaverActiveProvider.overrideWithValue(false)],
       child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(
-        body: DownloadOptionsSheet(
-          anime: _anime,
-          episodes: episodes,
-          defaultQuality: DownloadQuality.p720,
-          fallbackQuality: DownloadQuality.p480,
-          loadEstimate: (Episode episode) async =>
-              estimates[episode.ref.opaque] ?? DownloadEstimate.empty,
-          loadFreeBytes: () async => freeBytes,
-          onStart:
-              onStart ??
-              (
-                Map<String, DownloadQuality> qualityByRef,
-                Map<String, String> namesByRef,
-              ) async {},
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DownloadOptionsSheet(
+            anime: _anime,
+            episodes: episodes,
+            defaultQuality: DownloadQuality.p720,
+            fallbackQuality: DownloadQuality.p480,
+            loadEstimate: (Episode episode) async =>
+                estimates[episode.ref.opaque] ?? DownloadEstimate.empty,
+            loadFreeBytes: () async => freeBytes,
+            onStart:
+                onStart ??
+                (
+                  Map<String, DownloadQuality> qualityByRef,
+                  Map<String, String> namesByRef,
+                ) async {},
+          ),
         ),
-      ),
       ),
     ),
   );
@@ -196,8 +195,7 @@ void main() {
       tester,
       episodes: episodes,
       estimates: <String, DownloadEstimate>{
-        for (final Episode episode in episodes)
-          episode.ref.opaque: _estimate(),
+        for (final Episode episode in episodes) episode.ref.opaque: _estimate(),
       },
     );
 

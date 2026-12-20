@@ -2,13 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:disk_space_plus/disk_space_plus.dart';
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -21,9 +16,13 @@ import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
-import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
+import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart';
+import 'package:disk_space_plus/disk_space_plus.dart';
+import 'package:flutter/foundation.dart';
 
 /// What happened when a download was requested.
 enum DownloadStart { started, exists, insufficientSpace, failed }
@@ -107,6 +106,7 @@ class HttpDownloadService implements DownloadService {
        _mediaLibrary = mediaLibrary; // ignore: prefer_initializing_formals
 
   final DownloadStore _store;
+
   /// Read on every resolve, so a refreshed source list is picked up without
   /// recreating the downloader and killing its running transfers.
   final AnimeRepository Function() _repository;
@@ -121,6 +121,7 @@ class HttpDownloadService implements DownloadService {
   static const int _parallelThreshold = 4 * 1024 * 1024;
   static const int _maxAttempts = 3;
   static const Duration _progressInterval = Duration(milliseconds: 400);
+
   /// The shade is redrawn far less often than the page: every update replaces
   /// a notification, and doing that on each tick makes the bar stutter.
   static const Duration _notifyInterval = Duration(milliseconds: 1200);
@@ -287,7 +288,9 @@ class HttpDownloadService implements DownloadService {
     }
 
     final DownloadQuality chosen = quality ?? _prefs.quality;
-    final String? name = (fileName ?? '').trim().isEmpty ? null : fileName!.trim();
+    final String? name = (fileName ?? '').trim().isEmpty
+        ? null
+        : fileName!.trim();
     final DownloadItem item = existing != null
         ? existing.copyWith(
             quality: chosen.resolution,
@@ -395,7 +398,8 @@ class HttpDownloadService implements DownloadService {
       _notifications.paused(
         downloadId: paused.id,
         title: paused.anime.title,
-        body: '${l10n.downloadPausedNotification} • ${(paused.progress * 100).clamp(0, 100).round()}%',
+        body:
+            '${l10n.downloadPausedNotification} • ${(paused.progress * 100).clamp(0, 100).round()}%',
         percent: (paused.progress * 100).clamp(0, 100).round(),
         coverUrl: paused.anime.coverUrl,
         resumeLabel: l10n.downloadResume,
@@ -584,7 +588,7 @@ class HttpDownloadService implements DownloadService {
   Future<void> _run(String id) async {
     final DownloadItem? item = _find(id);
     if (item == null) {
-      _pump();
+      unawaited(_pump());
       return;
     }
     final CancelToken token = CancelToken();
@@ -638,7 +642,7 @@ class HttpDownloadService implements DownloadService {
       }
     } finally {
       _tokens.remove(id);
-      if (!_disposed) _pump();
+      if (!_disposed) unawaited(_pump());
     }
   }
 
@@ -677,7 +681,8 @@ class HttpDownloadService implements DownloadService {
       return byQuality != 0 ? byQuality : a.position.compareTo(b.position);
     });
 
-    for (final ({int position, ResolvedStream stream}) candidate in candidates) {
+    for (final ({int position, ResolvedStream stream}) candidate
+        in candidates) {
       final ResolvedStream stream = candidate.stream;
       if (token.isCancelled) throw _Cancelled();
       if (stream.url.isEmpty) continue;
@@ -935,7 +940,7 @@ class HttpDownloadService implements DownloadService {
     final int status = response.statusCode ?? 0;
     if (status >= 400) throw _Unsupported();
 
-    bool append = existing > 0 && status == 206;
+    final bool append = existing > 0 && status == 206;
     if (!append) existing = 0;
 
     final int length =
@@ -1488,7 +1493,6 @@ class HttpDownloadService implements DownloadService {
       ),
     );
   }
-
 
   @override
   void dispose() {

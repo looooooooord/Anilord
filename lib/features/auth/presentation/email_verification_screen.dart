@@ -1,12 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -19,6 +12,12 @@ import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// The verification screen: the address, a 60-second resend countdown, the
 /// mail app, a silent check every four seconds, a new address and sign-out.
@@ -97,11 +96,10 @@ class _EmailVerificationScreenState
       _startCountdown();
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      showAuthMessage(context, authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      showAuthMessage(
+        context,
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
     } on Object {
       if (mounted) showAuthMessage(context, l10n.authErrorUnknown);
     } finally {
@@ -166,11 +164,10 @@ class _EmailVerificationScreenState
       showAuthMessage(context, l10n.emailVerificationChangeSent);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      showAuthMessage(context, authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      showAuthMessage(
+        context,
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
     } on Object {
       if (mounted) showAuthMessage(context, l10n.authErrorUnknown);
     } finally {

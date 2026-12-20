@@ -1,6 +1,5 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:flutter/foundation.dart';
 
 /// Which account owns the data the running session may read.
 ///

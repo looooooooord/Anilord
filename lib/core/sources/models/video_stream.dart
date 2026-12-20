@@ -1,6 +1,5 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/enums.dart';
+import 'package:flutter/foundation.dart';
 
 /// A subtitle track published beside a stream.
 @immutable

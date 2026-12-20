@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One action in a card sheet.
 ///
@@ -186,4 +185,3 @@ class _CardActionTile extends StatelessWidget {
     );
   }
 }
-

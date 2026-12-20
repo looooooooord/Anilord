@@ -25,8 +25,8 @@ class AppRelease {
     final String tag = json['tag_name']?.toString() ?? '';
     final String version = tag.startsWith('v') ? tag.substring(1) : tag;
     if (version.isEmpty) return null;
-    final List<Object?> rawAssets = json['assets'] as List<Object?>? ??
-        const <Object?>[];
+    final List<Object?> rawAssets =
+        json['assets'] as List<Object?>? ?? const <Object?>[];
     return AppRelease(
       version: version,
       notes: json['body']?.toString() ?? '',
@@ -58,9 +58,7 @@ class AppUpdateService {
       baseUrl: 'https://api.github.com',
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 10),
-      headers: const <String, String>{
-        'Accept': 'application/vnd.github+json',
-      },
+      headers: const <String, String>{'Accept': 'application/vnd.github+json'},
     ),
   );
 

@@ -16,10 +16,7 @@ import 'package:anilord/core/sources/support/title_normalization.dart';
 enum RecommendationGroup { sameSourceFranchise, otherSource, similar }
 
 class RecommendationItem {
-  const RecommendationItem({
-    required this.anime,
-    required this.group,
-  });
+  const RecommendationItem({required this.anime, required this.group});
 
   final AnimeSummary anime;
   final RecommendationGroup group;
@@ -51,9 +48,7 @@ class _Profile {
         sourceType: details.summary.type,
         title: details.summary.title,
       ),
-      tags = normalizedTags(<String>[
-        ...details.summary.genres,
-      ]),
+      tags = normalizedTags(<String>[...details.summary.genres]),
       studio = (details.studio?.trim().isEmpty ?? true)
           ? null
           : foldTitle(details.studio!.trim());
@@ -85,7 +80,11 @@ class _Candidate {
   String get sourceId => anime.ref.sourceId;
 }
 
-_Candidate _candidateOf(AnimeSummary anime, {int? relationOrder, bool relationData = false}) {
+_Candidate _candidateOf(
+  AnimeSummary anime, {
+  int? relationOrder,
+  bool relationData = false,
+}) {
   final TitleInfo info = parseTitle(anime.title);
   return _Candidate(
     anime: anime,
@@ -230,7 +229,9 @@ List<AnimeSummary> rankOtherSourceVersions({
     for (final AnimeSummary item in exclude) item.ref.opaque,
   };
   final Set<String> subjectKeys = profile.keys;
-  final int subjectSeason = _seasonOf(_candidateOf(profile.summary, relationData: false));
+  final int subjectSeason = _seasonOf(
+    _candidateOf(profile.summary, relationData: false),
+  );
   final List<_Candidate> matched = <_Candidate>[];
   for (final AnimeSummary anime in candidates) {
     if (anime.ref.sourceId == profile.summary.ref.sourceId) continue;
@@ -247,7 +248,9 @@ List<AnimeSummary> rankOtherSourceVersions({
     if (!typesMatch) continue;
     final int season = _seasonOf(candidate);
     if (season != subjectSeason && subjectSeason != 0 && season != 0) continue;
-    final bool altTitle = franchiseKeysOfSummary(anime).intersection(subjectKeys).isEmpty;
+    final bool altTitle = franchiseKeysOfSummary(anime)
+        .intersection(subjectKeys)
+        .isEmpty;
     if (altTitle) continue;
     matched.add(candidate);
   }
@@ -307,9 +310,7 @@ List<AnimeSummary> rankSimilar({
     if (byRating != 0) return byRating;
     return a.anime.title.compareTo(b.anime.title);
   });
-  return <AnimeSummary>[
-    for (final row in ranked.take(limit)) row.anime,
-  ];
+  return <AnimeSummary>[for (final row in ranked.take(limit)) row.anime];
 }
 
 /// Builds all three groups in strict priority order.

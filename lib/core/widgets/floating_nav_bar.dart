@@ -1,13 +1,12 @@
 import 'dart:ui';
 
-import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The floating pill navigation bar: a blurred, translucent surface hovering
 /// above the content, carrying the four tabs of the app behind one sliding
@@ -88,16 +87,13 @@ class FloatingNavBar extends StatelessWidget {
 }
 
 /// The destinations, in the order the shell branches are declared.
-const List<({IconData icon, IconData activeIcon})> _destinations =
-    <({IconData icon, IconData activeIcon})>[
-      (icon: PhosphorIconsRegular.sparkle, activeIcon: PhosphorIconsFill.sparkle),
-      (icon: PhosphorIconsRegular.compass, activeIcon: PhosphorIconsFill.compass),
-      (icon: PhosphorIconsRegular.books, activeIcon: PhosphorIconsFill.books),
-      (
-        icon: PhosphorIconsRegular.gearSix,
-        activeIcon: PhosphorIconsFill.gearSix,
-      ),
-    ];
+const List<({IconData icon, IconData activeIcon})>
+_destinations = <({IconData icon, IconData activeIcon})>[
+  (icon: PhosphorIconsRegular.sparkle, activeIcon: PhosphorIconsFill.sparkle),
+  (icon: PhosphorIconsRegular.compass, activeIcon: PhosphorIconsFill.compass),
+  (icon: PhosphorIconsRegular.books, activeIcon: PhosphorIconsFill.books),
+  (icon: PhosphorIconsRegular.gearSix, activeIcon: PhosphorIconsFill.gearSix),
+];
 
 /// The bar itself: one pill springs from tab to tab, the icon crossfades from
 /// the regular weight to the fill weight with a small pop, and the label of
@@ -181,8 +177,7 @@ class _NavBarContentState extends State<NavBarContent>
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           const double inset = AppSpacing.xs;
-          final double slot =
-              (constraints.maxWidth - inset * 2) / count;
+          final double slot = (constraints.maxWidth - inset * 2) / count;
           return Stack(
             children: <Widget>[
               AnimatedBuilder(
@@ -268,19 +263,18 @@ class _NavBarContentState extends State<NavBarContent>
                   duration: AppDurations.tabSwitch,
                   switchInCurve: AppCurves.standard,
                   switchOutCurve: AppCurves.standard,
-                  transitionBuilder: (
-                    Widget child,
-                    Animation<double> animation,
-                  ) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(-0.12, 0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  ),
+                  transitionBuilder:
+                      (Widget child, Animation<double> animation) =>
+                          FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(-0.12, 0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          ),
                   child: selected
                       ? Padding(
                           key: const ValueKey<String>('label'),
@@ -339,13 +333,14 @@ class _AnimatedNavIcon extends StatelessWidget {
       duration: AppDurations.fast,
       switchInCurve: Curves.easeOutBack,
       switchOutCurve: AppCurves.standard,
-      transitionBuilder: (Widget child, Animation<double> animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.78, end: 1).animate(animation),
-          child: child,
-        ),
-      ),
+      transitionBuilder: (Widget child, Animation<double> animation) =>
+          FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.78, end: 1).animate(animation),
+              child: child,
+            ),
+          ),
       child: Icon(
         active ? activeIcon : icon,
         key: ValueKey<bool>(active),

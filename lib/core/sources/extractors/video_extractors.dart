@@ -1,12 +1,11 @@
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
-import 'package:html/parser.dart' as html;
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:html/parser.dart' as html;
 
 /// Resolves the mirror links published by the catalogues into media streams.
 ///
@@ -46,7 +45,7 @@ class VideoExtraction {
           );
           final files = response.data?['files'];
           if (files is! List || files.isEmpty) return null;
-          final entries = files.whereType<Map>().toList()
+          final entries = files.whereType<Map<String, dynamic>>().toList()
             ..sort(
               (a, b) => ((b['size'] as num?) ?? 0).compareTo(
                 (a['size'] as num?) ?? 0,
@@ -88,7 +87,9 @@ class VideoExtraction {
       return _stream(
         resolved,
         quality: quality,
-        headers: const <String, String>{'Referer': 'https://www.mediafire.com/'},
+        headers: const <String, String>{
+          'Referer': 'https://www.mediafire.com/',
+        },
       );
     } on Object catch (error) {
       _log('media-fire', error);
@@ -113,7 +114,8 @@ class VideoExtraction {
           responseType: ResponseType.plain,
           headers: <String, String>{
             ...headers,
-            'Accept': 'application/vnd.apple.mpegurl, application/x-mpegURL, */*',
+            'Accept':
+                'application/vnd.apple.mpegurl, application/x-mpegURL, */*',
           },
         ),
       );
@@ -153,11 +155,8 @@ class VideoExtraction {
   }
 
   /// Wraps a plain link with the headers its host requires.
-  VideoStream direct(String url, {String? quality}) => _stream(
-    url,
-    quality: quality,
-    headers: <String, String>{'Referer': url},
-  );
+  VideoStream direct(String url, {String? quality}) =>
+      _stream(url, quality: quality, headers: <String, String>{'Referer': url});
 
   Future<String> _mediaFirePage(String url) async {
     final response = await _dio.get<String>(
@@ -191,9 +190,8 @@ class VideoExtraction {
       if (href != null && href.isNotEmpty) return _unescape(href);
     }
     final direct = RegExp(r'href="(https://download[^"]+)"').firstMatch(page);
-    final button = RegExp(
-      r'id="downloadButton"[^>]*?href="([^"]+)"',
-    ).firstMatch(page);
+    final button = RegExp(r'id="downloadButton"[^>]*?href="([^"]+)"')
+        .firstMatch(page);
     final href = direct?.group(1) ?? button?.group(1);
     if (href == null || href.isEmpty) return null;
     return _unescape(href);
@@ -251,4 +249,7 @@ Object? decodePercentEncoded(String body) => Uri.decodeComponent(body);
 
 /// Encodes headers into a stable, cacheable map form.
 Map<String, String> copyHeaders(Map<String, String> headers) =>
-    Map<String, String>.unmodifiable(jsonDecode(jsonEncode(headers)));
+    Map<String, String>.unmodifiable(
+      (jsonDecode(jsonEncode(headers)) as Map<String, dynamic>)
+          .cast<String, String>(),
+    );

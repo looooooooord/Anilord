@@ -1,9 +1,8 @@
 import 'dart:ui';
 
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-
-import 'package:anilord/core/theme/app_tokens.dart';
 
 /// The translucent, blurred panel that slides in from the end side.
 class PlayerSidePanel extends StatelessWidget {
@@ -110,9 +109,7 @@ class PlayerPanelSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(
-              bottom: AppSpacing.xs,
-            ),
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xs),
             child: Text(
               title,
               style: theme.textTheme.labelLarge?.copyWith(
@@ -149,7 +146,7 @@ class PlayerPanelOption extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.all(Radius.circular(AppRadii.medium)),
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadii.medium)),
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: AppSpacing.xs,
@@ -164,8 +161,7 @@ class PlayerPanelOption extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: selected ? Colors.white : Colors.white70,
-                  fontWeight:
-                      selected ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
             ),

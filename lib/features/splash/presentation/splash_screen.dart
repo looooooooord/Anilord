@@ -1,17 +1,16 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
-import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Continues the native splash: the same mark, at the same size, in the same
 /// centred position on the same background. One calm fade, nothing else, then

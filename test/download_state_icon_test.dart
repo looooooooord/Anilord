@@ -1,11 +1,10 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_state_icon.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 const AnimeSummary _anime = AnimeSummary(
   ref: AnimeRef(sourceId: 's1', key: 'a1'),
@@ -88,7 +87,9 @@ void main() {
             builder: (BuildContext context, StateSetter setState) {
               return TextButton(
                 onPressed: () => setState(() {}),
-                child: DownloadStateIcon(item: _item(DownloadStatus.downloading)),
+                child: DownloadStateIcon(
+                  item: _item(DownloadStatus.downloading),
+                ),
               );
             },
           ),

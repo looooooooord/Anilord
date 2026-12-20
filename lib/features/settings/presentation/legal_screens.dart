@@ -1,16 +1,11 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/settings/data/legal_content.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A readable long-form page shared by the privacy and terms screens.
 class LegalPage extends StatelessWidget {
-  const LegalPage({
-    super.key,
-    required this.title,
-    required this.sections,
-  });
+  const LegalPage({super.key, required this.title, required this.sections});
 
   final String title;
   final List<LegalSection> sections;
@@ -70,7 +65,9 @@ class PrivacyScreen extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     return LegalPage(
       title: l10n.privacyTitle,
-      sections: LegalContent.privacy(Localizations.localeOf(context).languageCode),
+      sections: LegalContent.privacy(
+        Localizations.localeOf(context).languageCode,
+      ),
     );
   }
 }
@@ -83,7 +80,9 @@ class TermsScreen extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     return LegalPage(
       title: l10n.termsTitle,
-      sections: LegalContent.terms(Localizations.localeOf(context).languageCode),
+      sections: LegalContent.terms(
+        Localizations.localeOf(context).languageCode,
+      ),
     );
   }
 }

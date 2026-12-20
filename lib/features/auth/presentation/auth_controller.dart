@@ -1,20 +1,14 @@
 import 'dart:async';
 
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/session/account_data_purge.dart';
 import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
-import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -22,6 +16,10 @@ import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The authentication backend used by every screen. Swapping this provider's
 /// implementation for Firebase is the only change the screens ever need.
@@ -74,10 +72,10 @@ class AuthController extends AsyncNotifier<AppUser?> {
   void _onSessionChanged(AppUser? user) {
     final AppUser? previous = state.asData?.value;
     unawaited(
-      _adoptSession(
-        SessionScope.forUser(previous),
-        user,
-      ).catchError((Object error, StackTrace stack) {
+      _adoptSession(SessionScope.forUser(previous), user).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
         DiagnosticsLog.instance.error('session', error);
       }),
     );
@@ -89,7 +87,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
     final SessionScope next = SessionScope.forUser(user);
     final bool deliberateExit = _intentionalSignOut && user == null;
     final bool endedElsewhere =
-        user == null && !_intentionalSignOut && previous.id != SessionScope.none.id;
+        user == null &&
+        !_intentionalSignOut &&
+        previous.id != SessionScope.none.id;
     if (endedElsewhere) {
       // Deleted, disabled or revoked from another device: leave a notice for
       // the sign-in screen and no data behind.
@@ -101,9 +101,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
       _intentionalSignOut = false;
     }
     if (!_intentionalSignOut) {
-      final SharedPreferences preferences = ref.read(
-        sharedPreferencesProvider,
-      );
+      final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
       if (next.isAccount) {
         await preferences.setString(StorageKeys.sessionScope, next.id);
       } else {

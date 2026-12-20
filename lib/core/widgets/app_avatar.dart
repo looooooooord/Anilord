@@ -25,8 +25,8 @@ class AppAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final String? path = avatarUrl;
-    final int cacheWidth =
-        (size * MediaQuery.devicePixelRatioOf(context)).round();
+    final int cacheWidth = (size * MediaQuery.devicePixelRatioOf(context))
+        .round();
 
     return Container(
       width: size,
@@ -43,43 +43,42 @@ class AppAvatar extends StatelessWidget {
         child: path == null || path.isEmpty
             ? _fallback(scheme)
             : (path.startsWith('http://') || path.startsWith('https://')
-                ? Image.network(
-                    path,
-                    fit: BoxFit.cover,
-                    cacheWidth: cacheWidth,
-                    loadingBuilder: (
-                      BuildContext context,
-                      Widget child,
-                      ImageChunkEvent? progress,
-                    ) =>
-                        progress == null ? child : _skeleton(scheme),
-                    errorBuilder:
-                        (BuildContext context, Object error, StackTrace? stack) =>
-                            _fallback(scheme),
-                  )
-                : path.startsWith('data:')
-                    ? Image.memory(
-                        base64Decode(path.split(',').last),
-                        fit: BoxFit.cover,
-                        cacheWidth: cacheWidth,
-                        errorBuilder: (
-                          BuildContext context,
-                          Object error,
-                          StackTrace? stack,
-                        ) =>
-                            _fallback(scheme),
-                      )
-                    : Image.file(
-                        File(path),
-                        fit: BoxFit.cover,
-                        cacheWidth: cacheWidth,
-                        errorBuilder: (
-                          BuildContext context,
-                          Object error,
-                          StackTrace? stack,
-                        ) =>
-                            _fallback(scheme),
-                      )),
+                  ? Image.network(
+                      path,
+                      fit: BoxFit.cover,
+                      cacheWidth: cacheWidth,
+                      loadingBuilder: (
+                        BuildContext context,
+                        Widget child,
+                        ImageChunkEvent? progress,
+                      ) => progress == null ? child : _skeleton(scheme),
+                      errorBuilder: (
+                        BuildContext context,
+                        Object error,
+                        StackTrace? stack,
+                      ) => _fallback(scheme),
+                    )
+                  : path.startsWith('data:')
+                  ? Image.memory(
+                      base64Decode(path.split(',').last),
+                      fit: BoxFit.cover,
+                      cacheWidth: cacheWidth,
+                      errorBuilder: (
+                        BuildContext context,
+                        Object error,
+                        StackTrace? stack,
+                      ) => _fallback(scheme),
+                    )
+                  : Image.file(
+                      File(path),
+                      fit: BoxFit.cover,
+                      cacheWidth: cacheWidth,
+                      errorBuilder: (
+                        BuildContext context,
+                        Object error,
+                        StackTrace? stack,
+                      ) => _fallback(scheme),
+                    )),
       ),
     );
   }

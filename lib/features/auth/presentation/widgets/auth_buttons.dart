@@ -1,6 +1,5 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The main action: a full-width pill in brand red, with a small inline
 /// spinner while it waits.
@@ -29,9 +28,7 @@ class AuthPrimaryButton extends StatelessWidget {
         foregroundColor: scheme.onPrimary,
         disabledBackgroundColor: scheme.primary.withValues(alpha: 0.55),
         disabledForegroundColor: scheme.onPrimary.withValues(alpha: 0.9),
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.pillShape,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         textStyle: theme.textTheme.labelLarge,
       ),
       child: AnimatedSwitcher(
@@ -87,9 +84,7 @@ class AuthGoogleButton extends StatelessWidget {
               ? Colors.transparent
               : const Color(0xFFE3E3E3),
         ),
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.pillShape,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         textStyle: theme.textTheme.labelLarge?.copyWith(color: ink),
       ),
       child: AnimatedSwitcher(

@@ -48,8 +48,8 @@ class AppTitleText extends StatelessWidget {
   /// The direction of the dominant script in [value].
   static TextDirection directionOf(String value) =>
       Bidi.detectRtlDirectionality(value)
-          ? TextDirection.rtl
-          : TextDirection.ltr;
+      ? TextDirection.rtl
+      : TextDirection.ltr;
 
   @override
   Widget build(BuildContext context) {

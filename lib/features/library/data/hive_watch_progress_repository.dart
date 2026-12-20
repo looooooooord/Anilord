@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:hive_ce/hive.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:hive_ce/hive.dart';
 
 Map<String, Object?> _asMap(Object? value) => value is Map
     ? value.map<String, Object?>(
@@ -132,10 +131,7 @@ class HiveWatchProgressRepository implements WatchProgressRepository {
   void _listen() {
     _watch?.cancel();
     if (_closed) return;
-    _watch = _box.watch().listen(
-      (BoxEvent _) => _emit(),
-      onDone: _listen,
-    );
+    _watch = _box.watch().listen((BoxEvent _) => _emit(), onDone: _listen);
   }
 
   void _emit() {

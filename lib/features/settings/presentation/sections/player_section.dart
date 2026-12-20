@@ -1,11 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_sheets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 class PlayerSection extends ConsumerWidget {
   const PlayerSection({super.key});
@@ -80,19 +79,15 @@ class PlayerSection extends ConsumerWidget {
           title: l10n.settingsDefaultSpeed,
           value: _speedLabel(prefs.speed),
           onTap: () async {
-            final double? speed =
-                await showSettingsChoiceSheet<double>(
-                  context,
-                  title: l10n.settingsDefaultSpeed,
-                  selected: prefs.speed,
-                  options: <ChoiceOption<double>>[
-                    for (final double value in _speeds)
-                      ChoiceOption<double>(
-                        value: value,
-                        label: _speedLabel(value),
-                      ),
-                  ],
-                );
+            final double? speed = await showSettingsChoiceSheet<double>(
+              context,
+              title: l10n.settingsDefaultSpeed,
+              selected: prefs.speed,
+              options: <ChoiceOption<double>>[
+                for (final double value in _speeds)
+                  ChoiceOption<double>(value: value, label: _speedLabel(value)),
+              ],
+            );
             if (speed == null) return;
             await controller.update(prefs.copyWith(speed: speed));
           },
@@ -102,19 +97,18 @@ class PlayerSection extends ConsumerWidget {
           title: l10n.settingsSeekDuration,
           value: l10n.secondsShort(prefs.seekSeconds),
           onTap: () async {
-            final int? seconds =
-                await showSettingsChoiceSheet<int>(
-                  context,
-                  title: l10n.settingsSeekDuration,
-                  selected: prefs.seekSeconds,
-                  options: <ChoiceOption<int>>[
-                    for (final int value in _seek)
-                      ChoiceOption<int>(
-                        value: value,
-                        label: l10n.secondsShort(value),
-                      ),
-                  ],
-                );
+            final int? seconds = await showSettingsChoiceSheet<int>(
+              context,
+              title: l10n.settingsSeekDuration,
+              selected: prefs.seekSeconds,
+              options: <ChoiceOption<int>>[
+                for (final int value in _seek)
+                  ChoiceOption<int>(
+                    value: value,
+                    label: l10n.secondsShort(value),
+                  ),
+              ],
+            );
             if (seconds == null) return;
             await controller.update(prefs.copyWith(seekSeconds: seconds));
           },

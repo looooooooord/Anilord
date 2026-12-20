@@ -1,5 +1,11 @@
 import 'dart:ui';
 
+import 'package:anilord/features/library/data/hive_library_repository.dart';
+import 'package:anilord/features/library/data/hive_watch_progress_repository.dart';
+import 'package:anilord/features/notifications/data/notification_worker.dart';
+import 'package:anilord/features/sync/data/sync_service.dart';
+import 'package:anilord/features/sync/domain/sync_mode.dart';
+import 'package:anilord/features/watch_stats/data/hive_watch_stats_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -7,13 +13,6 @@ import 'package:flutter/widgets.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
-
-import 'package:anilord/features/library/data/hive_library_repository.dart';
-import 'package:anilord/features/library/data/hive_watch_progress_repository.dart';
-import 'package:anilord/features/notifications/data/notification_worker.dart';
-import 'package:anilord/features/sync/data/sync_service.dart';
-import 'package:anilord/features/sync/domain/sync_mode.dart';
-import 'package:anilord/features/watch_stats/data/hive_watch_stats_repository.dart';
 
 /// Schedules the periodic cloud sync with the same Workmanager instance that
 /// the notification worker uses. Android keeps this task across reboots and

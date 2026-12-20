@@ -46,9 +46,10 @@ extension JsonMapX on Map<String, dynamic>? {
 }
 
 extension JsonListX on List<dynamic> {
-  List<String> asStringList() => map((e) => e?.toString().trim() ?? '')
-      .where((e) => e.isNotEmpty)
-      .toList(growable: false);
+  List<String> asStringList() =>
+      map((e) => e?.toString().trim() ?? '')
+          .where((e) => e.isNotEmpty)
+          .toList(growable: false);
 }
 
 final RegExp _tags = RegExp(r'<[^>]*>');

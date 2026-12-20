@@ -1,16 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:hive_ce_flutter/hive_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/app.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
@@ -22,15 +12,24 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
-import 'package:anilord/features/library/domain/watch_progress.dart';
-import 'package:anilord/features/watch_stats/data/hive_watch_stats_repository.dart';
-import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
+import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
-import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/data/notification_worker.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
+import 'package:anilord/features/watch_stats/data/hive_watch_stats_repository.dart';
+import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
   // A failing frame shows the calm placeholder instead of the red screen.
@@ -108,7 +107,7 @@ Future<void> _afterFirstFrame(SharedPreferences preferences) async {
 /// Decodes the splash mark before the first frame, so the hand-off from the
 /// native splash never shows an empty frame.
 Future<void> _warmBottomLayer() async {
-  final ImageProvider<Object> mark = const AssetImage(
+  const ImageProvider<Object> mark = AssetImage(
     'assets/branding/splash_mark.png',
   );
   final ImageStream stream = mark.resolve(ImageConfiguration.empty);

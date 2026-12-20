@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/features/auth/presentation/username_checker.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('suggestUsernames', () {
@@ -107,11 +106,9 @@ void main() {
       expect(machine.resolve(state.requestId, available: false), isTrue);
       expect(machine.state.status, UsernameStatus.taken);
       expect(
-        machine.setSuggestions(
-          'alice',
-          <String>['alice_26'],
-          requestId: state.requestId,
-        ),
+        machine.setSuggestions('alice', <String>[
+          'alice_26',
+        ], requestId: state.requestId),
         isTrue,
       );
       expect(machine.state.suggestions, <String>['alice_26']);
@@ -149,47 +146,53 @@ void main() {
   });
 
   group('verifiedUsernameSuggestions', () {
-    test('returns up to three available names and skips taken/errors', () async {
-      final Set<String> taken = <String>{'alice_26', 'alice.26'};
-      var calls = 0;
-      final List<String> result = await verifiedUsernameSuggestions(
-        candidates: <String>[
-          'alice_26',
-          'alice.26',
-          'alice2026',
-          'the_alice',
-          'alice_261',
-        ],
-        isCurrent: () => true,
-        check: (String name) async {
-          calls++;
-          if (name == 'the_alice') throw StateError('network');
-          return !taken.contains(name);
-        },
-        limit: 3,
-      );
-      expect(result, <String>['alice2026', 'alice_261']);
-      expect(calls, 5);
-    });
+    test(
+      'returns up to three available names and skips taken/errors',
+      () async {
+        final Set<String> taken = <String>{'alice_26', 'alice.26'};
+        var calls = 0;
+        final List<String> result = await verifiedUsernameSuggestions(
+          candidates: <String>[
+            'alice_26',
+            'alice.26',
+            'alice2026',
+            'the_alice',
+            'alice_261',
+          ],
+          isCurrent: () => true,
+          check: (String name) async {
+            calls++;
+            if (name == 'the_alice') throw StateError('network');
+            return !taken.contains(name);
+          },
+          limit: 3,
+        );
+        expect(result, <String>['alice2026', 'alice_261']);
+        expect(calls, 5);
+      },
+    );
 
-    test('drops a suggestion when the input changes during the check', () async {
-      int calls = 0;
-      bool active = true;
-      final Completer<bool> gate = Completer<bool>();
-      final Future<List<String>> pending = verifiedUsernameSuggestions(
-        candidates: <String>['alice_26', 'alice.26', 'alice2026'],
-        isCurrent: () => active,
-        check: (String name) {
-          calls++;
-          return gate.future;
-        },
-        limit: 3,
-      );
-      active = false;
-      gate.complete(true);
-      final List<String> result = await pending;
-      expect(result, isEmpty);
-      expect(calls, 1);
-    });
+    test(
+      'drops a suggestion when the input changes during the check',
+      () async {
+        int calls = 0;
+        bool active = true;
+        final Completer<bool> gate = Completer<bool>();
+        final Future<List<String>> pending = verifiedUsernameSuggestions(
+          candidates: <String>['alice_26', 'alice.26', 'alice2026'],
+          isCurrent: () => active,
+          check: (String name) {
+            calls++;
+            return gate.future;
+          },
+          limit: 3,
+        );
+        active = false;
+        gate.complete(true);
+        final List<String> result = await pending;
+        expect(result, isEmpty);
+        expect(calls, 1);
+      },
+    );
   });
 }

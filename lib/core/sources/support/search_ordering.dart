@@ -84,14 +84,12 @@ int searchSeasonNumber(AnimeSummary anime) =>
 bool _isSeason(AnimeSummary anime) => searchCategoryRank(anime) == 0;
 
 int _compareInsideGroup(_Entry a, _Entry b) {
-  final int category = searchCategoryRank(a.anime).compareTo(
-    searchCategoryRank(b.anime),
-  );
+  final int category = searchCategoryRank(a.anime)
+      .compareTo(searchCategoryRank(b.anime));
   if (category != 0) return category;
   if (_isSeason(a.anime) && _isSeason(b.anime)) {
-    final int season = searchSeasonNumber(a.anime).compareTo(
-      searchSeasonNumber(b.anime),
-    );
+    final int season = searchSeasonNumber(a.anime)
+        .compareTo(searchSeasonNumber(b.anime));
     if (season != 0) return season;
   }
   final int year = (a.anime.year ?? 9999).compareTo(b.anime.year ?? 9999);

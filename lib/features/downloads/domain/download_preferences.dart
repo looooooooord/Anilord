@@ -1,10 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The resolutions a download may use.
 enum DownloadQuality {

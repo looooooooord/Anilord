@@ -1,12 +1,11 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 /// A rendition that was verified to answer like media, not like a page.
 ///

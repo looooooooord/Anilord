@@ -1,9 +1,8 @@
-import 'package:flutter_test/flutter_test.dart';
-
-import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/support/title_normalization.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 AnimeSummary _anime(String title, {String? alt, AnimeType? type}) =>
     AnimeSummary(
@@ -54,9 +53,7 @@ void main() {
       final Set<String> b = franchiseKeysOfSummary(
         _anime('Attack on Titan 2nd Season'),
       );
-      final Set<String> c = franchiseKeysOfSummary(
-        _anime('Attack on Titan'),
-      );
+      final Set<String> c = franchiseKeysOfSummary(_anime('Attack on Titan'));
       expect(a, b);
       expect(a, c);
       expect(a.single, 'attack on titan');
@@ -64,10 +61,7 @@ void main() {
 
     test('type detection from source data and title markers', () {
       expect(
-        detectAnimeType(
-          sourceType: AnimeType.movie,
-          title: 'Some Title',
-        ),
+        detectAnimeType(sourceType: AnimeType.movie, title: 'Some Title'),
         AnimeType.movie,
       );
       expect(
@@ -79,16 +73,10 @@ void main() {
         AnimeType.ova,
       );
       expect(
-        detectAnimeType(
-          sourceType: AnimeType.unknown,
-          title: 'X حلقة خاصة',
-        ),
+        detectAnimeType(sourceType: AnimeType.unknown, title: 'X حلقة خاصة'),
         AnimeType.special,
       );
-      expect(
-        isUpcoming(status: AnimeStatus.upcoming, title: 'X'),
-        isTrue,
-      );
+      expect(isUpcoming(status: AnimeStatus.upcoming, title: 'X'), isTrue);
       expect(
         isUpcoming(status: AnimeStatus.ongoing, title: 'X قريباً'),
         isTrue,

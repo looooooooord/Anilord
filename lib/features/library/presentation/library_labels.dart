@@ -1,8 +1,7 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 extension LibrarySectionPresentation on LibrarySection {
   String label(AppLocalizations l10n) => switch (this) {

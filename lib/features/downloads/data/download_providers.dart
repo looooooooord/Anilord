@@ -1,10 +1,5 @@
 import 'dart:io';
 
-import 'package:disk_space_plus/disk_space_plus.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:path_provider/path_provider.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/session/session_providers.dart';
@@ -17,6 +12,10 @@ import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
+import 'package:disk_space_plus/disk_space_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:path_provider/path_provider.dart';
 
 const String _downloadsBoxName = 'downloads';
 const String _downloadsFolder = 'media';
@@ -122,12 +121,11 @@ final downloadItemsProvider = StreamProvider<List<DownloadItem>>((ref) async* {
   // Only the page is filtered: the downloads themselves keep running and the
   // files stay on disk for when the setting returns.
   yield* store.watch().map(
-    (List<DownloadItem> items) => List<DownloadItem>.unmodifiable(
-      <DownloadItem>[
-        for (final DownloadItem item in items)
-          if (!gate.hidesSummary(item.anime)) item,
-      ],
-    ),
+    (List<DownloadItem> items) =>
+        List<DownloadItem>.unmodifiable(<DownloadItem>[
+          for (final DownloadItem item in items)
+            if (!gate.hidesSummary(item.anime)) item,
+        ]),
   );
 });
 

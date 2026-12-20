@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps the status and navigation bar icons legible: dark icons on light
 /// surfaces, light icons on dark and black surfaces.

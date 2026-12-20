@@ -1,10 +1,9 @@
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:toastification/toastification.dart';
-
-import 'package:anilord/core/theme/app_colors.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
 
 /// How a toast reads: a neutral surface with only its icon in colour.
 enum AppToastKind { success, info, warning, error }

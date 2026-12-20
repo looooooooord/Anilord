@@ -1,7 +1,6 @@
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-
-import 'package:anilord/core/theme/app_tokens.dart';
 
 /// A first-page failure: one mark, one short line, one way back.
 class AppErrorState extends StatelessWidget {
@@ -163,9 +162,7 @@ class PagingErrorRow extends StatelessWidget {
           ),
           TextButton(
             onPressed: onRetry,
-            style: TextButton.styleFrom(
-              textStyle: theme.textTheme.labelMedium,
-            ),
+            style: TextButton.styleFrom(textStyle: theme.textTheme.labelMedium),
             child: Text(retryLabel),
           ),
         ],

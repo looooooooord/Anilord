@@ -1,8 +1,7 @@
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-
-import 'package:anilord/core/theme/app_tokens.dart';
 
 /// A rounded filled field shared by every auth screen: brand-red focus ring,
 /// optional prefix icon, and an eye toggle for passwords.

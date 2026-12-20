@@ -1,11 +1,10 @@
 import 'dart:async';
 
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/utils/preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/core/utils/preferences.dart';
 
 /// When the app should behave as if data is expensive.
 enum DataSaverMode {

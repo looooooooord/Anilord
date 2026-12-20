@@ -1,7 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
@@ -18,6 +14,9 @@ import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 enum AnimeCardVariant { episode, anime }
 
@@ -186,10 +185,7 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
                           const SizedBox(width: AppSpacing.xs),
                         ],
                         if (widget.anime != null) ...[
-                          AnimeTypeBadge.forAnime(
-                            widget.anime!,
-                            compact: true,
-                          ),
+                          AnimeTypeBadge.forAnime(widget.anime!, compact: true),
                           const SizedBox(width: AppSpacing.xs),
                         ],
                         Flexible(child: _badge(context, numbers)),
@@ -371,9 +367,8 @@ class _ReleaseTime extends ConsumerWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.numeric(
-              Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
         ),

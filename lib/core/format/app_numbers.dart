@@ -1,11 +1,10 @@
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/l10n/locale_controller.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/core/l10n/locale_controller.dart';
-import 'package:anilord/core/settings/app_settings.dart';
 
 /// The digits Anilord shows. Text inputs, verification codes and PIN entries
 /// are never converted; only the numbers the interface prints.
@@ -27,7 +26,10 @@ enum AppDigits {
 /// still reads `1,234.5` and an Arabic-Indic one reads `١٬٢٣٤٫٥`.
 @immutable
 class AppNumbers {
-  const AppNumbers({required this.languageCode, this.digits = AppDigits.western});
+  const AppNumbers({
+    required this.languageCode,
+    this.digits = AppDigits.western,
+  });
 
   final String languageCode;
   final AppDigits digits;
@@ -64,18 +66,16 @@ class AppNumbers {
     final StringBuffer buffer = StringBuffer();
     for (final int rune in value.runes) {
       final int index = _arabicDigits.runes.toList().indexOf(rune);
-      buffer.write(index < 0 ? String.fromCharCode(rune) : _westernDigits[index]);
+      buffer.write(
+        index < 0 ? String.fromCharCode(rune) : _westernDigits[index],
+      );
     }
-    return buffer
-        .toString()
-        .replaceAll('٬', ',')
-        .replaceAll('٫', '.');
+    return buffer.toString().replaceAll('٬', ',').replaceAll('٫', '.');
   }
 
   /// A whole number with grouping, e.g. `1,204` or `١٬٢٠٤`.
-  String integer(num value) => text(
-    NumberFormat.decimalPattern(_digitLocale).format(value.round()),
-  );
+  String integer(num value) =>
+      text(NumberFormat.decimalPattern(_digitLocale).format(value.round()));
 
   /// A fixed-decimal number, e.g. a rating `8.4` or another `٨٫٤`.
   String decimal(num value, {int fractionDigits = 1}) => text(
@@ -133,10 +133,7 @@ class AppNumbers {
 final appNumbersProvider = Provider<AppNumbers>((Ref ref) {
   final AppSettings settings = ref.watch(appSettingsProvider);
   final Locale locale = ref.watch(localeControllerProvider);
-  return AppNumbers(
-    languageCode: locale.languageCode,
-    digits: settings.digits,
-  );
+  return AppNumbers(languageCode: locale.languageCode, digits: settings.digits);
 });
 
 /// The formatter for callers that only hold a [BuildContext].

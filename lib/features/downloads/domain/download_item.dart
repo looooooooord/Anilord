@@ -1,8 +1,7 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
+import 'package:flutter/foundation.dart';
 
 /// Where an episode download stands.
 enum DownloadStatus {

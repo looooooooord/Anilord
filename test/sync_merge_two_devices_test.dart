@@ -1,10 +1,9 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/sync/domain/sync_mode.dart';
 import 'package:anilord/features/sync/domain/sync_rules.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 DailyWatchStats _day(DateTime date, {required int seconds, int episodes = 0}) {
   return DailyWatchStats(
@@ -81,7 +80,7 @@ void main() {
       DailyWatchStats baselineA = cloud;
 
       // Device B pulls A's copy before its first push: remote + B's delta.
-      DailyWatchStats mergedB = mergeDailyStats(
+      final DailyWatchStats mergedB = mergeDailyStats(
         local: deviceB,
         baseline: null,
         remote: cloud,
@@ -89,10 +88,10 @@ void main() {
       expect(mergedB.watchedSeconds, 500);
       expect(mergedB.episodes, 2);
       cloud = mergedB;
-      DailyWatchStats baselineB = mergedB;
+      final DailyWatchStats baselineB = mergedB;
 
       // Device A pulls the new cloud copy; no local change means no add.
-      DailyWatchStats syncedA = mergeDailyStats(
+      final DailyWatchStats syncedA = mergeDailyStats(
         local: deviceA,
         baseline: baselineA,
         remote: cloud,
@@ -103,7 +102,7 @@ void main() {
       // Device A now has 500 locally after the pull and watches 100 more
       // seconds; only that 100-second delta is added to the cloud copy.
       final DailyWatchStats deviceA2 = _day(day, seconds: 600, episodes: 1);
-      DailyWatchStats pushedA = mergeDailyStats(
+      final DailyWatchStats pushedA = mergeDailyStats(
         local: deviceA2,
         baseline: baselineA,
         remote: cloud,
@@ -113,7 +112,7 @@ void main() {
       baselineA = pushedA;
 
       // Device B pulls again; it did not change, so the cloud stays 600.
-      DailyWatchStats syncedB = mergeDailyStats(
+      final DailyWatchStats syncedB = mergeDailyStats(
         local: deviceB,
         baseline: baselineB,
         remote: cloud,
@@ -185,7 +184,11 @@ void main() {
         remote: remote,
       );
       expect(merged['appearance.themeMode'], 'dark', reason: 'local changed');
-      expect(merged['appearance.locale'], 'en', reason: 'unchanged locally takes remote');
+      expect(
+        merged['appearance.locale'],
+        'en',
+        reason: 'unchanged locally takes remote',
+      );
       expect(merged['player.preferences'], '{"rate":1.5}');
     });
 

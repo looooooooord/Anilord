@@ -1,7 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
+import 'dart:async';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -9,12 +6,16 @@ import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
-import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/data/notification_center_providers.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The in-app notifications centre: new episodes and finished downloads, in
 /// one list grouped by day and kept for thirty days.
@@ -39,7 +40,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _open(AppNotification item) async {
     await NotificationStore.instance?.markRead(item.id);
     if (!mounted || item.route.isEmpty) return;
-    context.push(item.route);
+    unawaited(context.push(item.route));
   }
 
   Future<void> _remove(AppNotification item) async {

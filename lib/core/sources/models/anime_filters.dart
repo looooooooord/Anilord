@@ -1,8 +1,7 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/support/arabic_text.dart';
+import 'package:flutter/foundation.dart';
 
 /// Which filters a source applies itself, without client-side work.
 @immutable
@@ -137,12 +136,6 @@ class AnimeFilters {
       other.sort == sort;
 
   @override
-  int get hashCode => Object.hash(
-    Object.hashAll(genres),
-    status,
-    type,
-    yearFrom,
-    yearTo,
-    sort,
-  );
+  int get hashCode =>
+      Object.hash(Object.hashAll(genres), status, type, yearFrom, yearTo, sort);
 }

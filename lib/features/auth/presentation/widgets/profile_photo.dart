@@ -1,12 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
 
 /// The largest photo kept in the avatar document, in bytes. Base64 adds a
 /// third, so this stays below the 55 000 characters the rules allow.

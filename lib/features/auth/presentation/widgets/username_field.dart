@@ -1,11 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -14,6 +9,10 @@ import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/username_checker.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The one handle field shared by registration, Google completion and the
 /// profile username editor: live availability, verified suggestions and the
@@ -198,11 +197,7 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
       },
     );
     if (_disposed || !mounted || verified.isEmpty) return;
-    if (!_machine.setSuggestions(
-      username,
-      verified,
-      requestId: requestId,
-    )) {
+    if (!_machine.setSuggestions(username, verified, requestId: requestId)) {
       return;
     }
     if (!mounted) return;
@@ -242,8 +237,9 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
       UsernameStatus.available => semantic.success,
       UsernameStatus.taken => scheme.error,
       UsernameStatus.invalid => semantic.warning,
-      UsernameStatus.checking =>
-        scheme.onSurfaceVariant.withValues(alpha: 0.85),
+      UsernameStatus.checking => scheme.onSurfaceVariant.withValues(
+        alpha: 0.85,
+      ),
       UsernameStatus.unknown => scheme.onSurfaceVariant,
       UsernameStatus.empty => scheme.onSurfaceVariant,
     };
@@ -273,21 +269,22 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
           onFieldSubmitted: widget.onFieldSubmitted,
           autofillHints: const <String>[AutofillHints.username],
           inputFormatters: <TextInputFormatter>[
-            TextInputFormatter.withFunction(
-              (TextEditingValue oldValue, TextEditingValue newValue) {
-                final String text = formatUsernameInput(newValue.text);
-                if (text == newValue.text) return newValue;
-                final int offset = newValue.selection.isValid
-                    ? math.min(newValue.selection.baseOffset, text.length)
-                    : text.length;
-                return newValue.copyWith(
-                  text: text,
-                  selection: TextSelection.collapsed(
-                    offset: offset.clamp(0, text.length),
-                  ),
-                );
-              },
-            ),
+            TextInputFormatter.withFunction((
+              TextEditingValue oldValue,
+              TextEditingValue newValue,
+            ) {
+              final String text = formatUsernameInput(newValue.text);
+              if (text == newValue.text) return newValue;
+              final int offset = newValue.selection.isValid
+                  ? math.min(newValue.selection.baseOffset, text.length)
+                  : text.length;
+              return newValue.copyWith(
+                text: text,
+                selection: TextSelection.collapsed(
+                  offset: offset.clamp(0, text.length),
+                ),
+              );
+            }),
           ],
         ),
         if (state.status != UsernameStatus.empty)
@@ -348,7 +345,8 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
               ],
             ),
           ),
-        if (state.status == UsernameStatus.taken && state.suggestions.isNotEmpty)
+        if (state.status == UsernameStatus.taken &&
+            state.suggestions.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start: AppSpacing.xs,

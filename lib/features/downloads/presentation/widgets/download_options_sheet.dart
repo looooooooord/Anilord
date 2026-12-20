@@ -1,17 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
-import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
@@ -21,6 +14,12 @@ import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_format.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 /// Reads what an episode will cost before anything is queued.
 typedef EstimateLoader = Future<DownloadEstimate> Function(Episode episode);
@@ -29,11 +28,10 @@ typedef EstimateLoader = Future<DownloadEstimate> Function(Episode episode);
 typedef FreeSpaceLoader = Future<int> Function();
 
 /// Starts the chosen episodes with the quality and name of each row.
-typedef DownloadStarter =
-    Future<void> Function(
-      Map<String, DownloadQuality> qualityByRef,
-      Map<String, String> namesByRef,
-    );
+typedef DownloadStarter = Future<void> Function(
+  Map<String, DownloadQuality> qualityByRef,
+  Map<String, String> namesByRef,
+);
 
 /// The floating download options of one or more episodes: quality, size and
 /// length, an editable name, and one red button that queues the lot.
@@ -58,8 +56,7 @@ Future<void> showDownloadOptionsSheet(
       fallbackQuality: prefs.fallbackQuality,
       loadEstimate: (Episode episode) =>
           container.read(downloadProbeProvider).estimate(episode),
-      loadFreeBytes: () =>
-          container.read(downloadsFreeSpaceProvider.future),
+      loadFreeBytes: () => container.read(downloadsFreeSpaceProvider.future),
       onStart:
           (
             Map<String, DownloadQuality> qualityByRef,
@@ -193,8 +190,7 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     await Future.wait(<Future<void>>[
       for (
         int index = 0;
-        index < widget.probeConcurrency.clamp(1, 6) &&
-            index < _episodes.length;
+        index < widget.probeConcurrency.clamp(1, 6) && index < _episodes.length;
         index++
       )
         worker(),
@@ -207,7 +203,8 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     if (_picked) return;
     final List<int> heights = _availableHeights();
     if (heights.isEmpty) return;
-    final int? chosen = _nearest(heights, widget.defaultQuality.height) ??
+    final int? chosen =
+        _nearest(heights, widget.defaultQuality.height) ??
         _nearest(heights, widget.fallbackQuality.height);
     if (chosen != null) _height = chosen;
   }
@@ -219,7 +216,9 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     int? higher;
     for (final int height in heights) {
       if (height < wanted && (lower == null || height > lower)) lower = height;
-      if (height > wanted && (higher == null || height < higher)) higher = height;
+      if (height > wanted && (higher == null || height < higher)) {
+        higher = height;
+      }
     }
     return lower ?? higher;
   }
@@ -301,7 +300,9 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     final String base = _baseName.text.trim().isEmpty
         ? widget.anime.title
         : _baseName.text.trim();
-    return widget.anime.type == AnimeType.movie ? base : '$base ${episode.number}';
+    return widget.anime.type == AnimeType.movie
+        ? base
+        : '$base ${episode.number}';
   }
 
   Future<void> _rename(Episode episode) async {
@@ -411,11 +412,7 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     ).animate().fadeIn(duration: AppDurations.fast);
   }
 
-  Widget _header(
-    ThemeData theme,
-    ColorScheme scheme,
-    AppLocalizations l10n,
-  ) {
+  Widget _header(ThemeData theme, ColorScheme scheme, AppLocalizations l10n) {
     final double ratio = MediaQuery.devicePixelRatioOf(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -559,7 +556,9 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
   TextEditingController _controllerFor(Episode episode) {
     return _controllers.putIfAbsent(
       episode.ref.opaque,
-      () => TextEditingController(text: defaultDownloadName(widget.anime, episode)),
+      () => TextEditingController(
+        text: defaultDownloadName(widget.anime, episode),
+      ),
     );
   }
 
@@ -607,7 +606,10 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
                     <String>[
                       if (bytes != null)
                         formatFileSize(l10n, appNumbersOf(context), bytes),
-                      if (formatClock(duration, appNumbersOf(context)).isNotEmpty)
+                      if (formatClock(
+                        duration,
+                        appNumbersOf(context),
+                      ).isNotEmpty)
                         formatClock(duration, appNumbersOf(context)),
                       if (bytes == null &&
                           formatClock(duration, appNumbersOf(context)).isEmpty)
@@ -740,10 +742,7 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
               height: 50,
               child: FilledButton.icon(
                 onPressed: _busy || blocked ? null : _start,
-                icon: const Icon(
-                  PhosphorIconsRegular.downloadSimple,
-                  size: 18,
-                ),
+                icon: const Icon(PhosphorIconsRegular.downloadSimple, size: 18),
                 label: Text(l10n.downloadSelectedCount(_episodes.length)),
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primary,

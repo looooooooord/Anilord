@@ -105,7 +105,8 @@ abstract final class CartoonyCrypto {
     final box = List<int>.filled(256, 0);
     for (var value = 0; value < 256; value++) {
       final inverse = value == 0 ? 0 : _power(value, 254);
-      box[value] = inverse ^
+      box[value] =
+          inverse ^
           _rotate(inverse, 1) ^
           _rotate(inverse, 2) ^
           _rotate(inverse, 3) ^
@@ -248,19 +249,23 @@ abstract final class CartoonyCrypto {
       final a1 = state[index + 1];
       final a2 = state[index + 2];
       final a3 = state[index + 3];
-      state[index] = _multiply(a0, 14) ^
+      state[index] =
+          _multiply(a0, 14) ^
           _multiply(a1, 11) ^
           _multiply(a2, 13) ^
           _multiply(a3, 9);
-      state[index + 1] = _multiply(a0, 9) ^
+      state[index + 1] =
+          _multiply(a0, 9) ^
           _multiply(a1, 14) ^
           _multiply(a2, 11) ^
           _multiply(a3, 13);
-      state[index + 2] = _multiply(a0, 13) ^
+      state[index + 2] =
+          _multiply(a0, 13) ^
           _multiply(a1, 9) ^
           _multiply(a2, 14) ^
           _multiply(a3, 11);
-      state[index + 3] = _multiply(a0, 11) ^
+      state[index + 3] =
+          _multiply(a0, 11) ^
           _multiply(a1, 13) ^
           _multiply(a2, 9) ^
           _multiply(a3, 14);

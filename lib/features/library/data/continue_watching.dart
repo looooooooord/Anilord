@@ -1,15 +1,14 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// One card of «تابع المشاهدة»: the episode to resume, or the next one when
 /// the last episode was finished.
@@ -138,9 +137,7 @@ class ContinueWatchingController
     state = AsyncData(
       List<ContinueWatchingEntry>.unmodifiable(<ContinueWatchingEntry>[
         for (final ContinueWatchingEntry entry in current)
-          entry.animeRef.opaque == key
-              ? entry.copyWith(leaving: true)
-              : entry,
+          entry.animeRef.opaque == key ? entry.copyWith(leaving: true) : entry,
       ]),
     );
     await _persistHidden();

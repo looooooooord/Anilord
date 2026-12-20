@@ -1,8 +1,7 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const Locale _ar = Locale('ar');
 const Locale _en = Locale('en');
@@ -25,7 +24,7 @@ Future<void> _pumpPicker(
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
-      localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         AppLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates,
       ],

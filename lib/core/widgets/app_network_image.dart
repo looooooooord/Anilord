@@ -1,10 +1,9 @@
+import 'package:anilord/core/settings/data_saver.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-
-import 'package:anilord/core/settings/data_saver.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
 
 /// Every network image in the app: a soft fade-in, a calm surface block while
 /// it loads, and the same block with a muted mark if it fails. Never a broken
@@ -74,23 +73,25 @@ class AppNetworkImage extends ConsumerWidget {
     }
     return ClipRRect(
       borderRadius: shape,
-      child: framed(CachedNetworkImage(
-        imageUrl: url,
-        httpHeaders: headers,
-        width: width,
-        height: height,
-        fit: BoxFit.cover,
-        alignment: alignment,
-        memCacheWidth: targetWidth,
-        memCacheHeight: targetHeight,
-        fadeInDuration: fadeIn
-            ? const Duration(milliseconds: 250)
-            : Duration.zero,
-        placeholder: (BuildContext context, String url) =>
-            _ImageBlock(width: width, height: height),
-        errorWidget: (BuildContext context, String url, Object error) =>
-            _ImageBlock(width: width, height: height, failed: true),
-      )),
+      child: framed(
+        CachedNetworkImage(
+          imageUrl: url,
+          httpHeaders: headers,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          alignment: alignment,
+          memCacheWidth: targetWidth,
+          memCacheHeight: targetHeight,
+          fadeInDuration: fadeIn
+              ? const Duration(milliseconds: 250)
+              : Duration.zero,
+          placeholder: (BuildContext context, String url) =>
+              _ImageBlock(width: width, height: height),
+          errorWidget: (BuildContext context, String url, Object error) =>
+              _ImageBlock(width: width, height: height, failed: true),
+        ),
+      ),
     );
   }
 }

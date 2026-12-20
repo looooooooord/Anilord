@@ -1,17 +1,16 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/notifications/presentation/widgets/notification_bell.dart';
 import 'package:anilord/features/settings/presentation/sections/about_section.dart';
-import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
 import 'package:anilord/features/settings/presentation/sections/appearance_section.dart';
-import 'package:anilord/features/settings/presentation/sections/downloads_section.dart';
 import 'package:anilord/features/settings/presentation/sections/content_section.dart';
+import 'package:anilord/features/settings/presentation/sections/downloads_section.dart';
 import 'package:anilord/features/settings/presentation/sections/notifications_section.dart';
 import 'package:anilord/features/settings/presentation/sections/player_section.dart';
+import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
 import 'package:anilord/features/settings/presentation/widgets/profile_header.dart';
 import 'package:anilord/features/watch_stats/presentation/watch_stats_quick_glance.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The settings tab: the profile first, then the five groups of choices and
 /// the account row, on one calm scrolling page.
@@ -31,31 +30,31 @@ class SettingsScreen extends StatelessWidget {
               padding: EdgeInsetsDirectional.fromSTEB(
                 AppSpacing.md,
                 AppSpacing.xl,
-            AppSpacing.md,
-            FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
-          ),
-          children: <Widget>[
-            const ProfileHeader(),
-            const SizedBox(height: AppSpacing.md),
-            const WatchStatsQuickGlance(),
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                vertical: AppSpacing.xl,
+                AppSpacing.md,
+                FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
               ),
-              child: Divider(
-                height: 0.5,
-                thickness: 0.5,
-                color: scheme.onSurface.withValues(alpha: 0.08),
-              ),
-            ),
-            const AppearanceSection(),
-            const PlayerSection(),
-            const DownloadsSection(),
-            const ContentSection(),
-            const NotificationsSection(),
-            const AboutSection(),
-            const AppFooter(),
-          ],
+              children: <Widget>[
+                const ProfileHeader(),
+                const SizedBox(height: AppSpacing.md),
+                const WatchStatsQuickGlance(),
+                Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    vertical: AppSpacing.xl,
+                  ),
+                  child: Divider(
+                    height: 0.5,
+                    thickness: 0.5,
+                    color: scheme.onSurface.withValues(alpha: 0.08),
+                  ),
+                ),
+                const AppearanceSection(),
+                const PlayerSection(),
+                const DownloadsSection(),
+                const ContentSection(),
+                const NotificationsSection(),
+                const AboutSection(),
+                const AppFooter(),
+              ],
             ),
             const PositionedDirectional(
               top: 0,

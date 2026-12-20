@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:flutter/foundation.dart';
 
 /// One freshly released episode, with enough context to open its title.
 @immutable

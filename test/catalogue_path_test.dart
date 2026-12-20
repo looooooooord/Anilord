@@ -1,6 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/sources/sources/catalogue_source.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('a document reference with a leading slash is cleaned', () {
@@ -32,8 +31,14 @@ void main() {
       canonicalAnimePath(docRef: '   ', path: null, key: 'One Piece'),
       'anime_list/One Piece',
     );
-    expect(canonicalAnimePath(docRef: null, path: null, key: 'X'), 'anime_list/X');
-    expect(canonicalAnimePath(docRef: 'One Piece', key: 'One Piece'), 'anime_list/One Piece');
+    expect(
+      canonicalAnimePath(docRef: null, path: null, key: 'X'),
+      'anime_list/X',
+    );
+    expect(
+      canonicalAnimePath(docRef: 'One Piece', key: 'One Piece'),
+      'anime_list/One Piece',
+    );
   });
 
   test('a nested path is kept as published', () {

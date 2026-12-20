@@ -1,13 +1,12 @@
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/router/app_router.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 
 class WatchStatsQuickGlance extends ConsumerWidget {
   const WatchStatsQuickGlance({super.key});
@@ -108,17 +107,15 @@ class _QuickItem extends StatelessWidget {
           builder: (BuildContext context, double v, Widget? child) {
             return Text(
               format(v.round()),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             );
           },
         ),
         Text(
           label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ],
     );

@@ -1,18 +1,17 @@
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/features/settings/data/app_update_service.dart';
+import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
+import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/router/app_router.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
-import 'package:anilord/features/settings/data/app_update_service.dart';
-import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
-import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 
 final appInfoProvider = FutureProvider<PackageInfo>(
   (ref) => PackageInfo.fromPlatform(),

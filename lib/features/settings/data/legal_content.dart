@@ -49,7 +49,7 @@ class LegalContent {
     const LegalSection('تغييرات السياسة', <String>[
       'قد نحدّث هذا المستند عند إضافة ميزات جديدة. سيظهر تاريخ آخر تحديث أعلى الصفحة، ويُعد استمرارك في الاستخدام موافقة على النسخة المحدّثة.',
     ]),
-    LegalSection('تواصل معنا', <String>[
+    const LegalSection('تواصل معنا', <String>[
       'لأي سؤال يتعلق بالخصوصية راسلنا على $supportEmail.',
     ]),
   ];
@@ -84,7 +84,7 @@ class LegalContent {
     const LegalSection('Changes to this policy', <String>[
       'We may update this document when new features arrive. The last-updated date appears at the top of the page, and continued use means you accept the revised version.',
     ]),
-    LegalSection('Contact', <String>[
+    const LegalSection('Contact', <String>[
       'For any privacy question, write to $supportEmail.',
     ]),
   ];
@@ -115,7 +115,7 @@ class LegalContent {
     const LegalSection('إنهاء الاستخدام', <String>[
       'يمكنك التوقف عن استخدام التطبيق في أي وقت وحذف بياناته من جهازك. ويحق لنا تعليق الوصول عند إساءة الاستخدام.',
     ]),
-    LegalSection('تواصل معنا', <String>[
+    const LegalSection('تواصل معنا', <String>[
       'لأي استفسار حول هذه الشروط راسلنا على $supportEmail.',
     ]),
   ];
@@ -146,7 +146,7 @@ class LegalContent {
     const LegalSection('Ending use', <String>[
       'You may stop using the app at any time and delete its data from your device. We may suspend access where the app is misused.',
     ]),
-    LegalSection('Contact', <String>[
+    const LegalSection('Contact', <String>[
       'For any question about these terms, write to $supportEmail.',
     ]),
   ];

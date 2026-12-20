@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
@@ -9,6 +7,7 @@ import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Three posters per row, each a 2:3 cover with its status and rating over it
 /// and a two-line title below.
@@ -133,12 +132,7 @@ class _RatingScrim extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        6,
-        18,
-        6,
-        AppSpacing.xs,
-      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 18, 6, AppSpacing.xs),
       decoration: BoxDecoration(
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(AppRadii.medium),

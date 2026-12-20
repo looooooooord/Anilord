@@ -1,28 +1,22 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/utils/preferences.dart';
-import 'package:anilord/core/utils/rotation.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
-import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/widgets/anime_grid_card.dart';
-import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
@@ -31,6 +25,11 @@ import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/explore/domain/search_state.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
 import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The Explore tab: a pinned search field over suggestions from every
 /// catalogue, switching to results as soon as a query or a filter is set.
@@ -235,9 +234,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   Future<void> _rememberSuggestions(List<AnimeSummary> items) async {
     await ref.read(sharedPreferencesProvider).setStringList(
       StorageKeys.suggestionsHistory,
-      <String>[
-        for (final AnimeSummary item in items.take(12)) item.ref.opaque,
-      ],
+      <String>[for (final AnimeSummary item in items.take(12)) item.ref.opaque],
     );
   }
 
@@ -308,28 +305,30 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
 
   void _listenSearch(String query, AnimeFilters filters, int generation) {
     final AnimeRepository repository = ref.read(animeRepositoryProvider);
-    _searchEvents = repository.searchEvents(query, filters).listen(
-      (SearchSourceEvent event) {
-        if (!mounted) return;
-        if (event.failed) {
-          _search.sourceFailed(generation, event.sourceId);
-        } else {
-          _search.sourceResult(generation, event.sourceId, event.items);
-        }
-        setState(() {});
-      },
-      onError: (Object error, StackTrace stack) {
-        if (!mounted) return;
-        _search.timeout(generation);
-        setState(() {});
-      },
-      onDone: () {
-        if (!mounted) return;
-        _search.timeout(generation);
-        _searchTimeout?.cancel();
-        setState(() {});
-      },
-    );
+    _searchEvents = repository
+        .searchEvents(query, filters)
+        .listen(
+          (SearchSourceEvent event) {
+            if (!mounted) return;
+            if (event.failed) {
+              _search.sourceFailed(generation, event.sourceId);
+            } else {
+              _search.sourceResult(generation, event.sourceId, event.items);
+            }
+            setState(() {});
+          },
+          onError: (Object error, StackTrace stack) {
+            if (!mounted) return;
+            _search.timeout(generation);
+            setState(() {});
+          },
+          onDone: () {
+            if (!mounted) return;
+            _search.timeout(generation);
+            _searchTimeout?.cancel();
+            setState(() {});
+          },
+        );
     _searchTimeout?.cancel();
     _searchTimeout = Timer(const Duration(seconds: 8), () {
       if (!mounted) return;
@@ -823,9 +822,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                         onTap: () => _openDetails(item),
                         onLongPress: () {
                           unawaited(cardLongPressHaptic());
-                          unawaited(
-                            showAnimeCardActions(context, ref, item),
-                          );
+                          unawaited(showAnimeCardActions(context, ref, item));
                         },
                       ),
                     );
@@ -844,9 +841,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                           onTap: () => _openDetails(item),
                           onLongPress: () {
                             unawaited(cardLongPressHaptic());
-                            unawaited(
-                              showAnimeCardActions(context, ref, item),
-                            );
+                            unawaited(showAnimeCardActions(context, ref, item));
                           },
                         ),
                         if (index != items.length - 1) const AppCardDivider(),

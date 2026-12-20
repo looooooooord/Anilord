@@ -7,9 +7,9 @@ offline downloader and a custom video player.
 
 ## Requirements
 
-- Flutter 3.50.1 (stable) with Dart 3.11
-- Android SDK 36, JDK 17
-- No backend, no Firebase project required to run
+- Flutter 3.50.1 (stable) with Dart 3.14
+- Android SDK 37, JDK 17 or newer
+- Firebase (Auth, Firestore, Crashlytics) configured through `android/app/google-services.json`
 
 ## Setup
 
@@ -26,10 +26,11 @@ Never hand-edit `lib/core/l10n/generated/`.
 ## Build
 
 ```bash
-flutter build apk --release                        # universal
 flutter build apk --release --split-per-abi \
-  --target-platform android-arm,android-arm64      # per-ABI
+  --target-platform android-arm,android-arm64      # arm64-v8a + armeabi-v7a
 ```
+
+The release ships two APKs only: 64-bit (`arm64-v8a`) and 32-bit (`armeabi-v7a`).
 
 Release builds run R8 with resource shrinking; keep rules live in
 `android/app/proguard-rules.pro`. Release signing reads `android/key.properties`
@@ -39,8 +40,8 @@ Release builds run R8 with resource shrinking; keep rules live in
 
 `.github/workflows/build.yml` runs on every push to `main`, on `v*` tags and on
 manual dispatch: it resolves dependencies, regenerates localizations, runs
-`flutter analyze`, builds the arm64-v8a, armeabi-v7a and universal release
-APKs, and uploads each as a workflow artifact.
+`flutter analyze` and `flutter test`, builds the arm64-v8a and armeabi-v7a
+release APKs, and uploads each as a workflow artifact kept for 3 days.
 
 Signing secrets (repository → Settings → Secrets and variables → Actions):
 
@@ -55,16 +56,16 @@ Without `KEYSTORE_BASE64` the workflow still builds, signed with the debug key.
 
 ## Releasing
 
-The version lives in `pubspec.yaml` (`version: 1.0.0+1`). After bumping it,
+The version lives in `pubspec.yaml` (`version: 1.4.1+9`). After bumping it,
 commit, then:
 
 ```bash
-git tag v1.0.0
+git tag v1.4.1
 git push origin main --tags
 ```
 
 A `v*` tag build also creates (or replaces) a GitHub release named after the
-tag with the three APKs attached.
+tag with the APKs attached.
 
 ## Structure
 
@@ -79,16 +80,44 @@ lib/
     theme/                 colours, typography, tokens, motion
     widgets/               shared UI (nav bar, cards, feedback states)
   features/
-    splash/ auth/ latest/ explore/ details/ library/
+    splash/ setup/ auth/ profile/ latest/ explore/ details/ library/
     player/                custom player, gestures, progress, offline-first
     downloads/             downloader, HLS rewriter, storage, screens
-    settings/              preferences, storage, about
-    notifications/         channels, scheduler, worker
+    settings/              preferences, storage, about, legal, diagnostics
+    notifications/         channels, scheduler, worker, notification centre
+    watch_stats/           daily and total watch statistics
+    sync/                  cloud sync of library, progress, stats, settings
 android/                   Gradle, manifest, R8 keep rules
 ```
 
-Features are layered `domain/ → data/ → presentation/`. State is held in
-Riverpod providers; persistence uses `shared_preferences` and `hive_ce` boxes.
+Features are layered `domain/ → data/ → presentation/`, with shared widgets
+and helpers in `lib/core/`. State is held in Riverpod providers; persistence
+uses `shared_preferences` and `hive_ce` boxes; the account layer is Firebase.
+
+## Libraries (one per job)
+
+| Job | Library |
+| --- | --- |
+| State management | `flutter_riverpod` |
+| Routing | `go_router` |
+| Networking | `dio` (plus `html` for parsing catalogue pages) |
+| Local storage | `shared_preferences` for small preferences, `hive_ce` for records |
+| Cloud data and auth | `cloud_firestore`, `firebase_auth`, `google_sign_in` |
+| Crash reporting | `firebase_crashlytics` |
+| Image loading and caching | `cached_network_image` |
+| Video playback | `media_kit`, `media_kit_video`, `media_kit_libs_video` |
+| Downloading | custom `DownloadService` on `dio` |
+| Notifications | `flutter_local_notifications` |
+| Background work | `workmanager` |
+| Animation | `flutter_animate` (route transitions from `animations`) |
+| Popups and sheets | `smooth_sheets` for draggable sheets, Material dialogs elsewhere |
+| Toasts | `toastification` |
+| Skeletons | `skeletonizer` |
+| Icons | `phosphor_icons` |
+| Charts | `fl_chart` |
+| Fonts | bundled IBM Plex Sans Arabic and the numeric cut (`AnilordNumeric`) |
+| Connectivity | `connectivity_plus` |
+| Appearance and theme | `flex_color_scheme` |
 
 ## Remote source configuration
 
@@ -262,13 +291,8 @@ Problem reports are written to `reports` (one document per report) with `type`,
 `create`, so read them in the Firebase Console → Firestore Database → Data, or
 with the Admin SDK on a server. Sort by `createdAt` descending for the newest.
 
-## Swapping the auth layer for Firebase
+## Authentication
 
-`lib/features/auth/` exposes the current session through providers; the rest of
-the app never talks to an auth SDK directly. To move to Firebase:
-
-1. Add `firebase_core`, `firebase_auth` and the Google provider package.
-2. Run `flutterfire configure` and add the generated options file.
-3. Reimplement `AuthRepository` (sign-in, sign-out, current session stream) and
-   register it in `lib/features/auth/data/auth_providers.dart`.
-4. Keep `AuthSession`/`AuthUser` models intact so screens need no changes.
+`lib/features/auth/` exposes the session through `authRepositoryProvider`
+(`FirebaseAuthRepository`). Screens never talk to an auth SDK directly; the
+`AuthRepository` interface is the only seam.

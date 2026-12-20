@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:hive_ce/hive.dart';
-
 import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:hive_ce/hive.dart';
 
 Map<String, Object?> _asMap(Object? value) => value is Map
     ? value.map<String, Object?>(
@@ -50,10 +49,8 @@ class DownloadStore {
       }
     }
     result.sort(
-      (DownloadItem a, DownloadItem b) =>
-          (b.createdAt ?? DateTime(2000)).compareTo(
-            a.createdAt ?? DateTime(2000),
-          ),
+      (DownloadItem a, DownloadItem b) => (b.createdAt ?? DateTime(2000))
+          .compareTo(a.createdAt ?? DateTime(2000)),
     );
     return result;
   }

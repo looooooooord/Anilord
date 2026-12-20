@@ -1,22 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/latest_enricher.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
-import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/providers.dart';
-import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
@@ -24,8 +17,14 @@ import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
-import 'package:anilord/features/latest/presentation/widgets/hero_carousel.dart';
 import 'package:anilord/features/latest/presentation/widgets/episode_action_sheet.dart';
+import 'package:anilord/features/latest/presentation/widgets/hero_carousel.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 /// The Latest tab: a featured hero over the newest episodes, with
 /// pull-to-refresh and endless scrolling across every catalogue.

@@ -1,6 +1,5 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_colors.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The last frame the app can draw: the brand mark on the app's own surface,
 /// never Flutter's grey or red error screen.

@@ -1,9 +1,8 @@
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
-
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/features/downloads/domain/download_item.dart';
 
 /// The one download state mark of the app.
 ///
@@ -83,16 +82,14 @@ class DownloadStateIcon extends StatelessWidget {
       DownloadStatus.queued => _tap(
         tooltip: busyTooltip,
         onTap: onTap,
-        child: Icon(
-          PhosphorIconsRegular.clock,
-          size: size * 0.5,
-          color: base,
-        ).animate(onPlay: (AnimationController c) => c.repeat()).scaleXY(
-          begin: 0.9,
-          end: 1,
-          duration: const Duration(milliseconds: 900),
-          curve: Curves.easeInOut,
-        ),
+        child: Icon(PhosphorIconsRegular.clock, size: size * 0.5, color: base)
+            .animate(onPlay: (AnimationController c) => c.repeat())
+            .scaleXY(
+              begin: 0.9,
+              end: 1,
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeInOut,
+            ),
       ),
       DownloadStatus.preparing => _tap(
         tooltip: busyTooltip,

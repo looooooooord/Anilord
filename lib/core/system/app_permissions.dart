@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/features/downloads/data/media_library.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The permissions Anilord asks for, in the order they are offered: each one is
 /// explained on its own card, and only requested when its card appears.
@@ -17,7 +16,9 @@ enum AppPermission { notifications, storage, background, battery }
 class AppPermissions {
   const AppPermissions();
 
-  static const MethodChannel _channel = MethodChannel('com.anilord.app/settings');
+  static const MethodChannel _channel = MethodChannel(
+    'com.anilord.app/settings',
+  );
 
   Future<bool> isGranted(AppPermission permission) async {
     switch (permission) {
@@ -40,7 +41,7 @@ class AppPermissions {
       case AppPermission.notifications:
         return NotificationService.instance.requestPermission();
       case AppPermission.storage:
-        return MediaLibrary().requestAccess();
+        return const MediaLibrary().requestAccess();
       case AppPermission.background:
         await _call('openBackgroundSettings');
         return false;
@@ -80,7 +81,10 @@ class PermissionStep {
 
 /// The steps, in order: the ones already granted are dropped before showing.
 const List<PermissionStep> kPermissionSteps = <PermissionStep>[
-  PermissionStep(AppPermission.notifications, Icons.notifications_active_rounded),
+  PermissionStep(
+    AppPermission.notifications,
+    Icons.notifications_active_rounded,
+  ),
   PermissionStep(AppPermission.storage, Icons.sd_storage_rounded),
   PermissionStep(AppPermission.background, Icons.sync_rounded),
   PermissionStep(AppPermission.battery, Icons.battery_saver_rounded),

@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
@@ -19,6 +17,7 @@ import 'package:anilord/core/sources/support/feed_cache.dart';
 import 'package:anilord/core/sources/support/recommendations.dart';
 import 'package:anilord/core/sources/support/source_timing.dart';
 import 'package:anilord/core/sources/support/title_normalization.dart';
+import 'package:flutter/foundation.dart';
 
 /// The single entry point the interface uses for every catalogue.
 ///
@@ -63,8 +62,7 @@ class AnimeRepository {
     (source, page) => source.getLatestEpisodes(page),
     latest: true,
     dateOf: (item) => item.releasedAt,
-    visible: (item) =>
-        gate.allows(genres: item.genres, title: item.animeTitle),
+    visible: (item) => gate.allows(genres: item.genres, title: item.animeTitle),
   );
 
   _Feed<AnimeSummary> _newFeaturedFeed() => _Feed<AnimeSummary>(
@@ -288,10 +286,7 @@ class AnimeRepository {
   /// One event per source, as soon as that source answers or fails. Each
   /// source is independent and has a short timeout; the slowest source never
   /// holds back the others.
-  Stream<SearchSourceEvent> searchEvents(
-    String query,
-    AnimeFilters filters,
-  ) {
+  Stream<SearchSourceEvent> searchEvents(String query, AnimeFilters filters) {
     final List<AnimeSource> active = _sources;
     final StreamController<SearchSourceEvent> controller =
         StreamController<SearchSourceEvent>();
@@ -312,9 +307,9 @@ class AnimeRepository {
             'search',
             () => source.search(query, filters, 0),
           ).timeout(const Duration(seconds: 6));
-          final List<AnimeSummary> items = gate.filter(result.items).toList(
-            growable: false,
-          );
+          final List<AnimeSummary> items = gate
+              .filter(result.items)
+              .toList(growable: false);
           bySource[source.id] = items;
           event = SearchSourceEvent(source.id, items: items);
         } on Object catch (error) {
@@ -381,8 +376,8 @@ class AnimeRepository {
     final String memoryKey = 'rec|${ref.opaque}';
     final String diskKey =
         'rec_${ref.sourceId}_${ref.key.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_')}';
-    List<AnimeSummary> cached = _cached<List<AnimeSummary>>(memoryKey) ??
-        const <AnimeSummary>[];
+    List<AnimeSummary> cached =
+        _cached<List<AnimeSummary>>(memoryKey) ?? const <AnimeSummary>[];
     if (cached.isEmpty) {
       final rows = await _feedCache.read(diskKey);
       if (rows != null && rows.isNotEmpty) {
@@ -432,7 +427,10 @@ class AnimeRepository {
     );
     final List<AnimeSummary> shown = <AnimeSummary>[...sameSource];
     if (sameSource.isNotEmpty) {
-      yield RecommendationsSnapshot(items: List<AnimeSummary>.of(shown), done: false);
+      yield RecommendationsSnapshot(
+        items: List<AnimeSummary>.of(shown),
+        done: false,
+      );
     }
 
     // Other sources, in parallel: only same-franchise dubbed/alt versions.
@@ -466,11 +464,16 @@ class AnimeRepository {
     );
     if (otherSources.isNotEmpty) {
       for (final AnimeSummary item in otherSources) {
-        if (shown.every((AnimeSummary shownItem) => shownItem.ref != item.ref)) {
+        if (shown.every(
+          (AnimeSummary shownItem) => shownItem.ref != item.ref,
+        )) {
           shown.add(item);
         }
       }
-      yield RecommendationsSnapshot(items: List<AnimeSummary>.of(shown), done: false);
+      yield RecommendationsSnapshot(
+        items: List<AnimeSummary>.of(shown),
+        done: false,
+      );
     }
 
     List<AnimeSummary> similar = const <AnimeSummary>[];
@@ -483,10 +486,7 @@ class AnimeRepository {
         limit: 12 - shown.length,
       );
     }
-    final List<AnimeSummary> finalItems = <AnimeSummary>[
-      ...shown,
-      ...similar,
-    ];
+    final List<AnimeSummary> finalItems = <AnimeSummary>[...shown, ...similar];
     if (finalItems.isNotEmpty) {
       _store(memoryKey, finalItems);
       unawaited(

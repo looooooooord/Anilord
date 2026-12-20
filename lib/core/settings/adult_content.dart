@@ -1,12 +1,11 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The age the adult catalogue unlocks at.
 const int kAdultAge = 18;

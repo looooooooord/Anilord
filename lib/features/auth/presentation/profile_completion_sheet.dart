@@ -1,11 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -24,6 +19,10 @@ import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dar
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The single floating step-by-step profile completion sheet used after Google
 /// sign-in and whenever an incomplete account starts the app.
@@ -334,8 +333,8 @@ class _ProfileCompletionSheetState
             displayName: displayName,
             birthDate: birth,
             countryCode: country,
-            avatarUrl: _avatarUrl != null &&
-                    _avatarUrl!.startsWith('data:image')
+            avatarUrl:
+                _avatarUrl != null && _avatarUrl!.startsWith('data:image')
                 ? _avatarUrl
                 : null,
           );
@@ -629,27 +628,25 @@ class _ProfileCompletionSheetState
                     duration: const Duration(milliseconds: 220),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (
-                      Widget child,
-                      Animation<double> animation,
-                    ) {
-                      final bool incoming =
-                          (child.key as ValueKey<Object?>?)?.value == _step;
-                      final Offset begin = Offset(
-                        (_forward ? 1 : -1) * (incoming ? 0.08 : -0.08),
-                        0,
-                      );
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: begin,
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
-                      );
-                    },
+                    transitionBuilder:
+                        (Widget child, Animation<double> animation) {
+                          final bool incoming =
+                              (child.key as ValueKey<Object?>?)?.value == _step;
+                          final Offset begin = Offset(
+                            (_forward ? 1 : -1) * (incoming ? 0.08 : -0.08),
+                            0,
+                          );
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: begin,
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
                     child: step,
                   ),
                 ],

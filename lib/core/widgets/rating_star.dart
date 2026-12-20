@@ -1,9 +1,8 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A 0–10 rating: an outline star with a filled star clipped to the fraction,
 /// then the value to one decimal — through [AppNumbers], in tabular figures.
@@ -82,11 +81,7 @@ class _PartialStar extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             widthFactor: fraction,
             child: ClipRect(
-              child: Icon(
-                Icons.star_rounded,
-                size: size,
-                color: color,
-              ),
+              child: Icon(Icons.star_rounded, size: size, color: color),
             ),
           ),
         ],

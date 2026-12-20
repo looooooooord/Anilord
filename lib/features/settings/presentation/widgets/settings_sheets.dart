@@ -1,11 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 class ChoiceOption<T> {
   const ChoiceOption({required this.value, required this.label});
@@ -198,9 +197,9 @@ class _SubtitleSheet extends ConsumerWidget {
                 AppSpacing.md,
                 AppSpacing.lg,
               ),
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 borderRadius: AppRadii.largeShape,
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: <Color>[Color(0xFF2A2433), Color(0xFF0B0A0D)],

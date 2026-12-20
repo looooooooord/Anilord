@@ -1,9 +1,8 @@
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
-
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
+import 'package:dio/dio.dart';
 
 /// The index name and required attributes for one query family.
 const List<String> seriesAttributes = <String>[
@@ -185,10 +184,7 @@ class FirestoreClient {
   }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '$_base/documents/${_path(collection)}',
-      queryParameters: <String, Object?>{
-        'key': _key,
-        'pageSize': pageSize,
-      },
+      queryParameters: <String, Object?>{'key': _key, 'pageSize': pageSize},
       options: Options(
         responseType: ResponseType.json,
         validateStatus: (int? status) => status != null && status < 500,

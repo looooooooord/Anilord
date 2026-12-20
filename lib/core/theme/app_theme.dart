@@ -1,9 +1,8 @@
-import 'package:flex_color_scheme/flex_color_scheme.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/app_typography.dart';
+import 'package:flex_color_scheme/flex_color_scheme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Material 3 themes for the three Anilord appearances: light, dark and black.
 ///
@@ -88,7 +87,7 @@ abstract final class AppTheme {
     final Color neutralHover = scheme.onSurface.withValues(alpha: 0.08);
     final Color neutralPressed = scheme.onSurface.withValues(alpha: 0.12);
     final Color neutralFocus = scheme.onSurface.withValues(alpha: 0.14);
-    final RoundedRectangleBorder sheetShape = const RoundedRectangleBorder(
+    const RoundedRectangleBorder sheetShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AppRadii.extraLarge),
       ),
@@ -178,7 +177,7 @@ abstract final class AppTheme {
             : scheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
         elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.largeShape),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.largeShape),
         textStyle: textTheme.bodyMedium,
       ),
       snackBarTheme: SnackBarThemeData(
@@ -188,7 +187,7 @@ abstract final class AppTheme {
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.mediumShape),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.mediumShape),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: base.scaffoldBackgroundColor,
@@ -202,7 +201,11 @@ abstract final class AppTheme {
         unselectedLabelColor: scheme.onSurfaceVariant,
         dividerColor: Colors.transparent,
       ),
-      dividerTheme: DividerThemeData(color: hairline, space: 0.5, thickness: 0.5),
+      dividerTheme: DividerThemeData(
+        color: hairline,
+        space: 0.5,
+        thickness: 0.5,
+      ),
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,
         textColor: scheme.onSurface,
@@ -231,14 +234,12 @@ abstract final class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith<Color?>(
-          (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? scheme.onPrimary
-              : null,
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? scheme.onPrimary : null,
         ),
         trackColor: WidgetStateProperty.resolveWith<Color?>(
-          (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? scheme.primary
-              : null,
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? scheme.primary : null,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) => states.contains(WidgetState.selected)

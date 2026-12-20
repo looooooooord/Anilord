@@ -1,6 +1,41 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
+import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/sources/anime_repository.dart';
+import 'package:anilord/core/sources/failures/anime_failure.dart';
+import 'package:anilord/core/sources/models/anime_details.dart';
+import 'package:anilord/core/sources/models/anime_filters.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/episode.dart';
+import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/theme/app_text_styles.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/copy_title.dart';
+import 'package:anilord/core/utils/motion.dart';
+import 'package:anilord/core/widgets/anime_type_badge.dart';
+import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/feedback_states.dart';
+import 'package:anilord/core/widgets/rating_star.dart';
+import 'package:anilord/core/widgets/section_header.dart';
+import 'package:anilord/features/auth/presentation/widgets/guest_prompt.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_button.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_sheets.dart';
+import 'package:anilord/features/explore/domain/explore_request.dart';
+import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/library/domain/library_entry.dart';
+import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:anilord/features/library/presentation/library_labels.dart';
+import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
+import 'package:anilord/features/player/domain/player_launch.dart';
+import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:avatar_glow/avatar_glow.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,42 +44,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-
-import 'package:anilord/core/format/app_numbers.dart';
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/router/app_router.dart';
-import 'package:anilord/core/sources/failures/anime_failure.dart';
-import 'package:anilord/core/sources/models/anime_details.dart';
-import 'package:anilord/core/sources/models/anime_filters.dart';
-import 'package:anilord/core/sources/models/anime_ref.dart';
-import 'package:anilord/core/sources/models/anime_summary.dart';
-import 'package:anilord/core/sources/models/enums.dart';
-import 'package:anilord/core/sources/models/episode.dart';
-import 'package:anilord/core/sources/anime_repository.dart';
-import 'package:anilord/core/sources/providers.dart';
-import 'package:anilord/core/theme/app_text_styles.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_title_text.dart';
-import 'package:anilord/core/widgets/balanced_text.dart';
-import 'package:anilord/core/widgets/rating_star.dart';
-import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
-import 'package:anilord/core/utils/copy_title.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
-import 'package:anilord/core/utils/motion.dart';
-import 'package:anilord/core/widgets/anime_type_badge.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
-import 'package:anilord/core/widgets/feedback_states.dart';
-import 'package:anilord/core/widgets/section_header.dart';
-import 'package:anilord/features/explore/domain/explore_request.dart';
-import 'package:anilord/features/library/data/library_providers.dart';
-import 'package:anilord/features/library/domain/library_entry.dart';
-import 'package:anilord/features/library/domain/watch_progress.dart';
-import 'package:anilord/features/library/presentation/library_labels.dart';
-import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
-import 'package:anilord/features/downloads/presentation/widgets/download_button.dart';
-import 'package:anilord/features/auth/presentation/widgets/guest_prompt.dart';
-import 'package:anilord/features/downloads/presentation/widgets/download_sheets.dart';
-import 'package:anilord/features/player/domain/player_launch.dart';
 
 const int _episodesPerRange = 50;
 const double _posterWidth = 110;
@@ -103,7 +102,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
   }
 
   void _scheduleRelatedCheck() {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _requestRelatedNearViewport());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _requestRelatedNearViewport(),
+    );
   }
 
   AnimeRef? get _ref {
@@ -528,9 +529,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
-                builder: (BuildContext ctx) => ProblemReportSheet(
-                  animeTitle: summary.title,
-                ),
+                builder: (BuildContext ctx) =>
+                    ProblemReportSheet(animeTitle: summary.title),
               );
             },
             icon: const Icon(PhosphorIconsRegular.flag),
@@ -627,9 +627,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       children: <Widget>[
                         if (summary.rating != null) ...<Widget>[
                           Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              top: 1,
-                            ),
+                            padding: const EdgeInsetsDirectional.only(top: 1),
                             child: RatingStar(
                               rating: summary.rating,
                               size: 14,
@@ -760,10 +758,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 ? PhosphorIconsRegular.bookmarkSimple
                 : entry.section.activeIcon,
             active: entry != null,
-            onPressed: () async {
-              final blocked = await showGuestAccountPrompt(context, ref);
-              if (blocked || !mounted) return;
-              showLibrarySheet(context, summary);
+            onPressed: () {
+              unawaited(() async {
+                final blocked = await showGuestAccountPrompt(context, ref);
+                if (blocked || !mounted) return;
+                await showLibrarySheet(context, summary);
+              }());
             },
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -991,10 +991,15 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           IconButton(
             onPressed: visible.isEmpty
                 ? null
-                : () async {
-                    final blocked = await showGuestAccountPrompt(context, ref);
-                    if (blocked || !mounted) return;
-                    showDownloadAllRange(context, summary, visible);
+                : () {
+                    unawaited(() async {
+                      final blocked = await showGuestAccountPrompt(
+                        context,
+                        ref,
+                      );
+                      if (blocked || !mounted) return;
+                      await showDownloadAllRange(context, summary, visible);
+                    }());
                   },
             tooltip: l10n.downloadAll,
             icon: const Icon(PhosphorIconsRegular.downloadSimple),

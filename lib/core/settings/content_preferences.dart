@@ -1,13 +1,12 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// What the reader chose to watch. Each choice is backed by one catalogue;
 /// the mapping never leaves this file.
@@ -26,11 +25,12 @@ enum ContentKind {
 class ContentPreferences {
   const ContentPreferences({required this.kinds});
 
-  const ContentPreferences.all() : kinds = const <ContentKind>{
-    ContentKind.anime,
-    ContentKind.dubbed,
-    ContentKind.cartoons,
-  };
+  const ContentPreferences.all()
+    : kinds = const <ContentKind>{
+        ContentKind.anime,
+        ContentKind.dubbed,
+        ContentKind.cartoons,
+      };
 
   final Set<ContentKind> kinds;
 
@@ -99,16 +99,15 @@ class ContentPreferencesController extends Notifier<ContentPreferences> {
 /// catalogue is disabled, so it is never constructed and never requested.
 final effectiveSourceConfigProvider = Provider<SourceConfig>((ref) {
   final SourceConfig config = ref.watch(sourceConfigProvider);
-  final Set<String> allowed = ref
-      .watch(contentPreferencesProvider)
-      .sourceIds;
+  final Set<String> allowed = ref.watch(contentPreferencesProvider).sourceIds;
   return SourceConfig(
     version: config.version,
     minAppVersion: config.minAppVersion,
     latestAppVersion: config.latestAppVersion,
     releaseUrl: config.releaseUrl,
     sources: <String, SourceOverride>{
-      for (final MapEntry<String, SourceOverride> entry in config.sources.entries)
+      for (final MapEntry<String, SourceOverride> entry
+          in config.sources.entries)
         entry.key: allowed.contains(entry.key)
             ? entry.value
             : SourceOverride(

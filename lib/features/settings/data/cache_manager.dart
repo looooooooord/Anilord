@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Measures and clears the in-memory picture cache. Downloads join this
 /// figure in the next stage.

@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:hive_ce/hive.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_repository.dart';
+import 'package:hive_ce/hive.dart';
 
 const int _retentionDays = 400;
 const int _streakThresholdSeconds = 300;
@@ -13,9 +12,7 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
   HiveWatchStatsRepository(this._box) {
     _daily = _readDaily();
     _totals = _readTotals();
-    _seen = <String>{
-      ...?(_box.get('seen_episodes') as List?)?.cast<String>(),
-    };
+    _seen = <String>{...?(_box.get('seen_episodes') as List?)?.cast<String>()};
     _emit();
   }
 
@@ -59,7 +56,8 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
     final Map<String, AnimeWatchTime> anime = Map<String, AnimeWatchTime>.from(
       existing.animeSeconds,
     );
-    final AnimeWatchTime prev = anime[animeRef.opaque] ??
+    final AnimeWatchTime prev =
+        anime[animeRef.opaque] ??
         AnimeWatchTime(animeRef: animeRef, title: title, coverUrl: coverUrl);
     anime[animeRef.opaque] = prev.copyWith(
       title: title.isNotEmpty ? title : prev.title,
@@ -92,10 +90,10 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
     _daily[key] = updated;
 
     // Totals aggregate (all-time, incl. folded).
-    final Map<String, AnimeWatchTime> totalAnime = Map<String, AnimeWatchTime>.from(
-      _totals.animeSeconds,
-    );
-    final AnimeWatchTime totalPrev = totalAnime[animeRef.opaque] ??
+    final Map<String, AnimeWatchTime> totalAnime =
+        Map<String, AnimeWatchTime>.from(_totals.animeSeconds);
+    final AnimeWatchTime totalPrev =
+        totalAnime[animeRef.opaque] ??
         AnimeWatchTime(animeRef: animeRef, title: title, coverUrl: coverUrl);
     totalAnime[animeRef.opaque] = totalPrev.copyWith(
       title: title.isNotEmpty ? title : totalPrev.title,
@@ -167,7 +165,8 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
     final DateTime midnight = DateTime(d.year, d.month, d.day);
     final String key = _dayKey(midnight);
     final DailyWatchStats existing =
-        _daily[key] ?? DailyWatchStats(date: midnight, hourSeconds: _zeroHours());
+        _daily[key] ??
+        DailyWatchStats(date: midnight, hourSeconds: _zeroHours());
     _daily[key] = existing.copyWith(episodes: existing.episodes + 1);
     _totals = _totals.copyWith(uniqueEpisodes: _totals.uniqueEpisodes + 1);
     await _persist();
@@ -195,8 +194,10 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
     final List<int> hours = List<int>.filled(24, 0);
     for (final DailyWatchStats day in _daily.values) {
       totalSeconds += day.watchedSeconds;
-      for (final MapEntry<String, AnimeWatchTime> e in day.animeSeconds.entries) {
-        final AnimeWatchTime prev = anime[e.key] ??
+      for (final MapEntry<String, AnimeWatchTime> e
+          in day.animeSeconds.entries) {
+        final AnimeWatchTime prev =
+            anime[e.key] ??
             AnimeWatchTime(
               animeRef: e.value.animeRef,
               title: e.value.title,
@@ -212,11 +213,18 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
       }
     }
     // Streak from days with >= 5 minutes.
-    final List<DateTime> qualifying = _daily.values
-        .where((DailyWatchStats d) => d.watchedSeconds >= _streakThresholdSeconds)
-        .map((DailyWatchStats d) => DateTime(d.date.year, d.date.month, d.date.day))
-        .toList()
-      ..sort();
+    final List<DateTime> qualifying =
+        _daily.values
+            .where(
+              (DailyWatchStats d) =>
+                  d.watchedSeconds >= _streakThresholdSeconds,
+            )
+            .map(
+              (DailyWatchStats d) =>
+                  DateTime(d.date.year, d.date.month, d.date.day),
+            )
+            .toList()
+          ..sort();
     int currentStreak = 0;
     int longestStreak = _totals.longestStreak;
     DateTime? lastDay;
@@ -265,16 +273,17 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
             DateTime.now();
         final DateTime midnight = DateTime(day.year, day.month, day.day);
         final String key = _dayKey(midnight);
-        final DailyWatchStats existing = _daily[key] ??
+        final DailyWatchStats existing =
+            _daily[key] ??
             DailyWatchStats(date: midnight, hourSeconds: _zeroHours());
         final AnimeRef animeRef = AnimeRef.fromJson(
           (entry['animeRef'] as Map?)?.cast<String, Object?>() ??
               const <String, Object?>{},
         );
-        final Map<String, AnimeWatchTime> anime = Map<String, AnimeWatchTime>.from(
-          existing.animeSeconds,
-        );
-        final AnimeWatchTime prev = anime[animeRef.opaque] ??
+        final Map<String, AnimeWatchTime> anime =
+            Map<String, AnimeWatchTime>.from(existing.animeSeconds);
+        final AnimeWatchTime prev =
+            anime[animeRef.opaque] ??
             AnimeWatchTime(
               animeRef: animeRef,
               title: entry['title'] as String? ?? '',
@@ -307,7 +316,8 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
         // totals
         final Map<String, AnimeWatchTime> totalAnime =
             Map<String, AnimeWatchTime>.from(_totals.animeSeconds);
-        final AnimeWatchTime totalPrev = totalAnime[animeRef.opaque] ??
+        final AnimeWatchTime totalPrev =
+            totalAnime[animeRef.opaque] ??
             AnimeWatchTime(
               animeRef: animeRef,
               title: entry['title'] as String? ?? '',
@@ -341,7 +351,8 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
     final DateTime? last = _totals.lastWatchDay;
     if (last == null) return 0;
     final DateTime lastMid = _midnight(last);
-    if (lastMid == today || lastMid == today.subtract(const Duration(days: 1))) {
+    if (lastMid == today ||
+        lastMid == today.subtract(const Duration(days: 1))) {
       return _totals.currentStreak;
     }
     return 0;
@@ -359,21 +370,27 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
     final int removeCount = _daily.length - _retentionDays;
     for (int i = 0; i < removeCount; i++) {
       final DailyWatchStats old = _daily.remove(keys[i])!;
-      // Fold into totals (seconds already counted in totalWatchedSeconds? 
+      // Fold into totals (seconds already counted in totalWatchedSeconds?
       // We add anime/genre/hour if not already; total seconds already includes all recorded,
       // so only need ensure aggregate maps include old days' detail.)
       final Map<String, AnimeWatchTime> totalAnime =
           Map<String, AnimeWatchTime>.from(_totals.animeSeconds);
-      for (final MapEntry<String, AnimeWatchTime> e in old.animeSeconds.entries) {
-        final AnimeWatchTime prev = totalAnime[e.key] ??
+      for (final MapEntry<String, AnimeWatchTime> e
+          in old.animeSeconds.entries) {
+        final AnimeWatchTime prev =
+            totalAnime[e.key] ??
             AnimeWatchTime(
               animeRef: e.value.animeRef,
               title: e.value.title,
               coverUrl: e.value.coverUrl,
             );
-        totalAnime[e.key] = prev.copyWith(seconds: prev.seconds + e.value.seconds);
+        totalAnime[e.key] = prev.copyWith(
+          seconds: prev.seconds + e.value.seconds,
+        );
       }
-      final Map<String, int> totalGenres = Map<String, int>.from(_totals.genreSeconds);
+      final Map<String, int> totalGenres = Map<String, int>.from(
+        _totals.genreSeconds,
+      );
       for (final MapEntry<String, int> e in old.genreSeconds.entries) {
         totalGenres[e.key] = (totalGenres[e.key] ?? 0) + e.value;
       }

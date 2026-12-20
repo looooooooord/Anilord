@@ -1,12 +1,11 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/system/app_permissions.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The permission walk: one floating card per permission, in order, each one
 /// asked for only when its card is on screen. Anything already granted is
@@ -20,7 +19,7 @@ class PermissionSheet extends StatefulWidget {
   /// once per session and never blocks the app.
   static Future<void> showIfNeeded(BuildContext context) async {
     if (_shownThisSession) return;
-    final AppPermissions permissions = const AppPermissions();
+    const AppPermissions permissions = AppPermissions();
     final List<PermissionStep> pending = <PermissionStep>[];
     for (final PermissionStep step in kPermissionSteps) {
       if (!await permissions.isGranted(step.permission)) pending.add(step);
@@ -30,8 +29,7 @@ class PermissionSheet extends StatefulWidget {
     await AppSheets.centered<void>(
       context,
       dismissible: true,
-      builder: (BuildContext sheetContext) =>
-          PermissionSheet(steps: pending),
+      builder: (BuildContext sheetContext) => PermissionSheet(steps: pending),
     );
   }
 
@@ -147,11 +145,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
                   color: scheme.primary.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  _icon(),
-                  size: 26,
-                  color: scheme.primary,
-                ),
+                child: Icon(_icon(), size: 26, color: scheme.primary),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -166,10 +160,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      l10n.permissionsStep(
-                        _index + 1,
-                        widget.steps.length,
-                      ),
+                      l10n.permissionsStep(_index + 1, widget.steps.length),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -225,10 +216,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
-          _Steps(
-            count: widget.steps.length,
-            current: _index,
-          ),
+          _Steps(count: widget.steps.length, current: _index),
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: <Widget>[

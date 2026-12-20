@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/extractors/video_extractors.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
@@ -13,10 +11,11 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/support/episode_number.dart';
-import 'package:anilord/core/sources/support/search_match.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
-import 'package:anilord/core/sources/support/title_normalization.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
+import 'package:anilord/core/sources/support/search_match.dart';
+import 'package:anilord/core/sources/support/title_normalization.dart';
+import 'package:flutter/foundation.dart';
 
 /// One mirror as published by an episode's document.
 typedef _ServerEntry = ({
@@ -276,9 +275,7 @@ class CatalogueSource implements AnimeSource {
       return null;
     }
 
-    final List<AnimeSummary?> loaded = await Future.wait(
-      unique.map(load),
-    );
+    final List<AnimeSummary?> loaded = await Future.wait(unique.map(load));
     final List<AnimeSummary> related = <AnimeSummary>[];
     final Set<String> refs = <String>{subject.ref.opaque};
     for (final AnimeSummary? item in loaded) {
@@ -674,11 +671,7 @@ class CatalogueSource implements AnimeSource {
 /// path and which silently hid every episode of those titles. The clean
 /// `path` field is preferred, the slashes are always trimmed, and a bare key is
 /// expanded into the `anime_list` collection.
-String canonicalAnimePath({
-  String? docRef,
-  String? path,
-  required String key,
-}) {
+String canonicalAnimePath({String? docRef, String? path, required String key}) {
   String clean = (path ?? '').trim();
   if (clean.isEmpty) clean = (docRef ?? '').trim();
   clean = clean.replaceFirst(RegExp(r'^/+'), '');
@@ -692,14 +685,16 @@ enum _Flavor { pixelDrain, mediaFire, direct, browser }
 
 /// Maps raw episode documents into model JSON. Runs off the UI thread.
 List<Map<String, Object?>> _parseEpisodeDocuments(Map<String, Object?> args) {
-  final documents = (args['documents'] as List).whereType<Map>().toList();
+  final documents = (args['documents'] as List)
+      .whereType<Map<String, dynamic>>()
+      .toList();
   final sourceId = args['sourceId'] as String;
   final animeKey = args['animeKey'] as String;
   final animePath = args['animePath'] as String;
 
   final episodes = <Map<String, Object?>>[];
   for (var i = 0; i < documents.length; i++) {
-    final document = documents[i].cast<String, dynamic>();
+    final document = documents[i];
     final id =
         document.str('doc_id') ??
         document.str('id') ??

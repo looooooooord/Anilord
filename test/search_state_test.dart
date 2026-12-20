@@ -1,8 +1,7 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/features/explore/domain/search_state.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 AnimeSummary _anime(String title) => AnimeSummary(
   ref: AnimeRef(sourceId: 's', key: title),
@@ -45,10 +44,7 @@ void main() {
       expect(afterEmpty!.isEmpty, isFalse);
       expect(afterEmpty.phase, SearchPhase.loading);
 
-      final SearchState? finished = machine.sourceFailed(
-        start.generation,
-        'b',
-      );
+      final SearchState? finished = machine.sourceFailed(start.generation, 'b');
       expect(finished!.phase, SearchPhase.empty);
       expect(finished.isEmpty, isTrue);
     });
@@ -98,20 +94,20 @@ void main() {
       expect(timedOut.timedOut, isTrue);
     });
 
-    test('timeout with nothing arrived becomes error or empty, not loading', () {
-      final SearchStateMachine machine = SearchStateMachine();
-      final SearchState start = machine.begin(
-        query: 'naruto',
-        sources: <String>['a'],
-      );
-      final SearchState? timedOut = machine.timeout(start.generation);
-      expect(timedOut!.isPending, isFalse);
-      expect(timedOut.isLoading, isFalse);
-      expect(
-        timedOut.phase,
-        anyOf(SearchPhase.error, SearchPhase.empty),
-      );
-    });
+    test(
+      'timeout with nothing arrived becomes error or empty, not loading',
+      () {
+        final SearchStateMachine machine = SearchStateMachine();
+        final SearchState start = machine.begin(
+          query: 'naruto',
+          sources: <String>['a'],
+        );
+        final SearchState? timedOut = machine.timeout(start.generation);
+        expect(timedOut!.isPending, isFalse);
+        expect(timedOut.isLoading, isFalse);
+        expect(timedOut.phase, anyOf(SearchPhase.error, SearchPhase.empty));
+      },
+    );
 
     test('a late answer from an older query is ignored', () {
       final SearchStateMachine machine = SearchStateMachine();

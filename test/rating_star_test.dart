@@ -1,14 +1,18 @@
+import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:anilord/core/format/app_numbers.dart';
-import 'package:anilord/core/widgets/rating_star.dart';
-
-Widget _host(Widget child, {AppNumbers numbers = const AppNumbers(languageCode: 'en')}) {
+Widget _host(
+  Widget child, {
+  AppNumbers numbers = const AppNumbers(languageCode: 'en'),
+}) {
   return ProviderScope(
     overrides: [appNumbersProvider.overrideWithValue(numbers)],
-    child: MaterialApp(home: Scaffold(body: Center(child: child))),
+    child: MaterialApp(
+      home: Scaffold(body: Center(child: child)),
+    ),
   );
 }
 
@@ -43,9 +47,7 @@ void main() {
     expect(clip.widthFactor, 1);
   });
 
-  testWidgets('a missing rating renders nothing', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('a missing rating renders nothing', (WidgetTester tester) async {
     await tester.pumpWidget(_host(const RatingStar(rating: null)));
     expect(find.byIcon(Icons.star_border_rounded), findsNothing);
   });

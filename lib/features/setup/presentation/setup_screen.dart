@@ -1,9 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
@@ -15,6 +9,11 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 /// The four first-run pages: language, appearance, content and notifications.
 class SetupScreen extends ConsumerStatefulWidget {
@@ -411,7 +410,8 @@ class _ContentPage extends ConsumerWidget {
       if (all) {
         controller.select(<ContentKind>{kind});
       } else if (prefs.kinds.contains(kind)) {
-        final Set<ContentKind> next = <ContentKind>{...prefs.kinds}..remove(kind);
+        final Set<ContentKind> next = <ContentKind>{...prefs.kinds}
+          ..remove(kind);
         if (next.isEmpty) return;
         controller.select(next);
       } else {

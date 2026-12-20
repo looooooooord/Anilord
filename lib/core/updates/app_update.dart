@@ -1,15 +1,14 @@
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/sources/config/source_config.dart';
+import 'package:anilord/core/sources/config/source_config_provider.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/sources/config/source_config.dart';
-import 'package:anilord/core/sources/config/source_config_provider.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
-import 'package:anilord/core/utils/preferences.dart';
 
 /// What the interface needs to prompt for an update, if anything.
 class AppUpdate {

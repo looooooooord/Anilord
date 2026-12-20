@@ -1,5 +1,3 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/anime_source.dart';
@@ -12,6 +10,7 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 AnimeSummary _anime(String title, {List<String> genres = const <String>[]}) =>
     AnimeSummary(
@@ -140,8 +139,7 @@ void main() {
 
     test('the latest feed drops the episodes of hidden works', () async {
       final AnimeRepository repository = build(closed);
-      final PagedResult<LatestEpisode> feed = await repository
-          .latestEpisodes();
+      final PagedResult<LatestEpisode> feed = await repository.latestEpisodes();
       expect(feed.items.length, 2);
       expect(
         feed.items.map((LatestEpisode item) => item.animeTitle),
@@ -204,10 +202,7 @@ void main() {
       // The provider that decides this is covered in content_gate_test.dart;
       // here the contract is only that a closed gate hides and an open one
       // does not.
-      expect(
-        const ContentGate(hidesAdult: true).hidesSummary(adult),
-        isTrue,
-      );
+      expect(const ContentGate(hidesAdult: true).hidesSummary(adult), isTrue);
       expect(ContentGate.open.hidesSummary(adult), isFalse);
     });
   });

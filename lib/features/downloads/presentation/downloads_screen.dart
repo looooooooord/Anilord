@@ -1,10 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -12,10 +7,10 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
-import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
@@ -23,6 +18,10 @@ import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:anilord/features/settings/data/cache_manager.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The downloaded episodes: what is running now and what is ready offline.
 class DownloadsScreen extends ConsumerStatefulWidget {
@@ -194,115 +193,116 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         if (!didPop) _clearSelection();
       },
       child: Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.xs,
-                AppSpacing.xs,
-                AppSpacing.xs,
-                0,
-              ),
-              child: _selecting
-                  ? _selectionHeader(theme, scheme, l10n)
-                  : Row(
-                children: <Widget>[
-                  IconButton(
-                    onPressed: () => context.pop(),
-                    tooltip: l10n.backLabel,
-                    icon: Icon(
-                      Directionality.of(context) == TextDirection.rtl
-                          ? PhosphorIconsRegular.caretRight
-                          : PhosphorIconsRegular.caretLeft,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      l10n.downloadsTitle,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  if (anyActive)
-                    IconButton(
-                      onPressed: () async {
-                        final DownloadService service = await ref.read(
-                          downloadServiceProvider.future,
-                        );
-                        await service.pauseAll();
-                        if (!context.mounted) return;
-                        _message(l10n.downloadPausedAll);
-                      },
-                      tooltip: l10n.downloadsPauseAll,
-                      icon: const Icon(PhosphorIconsRegular.pauseCircle),
-                    ),
-                  if (anyPaused)
-                    IconButton(
-                      onPressed: () async {
-                        final DownloadService service = await ref.read(
-                          downloadServiceProvider.future,
-                        );
-                        await service.resumeAll();
-                      },
-                      tooltip: l10n.downloadsResumeAll,
-                      icon: const Icon(PhosphorIconsRegular.playCircle),
-                    ),
-                ],
-              ),
-            ),
-            const _StorageSummary(),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: _Segments(
-                selected: _segment,
-                onChanged: _selectSegment,
-                labels: <String>[
-                  l10n.downloadsTabActive,
-                  l10n.downloadsTabCompleted,
-                ],
-              ),
-            ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: AppDurations.fast,
-                switchInCurve: AppCurves.standard,
-                switchOutCurve: AppCurves.standard,
-                child: _segment == 0
-                    ? _ActiveList(
-                        key: const ValueKey<String>('active'),
-                        items: active,
-                        onDelete: _cancel,
-                      )
-                    : _CompletedList(
-                        key: const ValueKey<String>('completed'),
-                        items: completed,
-                        onDelete: _delete,
-                        selected: _selected,
-                        selecting: _selecting,
-                        onToggle: _toggleSelected,
-                        onSelectMode: _startSelection,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  0,
+                ),
+                child: _selecting
+                    ? _selectionHeader(theme, scheme, l10n)
+                    : Row(
+                        children: <Widget>[
+                          IconButton(
+                            onPressed: () => context.pop(),
+                            tooltip: l10n.backLabel,
+                            icon: Icon(
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? PhosphorIconsRegular.caretRight
+                                  : PhosphorIconsRegular.caretLeft,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              l10n.downloadsTitle,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (anyActive)
+                            IconButton(
+                              onPressed: () async {
+                                final DownloadService service = await ref.read(
+                                  downloadServiceProvider.future,
+                                );
+                                await service.pauseAll();
+                                if (!context.mounted) return;
+                                _message(l10n.downloadPausedAll);
+                              },
+                              tooltip: l10n.downloadsPauseAll,
+                              icon: const Icon(
+                                PhosphorIconsRegular.pauseCircle,
+                              ),
+                            ),
+                          if (anyPaused)
+                            IconButton(
+                              onPressed: () async {
+                                final DownloadService service = await ref.read(
+                                  downloadServiceProvider.future,
+                                );
+                                await service.resumeAll();
+                              },
+                              tooltip: l10n.downloadsResumeAll,
+                              icon: const Icon(PhosphorIconsRegular.playCircle),
+                            ),
+                        ],
                       ),
               ),
-            ),
-          ],
+              const _StorageSummary(),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
+                child: _Segments(
+                  selected: _segment,
+                  onChanged: _selectSegment,
+                  labels: <String>[
+                    l10n.downloadsTabActive,
+                    l10n.downloadsTabCompleted,
+                  ],
+                ),
+              ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: AppDurations.fast,
+                  switchInCurve: AppCurves.standard,
+                  switchOutCurve: AppCurves.standard,
+                  child: _segment == 0
+                      ? _ActiveList(
+                          key: const ValueKey<String>('active'),
+                          items: active,
+                          onDelete: _cancel,
+                        )
+                      : _CompletedList(
+                          key: const ValueKey<String>('completed'),
+                          items: completed,
+                          onDelete: _delete,
+                          selected: _selected,
+                          selecting: _selecting,
+                          onToggle: _toggleSelected,
+                          onSelectMode: _startSelection,
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
 
   void _message(String text) => AppToast.show(context, text);
 }
-
 
 class _StorageSummary extends ConsumerWidget {
   const _StorageSummary();
@@ -876,21 +876,17 @@ class _EpisodeRow extends ConsumerWidget {
         child: Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
             AppSpacing.md,
-            DensityTokens.of(
-              ref.watch(appSettingsProvider).density,
-            ).episodeRowPadding,
+            DensityTokens.of(ref.watch(appSettingsProvider).density)
+                .episodeRowPadding,
             AppSpacing.md,
-            DensityTokens.of(
-              ref.watch(appSettingsProvider).density,
-            ).episodeRowPadding,
+            DensityTokens.of(ref.watch(appSettingsProvider).density)
+                .episodeRowPadding,
           ),
           child: Row(
             children: <Widget>[
               if (selecting)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    end: AppSpacing.sm,
-                  ),
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
                   child: SelectionMark(selected: selected),
                 )
               else

@@ -1,15 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 import 'package:anilord/features/notifications/data/notification_settings_shortcut.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 class NotificationsSection extends ConsumerWidget {
   const NotificationsSection({super.key});
@@ -97,23 +96,13 @@ class NotificationsSection extends ConsumerWidget {
             icon: PhosphorIconsRegular.clock,
             title: l10n.settingsQuietFrom,
             value: _time(context, prefs.quietFromMinutes),
-            onTap: () => _pickTime(
-              context,
-              controller,
-              prefs,
-              from: true,
-            ),
+            onTap: () => _pickTime(context, controller, prefs, from: true),
           ),
           SettingsRow(
             icon: PhosphorIconsRegular.clock,
             title: l10n.settingsQuietTo,
             value: _time(context, prefs.quietToMinutes),
-            onTap: () => _pickTime(
-              context,
-              controller,
-              prefs,
-              from: false,
-            ),
+            onTap: () => _pickTime(context, controller, prefs, from: false),
           ),
         ],
       ],

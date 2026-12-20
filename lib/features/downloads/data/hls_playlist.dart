@@ -8,9 +8,7 @@ class HlsKey {
   final String? iv;
 
   String get line {
-    final StringBuffer buffer = StringBuffer(
-      '#EXT-X-KEY:METHOD=AES-128,URI="',
-    );
+    final StringBuffer buffer = StringBuffer('#EXT-X-KEY:METHOD=AES-128,URI="');
     buffer.write('key.bin');
     if (iv != null && iv!.isNotEmpty) buffer.write('",IV=$iv');
     buffer.write('"');
@@ -49,7 +47,11 @@ class HlsMedia {
 
 /// Reads the `#EXT-X-STREAM-INF` variants of a master playlist.
 class HlsVariant {
-  const HlsVariant({required this.uri, required this.height, required this.bandwidth});
+  const HlsVariant({
+    required this.uri,
+    required this.height,
+    required this.bandwidth,
+  });
 
   final Uri uri;
   final int height;
@@ -133,8 +135,7 @@ HlsMedia parseHlsMedia(String text, Uri base) {
     }
 
     if (line.startsWith('#EXT-X-TARGETDURATION:')) {
-      targetDuration =
-          double.tryParse(line.split(':').last) ?? targetDuration;
+      targetDuration = double.tryParse(line.split(':').last) ?? targetDuration;
       continue;
     }
     if (line.startsWith('#EXT-X-BYTERANGE:')) {

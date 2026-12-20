@@ -1,6 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/features/auth/domain/account_state.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('accountStateOf', () {

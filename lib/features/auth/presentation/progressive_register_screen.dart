@@ -1,10 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-
 import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -27,6 +22,10 @@ import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dar
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The progressive registration and completion screen.
 ///
@@ -286,11 +285,9 @@ class _ProgressiveRegisterScreenState
       _goTo(_nameStep);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      _showError(authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      _showError(
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
       if (failure is AuthEmailInUseFailure) _goTo(_emailStep);
     } catch (_) {
       _showError(l10n.authErrorUnknown);
@@ -324,11 +321,9 @@ class _ProgressiveRegisterScreenState
       }
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      _showError(authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      _showError(
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
       if (failure is AuthUsernameTakenFailure) {
         // Keep the other data; return to the handle step with «مأخوذ».
         _username = '';

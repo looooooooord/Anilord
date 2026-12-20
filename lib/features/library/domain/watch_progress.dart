@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:flutter/foundation.dart';
 
 Map<String, Object?> _asMap(Object? value) => value is Map
     ? value.map<String, Object?>(
-        (Object? key, Object? value) => MapEntry<String, Object?>(key.toString(), value),
+        (Object? key, Object? value) =>
+            MapEntry<String, Object?>(key.toString(), value),
       )
     : const <String, Object?>{};
 

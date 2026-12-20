@@ -1,12 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 
 void main() {
   late Directory dir;
@@ -61,25 +60,28 @@ void main() {
     expect(seen.last.single.status, DownloadStatus.queued);
   });
 
-  test('a second store reading the same box sees what the first wrote', () async {
-    final Box<dynamic> box = await Hive.openBox<dynamic>('downloads');
-    final DownloadStore writer = DownloadStore(box, dir);
-    addTearDown(writer.dispose);
-    final DownloadStore reader = DownloadStore(
-      await Hive.openBox<dynamic>('downloads'),
-      dir,
-    );
-    addTearDown(reader.dispose);
+  test(
+    'a second store reading the same box sees what the first wrote',
+    () async {
+      final Box<dynamic> box = await Hive.openBox<dynamic>('downloads');
+      final DownloadStore writer = DownloadStore(box, dir);
+      addTearDown(writer.dispose);
+      final DownloadStore reader = DownloadStore(
+        await Hive.openBox<dynamic>('downloads'),
+        dir,
+      );
+      addTearDown(reader.dispose);
 
-    final List<List<DownloadItem>> seen = <List<DownloadItem>>[];
-    final subscription = reader.watch().listen(seen.add);
-    addTearDown(subscription.cancel);
-    await Future<void>.delayed(Duration.zero);
+      final List<List<DownloadItem>> seen = <List<DownloadItem>>[];
+      final subscription = reader.watch().listen(seen.add);
+      addTearDown(subscription.cancel);
+      await Future<void>.delayed(Duration.zero);
 
-    await writer.put(item(2));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+      await writer.put(item(2));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    expect(reader.items.length, 1);
-    expect(seen.last.single.episodeNumber, 2);
-  });
+      expect(reader.items.length, 1);
+      expect(seen.last.single.episodeNumber, 2);
+    },
+  );
 }

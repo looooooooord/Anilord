@@ -1,8 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The single store the badge and the screen read from.
 final notificationStoreProvider = Provider<NotificationStore>((ref) {

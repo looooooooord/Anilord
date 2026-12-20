@@ -1,6 +1,5 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:flutter/foundation.dart';
 
 /// One episode of a title.
 @immutable
@@ -76,12 +75,6 @@ class Episode {
       other.releasedAt == releasedAt;
 
   @override
-  int get hashCode => Object.hash(
-    ref,
-    number,
-    title,
-    thumbnailUrl,
-    duration,
-    releasedAt,
-  );
+  int get hashCode =>
+      Object.hash(ref, number, title, thumbnailUrl, duration, releasedAt);
 }

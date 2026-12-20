@@ -2,10 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
-
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -23,6 +19,9 @@ import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
 import 'package:anilord/core/sources/support/search_match.dart';
 import 'package:anilord/core/sources/support/title_normalization.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// The two public cartoon catalogues published by the site.
 enum CartoonCatalogue {
@@ -110,8 +109,8 @@ class CartoonSource implements AnimeSource {
     final raw = await _request('/api/sp/recentEpisodes');
     if (raw is! List) return const PagedResult.empty();
     final items = <LatestEpisode>[];
-    for (final item in raw.whereType<Map>()) {
-      final map = item.cast<String, dynamic>();
+    for (final item in raw.whereType<Map<String, dynamic>>()) {
+      final map = item;
       final showId = map.integer('tv_series_id');
       final title = map.str('name');
       if (showId == null || title == null) continue;
@@ -250,8 +249,8 @@ class CartoonSource implements AnimeSource {
     if (raw is! List) return const [];
 
     final episodes = <Episode>[];
-    for (final item in raw.whereType<Map>()) {
-      final map = item.cast<String, dynamic>();
+    for (final item in raw.whereType<Map<String, dynamic>>()) {
+      final map = item;
       final episodeId = map.str('id');
       if (episodeId == null) continue;
       final season = map.str('season');
@@ -527,8 +526,7 @@ class CartoonSource implements AnimeSource {
       throw const NotFoundFailure();
     }
     final shows = raw
-        .whereType<Map>()
-        .map((item) => item.cast<String, dynamic>())
+        .whereType<Map<String, dynamic>>()
         .where((item) => _titleOf(item).isNotEmpty)
         .toList(growable: false);
     if (shows.isEmpty) {
@@ -594,7 +592,7 @@ class CartoonSource implements AnimeSource {
   PagedResult<AnimeSummary> _page(List<Map<String, dynamic>> shows, int page) {
     final start = page * _pageSize;
     if (start >= shows.length) {
-      return PagedResult(items: const <AnimeSummary>[], hasNextPage: false);
+      return const PagedResult(items: <AnimeSummary>[], hasNextPage: false);
     }
     final end = (start + _pageSize).clamp(0, shows.length);
     return PagedResult(
@@ -609,7 +607,7 @@ class CartoonSource implements AnimeSource {
   ) {
     final start = page * _pageSize;
     if (start >= summaries.length) {
-      return PagedResult(items: const <AnimeSummary>[], hasNextPage: false);
+      return const PagedResult(items: <AnimeSummary>[], hasNextPage: false);
     }
     final end = (start + _pageSize).clamp(0, summaries.length);
     return PagedResult(

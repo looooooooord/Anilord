@@ -1,10 +1,9 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// How the catalogues and the library lay their titles out.
 enum AnimeCardLayout { list, grid }
@@ -69,9 +68,10 @@ class AppSettings {
   }
 }
 
-final appSettingsProvider = NotifierProvider<AppSettingsController, AppSettings>(
-  AppSettingsController.new,
-);
+final appSettingsProvider =
+    NotifierProvider<AppSettingsController, AppSettings>(
+      AppSettingsController.new,
+    );
 
 /// Owns the layout and type-size choices and persists them across launches.
 class AppSettingsController extends Notifier<AppSettings> {
@@ -82,7 +82,8 @@ class AppSettingsController extends Notifier<AppSettings> {
     final SharedPreferences? preferences = _preferences();
     if (preferences == null) return const AppSettings();
     return AppSettings(
-      cardLayout: preferences.getString(StorageKeys.cardLayout) ==
+      cardLayout:
+          preferences.getString(StorageKeys.cardLayout) ==
               AnimeCardLayout.grid.name
           ? AnimeCardLayout.grid
           : AnimeCardLayout.list,
@@ -90,9 +91,7 @@ class AppSettingsController extends Notifier<AppSettings> {
         preferences.getString(StorageKeys.textScale),
       ),
       digits: AppDigits.fromName(preferences.getString(StorageKeys.digits)),
-      density: ListDensity.fromName(
-        preferences.getString(StorageKeys.density),
-      ),
+      density: ListDensity.fromName(preferences.getString(StorageKeys.density)),
     );
   }
 

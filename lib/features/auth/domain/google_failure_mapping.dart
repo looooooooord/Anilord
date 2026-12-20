@@ -1,6 +1,5 @@
-import 'package:google_sign_in/google_sign_in.dart';
-
 import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// The one place that turns a Google SDK error code into a typed failure.
 ///
@@ -11,7 +10,8 @@ AuthFailure googleFailureFor(GoogleSignInExceptionCode code) => switch (code) {
   GoogleSignInExceptionCode.canceled => const AuthGoogleCancelledFailure(),
   GoogleSignInExceptionCode.clientConfigurationError ||
   GoogleSignInExceptionCode.providerConfigurationError ||
-  GoogleSignInExceptionCode.userMismatch => const AuthGoogleConfigurationFailure(),
+  GoogleSignInExceptionCode.userMismatch =>
+    const AuthGoogleConfigurationFailure(),
   GoogleSignInExceptionCode.interrupted => const AuthGoogleNetworkFailure(),
   GoogleSignInExceptionCode.uiUnavailable => const AuthPlayServicesFailure(),
   GoogleSignInExceptionCode.unknownError => const AuthGoogleSignInFailure(),

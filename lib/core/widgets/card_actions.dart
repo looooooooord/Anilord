@@ -1,12 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
-import 'package:share_plus/share_plus.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -28,6 +21,12 @@ import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// The medium tap that opens every card sheet, shared so it feels identical on
 /// every surface.
@@ -70,12 +69,8 @@ Future<void> showLatestEpisodeActions(
       CardAction(
         icon: PhosphorIconsRegular.downloadSimple,
         label: l10n.downloadAction,
-        onSelected: () => _download(
-          context,
-          ref,
-          item.anime,
-          only: item.episodeRef,
-        ),
+        onSelected: () =>
+            _download(context, ref, item.anime, only: item.episodeRef),
       ),
       CardAction(
         icon: watched
@@ -384,9 +379,7 @@ Future<void> _markWatched(
   await repository.save(
     base.copyWith(
       isWatched: watched,
-      positionMs: watched
-          ? (duration > 0 ? duration : base.positionMs)
-          : 0,
+      positionMs: watched ? (duration > 0 ? duration : base.positionMs) : 0,
       updatedAt: DateTime.now(),
     ),
   );

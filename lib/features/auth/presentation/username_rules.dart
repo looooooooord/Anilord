@@ -104,7 +104,9 @@ int ageFromBirthDate(DateTime birthDate, {DateTime? now}) {
 DateTime birthDateFromAge(int age, {DateTime? now}) {
   final DateTime today = now ?? DateTime.now();
   final DateTime date = DateTime(today.year - age, today.month, today.day);
-  return date.isAfter(today) ? DateTime(today.year - age - 1, today.month, today.day) : date;
+  return date.isAfter(today)
+      ? DateTime(today.year - age - 1, today.month, today.day)
+      : date;
 }
 
 /// Normalizes raw input: trim + lowercase.
