@@ -2297,4 +2297,20 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get completionSignOutConfirmBody =>
       'إذا خرجت الآن سيبقى حسابك ناقصًا، وسنطلب منك إكمال الملف عند الدخول مرة أخرى.';
+
+  @override
+  String get unlinkAction => 'إلغاء الربط';
+
+  @override
+  String unlinkProviderTitle(String provider) {
+    return 'إلغاء ربط $provider؟';
+  }
+
+  @override
+  String unlinkProviderBody(String provider) {
+    return 'لن تتمكن بعد الآن من استخدام $provider للدخول إلى هذا الحساب.';
+  }
+
+  @override
+  String get providerUnlinked => 'تم إلغاء ربط المزوّد';
 }

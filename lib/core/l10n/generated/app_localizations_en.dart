@@ -2277,4 +2277,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get completionSignOutConfirmBody =>
       'If you sign out now your account stays incomplete. You will finish the profile when you sign in again.';
+
+  @override
+  String get unlinkAction => 'Unlink';
+
+  @override
+  String unlinkProviderTitle(String provider) {
+    return 'Unlink $provider?';
+  }
+
+  @override
+  String unlinkProviderBody(String provider) {
+    return 'You will no longer be able to use $provider to sign in to this account.';
+  }
+
+  @override
+  String get providerUnlinked => 'Provider unlinked';
 }

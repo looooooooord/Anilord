@@ -206,10 +206,10 @@ class _ProgressiveRegisterScreenState
           _showError(error);
           return;
         }
-        _email = _emailCtrl.text.trim();
+        _email = normalizeEmailAddress(_emailCtrl.text);
         _goTo(_passwordStep);
       case _passwordStep:
-        final String? error = _validateStrongPassword(l10n, _passwordCtrl.text);
+        final String? error = validateStrongPassword(l10n, _passwordCtrl.text);
         if (error != null) {
           _showError(error);
           return;
@@ -217,7 +217,7 @@ class _ProgressiveRegisterScreenState
         _goTo(_confirmStep);
       case _confirmStep:
         final String password = _passwordCtrl.text;
-        final String? error = _validateStrongPassword(l10n, password);
+        final String? error = validateStrongPassword(l10n, password);
         if (error != null) {
           _showError(error);
           return;
@@ -265,15 +265,6 @@ class _ProgressiveRegisterScreenState
         }
         await _commitProfile(l10n);
     }
-  }
-
-  String? _validateStrongPassword(AppLocalizations l10n, String password) {
-    final bool valid =
-        password.length >= 8 &&
-        RegExp('[A-Za-z]').hasMatch(password) &&
-        RegExp('[0-9]').hasMatch(password) &&
-        RegExp('[^A-Za-z0-9]').hasMatch(password);
-    return valid ? null : l10n.authPasswordTooShort;
   }
 
   Future<void> _createAccount(AppLocalizations l10n) async {

@@ -30,6 +30,20 @@ class FirebaseAuthRepository implements AuthRepository {
 
   bool _googleInitialized = false;
   Future<AppUser>? _completionInFlight;
+  bool _verificationInFlight = false;
+  bool _resetInFlight = false;
+
+  static String _normalizeEmail(String value) => value.trim().toLowerCase();
+
+  Future<void> _enforceAndRecordCooldown(String key, Duration wait) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final int last = prefs.getInt(key) ?? 0;
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    if (last > 0 && now - last < wait.inMilliseconds) {
+      throw const AuthTooManyRequestsFailure();
+    }
+    await prefs.setInt(key, now);
+  }
 
   /// Initializes the Google SDK once per process.
   ///
@@ -81,28 +95,91 @@ class FirebaseAuthRepository implements AuthRepository {
     return flat.length <= 160 ? flat : '${flat.substring(0, 160)}…';
   }
 
+  /// Cache-first session stream: the cached profile is emitted immediately,
+  /// then the token is refreshed and the profile is validated in the
+  /// background. A dead/revoked session signs out cleanly.
   @override
-  Stream<AppUser?> authStateChanges() async* {
-    await for (final User? user in _auth.authStateChanges()) {
+  Stream<AppUser?> authStateChanges() {
+    late final StreamController<AppUser?> controller;
+    StreamSubscription<User?>? subscription;
+
+    Future<void> handleUser(User? user) async {
       if (user == null) {
-        yield null;
-        continue;
+        if (!controller.isClosed) controller.add(null);
+        return;
       }
-      // Session safety: an account deleted from another device, or disabled,
-      // must leave this device signed out cleanly instead of failing later.
+      AppUser? last;
+      try {
+        final AppUser cached = await _loadUser(user, cacheOnly: true);
+        last = cached;
+        if (!controller.isClosed) controller.add(cached);
+      } on Object {
+        // No cached profile yet: read the normal source once.
+      }
+      if (last == null) {
+        try {
+          final AppUser loaded = await _loadUser(user);
+          last = loaded;
+          if (!controller.isClosed) controller.add(loaded);
+        } on Object {
+          final AppUser optimistic = _userFromToken(user);
+          last = optimistic;
+          if (!controller.isClosed) controller.add(optimistic);
+        }
+      }
+      // Background validation and token refresh; never blocks the first UI.
       try {
         await user.reload();
       } on FirebaseAuthException catch (error) {
         if (_isDeadSession(error.code)) {
           await _auth.signOut();
-          yield null;
-          continue;
+          return;
         }
       } catch (_) {
-        // Offline: the cached session is used as is.
+        return; // Offline: keep the cached session.
       }
-      yield await _loadUser(user);
+      try {
+        await user.getIdToken(true);
+      } catch (_) {
+        // A failed refresh does not invalidate a cached session.
+      }
+      try {
+        final AppUser fresh = await _loadUser(user);
+        if (fresh != last && !controller.isClosed) controller.add(fresh);
+      } catch (_) {
+        // Keep the last known profile when offline.
+      }
     }
+
+    controller = StreamController<AppUser?>.broadcast(
+      onListen: () {
+        subscription = _auth.idTokenChanges().listen((User? user) {
+          unawaited(handleUser(user));
+        });
+      },
+      onCancel: () async {
+        await subscription?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  /// A safe placeholder from the token when Firestore is unreachable.
+  AppUser _userFromToken(User user) {
+    final List<String> providers = _providerIds(user);
+    return AppUser(
+      id: user.uid,
+      displayName: user.displayName ?? '',
+      username: null,
+      email: user.email,
+      avatarUrl: user.photoURL,
+      isGuest: false,
+      joinedAt: user.metadata.creationTime,
+      providers: providers,
+      syncEnabled: true,
+      emailVerified: user.emailVerified,
+      profileComplete: false,
+    );
   }
 
   static bool _isDeadSession(String code) =>
@@ -123,11 +200,8 @@ class FirebaseAuthRepository implements AuthRepository {
     required String password,
   }) async {
     try {
-      final UserCredential credential = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      final User user = credential.user!;
+      // Ask Google first: cancelling the chooser must not sign the user into
+      // the password account halfway through the link flow.
       await _ensureGoogle();
       final GoogleSignInAccount googleUser =
           await _googleSignIn.authenticate();
@@ -138,6 +212,11 @@ class FirebaseAuthRepository implements AuthRepository {
         DiagnosticsLog.instance.event('auth', 'google link has no idToken');
         throw const AuthGoogleMissingTokenFailure();
       }
+      final UserCredential credential = await _auth.signInWithEmailAndPassword(
+        email: _normalizeEmail(email),
+        password: password,
+      );
+      final User user = credential.user!;
       final AuthCredential googleCredential = GoogleAuthProvider.credential(
         idToken: idToken,
       );
@@ -154,6 +233,8 @@ class FirebaseAuthRepository implements AuthRepository {
       throw _mapAuthError(error);
     } on GoogleSignInException catch (error) {
       throw _googleFailure(error);
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreError(error);
     } on AuthFailure {
       rethrow;
     } catch (error) {
@@ -162,35 +243,39 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
-  Future<AppUser> _loadUser(User firebaseUser) async {
-    final DocumentSnapshot<Map<String, dynamic>> snap =
-        await _firestore.collection('users').doc(firebaseUser.uid).get();
+  Future<AppUser> _loadUser(User firebaseUser, {bool cacheOnly = false}) async {
+    final GetOptions? options = cacheOnly
+        ? const GetOptions(source: Source.cache)
+        : null;
+    final Future<DocumentSnapshot<Map<String, dynamic>>> profileFuture =
+        _firestore.collection('users').doc(firebaseUser.uid).get(options);
+    final Future<DocumentSnapshot<Map<String, dynamic>>?> avatarFuture =
+        () async {
+          try {
+            return await _firestore
+                .doc('users/${firebaseUser.uid}/meta/avatar')
+                .get(options);
+          } catch (_) {
+            return null;
+          }
+        }();
+    final List<DocumentSnapshot<Map<String, dynamic>>?> results =
+        await Future.wait(<Future<DocumentSnapshot<Map<String, dynamic>>?>>[
+          profileFuture,
+          avatarFuture,
+        ]);
+    final DocumentSnapshot<Map<String, dynamic>> snap = results[0]!;
     final Map<String, dynamic>? data = snap.data();
-    // The stored address mirrors the token exactly: it is the account's real
-    // address, and the rules only accept a write with a matching token.
-    final String? tokenEmail = firebaseUser.email;
-    if (tokenEmail != null && data?['email'] != tokenEmail) {
-      try {
-        await _firestore
-            .collection('users')
-            .doc(firebaseUser.uid)
-            .update(<String, Object?>{
-          'email': tokenEmail,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      } catch (_) {}
+    if (cacheOnly && !snap.exists) {
+      throw StateError('profile is not cached yet');
     }
     // Avatar lives in a separate, light document (meta/avatar). Fall back to
     // the legacy avatarUrl field for accounts created before the move.
     String? avatarUrl = data?['avatarUrl'] as String?;
-    try {
-      final DocumentSnapshot<Map<String, dynamic>> avatarSnap =
-          await _firestore.doc('users/${firebaseUser.uid}/meta/avatar').get();
-      final String? metaData = avatarSnap.data()?['data'] as String?;
-      if (metaData != null && metaData.isNotEmpty) {
-        avatarUrl = metaData;
-      }
-    } catch (_) {}
+    final String? metaData = results[1]?.data()?['data'] as String?;
+    if (metaData != null && metaData.isNotEmpty) {
+      avatarUrl = metaData;
+    }
     // A Google account already has a photo: show it until one is chosen.
     if (avatarUrl == null || avatarUrl.isEmpty) {
       final String? googlePhoto = firebaseUser.photoURL;
@@ -257,7 +342,7 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       final UserCredential credential =
           await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
+        email: _normalizeEmail(email),
         password: password,
       );
       final User user = credential.user!;
@@ -280,7 +365,7 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       final UserCredential credential =
           await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
+        email: _normalizeEmail(email),
         password: password,
       );
       final User user = credential.user!;
@@ -541,12 +626,22 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> sendEmailVerification() async {
     final User? user = _auth.currentUser;
     if (user == null) throw const AuthInvalidCredentialsFailure();
+    if (_verificationInFlight) throw const AuthTooManyRequestsFailure();
+    _verificationInFlight = true;
     try {
+      await _enforceAndRecordCooldown(
+        'auth.lastVerificationSent',
+        const Duration(seconds: 60),
+      );
       await user.sendEmailVerification();
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
+    } on AuthFailure {
+      rethrow;
     } catch (_) {
       throw const AuthUnknownFailure();
+    } finally {
+      _verificationInFlight = false;
     }
   }
 
@@ -581,7 +676,7 @@ class FirebaseAuthRepository implements AuthRepository {
     final User? user = _auth.currentUser;
     if (user == null) throw const AuthInvalidCredentialsFailure();
     try {
-      await user.verifyBeforeUpdateEmail(newEmail.trim());
+      await user.verifyBeforeUpdateEmail(_normalizeEmail(newEmail));
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
     } catch (_) {
@@ -631,12 +726,22 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendPasswordReset(String email) async {
+    if (_resetInFlight) throw const AuthTooManyRequestsFailure();
+    _resetInFlight = true;
     try {
-      await _auth.sendPasswordResetEmail(email: email.trim());
+      await _enforceAndRecordCooldown(
+        'auth.lastResetSent.${_normalizeEmail(email)}',
+        const Duration(seconds: 60),
+      );
+      await _auth.sendPasswordResetEmail(email: _normalizeEmail(email));
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
+    } on AuthFailure {
+      rethrow;
     } catch (_) {
       throw const AuthUnknownFailure();
+    } finally {
+      _resetInFlight = false;
     }
   }
 
@@ -740,10 +845,7 @@ class FirebaseAuthRepository implements AuthRepository {
         final Map<String, Object?> updates = <String, Object?>{
           'displayName': nextDisplayName,
           'username': nextUsername,
-          'profileComplete': true,
           'updatedAt': FieldValue.serverTimestamp(),
-          // Avatar moved to meta/avatar; drop the legacy field.
-          'avatarUrl': FieldValue.delete(),
         };
         if (usernameChanging &&
             currentUsername.isNotEmpty &&
@@ -885,24 +987,60 @@ class FirebaseAuthRepository implements AuthRepository {
             await _googleSignIn.authenticate();
         final GoogleSignInAuthentication googleAuth =
             googleUser.authentication;
+        final String? idToken = googleAuth.idToken;
+        if (idToken == null) throw const AuthGoogleMissingTokenFailure();
         final AuthCredential credential = GoogleAuthProvider.credential(
-          idToken: googleAuth.idToken,
+          idToken: idToken,
         );
         await firebaseUser.linkWithCredential(credential);
       } else if (provider == 'email') {
-        // Email/password linking requires a password; handled by callers
-        // through a dedicated flow. No-op here.
+        throw const AuthInvalidCredentialsFailure();
       }
-      await _firestore.collection('users').doc(firebaseUser.uid).set(
+      await _firestore.collection('users').doc(firebaseUser.uid).update(
         <String, Object?>{
           'providers': FieldValue.arrayUnion(<String>[provider]),
           'updatedAt': FieldValue.serverTimestamp(),
         },
-        SetOptions(merge: true),
       );
       return await _loadUser(firebaseUser);
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
+    } on GoogleSignInException catch (error) {
+      throw _googleFailure(error);
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreError(error);
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  /// Removes one linked provider. A sensitive action: callers must have
+  /// reauthenticated recently; otherwise Firebase returns requires-recent-login.
+  @override
+  Future<AppUser> unlinkProvider(String provider) async {
+    final User? firebaseUser = _auth.currentUser;
+    if (firebaseUser == null) throw const AuthInvalidCredentialsFailure();
+    final String providerId = provider == 'google' ? 'google.com' : 'password';
+    final List<String> remaining = firebaseUser.providerData
+        .map((UserInfo info) => info.providerId)
+        .where((String id) => id != providerId)
+        .toList(growable: false);
+    if (remaining.isEmpty) throw const AuthOperationNotAllowedFailure();
+    try {
+      await firebaseUser.unlink(providerId);
+      await _firestore.collection('users').doc(firebaseUser.uid).update(
+        <String, Object?>{
+          'providers': FieldValue.arrayRemove(<String>[provider]),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+      );
+      return await _loadUser(firebaseUser);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreError(error);
     } catch (_) {
       throw const AuthUnknownFailure();
     }
@@ -1004,13 +1142,23 @@ class FirebaseAuthRepository implements AuthRepository {
       final String? username = userSnap.data()?['username'] as String?;
       // Delete subcollections in batches.
       await _deleteSubcollections(firebaseUser.uid);
+      // Release the handle and remove the profile in one atomic batch so the
+      // rules can verify the handle is no longer the active one.
+      final WriteBatch finalBatch = _firestore.batch();
       if (username != null && username.isNotEmpty) {
-        await _firestore.collection('usernames').doc(username).delete();
+        final DocumentSnapshot<Map<String, dynamic>> handle =
+            await _firestore.collection('usernames').doc(username).get();
+        if (handle.data()?['uid'] == firebaseUser.uid) {
+          finalBatch.delete(_firestore.collection('usernames').doc(username));
+        }
       }
-      await _firestore.collection('users').doc(firebaseUser.uid).delete();
+      finalBatch.delete(_firestore.collection('users').doc(firebaseUser.uid));
+      await finalBatch.commit();
       await firebaseUser.delete();
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreError(error);
     } catch (_) {
       throw const AuthUnknownFailure();
     }
@@ -1024,8 +1172,7 @@ class FirebaseAuthRepository implements AuthRepository {
       'progress',
       'settings',
       'stats',
-      'searches',
-      'notifications',
+      'meta',
     ];
     const int page = 500;
     for (final String name in collections) {
@@ -1042,20 +1189,20 @@ class FirebaseAuthRepository implements AuthRepository {
         if (snap.docs.length < page) break;
       }
     }
-    // avatar doc
-    try {
-      await _firestore.doc('users/$uid/meta/avatar').delete();
-    } catch (_) {}
   }
 
   AuthFailure _mapAuthError(FirebaseAuthException error) {
     switch (error.code) {
       case 'user-not-found':
+        return const AuthUserNotFoundFailure();
       case 'wrong-password':
+        return const AuthWrongPasswordFailure();
       case 'invalid-credential':
         return const AuthInvalidCredentialsFailure();
       case 'email-already-in-use':
         return const AuthEmailInUseFailure();
+      case 'credential-already-in-use':
+        return AuthAccountExistsWithDifferentCredentialFailure(error.email);
       case 'weak-password':
         return const AuthWeakPasswordFailure();
       case 'user-disabled':
@@ -1072,6 +1219,10 @@ class FirebaseAuthRepository implements AuthRepository {
         return AuthAccountExistsWithDifferentCredentialFailure(error.email);
       case 'email-not-verified':
         return const AuthEmailNotVerifiedFailure();
+      case 'expired-action-code':
+      case 'invalid-action-code':
+      case 'invalid-oob-code':
+        return const AuthExpiredLinkFailure();
       default:
         return const AuthUnknownFailure();
     }

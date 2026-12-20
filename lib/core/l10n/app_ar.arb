@@ -1161,5 +1161,23 @@
   "completionPhotoRemove": "إزالة الصورة",
   "completionErrorTitle": "تعذّر إكمال الملف الشخصي",
   "completionSignOutConfirmTitle": "تسجيل الخروج؟",
-  "completionSignOutConfirmBody": "إذا خرجت الآن سيبقى حسابك ناقصًا، وسنطلب منك إكمال الملف عند الدخول مرة أخرى."
+  "completionSignOutConfirmBody": "إذا خرجت الآن سيبقى حسابك ناقصًا، وسنطلب منك إكمال الملف عند الدخول مرة أخرى.",
+  "unlinkAction": "إلغاء الربط",
+  "unlinkProviderTitle": "إلغاء ربط {provider}؟",
+  "unlinkProviderBody": "لن تتمكن بعد الآن من استخدام {provider} للدخول إلى هذا الحساب.",
+  "providerUnlinked": "تم إلغاء ربط المزوّد",
+  "@unlinkProviderTitle": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "@unlinkProviderBody": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  }
 }

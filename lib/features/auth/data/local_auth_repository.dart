@@ -405,6 +405,26 @@ class LocalAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser> unlinkProvider(String provider) async {
+    await _wait(_profileLatency);
+    final AppUser? session = _readSession();
+    if (session == null) throw const AuthInvalidCredentialsFailure();
+    final accounts = _readAccounts();
+    final int index = accounts.indexWhere((_LocalAccount a) => a.id == session.id);
+    if (index == -1) throw const AuthInvalidCredentialsFailure();
+    final _LocalAccount account = accounts[index];
+    final List<String> next = <String>[
+      for (final String item in account.providers)
+        if (item != provider) item,
+    ];
+    if (next.isEmpty) throw const AuthOperationNotAllowedFailure();
+    final updated = account.copyWith(providers: next);
+    accounts[index] = updated;
+    await _writeAccounts(accounts);
+    return _persist(updated.toUser());
+  }
+
+  @override
   Future<void> reauthenticate({String? password, bool google = false}) async {
     await _wait(const Duration(milliseconds: 150));
   }

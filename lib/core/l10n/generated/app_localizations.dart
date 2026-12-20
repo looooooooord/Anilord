@@ -4078,6 +4078,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إذا خرجت الآن سيبقى حسابك ناقصًا، وسنطلب منك إكمال الملف عند الدخول مرة أخرى.'**
   String get completionSignOutConfirmBody;
+
+  /// No description provided for @unlinkAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الربط'**
+  String get unlinkAction;
+
+  /// No description provided for @unlinkProviderTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء ربط {provider}؟'**
+  String unlinkProviderTitle(String provider);
+
+  /// No description provided for @unlinkProviderBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن تتمكن بعد الآن من استخدام {provider} للدخول إلى هذا الحساب.'**
+  String unlinkProviderBody(String provider);
+
+  /// No description provided for @providerUnlinked.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إلغاء ربط المزوّد'**
+  String get providerUnlinked;
 }
 
 class _AppLocalizationsDelegate

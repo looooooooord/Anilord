@@ -31,12 +31,31 @@ String usernameReasonMessage(AppLocalizations l10n, String reason) {
   }
 }
 
-final RegExp _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+final RegExp _email = RegExp(
+  r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+);
+
+/// The canonical form used for sign-in, registration and password reset.
+String normalizeEmailAddress(String value) => value.trim().toLowerCase();
+
 String? validateEmail(AppLocalizations l10n, String? value) {
-  final String text = value?.trim() ?? '';
+  final String text = normalizeEmailAddress(value ?? '');
   if (text.isEmpty) return l10n.authEmailRequired;
   if (!_email.hasMatch(text)) return l10n.authEmailInvalid;
   return null;
+}
+
+/// Minimum rules for a new password: 8+ characters with a letter and a digit.
+/// Symbols are shown in the live checklist, not required by Firebase.
+String? validateStrongPassword(AppLocalizations l10n, String? value) {
+  final String text = value ?? '';
+  if (text.isEmpty) return l10n.authPasswordRequired;
+  final bool valid =
+      text.length >= 8 &&
+      RegExp('[A-Za-z]').hasMatch(text) &&
+      RegExp('[0-9]').hasMatch(text) &&
+      RegExp('[^A-Za-z0-9]').hasMatch(text);
+  return valid ? null : l10n.authPasswordTooShort;
 }
 
 String? validatePassword(AppLocalizations l10n, String? value) {
@@ -45,6 +64,7 @@ String? validatePassword(AppLocalizations l10n, String? value) {
   if (text.length < 6) return l10n.authPasswordTooShort;
   return null;
 }
+
 
 String? validateDisplayName(AppLocalizations l10n, String? value) {
   final String text = value?.trim() ?? '';

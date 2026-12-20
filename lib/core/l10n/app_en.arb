@@ -1091,5 +1091,9 @@
   "completionPhotoRemove": "Remove photo",
   "completionErrorTitle": "Could not complete your profile",
   "completionSignOutConfirmTitle": "Sign out?",
-  "completionSignOutConfirmBody": "If you sign out now your account stays incomplete. You will finish the profile when you sign in again."
+  "completionSignOutConfirmBody": "If you sign out now your account stays incomplete. You will finish the profile when you sign in again.",
+  "unlinkAction": "Unlink",
+  "unlinkProviderTitle": "Unlink {provider}?",
+  "unlinkProviderBody": "You will no longer be able to use {provider} to sign in to this account.",
+  "providerUnlinked": "Provider unlinked"
 }

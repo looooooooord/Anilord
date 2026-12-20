@@ -330,6 +330,12 @@ class AuthController extends AsyncNotifier<AppUser?> {
     return user;
   }
 
+  Future<AppUser> unlinkProvider(String provider) async {
+    final AppUser user = await _repository.unlinkProvider(provider);
+    state = AsyncData(user);
+    return user;
+  }
+
   Future<void> reauthenticate({String? password, bool google = false}) =>
       _repository.reauthenticate(password: password, google: google);
 
@@ -450,7 +456,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
       email: email,
       password: password,
     );
+    await _enterSession(SessionScope.forUser(user));
     state = AsyncData(user);
+    await _setCrashlyticsUser(user);
   }
 
   AuthRepository get _repository => ref.read(authRepositoryProvider);

@@ -117,6 +117,10 @@ abstract interface class AuthRepository {
   /// address and the chosen password.
   Future<AppUser> linkEmailPassword({required String password});
 
+  /// Removes one linked sign-in provider («google» or «email»). Requires a
+  /// recent authentication; leaves at least one provider on the account.
+  Future<AppUser> unlinkProvider(String provider);
+
   Future<void> signOut();
 
   /// Deletes the backend's local cache (Firestore persistence), so the

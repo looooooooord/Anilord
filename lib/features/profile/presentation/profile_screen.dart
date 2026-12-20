@@ -330,7 +330,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           .updateDetails(
             age: age,
             birthDate: birthDateFromAge(age),
-            profileComplete: true,
           );
       if (mounted) _message(l10n.profileSaved);
     });
@@ -347,7 +346,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await _guard(() async {
       await ref
           .read(authControllerProvider.notifier)
-          .updateDetails(countryCode: country.code, profileComplete: true);
+          .updateDetails(countryCode: country.code);
       if (mounted) _message(l10n.profileSaved);
     });
   }
@@ -390,6 +389,59 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       await ref.read(authControllerProvider.notifier).linkProvider(provider);
       if (mounted) _message(l10n.providerLinked);
     });
+  }
+
+  /// Removes one linked provider after confirmation. A sensitive action: if
+  /// Firebase asks for a recent login, reauthenticate once and retry.
+  Future<void> _unlink(String provider) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String label = provider == 'google'
+        ? l10n.googleProviderLabel
+        : l10n.emailProviderLabel;
+    final bool? confirmed = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.unlinkProviderTitle(label),
+      message: l10n.unlinkProviderBody(label),
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.unlinkAction,
+      primaryValue: true,
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    await _guard(() async {
+      try {
+        await ref.read(authControllerProvider.notifier).unlinkProvider(provider);
+      } on AuthRequiresRecentLoginFailure {
+        await _reauthForSensitiveAction();
+        if (!mounted) return;
+        await ref.read(authControllerProvider.notifier).unlinkProvider(provider);
+      }
+      if (mounted) _message(l10n.providerUnlinked);
+    });
+  }
+
+  Future<void> _reauthForSensitiveAction() async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppUser user = _user;
+    if (user.hasProvider('google') && !user.hasProvider('email')) {
+      await ref.read(authControllerProvider.notifier).reauthenticate(google: true);
+      return;
+    }
+    if (user.hasProvider('google') && user.hasProvider('email')) {
+      await ref.read(authControllerProvider.notifier).reauthenticate(google: true);
+      return;
+    }
+    final String? password = await AppSheets.raw<String>(
+      context,
+      builder: (BuildContext context) => ReauthPasswordSheet(l10n: l10n),
+    );
+    if (password == null || password.isEmpty) {
+      throw const AuthInvalidCredentialsFailure();
+    }
+    await ref
+        .read(authControllerProvider.notifier)
+        .reauthenticate(password: password);
   }
 
   /// The new address goes through verify-before-update, so the account keeps
@@ -798,12 +850,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           user.hasProvider('google'),
                           l10n,
                           scheme,
+                          provider: 'google',
+                          canUnlink: user.providers.length > 1,
                         ),
                         _linkedRow(
                           l10n.emailProviderLabel,
                           user.hasProvider('email'),
                           l10n,
                           scheme,
+                          provider: 'email',
+                          canUnlink: user.providers.length > 1,
                         ),
                       ],
                     ),
@@ -833,8 +889,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     String label,
     bool linked,
     AppLocalizations l10n,
-    ColorScheme scheme,
-  ) {
+    ColorScheme scheme, {
+    required String provider,
+    required bool canUnlink,
+  }) {
     final ThemeData theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xs),
@@ -850,6 +908,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           if (linked)
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(
                   PhosphorIconsFill.checkCircle,
@@ -863,6 +922,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                if (canUnlink)
+                  TextButton(
+                    onPressed: _busy ? null : () => _unlink(provider),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 30),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      foregroundColor: scheme.error,
+                      textStyle: theme.textTheme.labelSmall,
+                    ),
+                    child: Text(l10n.unlinkAction),
+                  ),
               ],
             )
           else
