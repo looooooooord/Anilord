@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: apk-${{ github.ref }}
-  cancel-in-progress: true
+  # A push must never kill a release build that is already running.
+  cancel-in-progress: false
 
 jobs:
   rules:
@@ -42,6 +43,7 @@ jobs:
   build:
     name: Build release APKs
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -59,6 +61,11 @@ jobs:
           channel: stable
           flutter-version: 3.50.1
           cache: true
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Install dependencies
         run: flutter pub get
@@ -195,10 +202,10 @@ jobs:
           echo "::warning::Release keystore SHA-1 ${ACTUAL} is not registered in android/app/google-services.json (${REGISTERED}). Google sign-in will fail on these APKs unless Play re-signs them with a registered key."
 
       - name: Build split APKs (arm64-v8a, armeabi-v7a)
-        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+        run: flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64
 
       - name: Build universal APK
-        run: flutter build apk --release
+        run: flutter build apk --release --no-pub
 
       - name: Rename APKs
         run: |
