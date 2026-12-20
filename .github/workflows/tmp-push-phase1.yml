@@ -18,12 +18,12 @@ jobs:
       - name: Apply bundle
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/phase1.bundle "https://tmpfiles.org/dl/1797809793.f8f30d2d6cc9711e/wLAih0tV27zs/phase1.zip"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o /tmp/phase1.bundle "https://tmpfiles.org/dl/1797810272.421f23d2263ca69f/w1AmhltcpvYw/phase1.zip"
           echo "c56bd95afecdf97d7134b6604b1f77a4d7e9fe35a0f30b2b4fcea056a52f96bb  /tmp/phase1.bundle" | sha256sum -c -
           git fetch /tmp/phase1.bundle HEAD
           test "$(git rev-parse FETCH_HEAD)" = "1c31d30b4c5b5c3c7b6ef1b078f1e93d95c8b1d4"
           git read-tree --reset -u FETCH_HEAD
           git config user.name "Codebuff"
           git config user.email "noreply@codebuff.com"
-          git commit -m "Phase 1 cleanup: remove dead code, tighten lints, upgrade libraries and CI artifacts" -m "Delete unreferenced widgets, the unused local auth repository and its tests, prune 33 unused l10n keys and two unused packages, and bundle only the three branding images the app loads. Enable stricter analyzer rules and format the Dart sources. Upgrade FlutterFire to the next stable majors, fl_chart 1.x and image_cropper 14.x, refresh the README, and keep CI artifacts for three days with two APKs only." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "Phase 1 cleanup: remove dead code, tighten lints, upgrade libraries and CI artifacts" -m "Delete unreferenced widgets, the unused local auth repository and its tests, prune 33 unused l10n keys and two unused packages, and bundle only the three branding images the app loads. Enable stricter analyzer rules and format the Dart sources. Upgrade FlutterFire to the next stable majors, fl_chart 1.x and image_cropper 14.x, refresh the README, and keep CI artifacts for three days with two APKs only." -m "Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git push origin HEAD:main
