@@ -1,0 +1,22 @@
+name: Temp push phase1
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/phase1.bundle "https://tmpfiles.org/dl/1797809793.f8f30d2d6cc9711e/wLAih0tV27zs/phase1.zip"
+          echo "c56bd95afecdf97d7134b6604b1f77a4d7e9fe35a0f30b2b4fcea056a52f96bb  /tmp/phase1.bundle" | sha256sum -c -
+          git fetch /tmp/phase1.bundle HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "1c31d30b4c5b5c3c7b6ef1b078f1e93d95c8b1d4"
+          git push origin FETCH_HEAD:refs/heads/main
