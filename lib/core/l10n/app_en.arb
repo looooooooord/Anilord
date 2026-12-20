@@ -982,5 +982,22 @@
         "type": "String"
       }
     }
+  },
+  "downloadPausedNotification": "Paused",
+  "downloadCompletedNotification": "Episode {number} downloaded ✅",
+  "@downloadCompletedNotification": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsRunningTitle": "{count} downloads running",
+  "@downloadsRunningTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }
