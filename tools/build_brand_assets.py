@@ -17,6 +17,8 @@ RES = os.path.join(ROOT, "android", "app", "src", "main", "res")
 BRAND = os.path.join(ROOT, "assets", "branding")
 
 BLACK = (11, 11, 11, 255)
+WHITE = (255, 255, 255, 255)
+PURE_BLACK = (0, 0, 0, 255)
 
 
 def cut_white(source: Image.Image) -> Image.Image:
@@ -75,10 +77,14 @@ def fitted(mark: Image.Image, canvas: int, fraction: float) -> Image.Image:
     return out
 
 
-def on_black(mark: Image.Image, canvas: int, fraction: float) -> Image.Image:
-    plate = Image.new("RGBA", (canvas, canvas), BLACK)
+def on_color(mark: Image.Image, canvas: int, fraction: float, color: tuple[int, int, int, int]) -> Image.Image:
+    plate = Image.new("RGBA", (canvas, canvas), color)
     plate.alpha_composite(fitted(mark, canvas, fraction))
     return plate
+
+
+def on_black(mark: Image.Image, canvas: int, fraction: float) -> Image.Image:
+    return on_color(mark, canvas, fraction, BLACK)
 
 
 def silhouette(mark: Image.Image, canvas: int, fraction: float) -> Image.Image:
@@ -122,6 +128,15 @@ def main() -> None:
             on_black(mark, legacy, 0.66),
             os.path.join(RES, f"mipmap-{name}", "ic_launcher.png"),
         )
+        # Theme variants for the LightIcon / DarkIcon activity aliases.
+        save(
+            on_color(mark, legacy, 0.66, WHITE),
+            os.path.join(RES, f"mipmap-{name}", "ic_launcher_light.png"),
+        )
+        save(
+            on_color(mark, legacy, 0.66, PURE_BLACK),
+            os.path.join(RES, f"mipmap-{name}", "ic_launcher_dark.png"),
+        )
 
         # Adaptive layers are 108dp, the mark stays inside the 66dp safe zone.
         layer = int(108 * scale)
@@ -143,6 +158,12 @@ def main() -> None:
         save(
             fitted(mark, splash, 158 / 288),
             os.path.join(RES, f"drawable-{name}", "android12splash.png"),
+        )
+        # Android 12+ uses one transparent icon for both modes; the background
+        # colour comes from values / values-night colors.xml.
+        save(
+            fitted(mark, splash, 158 / 288),
+            os.path.join(RES, f"drawable-night-{name}", "android12splash.png"),
         )
 
 

@@ -2,7 +2,6 @@ package com.anilord.app
 
 import android.Manifest
 import android.app.ActivityManager
-import android.app.UiModeManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -11,6 +10,7 @@ import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.MediaStore
@@ -26,16 +26,14 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val settingsChannel = "com.anilord.app/settings"
-    private val nightPreferences = "anilord_night"
 
     /// Applies the saved appearance before the first window is created, so the
     /// native splash already has the colour the app will use.
     override fun attachBaseContext(newBase: Context) {
-        val stored = newBase.getSharedPreferences(nightPreferences, Context.MODE_PRIVATE)
-            .getString("mode", "system")
+        val stored = NightMode.readMode(newBase)
         val night = when (stored) {
-            "light" -> Configuration.UI_MODE_NIGHT_NO
-            "dark" -> Configuration.UI_MODE_NIGHT_YES
+            NightMode.LIGHT -> Configuration.UI_MODE_NIGHT_NO
+            NightMode.DARK -> Configuration.UI_MODE_NIGHT_YES
             else -> Configuration.UI_MODE_NIGHT_UNDEFINED
         }
         val configuration = Configuration(newBase.resources.configuration)
@@ -43,21 +41,24 @@ class MainActivity : FlutterActivity() {
             (if (night == Configuration.UI_MODE_NIGHT_UNDEFINED)
                 newBase.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             else night)
-        // Android 12 and newer draw the very first splash themselves, from the
-        // app's own night mode: keep that in step with the saved appearance so a
-        // light app never opens on a dark splash.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = newBase.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-            manager.setApplicationNightMode(
-                when (stored) {
-                    "light" -> UiModeManager.MODE_NIGHT_NO
-                    "dark" -> UiModeManager.MODE_NIGHT_YES
-                    else -> UiModeManager.MODE_NIGHT_AUTO
-                }
-            )
-        }
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        NightMode.applyLauncherIcon(this)
+    }
+
+    /// The device theme can change while the app runs; in system mode that is
+    /// the effective appearance, so the launcher alias follows it.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        NightMode.applyLauncherIcon(
+            this,
+            NightMode.isDark(this, NightMode.readMode(this), newConfig)
+        )
+    }
+
     private val mediaChannel = "com.anilord.app/media"
 
     private var permissionResult: MethodChannel.Result? = null
@@ -105,19 +106,10 @@ class MainActivity : FlutterActivity() {
                         result.success(asked)
                     }
                     "setNightMode" -> {
-                        val mode = call.argument<String>("mode") ?: "system"
-                        getSharedPreferences(nightPreferences, Context.MODE_PRIVATE)
-                            .edit().putString("mode", mode).apply()
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            val manager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-                            manager.setApplicationNightMode(
-                                when (mode) {
-                                    "light" -> UiModeManager.MODE_NIGHT_NO
-                                    "dark" -> UiModeManager.MODE_NIGHT_YES
-                                    else -> UiModeManager.MODE_NIGHT_AUTO
-                                }
-                            )
-                        }
+                        val mode = NightMode.normalize(call.argument<String>("mode"))
+                        NightMode.writeMode(this, mode)
+                        NightMode.applyNightMode(this, mode)
+                        NightMode.applyLauncherIcon(this, NightMode.isDark(this, mode))
                         result.success(null)
                     }
                     else -> result.notImplemented()

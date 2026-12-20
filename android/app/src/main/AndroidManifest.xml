@@ -24,7 +24,7 @@
 
     <application
         android:label="Anilord"
-        android:name="${applicationName}"
+        android:name=".AnilordApplication"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
         <activity
@@ -46,11 +46,35 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+        </activity>
+        <!-- One launcher entry per appearance variant. Only one is enabled at
+             a time; NightMode.applyLauncherIcon keeps the state in step with
+             the effective theme. The manifest default follows the device theme
+             at install. -->
+        <activity-alias
+            android:name=".LightIcon"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="@bool/launcher_light_enabled"
+            android:icon="@mipmap/ic_launcher_light"
+            android:roundIcon="@mipmap/ic_launcher_light">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".DarkIcon"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="@bool/launcher_dark_enabled"
+            android:icon="@mipmap/ic_launcher_dark"
+            android:roundIcon="@mipmap/ic_launcher_dark">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

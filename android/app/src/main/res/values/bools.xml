@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fresh install in light mode: the light launcher alias is the one entry. -->
+    <bool name="launcher_light_enabled">true</bool>
+    <bool name="launcher_dark_enabled">false</bool>
+</resources>
