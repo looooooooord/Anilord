@@ -12,6 +12,7 @@ import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/relative_time.dart';
+import 'package:anilord/core/widgets/anime_type_badge.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
@@ -30,6 +31,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
     required this.rating,
     required this.coverUrl,
     required this.badge,
+    this.anime,
     this.heroTag,
     this.releasedAt,
     this.pending = false,
@@ -76,6 +78,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
              ? (anime.bannerUrl ?? '')
              : anime.coverUrl,
          badge: AnimeCardBadge.status(anime.status),
+         anime: anime,
          heroTag: anime.ref.opaque,
          onTap: onTap,
        );
@@ -86,6 +89,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
   final double? rating;
   final String coverUrl;
   final AnimeCardBadge badge;
+  final AnimeSummary? anime;
   final String? heroTag;
 
   /// The episode's release moment, shown as a relative label under its row.
@@ -178,6 +182,13 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
                             width: 30,
                             height: 12,
                             radius: 3,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        if (widget.anime != null) ...[
+                          AnimeTypeBadge.forAnime(
+                            widget.anime!,
+                            compact: true,
                           ),
                           const SizedBox(width: AppSpacing.xs),
                         ],

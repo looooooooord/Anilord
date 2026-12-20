@@ -16,7 +16,9 @@ import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/sources/support/feed_cache.dart';
+import 'package:anilord/core/sources/support/recommendations.dart';
 import 'package:anilord/core/sources/support/source_timing.dart';
+import 'package:anilord/core/sources/support/title_normalization.dart';
 
 /// The single entry point the interface uses for every catalogue.
 ///
@@ -254,8 +256,9 @@ class AnimeRepository {
   }
 
   /// Titles that belong with [subject] when its own catalogue published no
-  /// related list: same title stem first (another season of the same work),
-  /// then the works that share the most genres.
+  /// related list: the strict recommendation ranking (franchise first, then
+  /// same-source genre overlap above the threshold). Nothing unrelated is
+  /// used as filler.
   Future<List<AnimeSummary>> similarTitles(
     AnimeSummary subject, {
     int limit = 10,
@@ -266,41 +269,239 @@ class AnimeRepository {
     } on Object {
       return const <AnimeSummary>[];
     }
-    final String stem = _titleStem(subject.title);
-    final Set<String> genres = subject.genres
-        .map(normalizeContentWord)
-        .where((String genre) => genre.isNotEmpty)
-        .toSet();
-    final List<({AnimeSummary item, int score})> ranked =
-        <({AnimeSummary item, int score})>[];
-    for (final AnimeSummary item in pool) {
-      if (item.ref == subject.ref) continue;
-      if (!gate.allows(genres: item.genres, title: item.title)) continue;
-      var score = 0;
-      if (stem.isNotEmpty && _titleStem(item.title) == stem) score += 4;
-      score += item.genres
-          .map(normalizeContentWord)
-          .where(genres.contains)
-          .length;
-      if (score == 0) continue;
-      ranked.add((item: item, score: score));
-    }
-    ranked.sort((({AnimeSummary item, int score}) a, ({AnimeSummary item, int score}) b) {
-      final int byScore = b.score.compareTo(a.score);
-      if (byScore != 0) return byScore;
-      return (b.item.rating ?? 0).compareTo(a.item.rating ?? 0);
-    });
-    return <AnimeSummary>[
-      for (final ({AnimeSummary item, int score}) row in ranked.take(limit))
-        row.item,
-    ];
+    final RecommendationGroups groups = buildRecommendationGroups(
+      subject: AnimeDetails(summary: subject),
+      sameSourceCandidates: pool,
+      otherSourceCandidates: const <AnimeSummary>[],
+      gate: gate,
+      limit: limit,
+    );
+    return groups.merged;
   }
 
-  /// The title without its season or part markers, in the normalized shape,
-  /// so «الجزء الثاني» and «Season 2» of one work meet.
-  static String _titleStem(String title) => normalizeContentWord(title)
-      .replaceAll(RegExp('[0-9]+'), '')
-      .replaceAll(RegExp('(season|part|موسمالثاني|موسمالاول|الجزء|الموسم)'), '');
+  /// Cached first-page results for one query, if present and fresh.
+  List<AnimeSummary>? cachedSearch(String query, AnimeFilters filters) {
+    final String key = 'search|${query.trim()}|${filters.toJson()}';
+    return _cached<List<AnimeSummary>>(key);
+  }
+
+  /// One event per source, as soon as that source answers or fails. Each
+  /// source is independent and has a short timeout; the slowest source never
+  /// holds back the others.
+  Stream<SearchSourceEvent> searchEvents(
+    String query,
+    AnimeFilters filters,
+  ) {
+    final List<AnimeSource> active = _sources;
+    final StreamController<SearchSourceEvent> controller =
+        StreamController<SearchSourceEvent>();
+    if (active.isEmpty) {
+      unawaited(controller.close());
+      return controller.stream;
+    }
+    final String cacheKey = 'search|${query.trim()}|${filters.toJson()}';
+    final Map<String, List<AnimeSummary>> bySource =
+        <String, List<AnimeSummary>>{};
+    var remaining = active.length;
+    for (final AnimeSource source in active) {
+      unawaited(() async {
+        SearchSourceEvent event;
+        try {
+          final PagedResult<AnimeSummary> result = await timedSource(
+            source.id,
+            'search',
+            () => source.search(query, filters, 0),
+          ).timeout(const Duration(seconds: 6));
+          final List<AnimeSummary> items = gate.filter(result.items).toList(
+            growable: false,
+          );
+          bySource[source.id] = items;
+          event = SearchSourceEvent(source.id, items: items);
+        } on Object catch (error) {
+          _log(source, 'search', error);
+          event = SearchSourceEvent.failure(source.id);
+        }
+        remaining--;
+        if (!controller.isClosed) controller.add(event);
+        if (remaining == 0) {
+          final List<AnimeSummary> merged = <AnimeSummary>[
+            for (final List<AnimeSummary> items in bySource.values) ...items,
+          ];
+          if (merged.isNotEmpty) _store(cacheKey, merged);
+          await controller.close();
+        }
+      }());
+    }
+    return controller.stream;
+  }
+
+  static List<String> _baseQueries(AnimeSummary summary) {
+    final List<String> queries = <String>[];
+    final Set<String> seen = <String>{};
+    void add(String raw) {
+      final String trimmed = raw.trim();
+      if (trimmed.isEmpty) return;
+      final String key = trimmed.toLowerCase();
+      if (seen.add(key)) queries.add(trimmed);
+    }
+
+    add(parseTitle(summary.title).queryTitle);
+    final String? alternative = summary.alternativeTitle;
+    if (alternative != null) add(parseTitle(alternative).queryTitle);
+    return queries;
+  }
+
+  Future<List<AnimeSummary>> _quickSearch(
+    AnimeSource source,
+    String query,
+  ) async {
+    try {
+      final PagedResult<AnimeSummary> result = await timedSource(
+        source.id,
+        'related',
+        () => source.search(query, const AnimeFilters(), 0),
+      ).timeout(const Duration(seconds: 5));
+      return gate.filter(result.items).toList(growable: false);
+    } on Object catch (error) {
+      _log(source, 'related', error);
+      return const <AnimeSummary>[];
+    }
+  }
+
+  /// The «قد يعجبك أيضاً» shelf as progressive snapshots.
+  ///
+  /// A cached list is emitted at once. The current source is ranked first and
+  /// emitted immediately; other sources are searched in parallel for dubbed,
+  /// alternative versions and appended. Similar works fill only the remaining
+  /// slots under six, after the franchise groups.
+  Stream<RecommendationsSnapshot> recommendationBatches(AnimeRef ref) async* {
+    final AnimeSource? source = _sourceOf(ref.sourceId);
+    if (source == null) return;
+
+    final String memoryKey = 'rec|${ref.opaque}';
+    final String diskKey =
+        'rec_${ref.sourceId}_${ref.key.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_')}';
+    List<AnimeSummary> cached = _cached<List<AnimeSummary>>(memoryKey) ??
+        const <AnimeSummary>[];
+    if (cached.isEmpty) {
+      final rows = await _feedCache.read(diskKey);
+      if (rows != null && rows.isNotEmpty) {
+        cached = gate.filter(<AnimeSummary>[
+          for (final row in rows) AnimeSummary.fromJson(row),
+        ]);
+      }
+    }
+    if (cached.isNotEmpty) {
+      yield RecommendationsSnapshot(items: cached, done: false);
+    }
+
+    final AnimeDetails details;
+    try {
+      details = await this.details(ref);
+    } on Object {
+      if (cached.isNotEmpty) {
+        yield RecommendationsSnapshot(items: cached, done: true);
+      }
+      return;
+    }
+    final AnimeSummary subject = details.summary;
+    final List<String> queries = _baseQueries(subject);
+
+    // Fast path: source relation data plus a title search in the same source.
+    final Map<String, AnimeSummary> poolByRef = <String, AnimeSummary>{};
+    for (final AnimeSummary item in details.related) {
+      if (item.ref == ref) continue;
+      poolByRef[item.ref.opaque] = item;
+    }
+    if (queries.isNotEmpty) {
+      final List<List<AnimeSummary>> found = await Future.wait(
+        queries.map((String query) => _quickSearch(source, query)),
+      );
+      for (final List<AnimeSummary> list in found) {
+        for (final AnimeSummary item in list) {
+          poolByRef[item.ref.opaque] = item;
+        }
+      }
+    }
+    final List<AnimeSummary> pool = poolByRef.values.toList(growable: false);
+    final List<AnimeSummary> sameSource = rankSameSourceFranchise(
+      subject: details,
+      candidates: pool,
+      gate: gate,
+      limit: 12,
+    );
+    final List<AnimeSummary> shown = <AnimeSummary>[...sameSource];
+    if (sameSource.isNotEmpty) {
+      yield RecommendationsSnapshot(items: List<AnimeSummary>.of(shown), done: false);
+    }
+
+    // Other sources, in parallel: only same-franchise dubbed/alt versions.
+    final List<AnimeSource> others = <AnimeSource>[
+      for (final AnimeSource item in _sources)
+        if (item.id != source.id) item,
+    ];
+    final Map<String, AnimeSummary> otherByRef = <String, AnimeSummary>{};
+    if (others.isNotEmpty && queries.isNotEmpty) {
+      final List<List<List<AnimeSummary>>> lists = await Future.wait(
+        others.map((AnimeSource other) async {
+          return Future.wait(
+            queries.map((String query) => _quickSearch(other, query)),
+          );
+        }),
+      );
+      for (final List<List<AnimeSummary>> sourceLists in lists) {
+        for (final List<AnimeSummary> list in sourceLists) {
+          for (final AnimeSummary item in list) {
+            otherByRef[item.ref.opaque] = item;
+          }
+        }
+      }
+    }
+    final List<AnimeSummary> otherSources = rankOtherSourceVersions(
+      subject: details,
+      candidates: otherByRef.values,
+      exclude: shown,
+      gate: gate,
+      limit: 12,
+    );
+    if (otherSources.isNotEmpty) {
+      for (final AnimeSummary item in otherSources) {
+        if (shown.every((AnimeSummary shownItem) => shownItem.ref != item.ref)) {
+          shown.add(item);
+        }
+      }
+      yield RecommendationsSnapshot(items: List<AnimeSummary>.of(shown), done: false);
+    }
+
+    List<AnimeSummary> similar = const <AnimeSummary>[];
+    if (shown.length < 6) {
+      similar = rankSimilar(
+        subject: details,
+        candidates: pool,
+        exclude: shown,
+        gate: gate,
+        limit: 12 - shown.length,
+      );
+    }
+    final List<AnimeSummary> finalItems = <AnimeSummary>[
+      ...shown,
+      ...similar,
+    ];
+    if (finalItems.isNotEmpty) {
+      _store(memoryKey, finalItems);
+      unawaited(
+        _feedCache.write(diskKey, <Map<String, Object?>>[
+          for (final AnimeSummary item in finalItems) item.toJson(),
+        ]),
+      );
+      yield RecommendationsSnapshot(items: finalItems, done: true);
+    } else if (cached.isNotEmpty) {
+      // A refresh that found nothing does not erase what was shown before.
+      yield RecommendationsSnapshot(items: cached, done: true);
+    } else {
+      yield const RecommendationsSnapshot(items: <AnimeSummary>[], done: true);
+    }
+  }
 
   /// Reads the episodes of [ref] from its own catalogue.
   Future<List<Episode>> episodes(AnimeRef ref) async {
@@ -440,6 +641,28 @@ class _CacheEntry {
 
   final Object value;
   final DateTime storedAt;
+}
+
+/// One source's search answer. [failed] marks a source that did not answer.
+class SearchSourceEvent {
+  const SearchSourceEvent(this.sourceId, {this.items = const <AnimeSummary>[]})
+    : failed = false;
+
+  const SearchSourceEvent.failure(this.sourceId)
+    : items = const <AnimeSummary>[],
+      failed = true;
+
+  final String sourceId;
+  final List<AnimeSummary> items;
+  final bool failed;
+}
+
+/// A snapshot of «قد يعجبك أيضاً»; [done] is true on the final answer.
+class RecommendationsSnapshot {
+  const RecommendationsSnapshot({required this.items, required this.done});
+
+  final List<AnimeSummary> items;
+  final bool done;
 }
 
 /// Keeps one independent page cursor per catalogue and merges the results.

@@ -22,6 +22,7 @@ import 'package:anilord/core/sources/support/arabic_text.dart';
 import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
 import 'package:anilord/core/sources/support/search_match.dart';
+import 'package:anilord/core/sources/support/title_normalization.dart';
 
 /// The two public cartoon catalogues published by the site.
 enum CartoonCatalogue {
@@ -732,10 +733,14 @@ class CartoonSource implements AnimeSource {
               : _asset(show.str('poster_banner'), 'posters')) ??
           poster,
       genres: _genresOf(show),
-      type: isMovie ? AnimeType.movie : AnimeType.tv,
+      type: detectAnimeType(
+        sourceType: isMovie ? AnimeType.movie : AnimeType.tv,
+        title: title,
+      ),
       year: year == 0 ? null : year,
       status: completion,
       rating: rating == null ? null : (rating * 2).clamp(0, 10).toDouble(),
+      dubbed: isDubbedTitle(title),
     );
   }
 

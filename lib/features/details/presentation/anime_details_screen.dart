@@ -30,6 +30,7 @@ import 'package:anilord/features/settings/presentation/widgets/problem_report_sh
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/utils/motion.dart';
+import 'package:anilord/core/widgets/anime_type_badge.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/section_header.dart';
@@ -67,6 +68,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
   bool _expandedSynopsis = false;
   bool _ascending = true;
   int? _rangeIndex;
+  bool _relatedRequested = false;
 
   @override
   void initState() {
@@ -86,6 +88,21 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final double threshold =
         MediaQuery.sizeOf(context).height * 0.35 - kToolbarHeight - 40;
     _collapsed.value = _scroll.offset > threshold;
+    _requestRelatedNearViewport();
+  }
+
+  /// Loads the recommendation shelf only when the page approaches its end.
+  void _requestRelatedNearViewport() {
+    if (_relatedRequested || !mounted || !_scroll.hasClients) return;
+    final ScrollPosition position = _scroll.position;
+    if (position.maxScrollExtent - position.pixels <= 700 ||
+        position.maxScrollExtent <= position.viewportDimension) {
+      setState(() => _relatedRequested = true);
+    }
+  }
+
+  void _scheduleRelatedCheck() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _requestRelatedNearViewport());
   }
 
   AnimeRef? get _ref {
@@ -252,7 +269,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                   else
                     for (final Episode episode in visible)
                       _episodeTile(episode, summary, progresses, l10n),
-                  if (details.related.isNotEmpty) _related(details, l10n),
+                  _relatedSection(animeRef, l10n),
                   SizedBox(
                     height:
                         MediaQuery.viewPaddingOf(context).bottom +
@@ -1260,34 +1277,56 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     }
   }
 
-  Widget _related(AnimeDetails details, AppLocalizations l10n) {
+  Widget _relatedSection(AnimeRef animeRef, AppLocalizations l10n) {
+    if (!_relatedRequested) {
+      _scheduleRelatedCheck();
+      return const SizedBox.shrink();
+    }
+    final AsyncValue<RecommendationsSnapshot> snapshot = ref.watch(
+      recommendationsProvider(animeRef),
+    );
+    final RecommendationsSnapshot? data = snapshot.asData?.value;
+    final List<AnimeSummary>? items = data?.items;
+    final bool loading = data == null && snapshot.isLoading;
+    if (items == null && !loading) return const SizedBox.shrink();
+    if (items != null && items.isEmpty && (data?.done ?? false)) {
+      return const SizedBox.shrink();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: l10n.relatedTitle),
-        SizedBox(
-          height: 215,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.sm,
+        if (items == null || items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: SizedBox(height: 190, child: _RelatedSkeleton()),
+          )
+        else
+          SizedBox(
+            height: 235,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              itemCount: items.length,
+              separatorBuilder: (BuildContext context, int index) =>
+                  const SizedBox(width: AppSpacing.sm),
+              itemBuilder: (BuildContext context, int index) {
+                final AnimeSummary item = items[index];
+                return _RelatedCard(
+                  key: ValueKey<String>(item.ref.opaque),
+                  anime: item,
+                  onTap: () =>
+                      context.push('/anime/${item.ref.opaque}', extra: item),
+                );
+              },
             ),
-            itemCount: details.related.length,
-            separatorBuilder: (BuildContext context, int index) =>
-                const SizedBox(width: AppSpacing.sm),
-            itemBuilder: (BuildContext context, int index) {
-              final AnimeSummary item = details.related[index];
-              return _RelatedCard(
-                anime: item,
-                onTap: () =>
-                    context.push('/anime/${item.ref.opaque}', extra: item),
-              );
-            },
           ),
-        ),
       ],
     );
   }
@@ -1476,7 +1515,7 @@ class _StatusPill extends StatelessWidget {
 }
 
 class _RelatedCard extends StatelessWidget {
-  const _RelatedCard({required this.anime, required this.onTap});
+  const _RelatedCard({required this.anime, required this.onTap, super.key});
 
   final AnimeSummary anime;
   final VoidCallback onTap;
@@ -1495,16 +1534,25 @@ class _RelatedCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Hero(
-              tag: 'anime-cover:${anime.ref.opaque}',
-              child: AppNetworkImage(
-                url: anime.coverUrl,
-                width: _posterWidth,
-                height: _posterHeight,
-                radius: AppRadii.medium,
-                cacheWidth: (_posterWidth * ratio).round(),
-                cacheHeight: (_posterHeight * ratio).round(),
-              ),
+            Stack(
+              children: [
+                Hero(
+                  tag: 'anime-cover:${anime.ref.opaque}',
+                  child: AppNetworkImage(
+                    url: anime.coverUrl,
+                    width: _posterWidth,
+                    height: _posterHeight,
+                    radius: AppRadii.medium,
+                    cacheWidth: (_posterWidth * ratio).round(),
+                    cacheHeight: (_posterHeight * ratio).round(),
+                  ),
+                ),
+                PositionedDirectional(
+                  top: AppSpacing.xs,
+                  start: AppSpacing.xs,
+                  child: AnimeTypeBadge.forAnime(anime, compact: true),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.xs),
             AppTitleText(
@@ -1513,6 +1561,47 @@ class _RelatedCard extends StatelessWidget {
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.onSurface,
                 fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RelatedSkeleton extends StatelessWidget {
+  const _RelatedSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Skeletonizer(
+      ignorePointers: true,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 4,
+        separatorBuilder: (BuildContext context, int index) =>
+            const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (BuildContext context, int index) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: _posterWidth,
+              height: _posterHeight,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(AppRadii.medium),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Container(
+              width: 80,
+              height: 10,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
           ],

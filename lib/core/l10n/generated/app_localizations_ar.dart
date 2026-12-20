@@ -332,13 +332,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get typeMovie => 'فيلم';
 
   @override
-  String get typeOva => 'OVA';
+  String get typeOva => 'أوفا';
 
   @override
   String get typeOna => 'ONA';
 
   @override
-  String get typeSpecial => 'خاص';
+  String get typeSpecial => 'حلقة خاصة';
 
   @override
   String get sortNewest => 'الأحدث';

@@ -12,6 +12,7 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
+import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
@@ -27,6 +28,7 @@ import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
+import 'package:anilord/features/explore/domain/search_state.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
 import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
 
@@ -63,12 +65,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   late final int _launchSeed = DateTime.now().microsecondsSinceEpoch;
   Set<String> _recentSuggestions = <String>{};
 
-  PagingController<int, AnimeSummary>? _results;
-  String _resultsKey = '';
-  bool _resultsMore = true;
-
-  // The live batch stream of the query on screen; a newer query cancels it.
-  StreamSubscription<PagedResult<AnimeSummary>>? _resultsBatch;
+  // Explicit search states; a newer query cancels the old stream and timeout.
+  final SearchStateMachine _search = SearchStateMachine();
+  StreamSubscription<SearchSourceEvent>? _searchEvents;
+  Timer? _searchTimeout;
+  String _searchKey = '';
   StreamSubscription<PagedResult<AnimeSummary>>? _suggestionsBatch;
 
   @override
@@ -145,11 +146,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   void dispose() {
     _debounce?.cancel();
     _shuffle.dispose();
-    _resultsBatch?.cancel();
+    _searchEvents?.cancel();
+    _searchTimeout?.cancel();
     _suggestionsBatch?.cancel();
     _suggestions.removeListener(_rebuild);
     _suggestions.dispose();
-    _results?.dispose();
     _searchFocus.removeListener(_onFocusChanged);
     _searchController.dispose();
     _searchFocus.dispose();
@@ -240,58 +241,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     );
   }
 
-  Future<List<AnimeSummary>> _fetchResults(
-    int pageKey,
-    String query,
-    AnimeFilters filters,
-  ) async {
-    final AnimeRepository repository = ref.read(animeRepositoryProvider);
-    final String key = '$query|${filters.toJson()}';
-    if (pageKey == 0) {
-      final Completer<List<AnimeSummary>> first =
-          Completer<List<AnimeSummary>>();
-      await _resultsBatch?.cancel();
-      _resultsBatch = repository
-          .searchBatches(query, filters)
-          .listen(
-            (PagedResult<AnimeSummary> batch) {
-              if (key != _resultsKey) return;
-              _resultsMore = batch.hasNextPage;
-              if (first.isCompleted) {
-                _appendBatch(_results, batch.items, key: key);
-              } else if (batch.items.isNotEmpty || !batch.hasNextPage) {
-                // Empty states wait until every catalogue finished or produced
-                // something, so a fast empty source never masks the rest.
-                first.complete(batch.items);
-              }
-            },
-            onError: (Object error, StackTrace stack) {
-              if (!first.isCompleted) first.completeError(error, stack);
-            },
-            onDone: () {
-              if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
-            },
-          );
-      return first.future;
-    }
-
-    final PagingController<int, AnimeSummary>? controller = _results;
-    final Set<String> known = <String>{
-      if (controller != null)
-        for (final List<AnimeSummary> page in controller.value.pages)
-          for (final AnimeSummary item in page) item.ref.opaque,
-    };
-    final PagedResult<AnimeSummary> next = await repository.nextSearch();
-    _resultsMore = next.hasNextPage;
-    return <AnimeSummary>[
-      for (final AnimeSummary item in next.items)
-        if (!known.contains(item.ref.opaque)) item,
-    ];
-  }
-
   void _onChanged(String value) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 450), () => _apply(value));
+    _debounce = Timer(const Duration(milliseconds: 300), () => _apply(value));
   }
 
   void _onSubmitted(String value) {
@@ -323,59 +275,84 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     }
 
     if (idle) {
-      if (_query.isEmpty && _results == null) {
+      if (_query.isEmpty && _search.state.phase == SearchPhase.idle) {
         setState(() => _query = query);
         return;
       }
-      _disposeResults();
+      _cancelSearch();
       setState(() => _query = query);
       return;
     }
 
     final String key = '$query|${_filters.toJson()}';
-    if (key == _resultsKey && _results != null) {
+    if (key == _searchKey && !_search.state.isFinished) {
       if (_query != query) setState(() => _query = query);
       return;
     }
 
-    _disposeResults();
+    _cancelSearch();
     final AnimeFilters filters = _filters;
-    final PagingController<int, AnimeSummary> controller =
-        PagingController<int, AnimeSummary>(
-          getNextPageKey: (PagingState<int, AnimeSummary> state) {
-            if (!_resultsMore) return null;
-            return state.keys.isEmpty ? 0 : state.keys.last + 1;
-          },
-          fetchPage: (int pageKey) => _fetchResults(pageKey, query, filters),
-        );
-    controller.addListener(_rebuild);
-    setState(() {
-      _query = query;
-      _resultsKey = key;
-      _results = controller;
-      _resultsMore = true;
-    });
-    controller.fetchNextPage();
+    final AnimeRepository repository = ref.read(animeRepositoryProvider);
+    final List<String> sources = <String>[
+      for (final AnimeSource source in repository.sources) source.id,
+    ];
+    final SearchState initial = _search.begin(query: query, sources: sources);
+    _searchKey = key;
+    final List<AnimeSummary>? cached = repository.cachedSearch(query, filters);
+    if (cached != null && cached.isNotEmpty) {
+      _search.seedCached(initial.generation, cached);
+    }
+    setState(() => _query = query);
+    _listenSearch(query, filters, initial.generation);
   }
 
-  void _disposeResults() {
-    _resultsBatch?.cancel();
-    _resultsBatch = null;
-    _results?.removeListener(_rebuild);
-    _results?.dispose();
-    _results = null;
-    _resultsKey = '';
-    _resultsMore = true;
+  void _listenSearch(String query, AnimeFilters filters, int generation) {
+    final AnimeRepository repository = ref.read(animeRepositoryProvider);
+    _searchEvents = repository.searchEvents(query, filters).listen(
+      (SearchSourceEvent event) {
+        if (!mounted) return;
+        if (event.failed) {
+          _search.sourceFailed(generation, event.sourceId);
+        } else {
+          _search.sourceResult(generation, event.sourceId, event.items);
+        }
+        setState(() {});
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!mounted) return;
+        _search.timeout(generation);
+        setState(() {});
+      },
+      onDone: () {
+        if (!mounted) return;
+        _search.timeout(generation);
+        _searchTimeout?.cancel();
+        setState(() {});
+      },
+    );
+    _searchTimeout?.cancel();
+    _searchTimeout = Timer(const Duration(seconds: 8), () {
+      if (!mounted) return;
+      _search.timeout(generation);
+      setState(() {});
+    });
+  }
+
+  void _cancelSearch() {
+    _searchEvents?.cancel();
+    _searchEvents = null;
+    _searchTimeout?.cancel();
+    _searchTimeout = null;
+    _search.cancel();
+    _searchKey = '';
   }
 
   /// Appends a later batch without moving anything already on screen.
   void _appendBatch(
     PagingController<int, AnimeSummary>? controller,
-    List<AnimeSummary> items, {
-    String? key,
-  }) {
+    List<AnimeSummary> items,
+  ) {
     if (!mounted || controller == null) return;
-    if (key != null && key != _resultsKey) return;
     final PagingState<int, AnimeSummary> state = controller.value;
     final Set<String> seen = <String>{
       for (final List<AnimeSummary> page in state.pages)
@@ -392,7 +369,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       controller.value = PagingState<int, AnimeSummary>(
         pages: <List<AnimeSummary>>[extra],
         keys: const <int>[0],
-        hasNextPage: key == null ? _suggestionsMore : _resultsMore,
+        hasNextPage: _suggestionsMore,
       );
       return;
     }
@@ -403,13 +380,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     controller.value = PagingState<int, AnimeSummary>(
       pages: pages,
       keys: state.keys.toList(),
-      hasNextPage: key == null ? _suggestionsMore : _resultsMore,
+      hasNextPage: _suggestionsMore,
     );
   }
 
   void _retryResults() {
     final String query = _searchController.text.trim();
-    _disposeResults();
+    _cancelSearch();
     _apply(query);
   }
 
@@ -786,108 +763,97 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     );
   }
 
-  Widget _resultsGrid(
+  /// The explicit search state decides what is shown: skeleton while any
+  /// source is still pending with no items, error when every source failed,
+  /// «لا توجد نتائج» only after every source finished with an empty merge.
+  Widget _resultsBody(
     AppLocalizations l10n,
-    PagingController<int, AnimeSummary> results,
+    SearchState state,
+    Widget Function(List<AnimeSummary> items) builder,
   ) {
-    return PagedGridView<int, AnimeSummary>(
-      key: ValueKey<String>('$_resultsKey-grid'),
-      state: results.value,
-      fetchNextPage: results.fetchNextPage,
-      padding: _gridPadding,
-      gridDelegate: animeGridDelegate,
-      builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
-        itemBuilder: (BuildContext context, AnimeSummary item, int index) {
-          _prefetchNear(results, index);
-          return AnimeGridCard(
-            anime: item,
-            onTap: () => _openDetails(item),
-            onLongPress: () {
-              unawaited(cardLongPressHaptic());
-              unawaited(showAnimeCardActions(context, ref, item));
-            },
+    if (state.items.isEmpty) {
+      switch (state.phase) {
+        case SearchPhase.idle:
+        case SearchPhase.loading:
+        case SearchPhase.partial:
+          return const CardsSkeleton();
+        case SearchPhase.empty:
+          return AppEmptyState(
+            icon: PhosphorIconsRegular.magnifyingGlass,
+            message: l10n.emptySearch,
           );
-        },
-        firstPageProgressIndicatorBuilder: (BuildContext context) =>
-            const CardsSkeleton(),
-        firstPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
-            AppErrorState(
-              icon: PhosphorIconsRegular.wifiSlash,
-              message: l10n.errorLoad,
-              retryLabel: l10n.retry,
-              onRetry: _retryResults,
-            ),
-        noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
-          icon: PhosphorIconsRegular.magnifyingGlass,
-          message: l10n.emptySearch,
-        ),
-        newPageProgressIndicatorBuilder: (BuildContext context) =>
-            const PagingFooter(),
-        newPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
-            PagingErrorRow(
-              message: l10n.errorUnexpected,
-              retryLabel: l10n.retry,
-              onRetry: results.fetchNextPage,
-            ),
-      ),
+        case SearchPhase.error:
+          return AppErrorState(
+            icon: PhosphorIconsRegular.wifiSlash,
+            message: l10n.errorLoad,
+            retryLabel: l10n.retry,
+            onRetry: _retryResults,
+          );
+        case SearchPhase.results:
+          return const SizedBox.shrink();
+      }
+    }
+    return Column(
+      children: [
+        Expanded(child: builder(state.items)),
+        if (state.isPending) const LinearProgressIndicator(minHeight: 2),
+      ],
     );
   }
 
   Widget _resultsView(AppLocalizations l10n, AnimeCardLayout layout) {
-    final PagingController<int, AnimeSummary>? results = _results;
-    if (results == null) return const SizedBox.shrink();
-
-    if (layout == AnimeCardLayout.grid) {
-      return _dismissKeyboard(_resultsGrid(l10n, results));
-    }
-
+    final SearchState state = _search.state;
     return _dismissKeyboard(
-      PagedListView<int, AnimeSummary>(
-        key: ValueKey<String>(_resultsKey),
-        state: results.value,
-        fetchNextPage: results.fetchNextPage,
-        padding: EdgeInsets.zero,
-        builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
-          itemBuilder: (BuildContext context, AnimeSummary item, int index) {
-            final int loaded = results.value.pages.fold<int>(
-              0,
-              (int sum, List<AnimeSummary> page) => sum + page.length,
-            );
-            return Column(
-              children: [
-                AnimeListCard.anime(
-                  anime: item,
-                  onTap: () => _openDetails(item),
-                  onLongPress: () {
-                    unawaited(cardLongPressHaptic());
-                    unawaited(showAnimeCardActions(context, ref, item));
+      KeyedSubtree(
+        key: ValueKey<String>('results-${state.generation}'),
+        child: _resultsBody(
+          l10n,
+          state,
+          (List<AnimeSummary> items) => layout == AnimeCardLayout.grid
+              ? GridView.builder(
+                  padding: _gridPadding,
+                  gridDelegate: animeGridDelegate,
+                  itemCount: items.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final AnimeSummary item = items[index];
+                    return KeyedSubtree(
+                      key: ValueKey<String>(item.ref.opaque),
+                      child: AnimeGridCard(
+                        anime: item,
+                        onTap: () => _openDetails(item),
+                        onLongPress: () {
+                          unawaited(cardLongPressHaptic());
+                          unawaited(
+                            showAnimeCardActions(context, ref, item),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                )
+              : ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: items.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final AnimeSummary item = items[index];
+                    return Column(
+                      key: ValueKey<String>(item.ref.opaque),
+                      children: [
+                        AnimeListCard.anime(
+                          anime: item,
+                          onTap: () => _openDetails(item),
+                          onLongPress: () {
+                            unawaited(cardLongPressHaptic());
+                            unawaited(
+                              showAnimeCardActions(context, ref, item),
+                            );
+                          },
+                        ),
+                        if (index != items.length - 1) const AppCardDivider(),
+                      ],
+                    );
                   },
                 ),
-                if (index != loaded - 1) const AppCardDivider(),
-              ],
-            );
-          },
-          firstPageProgressIndicatorBuilder: (BuildContext context) =>
-              const CardsSkeleton(),
-          firstPageErrorIndicatorBuilder:
-              (BuildContext context, Object error) => AppErrorState(
-                icon: PhosphorIconsRegular.wifiSlash,
-                message: l10n.errorLoad,
-                retryLabel: l10n.retry,
-                onRetry: _retryResults,
-              ),
-          noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
-            icon: PhosphorIconsRegular.magnifyingGlass,
-            message: l10n.emptySearch,
-          ),
-          newPageProgressIndicatorBuilder: (BuildContext context) =>
-              const PagingFooter(),
-          newPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
-              PagingErrorRow(
-                message: l10n.errorUnexpected,
-                retryLabel: l10n.retry,
-                onRetry: results.fetchNextPage,
-              ),
         ),
       ),
     );

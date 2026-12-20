@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
+import 'package:anilord/core/widgets/anime_type_badge.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
@@ -84,6 +85,11 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
                         status: anime.status,
                         compact: true,
                       ),
+                    ),
+                    PositionedDirectional(
+                      top: AppSpacing.xs,
+                      end: AppSpacing.xs,
+                      child: AnimeTypeBadge.forAnime(anime, compact: true),
                     ),
                     if (anime.rating != null)
                       PositionedDirectional(

@@ -265,6 +265,7 @@ Set<String> _detailsFields(AnimeDetails value) => <String>{
   if ((value.season ?? '').isNotEmpty) 'season',
   if (value.totalEpisodes != null) 'episode count',
   if (value.episodeDuration != null) 'duration',
+  if (value.related.isNotEmpty) 'related',
 };
 
 Set<String> _episodeFields(List<Episode> items) => <String>{

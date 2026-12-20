@@ -15,6 +15,7 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/sources/support/search_match.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
+import 'package:anilord/core/sources/support/title_normalization.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
 
 /// One mirror as published by an episode's document.
@@ -218,6 +219,75 @@ class CatalogueSource implements AnimeSource {
     return _mapDetails(source);
   }
 
+  /// Resolves the catalogue's own `related_anime_ids` into summaries. This is
+  /// the most reliable relation signal and is tried before any title match.
+  Future<List<AnimeSummary>> _relatedOf(
+    Map<String, dynamic> hit,
+    AnimeSummary subject,
+  ) async {
+    final List<String> ids = <String>[];
+    for (final Object? raw in hit.list('related_anime_ids')) {
+      if (raw is Map) {
+        final Map<String, dynamic> map = raw.cast<String, dynamic>();
+        final String? id =
+            map.str('objectID') ??
+            map.str('anime_id') ??
+            map.str('id') ??
+            map.str('name');
+        if (id != null) ids.add(id);
+      } else if (raw != null) {
+        final String value = raw.toString().trim();
+        if (value.isNotEmpty) ids.add(value);
+      }
+    }
+    if (ids.isEmpty) return const <AnimeSummary>[];
+    final List<String> unique = <String>[];
+    final Set<String> seen = <String>{};
+    for (final String id in ids) {
+      if (seen.add(id)) unique.add(id);
+      if (unique.length >= 8) break;
+    }
+
+    Future<AnimeSummary?> load(String id) async {
+      for (final String field in <String>['objectID', 'anime_id']) {
+        try {
+          final body = await _index.query(
+            index: 'series',
+            params: <String, Object?>{
+              'page': 0,
+              'hitsPerPage': 1,
+              'attributesToRetrieve': seriesAttributes,
+              'facetFilters': <String>['$field:$id'],
+            },
+          );
+          final Object? hit = body.list('hits').firstOrNull;
+          if (hit is Map) {
+            final AnimeSummary summary = _mapSummary(
+              hit.cast<String, dynamic>(),
+            );
+            if (summary.ref == subject.ref) return null;
+            return summary;
+          }
+        } on Object catch (error) {
+          _log('related', error);
+          break;
+        }
+      }
+      return null;
+    }
+
+    final List<AnimeSummary?> loaded = await Future.wait(
+      unique.map(load),
+    );
+    final List<AnimeSummary> related = <AnimeSummary>[];
+    final Set<String> refs = <String>{subject.ref.opaque};
+    for (final AnimeSummary? item in loaded) {
+      if (item == null || !refs.add(item.ref.opaque)) continue;
+      related.add(item);
+    }
+    return related;
+  }
+
   @override
   Future<List<Episode>> getEpisodes(AnimeRef ref) async {
     final path = ref.path ?? 'anime_list/${ref.key}';
@@ -360,30 +430,45 @@ class CatalogueSource implements AnimeSource {
         hit.obj('alternative_titles').str('en') ??
         hit.list('other_names').asStringList().firstOrNull;
 
+    final String title =
+        hit.str('name') ??
+        hit.str('english_title') ??
+        details.str('english_title') ??
+        itemId;
+    final Object? rawDubbed = hit['dubbed'];
+    final bool dubbed =
+        rawDubbed == true ||
+        (rawDubbed is num && rawDubbed != 0) ||
+        (rawDubbed is String &&
+            rawDubbed.trim().isNotEmpty &&
+            rawDubbed.toLowerCase() != 'false' &&
+            rawDubbed != '0') ||
+        isDubbedTitle(title);
+
     return AnimeSummary(
       ref: AnimeRef(
         sourceId: id,
         key: itemId,
         path: _canonicalPath(hit.str('doc_ref'), hit.str('path'), itemId),
       ),
-      title:
-          hit.str('name') ??
-          hit.str('english_title') ??
-          details.str('english_title') ??
-          itemId,
+      title: title,
       alternativeTitle: alternative,
       coverUrl: cover,
       bannerUrl: banner,
       genres: hit.list('tags').asStringList(),
       rating: _saneRating(rating),
       status: AnimeStatus.fromRaw(details.str('state') ?? hit.str('status')),
-      type: AnimeType.fromRaw(details.str('type') ?? hit.str('type')),
+      type: detectAnimeType(
+        sourceType: AnimeType.fromRaw(details.str('type') ?? hit.str('type')),
+        title: title,
+      ),
       year: details.integer('year') ?? hit.integer('year'),
       totalEpisodes: episodes,
+      dubbed: dubbed,
     );
   }
 
-  AnimeDetails _mapDetails(Map<String, dynamic> hit) {
+  Future<AnimeDetails> _mapDetails(Map<String, dynamic> hit) async {
     final summary = _mapSummary(hit);
     final details = hit.obj('details');
     final synopsis = cleanHtml(
@@ -396,6 +481,13 @@ class CatalogueSource implements AnimeSource {
     final minutes = details.integer('duration') ?? hit.integer('duration');
     final studio = details.list('studio').asStringList();
 
+    List<AnimeSummary> related = const <AnimeSummary>[];
+    try {
+      related = await _relatedOf(hit, summary);
+    } on Object {
+      related = const <AnimeSummary>[];
+    }
+
     return AnimeDetails(
       summary: summary,
       synopsis: synopsis,
@@ -403,6 +495,7 @@ class CatalogueSource implements AnimeSource {
       season: details.str('season_name') ?? details.str('season'),
       episodeDuration: minutes == null ? null : Duration(minutes: minutes),
       totalEpisodes: episodes,
+      related: related,
     );
   }
 

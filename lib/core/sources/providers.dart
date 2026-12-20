@@ -216,16 +216,17 @@ final animeDetailsProvider = FutureProvider.family<AnimeDetails, AnimeRef>((
   // Read the repository instead of watching it so transient source-config
   // changes (e.g. settings sync) do not refetch and flicker the page.
   final AnimeRepository repository = ref.read(animeRepositoryProvider);
-  final AnimeDetails details = await repository.details(animeRef);
-  if (details.related.isNotEmpty) return details;
-  // Many catalogues publish no related list at all; the shelf would then be
-  // empty on most pages. Fill it from the featured pool instead.
-  final List<AnimeSummary> similar = await repository.similarTitles(
-    details.summary,
-  );
-  if (similar.isEmpty) return details;
-  return details.copyWith(related: similar);
+  return repository.details(animeRef);
 });
+
+/// The «قد يعجبك أيضاً» shelf, loaded lazily near the end of the page.
+final recommendationsProvider =
+    StreamProvider.family<RecommendationsSnapshot, AnimeRef>((
+      Ref ref,
+      AnimeRef animeRef,
+    ) {
+      return ref.watch(animeRepositoryProvider).recommendationBatches(animeRef);
+    });
 
 /// The episodes of one title.
 final animeEpisodesProvider = FutureProvider.family<List<Episode>, AnimeRef>((

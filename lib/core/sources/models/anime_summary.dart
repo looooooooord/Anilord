@@ -18,6 +18,7 @@ class AnimeSummary {
     this.type = AnimeType.unknown,
     this.year,
     this.totalEpisodes,
+    this.dubbed = false,
   });
 
   final AnimeRef ref;
@@ -36,6 +37,9 @@ class AnimeSummary {
   /// Episode count when the source publishes one.
   final int? totalEpisodes;
 
+  /// True when the source marks this entry as a dubbed version.
+  final bool dubbed;
+
   AnimeSummary copyWith({
     AnimeRef? ref,
     String? title,
@@ -48,6 +52,7 @@ class AnimeSummary {
     AnimeType? type,
     int? year,
     int? totalEpisodes,
+    bool? dubbed,
   }) {
     return AnimeSummary(
       ref: ref ?? this.ref,
@@ -61,6 +66,7 @@ class AnimeSummary {
       type: type ?? this.type,
       year: year ?? this.year,
       totalEpisodes: totalEpisodes ?? this.totalEpisodes,
+      dubbed: dubbed ?? this.dubbed,
     );
   }
 
@@ -76,6 +82,7 @@ class AnimeSummary {
     'type': type.toJson(),
     'year': year,
     'totalEpisodes': totalEpisodes,
+    'dubbed': dubbed,
   };
 
   static AnimeSummary fromJson(Map<String, Object?> json) => AnimeSummary(
@@ -96,6 +103,7 @@ class AnimeSummary {
     type: AnimeType.fromJson(json['type']),
     year: (json['year'] as num?)?.toInt(),
     totalEpisodes: (json['totalEpisodes'] as num?)?.toInt(),
+    dubbed: json['dubbed'] == true,
   );
 
   @override
@@ -111,7 +119,8 @@ class AnimeSummary {
       other.status == status &&
       other.type == type &&
       other.year == year &&
-      other.totalEpisodes == totalEpisodes;
+      other.totalEpisodes == totalEpisodes &&
+      other.dubbed == dubbed;
 
   @override
   int get hashCode => Object.hash(
@@ -126,5 +135,6 @@ class AnimeSummary {
     type,
     year,
     totalEpisodes,
+    dubbed,
   );
 }
