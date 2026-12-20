@@ -1882,12 +1882,16 @@ String syncStatusText(AppLocalizations l10n, AppUser user, SyncStatus status) {
   switch (status) {
     case SyncStatus.off:
       return l10n.syncStatusOff;
+    case SyncStatus.idle:
+      return l10n.syncStatusIdle;
     case SyncStatus.syncing:
       return l10n.syncStatusSyncing;
     case SyncStatus.synced:
       return l10n.syncStatusSynced;
     case SyncStatus.offline:
       return l10n.syncStatusOffline;
+    case SyncStatus.error:
+      return l10n.syncStatusError;
   }
 }
 

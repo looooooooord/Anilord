@@ -219,7 +219,7 @@
       }
     }
   },
-  "libraryRemoved": "Removed from library",
+  "libraryRemoved": "Removed from the library",
   "undo": "Undo",
   "playbackFailed": "This episode couldn't play",
   "play": "Play",
@@ -287,33 +287,42 @@
   "stepOf": "Step {current} of {total}",
   "@stepOf": {
     "placeholders": {
-      "current": { "type": "int" },
-      "total": { "type": "int" }
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "selectionCount": "{count, plural, =1{One selected} other{{count} selected}}",
   "@selectionCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "deleteSelectedTitle": "Delete the selected episodes?",
   "deleteSelectedBody": "{count, plural, =1{One episode is removed from this device.} other{{count} episodes are removed from this device.}}",
   "@deleteSelectedBody": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "libraryMoved": "Moved to {section}",
   "@libraryMoved": {
     "placeholders": {
-      "section": { "type": "String" }
+      "section": {
+        "type": "String"
+      }
     }
   },
   "moveToSection": "Move to another section",
   "deleteDownloadAction": "Delete download",
   "continueAction": "Continue watching",
-  "libraryRemoved": "Removed from the library",
   "settingsSectionAbout": "About",
   "settingsLanguage": "Language",
   "languageArabic": "Arabic",
@@ -344,11 +353,32 @@
   "yesterdayHeader": "Yesterday",
   "thisWeekHeader": "This week",
   "durationMinutesShort": "{count} m",
-  "@durationMinutesShort": {"placeholders": {"count": {"type": "int"}}},
+  "@durationMinutesShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "durationHoursShort": "{count} h",
-  "@durationHoursShort": {"placeholders": {"count": {"type": "int"}}},
+  "@durationHoursShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "durationHoursMinutes": "{hours} h {minutes} m",
-  "@durationHoursMinutes": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsDefaultQuality": "Default quality",
   "qualityHighest": "Highest available",
   "settingsDefaultSpeed": "Default speed",
@@ -1024,5 +1054,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "syncStatusIdle": "Waiting to sync",
+  "syncStatusError": "Sync failed"
 }

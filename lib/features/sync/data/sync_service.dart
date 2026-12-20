@@ -11,15 +11,16 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:anilord/features/sync/domain/sync_mode.dart';
 import 'package:anilord/features/sync/domain/sync_rules.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_repository.dart';
 
-/// The live state shown under the sync switch.
-enum SyncStatus { off, syncing, synced, offline }
+export 'package:anilord/features/sync/domain/sync_mode.dart'
+    show SyncMode, SyncModeX, SyncStatus, SyncState;
 
-/// One document write, kept together with the operation kind so a failed write
-/// can wait in the outbox and be retried later.
+/// One document write waiting for the network. The server timestamp is added
+/// when the write is committed, never stored in the queue.
 class _DocWrite {
   const _DocWrite(this.id, this.data);
 
@@ -33,24 +34,21 @@ class _DocWrite {
     final Object? id = value['id'];
     final Object? data = value['data'];
     if (id is! String || data is! Map) return null;
-    return _DocWrite(
-      id,
-      data.map<String, Object?>(
-        (Object? key, Object? value) =>
-            MapEntry<String, Object?>(key.toString(), value),
-      ),
-    );
+    return _DocWrite(id, <String, Object?>{
+      for (final MapEntry<Object?, Object?> entry in data.entries)
+        entry.key.toString(): entry.value,
+    });
   }
 }
 
 /// Keeps the local library, progress, statistics and settings in step with
 /// Firestore for a verified, complete account.
 ///
-/// Writes are coalesced and batched, paced by a local daily budget, and kept
-/// in a persistent outbox when the network is unavailable. Removals travel as
-/// tombstones; conflicts resolve per document (furthest progress, OR-ed
-/// watched, per-setting merge, per-day stats) and remote applications never
-/// echo back.
+/// The local Hive stores are the source of truth for the UI; this service is
+/// the only place that reads or writes the account's cloud documents. Every
+/// user document carries a server `updatedAt`; deletions travel as tombstones;
+/// writes are batched, throttled, retried with backoff and kept in an outbox
+/// scoped to the account so an old account can never write into a new one.
 class SyncService {
   SyncService({
     required this._firestore,
@@ -76,22 +74,26 @@ class SyncService {
   final void Function()? _onSettingsApplied;
   late final SyncWriteBudget _budget;
 
-  static const String _outboxKey = 'sync_outbox';
-  static const int _outboxLimit = 800;
-
-  /// The live status of this service, read by the profile screen.
+  /// The old single-status notifier, kept for existing callers.
   final ValueNotifier<SyncStatus> status =
       ValueNotifier<SyncStatus>(SyncStatus.off);
 
-  /// How many documents this service has actually committed. A launch that
-  /// finds nothing new must not move this number.
+  /// The complete state read by the sync section in Profile.
+  final ValueNotifier<SyncState> syncState =
+      ValueNotifier<SyncState>(const SyncState());
+
+  /// How many documents this service has actually committed.
   @visibleForTesting
   int documentsWritten = 0;
 
   String? _uid;
+  SyncMode _mode = SyncMode.off;
   bool _enabled = false;
+  int _generation = 0;
   bool _applyingRemote = false;
-  DateTime? _suppressLocalUntil;
+  bool _syncInFlight = false;
+  Future<bool>? _syncFuture;
+  bool _writeFailed = false;
 
   StreamSubscription<List<LibraryEntry>>? _localLibrarySub;
   StreamSubscription<List<WatchProgress>>? _localProgressSub;
@@ -105,146 +107,126 @@ class SyncService {
   Timer? _libraryTimer;
   Timer? _progressTimer;
   Timer? _statsTimer;
-  Timer? _settingsTimer;
+  Timer? _settingsPoll;
   Timer? _outboxTimer;
+  Timer? _dueTimer;
   DateTime? _lastProgressPush;
   DateTime? _lastStatsPush;
   int _outboxAttempts = 0;
 
-  /// The ids last written, so a missing id becomes a tombstone.
-  final Map<String, AnimeRef> _knownLibrary = <String, AnimeRef>{};
-
-  /// The exact document payload last written or imported, per id.
-  ///
-  /// A local stream fires on every write — including the ones this service
-  /// just made and the ones a remote snapshot applied — so the payload is
-  /// compared before anything is sent. Nothing changed, nothing is written.
   final Map<String, String> _sentLibrary = <String, String>{};
   final Map<String, String> _sentProgress = <String, String>{};
   final Map<String, String> _sentStats = <String, String>{};
+  Map<String, Object?> _settingsBaseline = <String, Object?>{};
 
-  /// The settings as they were after the last pull/push, for the per-key
-  /// merge.
-  final Map<String, Object?> _settingsBaseline = <String, Object?>{};
+  /// Previously known local/remote ids, persisted per account so a local
+  /// deletion that happened while the app was closed still leaves a tombstone.
+  final Map<String, AnimeRef> _knownLibrary = <String, AnimeRef>{};
+  final Map<String, EpisodeRef> _knownProgress = <String, EpisodeRef>{};
 
-  bool get _ready => _enabled && _uid != null;
+  bool get _ready => _enabled && _uid != null && !_mode.isOff;
 
-  /// Whether writes are still waiting in the outbox. The sign-out warning asks
-  /// this before the account's local data is removed.
+  /// Whether writes for the current account are waiting in the outbox.
   bool get hasPendingWrites {
-    final String? raw = _preferences.getString(_outboxKey);
-    if (raw == null || raw.isEmpty) return false;
-    try {
-      final Object? decoded = jsonDecode(raw);
-      return decoded is List && decoded.isNotEmpty;
-    } on FormatException {
-      return false;
-    }
+    final String? uid = _uid;
+    if (uid == null) return false;
+    return _outboxLength(uid) > 0 ||
+        syncState.value.pendingChanges > 0;
   }
 
-  bool get _localWritesAllowed {
-    final DateTime? until = _suppressLocalUntil;
-    if (_applyingRemote) return false;
-    return until == null || DateTime.now().isAfter(until);
-  }
+  // --------------------------------------------------------------- attach
 
-  /// Starts syncing for [uid]. A no-op when [enabled] is false.
-  Future<void> attach(String uid, {required bool enabled}) async {
+  /// Starts syncing for [uid] in [mode] (or [SyncMode.off] when disabled).
+  Future<void> attach(
+    String uid, {
+    required bool enabled,
+    SyncMode? mode,
+  }) async {
+    final SyncMode resolved = mode ?? (enabled ? SyncMode.instant : SyncMode.off);
     await detach();
     _uid = uid;
-    _enabled = enabled;
-    if (!enabled) {
-      status.value = SyncStatus.off;
-      return;
-    }
-    status.value = SyncStatus.syncing;
-
-    final String base = 'users/$uid';
-
-    _remoteLibrarySub = _firestore
-        .collection('$base/library')
-        .snapshots()
-        .listen(_onRemoteLibrary, onError: (_) {});
-    _remoteProgressSub = _firestore
-        .collection('$base/progress')
-        .snapshots()
-        .listen(_onRemoteProgress, onError: (_) {});
-    _remoteStatsSub = _firestore
-        .collection('$base/stats')
-        .snapshots()
-        .listen(_onRemoteStats, onError: (_) {});
-    _remoteSettingsSub = _firestore
-        .collection('$base/settings')
-        .doc('app')
-        .snapshots()
-        .listen(_onRemoteSettings, onError: (_) {});
-
-    _localLibrarySub = _library.watchAll().listen((List<LibraryEntry> entries) {
-      if (!_ready || !_localWritesAllowed) return;
-      _libraryTimer?.cancel();
-      _libraryTimer = Timer(kLibraryDebounce, () {
-        unawaited(_pushLibraryNow());
-      });
-    });
-    _localProgressSub = _progress.watchAll().listen(
-      (List<WatchProgress> items) {
-        if (!_ready || !_localWritesAllowed) return;
-        if (_budgetExceeded) return;
-        final DateTime now = DateTime.now();
-        final DateTime? last = _lastProgressPush;
-        final Duration wait = last == null
-            ? Duration.zero
-            : kProgressMinInterval - now.difference(last);
-        _progressTimer?.cancel();
-        _progressTimer = Timer(
-          wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
-          () => unawaited(_pushProgressNow()),
-        );
-      },
+    _mode = resolved;
+    _enabled = !resolved.isOff;
+    final int generation = ++_generation;
+    await _loadAccountState(uid);
+    _setState(
+      SyncState(
+        status: resolved.isOff ? SyncStatus.off : SyncStatus.idle,
+        mode: resolved,
+        lastSyncedAt: _lastSynced(uid),
+      ),
     );
-    if (_stats != null) {
-      _localStatsSub = _stats.watchDaily().listen(
-        (List<DailyWatchStats> items) {
-          if (!_ready || !_localWritesAllowed) return;
-          if (_budgetExceeded) return;
-          final DateTime now = DateTime.now();
-          final DateTime? last = _lastStatsPush;
-          final Duration wait = last == null
-              ? Duration.zero
-              : kStatsMinInterval - now.difference(last);
-          _statsTimer?.cancel();
-          _statsTimer = Timer(
-            wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
-            () => unawaited(_pushStatsNow()),
-          );
-        },
+    if (resolved.isOff) return;
+
+    _startLocalListeners(uid, generation);
+    _connectivitySub = Connectivity().onConnectivityChanged.listen((_) {
+      if (generation != _generation || !_ready) return;
+      if (_mode.isInstant) {
+        unawaited(flushOutbox());
+      } else if (_due(uid, _mode)) {
+        unawaited(_syncOnce(uid, generation));
+      }
+    });
+
+    bool shouldSyncNow;
+    if (_mode.isInstant) {
+      shouldSyncNow = true;
+    } else {
+      final Duration interval = _mode.interval!;
+      shouldSyncNow = syncIntervalElapsed(
+        lastSyncedAt: _lastSynced(uid),
+        interval: interval,
       );
     }
 
-    _connectivitySub = Connectivity().onConnectivityChanged.listen((_) {
-      unawaited(flushOutbox());
-    });
+    if (shouldSyncNow) {
+      await _syncOnce(uid, generation);
+    } else {
+      await _refreshPending(uid, generation);
+    }
 
-    // Settings: pull first, then poll the local store (there is no change
-    // stream) and push only the keys that changed since the last exchange.
-    await _pullSettings();
-    _settingsTimer = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => unawaited(_pushSettingsIfChanged()),
-    );
+    if (generation != _generation || !_ready) return;
 
-    // First attach: merge the whole local store into the account once, so
-    // guest data becomes the account's data. Remote newer documents win.
-    await _seedFromRemote(uid);
-    await _pushLibraryNow();
-    await _pushProgressNow();
-    unawaited(_pushStatsNow());
-    await flushOutbox();
-    unawaited(_cleanupTombstones());
-    if (_ready) status.value = SyncStatus.synced;
+    if (_mode.isInstant) {
+      _attachRemoteListeners(uid, generation);
+      _settingsPoll = Timer.periodic(
+        const Duration(seconds: 2),
+        (_) {
+          if (generation == _generation) unawaited(_pushSettingsNow(uid));
+        },
+      );
+    } else {
+      _dueTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (generation != _generation || !_ready) return;
+        if (_due(uid, _mode)) {
+          unawaited(_syncOnce(uid, generation));
+        }
+      });
+    }
+  }
+
+  /// Forces a merge/push/pull in any mode. In Off mode it runs one safe
+  /// synchronisation without leaving listeners behind.
+  Future<bool> syncNow({String? uid}) async {
+    final bool wasOff = _uid == null || _mode.isOff;
+    final String? target = uid ?? _uid;
+    if (target == null || target.isEmpty) return false;
+    final int generation = _generation;
+    if (wasOff) {
+      _uid = target;
+      _mode = SyncMode.instant;
+      _enabled = true;
+      await _loadAccountState(target);
+    }
+    final bool ok = await _syncOnce(target, generation);
+    if (wasOff) {
+      await detach();
+    }
+    return ok;
   }
 
   Future<void> detach() async {
+    _generation++;
     await _localLibrarySub?.cancel();
     await _localProgressSub?.cancel();
     await _localStatsSub?.cancel();
@@ -257,16 +239,18 @@ class SyncService {
       _libraryTimer,
       _progressTimer,
       _statsTimer,
-      _settingsTimer,
+      _settingsPoll,
       _outboxTimer,
+      _dueTimer,
     ]) {
       timer?.cancel();
     }
     _libraryTimer = null;
     _progressTimer = null;
     _statsTimer = null;
-    _settingsTimer = null;
+    _settingsPoll = null;
     _outboxTimer = null;
+    _dueTimer = null;
     _localLibrarySub = null;
     _localProgressSub = null;
     _localStatsSub = null;
@@ -276,305 +260,967 @@ class SyncService {
     _remoteSettingsSub = null;
     _connectivitySub = null;
     _knownLibrary.clear();
+    _knownProgress.clear();
     _sentLibrary.clear();
     _sentProgress.clear();
     _sentStats.clear();
-    _settingsBaseline.clear();
+    _settingsBaseline = <String, Object?>{};
     _lastProgressPush = null;
     _lastStatsPush = null;
     _applyingRemote = false;
-    _suppressLocalUntil = null;
+    _syncInFlight = false;
+    _syncFuture = null;
     _uid = null;
+    _mode = SyncMode.off;
     _enabled = false;
-    status.value = SyncStatus.off;
+    _setState(const SyncState());
   }
 
-  bool get _budgetExceeded => !_budget.canWrite();
+  void _setState(SyncState state) {
+    syncState.value = state;
+    status.value = state.status;
+  }
 
-  /// A stable encoding: the same values always produce the same string, so a
-  /// document can be compared with what was already sent.
+  void _setStatus(SyncStatus value) {
+    _setState(syncState.value.copyWith(status: value, clearMessage: true));
+  }
+
+  // ----------------------------------------------------------- persistence
+
+  Future<void> _loadAccountState(String uid) async {
+    _knownLibrary.clear();
+    _knownProgress.clear();
+    _sentLibrary.clear();
+    _sentProgress.clear();
+    _sentStats.clear();
+    _settingsBaseline = <String, Object?>{};
+    final Object? libraryJson = _readJson(preferencesKey('sync.known.library', uid));
+    if (libraryJson is Map) {
+      for (final MapEntry<Object?, Object?> entry in libraryJson.entries) {
+        if (entry.value is Map) {
+          final AnimeRef ref = AnimeRef.fromJson(
+            (entry.value! as Map).cast<String, Object?>(),
+          );
+          if (ref.key.isNotEmpty) _knownLibrary[entry.key.toString()] = ref;
+        }
+      }
+    }
+    final Object? progressJson =
+        _readJson(preferencesKey('sync.known.progress', uid));
+    if (progressJson is Map) {
+      for (final MapEntry<Object?, Object?> entry in progressJson.entries) {
+        if (entry.value is Map) {
+          _knownProgress[entry.key.toString()] = EpisodeRef.fromJson(
+            (entry.value! as Map).cast<String, Object?>(),
+          );
+        }
+      }
+    }
+    for (final MapEntry<String, Map<String, String>> pair
+        in <String, Map<String, String>>{
+          'library': _sentLibrary,
+          'progress': _sentProgress,
+          'stats': _sentStats,
+        }.entries) {
+      final Object? raw = _readJson(
+        preferencesKey('sync.sent.${pair.key}', uid),
+      );
+      if (raw is Map) {
+        for (final MapEntry<Object?, Object?> entry in raw.entries) {
+          if (entry.value is String) {
+            pair.value[entry.key.toString()] = entry.value! as String;
+          }
+        }
+      }
+    }
+    final Object? settings = _readJson(preferencesKey('sync.settings', uid));
+    if (settings is Map) {
+      _settingsBaseline = <String, Object?>{
+        for (final MapEntry<Object?, Object?> entry in settings.entries)
+          entry.key.toString(): _plainValue(entry.value),
+      };
+    }
+  }
+
+  String preferencesKey(String prefix, String uid) => '$prefix.$uid';
+
+  Object? _readJson(String key) {
+    final String? raw = _preferences.getString(key);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return jsonDecode(raw);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  void _persistMap(String prefix, Map<String, Object?> value) {
+    final String? uid = _uid;
+    if (uid == null) return;
+    unawaited(
+      _preferences.setString(preferencesKey(prefix, uid), jsonEncode(value)),
+    );
+  }
+
+  void _persistKnown() {
+    _persistMap('sync.known.library', <String, Object?>{
+      for (final MapEntry<String, AnimeRef> entry in _knownLibrary.entries)
+        entry.key: entry.value.toJson(),
+    });
+    _persistMap('sync.known.progress', <String, Object?>{
+      for (final MapEntry<String, EpisodeRef> entry in _knownProgress.entries)
+        entry.key: entry.value.toJson(),
+    });
+  }
+
+  void _persistSent() {
+    _persistMap('sync.sent.library', _sentLibrary);
+    _persistMap('sync.sent.progress', _sentProgress);
+    _persistMap('sync.sent.stats', _sentStats);
+  }
+
+  void _persistSettingsBaseline() {
+    _persistMap('sync.settings', _settingsBaseline);
+  }
+
+  DateTime? _lastSynced(String uid) {
+    final String? raw = _preferences.getString('sync.lastSynced.$uid');
+    if (raw == null) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  Future<void> _markSynced(String uid) async {
+    final DateTime now = DateTime.now().toUtc();
+    await _preferences.setString('sync.lastSynced.$uid', now.toIso8601String());
+    if (_uid == uid) {
+      _setState(
+        syncState.value.copyWith(
+          status: SyncStatus.synced,
+          lastSyncedAt: now,
+          clearMessage: true,
+        ),
+      );
+    }
+  }
+
+  bool _due(String uid, SyncMode mode) {
+    final Duration? interval = mode.interval;
+    if (interval == null) return true;
+    return syncIntervalElapsed(lastSyncedAt: _lastSynced(uid), interval: interval);
+  }
+
+  // -------------------------------------------------------------- helpers
+
   static String canonical(Object? value) {
     if (value is Map) {
-      final List<String> keys = value.keys
-          .map((Object? key) => key.toString())
-          .toList()
-        ..sort();
+      final List<String> keys =
+          value.keys.map((Object? key) => key.toString()).toList()..sort();
       return '{${<String>[
         for (final String key in keys)
           '${jsonEncode(key)}:${canonical(value[key])}',
       ].join(',')}}';
     }
-    if (value is List) {
-      return '[${value.map<Object?>(canonical).join(',')}]';
-    }
+    if (value is List) return '[${value.map<Object?>(canonical).join(',')}]';
     return jsonEncode(value);
   }
 
-  /// Seeds the payloads that already match the account, so a launch does not
-  /// rewrite documents that did not change.
-  Future<void> _seedFromRemote(String uid) async {
-    try {
-      final QuerySnapshot<Map<String, dynamic>> library = await _firestore
-          .collection('users/$uid/library')
-          .get();
-      final Map<String, LibraryEntry> local = <String, LibraryEntry>{
-        for (final LibraryEntry entry in await _library.watchAll().first)
-          entry.animeRef.opaque: entry,
-      };
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-          in library.docs) {
-        final Map<String, Object?> data = _plain(doc.data());
-        if (isTombstone(data)) {
-          _sentLibrary.remove(doc.id);
-          continue;
-        }
-        final LibraryEntry? entry = local[doc.id];
-        if (entry == null) continue;
-        final String payload = canonical(<String, Object?>{
-          ...entry.toJson(),
-          'schemaVersion': kSyncSchemaVersion,
-        });
-        if (payload == canonical(data)) _sentLibrary[doc.id] = payload;
-      }
-    } catch (_) {
-      // Offline: the first push simply reconciles everything.
+  static Map<String, Object?> _plain(Map<String, dynamic> data) =>
+      data.map<String, Object?>(
+        (String key, dynamic value) =>
+            MapEntry<String, Object?>(key, _plainValue(value)),
+      );
+
+  static Object? _plainValue(Object? value) {
+    if (value is Timestamp) return value.toDate().toUtc().toIso8601String();
+    if (value is Map) {
+      return value.map<String, Object?>(
+        (Object? key, Object? item) =>
+            MapEntry<String, Object?>(key.toString(), _plainValue(item)),
+      );
     }
-    try {
-      final QuerySnapshot<Map<String, dynamic>> progress = await _firestore
-          .collection('users/$uid/progress')
-          .get();
-      final Map<String, WatchProgress> local = <String, WatchProgress>{
-        for (final WatchProgress item in await _progress.watchAll().first)
-          item.episodeRef.opaque: item,
-      };
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-          in progress.docs) {
-        final Map<String, Object?> data = _plain(doc.data());
-        if (isTombstone(data)) continue;
-        final WatchProgress? item = local[doc.id];
-        if (item == null) continue;
-        final String payload = canonical(<String, Object?>{
-          ...item.toJson(),
-          'schemaVersion': kSyncSchemaVersion,
-        });
-        if (payload == canonical(data)) _sentProgress[doc.id] = payload;
+    if (value is List) return value.map<Object?>(_plainValue).toList();
+    return value;
+  }
+
+  static DateTime? _date(Object? value) {
+    if (value is Timestamp) return value.toDate().toUtc();
+    if (value is String) return DateTime.tryParse(value)?.toUtc();
+    if (value is Map) {
+      final int? seconds = (value['seconds'] as num?)?.toInt();
+      if (seconds != null) {
+        return DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
       }
-    } catch (_) {}
-    final WatchStatsRepository? stats = _stats;
-    if (stats == null) return;
-    try {
-      final QuerySnapshot<Map<String, dynamic>> remoteStats = await _firestore
-          .collection('users/$uid/stats')
-          .get();
-      final Map<String, DailyWatchStats> local = <String, DailyWatchStats>{
-        for (final DailyWatchStats day in await stats.watchDaily().first)
-          day.date.toIso8601String().substring(0, 10): day,
-      };
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-          in remoteStats.docs) {
-        final DailyWatchStats? day = local[doc.id];
-        if (day == null) continue;
-        final String payload = canonical(<String, Object?>{
-          ...day.toJson(),
-          'schemaVersion': kSyncSchemaVersion,
+    }
+    return null;
+  }
+
+  /// The content signature ignores updatedAt: timestamps are server-owned and
+  /// must not make identical data look different.
+  static String _signature(Map<String, Object?> data) {
+    final Map<String, Object?> copy = Map<String, Object?>.from(data)
+      ..remove('updatedAt');
+    return canonical(copy);
+  }
+
+  static String _librarySignature(LibraryEntry entry) => _signature(
+    <String, Object?>{...entry.toJson(), 'schemaVersion': kSyncSchemaVersion},
+  );
+
+  static String _progressSignature(WatchProgress item) => _signature(
+    <String, Object?>{...item.toJson(), 'schemaVersion': kSyncSchemaVersion},
+  );
+
+  static String _statsSignature(DailyWatchStats day) => _signature(
+    <String, Object?>{...day.toJson(), 'schemaVersion': kSyncSchemaVersion},
+  );
+
+  static Map<String, Object?> _withoutUpdatedAt(Map<String, Object?> data) {
+    final Map<String, Object?> copy = Map<String, Object?>.from(data)
+      ..remove('updatedAt');
+    return copy;
+  }
+
+  static String _dayKey(DateTime day) =>
+      '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+
+  // ------------------------------------------------------ local listeners
+
+  void _startLocalListeners(String uid, int generation) {
+    _localLibrarySub = _library.watchAll().listen((_) {
+      if (generation != _generation || !_ready) return;
+      _libraryTimer?.cancel();
+      if (_mode.isInstant) {
+        _libraryTimer = Timer(kLibraryDebounce, () {
+          if (generation == _generation && _ready) {
+            unawaited(_syncOnce(uid, generation));
+          }
         });
-        if (payload == canonical(_plain(doc.data()))) {
-          _sentStats[doc.id] = payload;
+      } else {
+        unawaited(_refreshPending(uid, generation));
+      }
+    });
+    _localProgressSub = _progress.watchAll().listen((_) {
+      if (generation != _generation || !_ready) return;
+      if (_applyingRemote) return;
+      if (!_mode.isInstant) {
+        unawaited(_refreshPending(uid, generation));
+        return;
+      }
+      if (_budgetExceeded) return;
+      final DateTime now = DateTime.now();
+      final DateTime? last = _lastProgressPush;
+      final Duration wait = last == null
+          ? Duration.zero
+          : kProgressMinInterval - now.difference(last);
+      _progressTimer?.cancel();
+      _progressTimer = Timer(
+        wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
+        () {
+          if (generation == _generation && _ready) {
+            unawaited(_pushProgressNow(uid));
+          }
+        },
+      );
+    });
+    if (_stats != null) {
+      _localStatsSub = _stats.watchDaily().listen((_) {
+        if (generation != _generation || !_ready) return;
+        if (_applyingRemote) return;
+        if (!_mode.isInstant) {
+          unawaited(_refreshPending(uid, generation));
+          return;
         }
+        if (_budgetExceeded) return;
+        final DateTime now = DateTime.now();
+        final DateTime? last = _lastStatsPush;
+        final Duration wait = last == null
+            ? Duration.zero
+            : kStatsMinInterval - now.difference(last);
+        _statsTimer?.cancel();
+        _statsTimer = Timer(
+          wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
+          () {
+            if (generation == _generation && _ready) {
+              unawaited(_pushStatsNow(uid));
+            }
+          },
+        );
+      });
+    }
+  }
+
+  // ------------------------------------------------------ remote helpers
+
+  void _attachRemoteListeners(String uid, int generation) {
+    _remoteLibrarySub = _firestore
+        .collection('users/$uid/library')
+        .snapshots()
+        .listen(
+          (QuerySnapshot<Map<String, dynamic>> snap) {
+            if (generation != _generation || !_ready || !_mode.isInstant) {
+              return;
+            }
+            unawaited(_onRemoteLibrary(uid, snap, generation));
+          },
+          onError: (_) {},
+        );
+    _remoteProgressSub = _firestore
+        .collection('users/$uid/progress')
+        .snapshots()
+        .listen(
+          (QuerySnapshot<Map<String, dynamic>> snap) {
+            if (generation != _generation || !_ready || !_mode.isInstant) {
+              return;
+            }
+            unawaited(_onRemoteProgress(uid, snap, generation));
+          },
+          onError: (_) {},
+        );
+    _remoteStatsSub = _firestore
+        .collection('users/$uid/stats')
+        .snapshots()
+        .listen(
+          (QuerySnapshot<Map<String, dynamic>> snap) {
+            if (generation != _generation || !_ready || !_mode.isInstant) {
+              return;
+            }
+            unawaited(_onRemoteStats(uid, snap, generation));
+          },
+          onError: (_) {},
+        );
+    _remoteSettingsSub = _firestore
+        .collection('users/$uid/settings')
+        .doc('app')
+        .snapshots()
+        .listen(
+          (DocumentSnapshot<Map<String, dynamic>> snap) {
+            if (generation != _generation || !_ready || !_mode.isInstant) {
+              return;
+            }
+            unawaited(_onRemoteSettings(uid, snap, generation));
+          },
+          onError: (_) {},
+        );
+  }
+
+  // ------------------------------------------------------------ main sync
+
+  Future<bool> _syncOnce(String uid, int generation) {
+    final Future<bool>? pending = _syncFuture;
+    if (pending != null && _syncInFlight) return pending;
+    final Future<bool> future = _runSyncOnce(uid, generation);
+    _syncFuture = future;
+    return future.whenComplete(() {
+      if (identical(_syncFuture, future)) {
+        _syncFuture = null;
+        _syncInFlight = false;
       }
-    } catch (_) {}
+    });
+  }
+
+  Future<bool> _runSyncOnce(String uid, int generation) async {
+    if (generation != _generation && _uid != uid) return false;
+    _syncInFlight = true;
+    _writeFailed = false;
+    final SyncState before = syncState.value;
+    _setState(
+      before.copyWith(
+        status: SyncStatus.syncing,
+        mode: _mode,
+        lastSyncedAt: _lastSynced(uid),
+        clearMessage: true,
+      ),
+    );
+    try {
+      await _syncLibrary(uid, generation);
+      if (generation != _generation && _uid != uid) return false;
+      await _syncProgress(uid, generation);
+      if (generation != _generation && _uid != uid) return false;
+      await _syncStats(uid, generation);
+      if (generation != _generation && _uid != uid) return false;
+      await _syncSettings(uid, generation);
+      if (generation != _generation && _uid != uid) return false;
+      await _flushOutboxInternal(uid, generation);
+      _persistKnown();
+      _persistSent();
+      _persistSettingsBaseline();
+      await _refreshPending(uid, generation);
+      if (_writeFailed || _outboxLength(uid) > 0) {
+        if (_uid == uid && generation == _generation) {
+          _setState(
+            syncState.value.copyWith(
+              status: syncState.value.status == SyncStatus.syncing
+                  ? SyncStatus.error
+                  : syncState.value.status,
+            ),
+          );
+        }
+        return false;
+      }
+      await _markSynced(uid);
+      _outboxAttempts = 0;
+      unawaited(_cleanupTombstones(uid));
+      return true;
+    } on Object catch (error) {
+      if (generation == _generation || _uid == uid) {
+        final bool network = _isNetworkError(error);
+        _setState(
+          syncState.value.copyWith(
+            status: network ? SyncStatus.offline : SyncStatus.error,
+            message: error.runtimeType.toString(),
+          ),
+        );
+        await _refreshPending(uid, generation);
+        if (network) _scheduleOutboxRetry(uid, generation);
+      }
+      return false;
+    }
+  }
+
+  bool _isNetworkError(Object error) {
+    if (error is FirebaseException) {
+      return error.code == 'unavailable' ||
+          error.code == 'deadline-exceeded' ||
+          error.code == 'network-request-failed' ||
+          error.code == 'cancelled';
+    }
+    return true;
   }
 
   // ------------------------------------------------------------- library
 
-  Future<void> _pushLibraryNow() async {
-    final String? uid = _uid;
-    if (uid == null || !_enabled) return;
-    final List<LibraryEntry> entries = await _library.watchAll().first;
-    final Set<String> current =
-        entries.map((LibraryEntry entry) => entry.animeRef.opaque).toSet();
-    final List<String> gone = removedIds(_knownLibrary.keys.toSet(), current);
-    final DateTime now = DateTime.now();
+  Future<void> _syncLibrary(String uid, int generation) async {
+    final List<LibraryEntry> localEntries = await _library.watchAll().first;
+    final Map<String, LibraryEntry> local = <String, LibraryEntry>{
+      for (final LibraryEntry entry in localEntries)
+        entry.animeRef.opaque: entry,
+    };
+    final QuerySnapshot<Map<String, dynamic>> remoteSnap = await _firestore
+        .collection('users/$uid/library')
+        .get();
+    final Map<String, Map<String, Object?>> remoteData =
+        <String, Map<String, Object?>>{};
+    final Map<String, DateTime?> remoteAt = <String, DateTime?>{};
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+        in remoteSnap.docs) {
+      final Map<String, Object?> data = _plain(doc.data());
+      remoteData[doc.id] = data;
+      remoteAt[doc.id] = _date(doc.data()['updatedAt']);
+    }
 
-    final List<_DocWrite> writes = <_DocWrite>[
-      for (final LibraryEntry entry in entries)
-        if (_sentLibrary[entry.animeRef.opaque] !=
-            canonical(<String, Object?>{
-              ...entry.toJson(),
-              'schemaVersion': kSyncSchemaVersion,
-            }))
-          _DocWrite(entry.animeRef.opaque, <String, Object?>{
-            ...entry.toJson(),
+    // Apply remote newer documents and tombstones before pushing local ones.
+    for (final MapEntry<String, Map<String, Object?>> entry
+        in remoteData.entries) {
+      final String id = entry.key;
+      final Map<String, Object?> data = entry.value;
+      if (isTombstone(data)) {
+        final LibraryEntry? localEntry = local[id];
+        final DateTime? at = remoteAt[id];
+        if (localEntry != null &&
+            (at == null || !localEntry.updatedAt.isAfter(at))) {
+          await _library.remove(localEntry.animeRef);
+          local.remove(id);
+        }
+        if (localEntry == null || at == null || !localEntry.updatedAt.isAfter(at)) {
+          _knownLibrary.remove(id);
+          _sentLibrary.remove(id);
+        }
+        continue;
+      }
+      final LibraryEntry remoteEntry;
+      try {
+        remoteEntry = LibraryEntry.fromJson(data);
+      } catch (_) {
+        continue;
+      }
+      final LibraryEntry? localEntry = local[id];
+      final DateTime? at = remoteAt[id];
+      // A local deletion that is waiting for its tombstone must not be
+      // resurrected by the old live document still on the server.
+      if (localEntry == null && _knownLibrary.containsKey(id)) {
+        continue;
+      }
+      final bool remoteNewer =
+          at != null &&
+          (localEntry == null || at.isAfter(localEntry.updatedAt));
+      if (localEntry == null || remoteNewer) {
+        await _library.importRemote(remoteEntry);
+        local[id] = remoteEntry;
+        _knownLibrary[id] = remoteEntry.animeRef;
+        _sentLibrary[id] = _signature(
+          <String, Object?>{
+            ...remoteEntry.toJson(),
             'schemaVersion': kSyncSchemaVersion,
-          }),
-      for (final String id in gone)
-        _DocWrite(id, <String, Object?>{
-          ...tombstone(now),
-          'animeRef': _knownLibrary[id]!.toJson(),
+          },
+        );
+      } else if (_librarySignature(localEntry) == _signature(data)) {
+        _sentLibrary[id] = _librarySignature(localEntry);
+      }
+      _knownLibrary[id] = remoteEntry.animeRef;
+    }
+
+    // Every local entry that exists now is known.
+    for (final MapEntry<String, LibraryEntry> entry in local.entries) {
+      _knownLibrary[entry.key] = entry.value.animeRef;
+    }
+
+    final List<_DocWrite> writes = <_DocWrite>[];
+    for (final MapEntry<String, LibraryEntry> entry in local.entries) {
+      final String signature = _librarySignature(entry.value);
+      if (_sentLibrary[entry.key] == signature) continue;
+      writes.add(
+        _DocWrite(entry.key, <String, Object?>{
+          ..._withoutUpdatedAt(entry.value.toJson()),
+          'schemaVersion': kSyncSchemaVersion,
         }),
-    ];
-    _knownLibrary
-      ..clear()
-      ..addEntries(
-        entries.map(
-          (LibraryEntry entry) =>
-              MapEntry<String, AnimeRef>(entry.animeRef.opaque, entry.animeRef),
-        ),
       );
+    }
+    // Local entries that disappeared since the last sync become tombstones.
+    final List<String> removed = <String>[
+      for (final String id in _knownLibrary.keys.toList())
+        if (!local.containsKey(id)) id,
+    ];
+    for (final String id in removed) {
+      final AnimeRef? ref = _knownLibrary[id];
+      if (ref == null) continue;
+      writes.add(
+        _DocWrite(id, <String, Object?>{
+          'deleted': true,
+          'animeRef': ref.toJson(),
+          'schemaVersion': kSyncSchemaVersion,
+        }),
+      );
+    }
     if (writes.isEmpty) return;
-    final Set<String> tombstoned = gone.toSet();
     final bool sent = await _writeAll(uid, 'library', writes);
     if (!sent) return;
     for (final _DocWrite write in writes) {
-      if (tombstoned.contains(write.id)) {
+      if (write.data['deleted'] == true) {
+        _knownLibrary.remove(write.id);
         _sentLibrary.remove(write.id);
       } else {
-        _sentLibrary[write.id] = canonical(write.data);
+        final LibraryEntry? entry = local[write.id];
+        if (entry != null) {
+          _knownLibrary[write.id] = entry.animeRef;
+          _sentLibrary[write.id] = _librarySignature(entry);
+        }
       }
     }
+    _persistKnown();
+    _persistSent();
+    if (generation != 0) await _refreshPending(uid, generation);
   }
 
-  Future<void> _onRemoteLibrary(QuerySnapshot<Map<String, dynamic>> snap) async {
-    if (!_ready) return;
+  Future<void> _onRemoteLibrary(
+    String uid,
+    QuerySnapshot<Map<String, dynamic>> snap,
+    int generation,
+  ) async {
+    if (!_ready || generation != _generation) return;
     _applyingRemote = true;
     try {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
-        final Map<String, Object?> data = _plain(doc.data());
-        final bool deleted = isTombstone(data);
-        final AnimeRef? ref = data['animeRef'] is Map
-            ? AnimeRef.fromJson((data['animeRef']! as Map).cast<String, Object?>())
-            : _knownLibrary[doc.id];
-        if (ref == null) continue;
-        final LibraryEntry? local = _library.entry(ref);
-        final DateTime? remoteAt = _date(data['updatedAt']);
-        if (deleted) {
-          if (local != null &&
-              (remoteAt == null || !remoteAt.isBefore(local.updatedAt))) {
-            await _library.remove(ref);
-            _knownLibrary.remove(doc.id);
-            _sentLibrary.remove(doc.id);
+        final Map<String, Object?> rawData = _plain(doc.data());
+        final LibraryEntry? local = _library.entry(
+          AnimeRef.parse(doc.id) ??
+              (_knownLibrary[doc.id] ??
+                  const AnimeRef(sourceId: '', key: '')),
+        );
+        final DateTime? at = _date(doc.data()['updatedAt']);
+        if (isTombstone(rawData)) {
+          final AnimeRef? ref = local?.animeRef ??
+              _knownLibrary[doc.id] ??
+              (rawData['animeRef'] is Map
+                  ? AnimeRef.fromJson(
+                      (rawData['animeRef']! as Map).cast<String, Object?>(),
+                    )
+                  : null);
+          if (ref != null && ref.key.isNotEmpty) {
+            final LibraryEntry? existing = _library.entry(ref);
+            if (existing != null &&
+                (at == null || !existing.updatedAt.isAfter(at))) {
+              await _library.remove(ref);
+            }
           }
+          if (local == null || at == null || !local.updatedAt.isAfter(at)) {
+            _knownLibrary.remove(doc.id);
+          }
+          _sentLibrary.remove(doc.id);
           continue;
         }
-        final LibraryEntry remote = LibraryEntry.fromJson(data);
-        if (local == null || remote.updatedAt.isAfter(local.updatedAt)) {
-          await _library.importRemote(remote);
-          _knownLibrary[remote.animeRef.opaque] = remote.animeRef;
-          // The local stream will fire for this write; its payload is already
-          // on the server, so it must not be pushed back.
-          _sentLibrary[doc.id] = canonical(data);
+        final LibraryEntry remoteEntry;
+        try {
+          remoteEntry = LibraryEntry.fromJson(rawData);
+        } catch (_) {
+          continue;
+        }
+        final LibraryEntry? existing = _library.entry(remoteEntry.animeRef);
+        if (existing == null && _knownLibrary.containsKey(doc.id)) {
+          // A local deletion is waiting for its tombstone.
+          continue;
+        }
+        if (existing == null ||
+            (at != null && at.isAfter(existing.updatedAt))) {
+          await _library.importRemote(remoteEntry);
+          _knownLibrary[doc.id] = remoteEntry.animeRef;
+          _sentLibrary[doc.id] = _signature(<String, Object?>{
+            ...remoteEntry.toJson(),
+            'schemaVersion': kSyncSchemaVersion,
+          });
+        } else if (_librarySignature(existing) == _signature(rawData)) {
+          _sentLibrary[doc.id] = _librarySignature(existing);
+          _knownLibrary[doc.id] = existing.animeRef;
         }
       }
-    } catch (_) {
-      // A malformed document never breaks the merge.
+      _persistKnown();
+      _persistSent();
     } finally {
-      _suppressLocal();
       _applyingRemote = false;
     }
+    await _refreshPending(uid, generation);
   }
 
   // ------------------------------------------------------------ progress
 
-  Future<void> _pushProgressNow() async {
-    final String? uid = _uid;
-    if (uid == null || !_enabled) return;
-    final List<WatchProgress> items = await _progress.watchAll().first;
-    final List<_DocWrite> writes = <_DocWrite>[
-      for (final WatchProgress item in items)
-        if (_sentProgress[item.episodeRef.opaque] !=
-            canonical(<String, Object?>{
-              ...item.toJson(),
-              'schemaVersion': kSyncSchemaVersion,
-            }))
-          _DocWrite(item.episodeRef.opaque, <String, Object?>{
-            ...item.toJson(),
-            'schemaVersion': kSyncSchemaVersion,
-          }),
-    ];
-    _lastProgressPush = DateTime.now();
-    if (writes.isEmpty) return;
-    if (!await _writeAll(uid, 'progress', writes)) return;
-    for (final _DocWrite write in writes) {
-      _sentProgress[write.id] = canonical(write.data);
+  Future<void> _syncProgress(String uid, int generation) async {
+    final List<WatchProgress> localList = await _progress.watchAll().first;
+    final Map<String, WatchProgress> local = <String, WatchProgress>{
+      for (final WatchProgress item in localList)
+        item.episodeRef.opaque: item,
+    };
+    final QuerySnapshot<Map<String, dynamic>> remoteSnap = await _firestore
+        .collection('users/$uid/progress')
+        .get();
+    final Map<String, Map<String, Object?>> remoteData =
+        <String, Map<String, Object?>>{};
+    final Map<String, DateTime?> remoteAt = <String, DateTime?>{};
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+        in remoteSnap.docs) {
+      remoteData[doc.id] = _plain(doc.data());
+      remoteAt[doc.id] = _date(doc.data()['updatedAt']);
     }
+
+    for (final MapEntry<String, Map<String, Object?>> entry
+        in remoteData.entries) {
+      final String id = entry.key;
+      final Map<String, Object?> data = entry.value;
+      final DateTime? at = remoteAt[id];
+      if (isTombstone(data)) {
+        final WatchProgress? localItem = local[id];
+        if (localItem != null &&
+            (at == null || !localItem.updatedAt.isAfter(at))) {
+          await _progress.remove(localItem.episodeRef);
+          local.remove(id);
+        }
+        if (localItem == null || at == null || !localItem.updatedAt.isAfter(at)) {
+          _knownProgress.remove(id);
+          _sentProgress.remove(id);
+        }
+        continue;
+      }
+      final WatchProgress remote;
+      try {
+        remote = WatchProgress.fromJson(data);
+      } catch (_) {
+        continue;
+      }
+      final WatchProgress? localItem = local[id];
+      if (localItem == null && _knownProgress.containsKey(id)) {
+        continue;
+      }
+      if (localItem == null) {
+        await _progress.importRemote(remote);
+        local[id] = remote;
+        _knownProgress[id] = remote.episodeRef;
+        _sentProgress[id] = _signature(<String, Object?>{
+          ...remote.toJson(),
+          'schemaVersion': kSyncSchemaVersion,
+        });
+        continue;
+      }
+      _knownProgress[id] = localItem.episodeRef;
+      final WatchProgress merged = mergeProgress(localItem, remote);
+      if (progressNeedsImport(localItem, remote) ||
+          merged.positionMs != localItem.positionMs ||
+          merged.isWatched != localItem.isWatched ||
+          merged.updatedAt.isAfter(localItem.updatedAt)) {
+        await _progress.importRemote(merged);
+        local[id] = merged;
+      }
+      if (_progressSignature(merged) == _signature(data)) {
+        _sentProgress[id] = _progressSignature(merged);
+      }
+    }
+    for (final MapEntry<String, WatchProgress> entry in local.entries) {
+      _knownProgress[entry.key] = entry.value.episodeRef;
+    }
+
+    final List<_DocWrite> writes = <_DocWrite>[];
+    for (final MapEntry<String, WatchProgress> entry in local.entries) {
+      final String signature = _progressSignature(entry.value);
+      if (_sentProgress[entry.key] == signature) continue;
+      writes.add(
+        _DocWrite(entry.key, <String, Object?>{
+          ..._withoutUpdatedAt(entry.value.toJson()),
+          'schemaVersion': kSyncSchemaVersion,
+        }),
+      );
+    }
+    final List<String> removed = <String>[
+      for (final String id in _knownProgress.keys.toList())
+        if (!local.containsKey(id)) id,
+    ];
+    for (final String id in removed) {
+      final EpisodeRef? ref = _knownProgress[id];
+      if (ref == null) continue;
+      writes.add(
+        _DocWrite(id, <String, Object?>{
+          'deleted': true,
+          'episodeRef': ref.toJson(),
+          'schemaVersion': kSyncSchemaVersion,
+        }),
+      );
+    }
+    if (writes.isEmpty) return;
+    final bool sent = await _writeAll(uid, 'progress', writes);
+    _lastProgressPush = DateTime.now();
+    if (!sent) return;
+    for (final _DocWrite write in writes) {
+      if (write.data['deleted'] == true) {
+        _knownProgress.remove(write.id);
+        _sentProgress.remove(write.id);
+      } else {
+        final WatchProgress? item = local[write.id];
+        if (item != null) {
+          _knownProgress[write.id] = item.episodeRef;
+          _sentProgress[write.id] = _progressSignature(item);
+        }
+      }
+    }
+    _persistKnown();
+    _persistSent();
+    if (generation != 0) await _refreshPending(uid, generation);
   }
 
   Future<void> _onRemoteProgress(
+    String uid,
     QuerySnapshot<Map<String, dynamic>> snap,
+    int generation,
   ) async {
-    if (!_ready) return;
+    if (!_ready || generation != _generation) return;
     _applyingRemote = true;
     try {
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
         final Map<String, Object?> data = _plain(doc.data());
-        if (isTombstone(data)) continue;
-        final WatchProgress remote = WatchProgress.fromJson(data);
+        final DateTime? at = _date(doc.data()['updatedAt']);
+        if (isTombstone(data)) {
+          final EpisodeRef? ref = data['episodeRef'] is Map
+              ? EpisodeRef.fromJson(
+                  (data['episodeRef']! as Map).cast<String, Object?>(),
+                )
+              : _knownProgress[doc.id];
+          if (ref != null) {
+            final WatchProgress? existing = _progress.progress(ref);
+            if (existing != null &&
+                (at == null || !existing.updatedAt.isAfter(at))) {
+              await _progress.remove(ref);
+            }
+          }
+          _knownProgress.remove(doc.id);
+          _sentProgress.remove(doc.id);
+          continue;
+        }
+        final WatchProgress remote;
+        try {
+          remote = WatchProgress.fromJson(data);
+        } catch (_) {
+          continue;
+        }
         final WatchProgress? local = _progress.progress(remote.episodeRef);
         if (local == null) {
           await _progress.importRemote(remote);
-        } else if (progressNeedsImport(local, remote)) {
-          await _progress.importRemote(mergeProgress(local, remote));
+          _knownProgress[doc.id] = remote.episodeRef;
+          _sentProgress[doc.id] = _signature(<String, Object?>{
+            ...remote.toJson(),
+            'schemaVersion': kSyncSchemaVersion,
+          });
+        } else {
+          final WatchProgress merged = mergeProgress(local, remote);
+          final bool localChanged =
+              merged.positionMs != local.positionMs ||
+              merged.isWatched != local.isWatched ||
+              merged.updatedAt.isAfter(local.updatedAt);
+          if (localChanged) {
+            await _progress.importRemote(merged);
+          }
+          if (_progressSignature(merged) == _signature(data)) {
+            _sentProgress[doc.id] = _progressSignature(merged);
+          }
+          _knownProgress[doc.id] = merged.episodeRef;
         }
       }
-    } catch (_) {
-      // Best-effort.
+      _persistKnown();
+      _persistSent();
     } finally {
-      _suppressLocal();
       _applyingRemote = false;
     }
+    await _refreshPending(uid, generation);
   }
 
   // --------------------------------------------------------------- stats
 
-  Future<void> _pushStatsNow() async {
-    final String? uid = _uid;
-    final WatchStatsRepository? stats = _stats;
-    if (uid == null || !_enabled || stats == null) return;
-    final List<DailyWatchStats> items = await stats.watchDaily().first;
-    final List<_DocWrite> writes = <_DocWrite>[
-      for (final DailyWatchStats day in items)
-        if (_sentStats[day.date.toIso8601String().substring(0, 10)] !=
-            canonical(<String, Object?>{
-              ...day.toJson(),
-              'schemaVersion': kSyncSchemaVersion,
-            }))
-          _DocWrite(
-            day.date.toIso8601String().substring(0, 10),
-            <String, Object?>{
-              ...day.toJson(),
-              'schemaVersion': kSyncSchemaVersion,
-            },
-          ),
-    ];
-    _lastStatsPush = DateTime.now();
-    if (writes.isEmpty) return;
-    if (!await _writeAll(uid, 'stats', writes)) return;
-    for (final _DocWrite write in writes) {
-      _sentStats[write.id] = canonical(write.data);
+  Future<Map<String, DailyWatchStats>> _loadStatsBaseline(String uid) async {
+    final Map<String, DailyWatchStats> baseline = <String, DailyWatchStats>{};
+    final Object? raw = _readJson('sync.statsBaseline.$uid');
+    if (raw is Map) {
+      for (final MapEntry<Object?, Object?> entry in raw.entries) {
+        if (entry.value is Map) {
+          baseline[entry.key.toString()] = DailyWatchStats.fromJson(
+            (entry.value! as Map).cast<String, Object?>(),
+          );
+        }
+      }
     }
+    return baseline;
   }
 
-  Future<void> _onRemoteStats(QuerySnapshot<Map<String, dynamic>> snap) async {
+  Future<void> _persistStatsBaseline(
+    String uid,
+    Map<String, DailyWatchStats> baseline,
+  ) async {
+    await _preferences.setString(
+      'sync.statsBaseline.$uid',
+      jsonEncode(<String, Object?>{
+        for (final MapEntry<String, DailyWatchStats> entry in baseline.entries)
+          entry.key: entry.value.toJson(),
+      }),
+    );
+  }
+
+  Future<void> _syncStats(String uid, int generation) async {
     final WatchStatsRepository? stats = _stats;
-    if (!_ready || stats == null) return;
+    if (stats == null) return;
+    final Map<String, DailyWatchStats> local = <String, DailyWatchStats>{
+      for (final DailyWatchStats day in await stats.watchDaily().first)
+        _dayKey(day.date): day,
+    };
+    final Map<String, DailyWatchStats> baseline =
+        await _loadStatsBaseline(uid);
+    final QuerySnapshot<Map<String, dynamic>> remoteSnap = await _firestore
+        .collection('users/$uid/stats')
+        .get();
+    final Map<String, Map<String, Object?>> remoteData =
+        <String, Map<String, Object?>>{};
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+        in remoteSnap.docs) {
+      remoteData[doc.id] = _plain(doc.data());
+    }
+    final Set<String> days = <String>{
+      ...local.keys,
+      ...baseline.keys,
+      ...remoteData.keys,
+    };
+    final Map<String, DailyWatchStats> nextBaseline =
+        <String, DailyWatchStats>{};
+    final List<_DocWrite> writes = <_DocWrite>[];
+    for (final String dayKey in days) {
+      final DailyWatchStats? localDay = local[dayKey];
+      final Map<String, Object?>? remoteRaw = remoteData[dayKey];
+      final DailyWatchStats? remote = remoteRaw == null
+          ? null
+          : DailyWatchStats.fromJson(remoteRaw);
+      if (localDay == null && remote == null) continue;
+      final DailyWatchStats anchor =
+          localDay ??
+          remote ??
+          DailyWatchStats(date: DateTime.tryParse(dayKey) ?? DateTime.now());
+      final DailyWatchStats merged = mergeDailyStats(
+        local: anchor,
+        baseline: baseline[dayKey],
+        remote: remote,
+      );
+      nextBaseline[dayKey] = merged;
+      if (localDay == null || _statsSignature(localDay) != _statsSignature(merged)) {
+        await stats.importRemote(merged);
+      }
+      final String mergedSignature = _statsSignature(merged);
+      if (remoteRaw == null || _signature(remoteRaw) != mergedSignature) {
+        writes.add(
+          _DocWrite(dayKey, <String, Object?>{
+            ..._withoutUpdatedAt(merged.toJson()),
+            'schemaVersion': kSyncSchemaVersion,
+          }),
+        );
+      } else {
+        _sentStats[dayKey] = mergedSignature;
+      }
+    }
+    _sentStats.removeWhere((String id, _) => !days.contains(id));
+    if (writes.isNotEmpty) {
+      final bool sent = await _writeAll(uid, 'stats', writes);
+      if (sent) {
+        for (final _DocWrite write in writes) {
+          final DailyWatchStats? merged = nextBaseline[write.id];
+          if (merged != null) _sentStats[write.id] = _statsSignature(merged);
+        }
+      }
+    }
+    await _persistStatsBaseline(uid, nextBaseline);
+    _lastStatsPush = DateTime.now();
+    _persistSent();
+    if (generation != 0) await _refreshPending(uid, generation);
+  }
+
+  Future<void> _onRemoteStats(
+    String uid,
+    QuerySnapshot<Map<String, dynamic>> snap,
+    int generation,
+  ) async {
+    final WatchStatsRepository? stats = _stats;
+    if (!_ready || stats == null || generation != _generation) return;
     _applyingRemote = true;
     try {
+      final Map<String, DailyWatchStats> local = <String, DailyWatchStats>{
+        for (final DailyWatchStats day in await stats.watchDaily().first)
+          _dayKey(day.date): day,
+      };
+      final Map<String, DailyWatchStats> baseline =
+          await _loadStatsBaseline(uid);
+      final Map<String, DailyWatchStats> nextBaseline =
+          Map<String, DailyWatchStats>.from(baseline);
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
         try {
-          final Map<String, Object?> data = _plain(doc.data());
-          // A day this device already has, exactly as the account has it,
-          // needs no write: importing it again only made the UI redraw.
-          if (_sentStats[doc.id] == canonical(data)) continue;
-          await stats.importRemote(DailyWatchStats.fromJson(data));
-          _sentStats[doc.id] = canonical(data);
+          final Map<String, Object?> raw = _plain(doc.data());
+          if (raw['deleted'] == true) continue;
+          final DailyWatchStats remote = DailyWatchStats.fromJson(raw);
+          final String key = _dayKey(remote.date);
+          final DailyWatchStats anchor = local[key] ?? remote;
+          final DailyWatchStats merged = mergeDailyStats(
+            local: anchor,
+            baseline: baseline[key],
+            remote: remote,
+          );
+          nextBaseline[key] = merged;
+          if (local[key] == null ||
+              _statsSignature(local[key]!) != _statsSignature(merged)) {
+            await stats.importRemote(merged);
+            local[key] = merged;
+          }
+          if (_signature(raw) == _statsSignature(merged)) {
+            _sentStats[key] = _statsSignature(merged);
+          }
         } catch (_) {
           // Skip a malformed day.
         }
       }
+      await _persistStatsBaseline(uid, nextBaseline);
+      _persistSent();
     } finally {
-      _suppressLocal();
       _applyingRemote = false;
     }
+    await _refreshPending(uid, generation);
   }
 
   // ------------------------------------------------------------ settings
@@ -584,87 +1230,118 @@ class SyncService {
     for (final String key in _preferences.getKeys()) {
       if (!isSyncedSettingKey(key)) continue;
       final Object? value = _preferences.get(key);
-      if (value != null) values[key] = value;
+      if (value != null) values[key] = value is List ? List<Object?>.from(value) : value;
     }
     return values;
   }
 
-  Future<void> _pullSettings() async {
-    final String? uid = _uid;
-    if (uid == null) return;
-    try {
-      final DocumentSnapshot<Map<String, dynamic>> snap = await _firestore
-          .collection('users/$uid/settings')
-          .doc('app')
-          .get();
-      await _applySettings(snap.data());
-      _settingsBaseline
-        ..clear()
-        ..addAll(_localSettings());
-    } catch (_) {
-      // Offline: the local settings stay as they are.
-    }
-  }
-
-  Future<void> _onRemoteSettings(
-    DocumentSnapshot<Map<String, dynamic>> snap,
-  ) async {
-    if (!_ready) return;
-    await _applySettings(snap.data());
-  }
-
-  Future<void> _applySettings(Map<String, dynamic>? data) async {
-    if (data == null) return;
-    final Object? values = data['values'];
-    if (values is! Map) return;
+  Map<String, Object?> _remoteSettings(Map<String, Object?> data) {
     final Map<String, Object?> remote = <String, Object?>{};
-    for (final MapEntry<dynamic, dynamic> entry in values.entries) {
+    final Object? values = data['values'];
+    if (values is! Map) return remote;
+    for (final MapEntry<Object?, Object?> entry in values.entries) {
       final String key = entry.key.toString();
       if (!isSyncedSettingKey(key)) continue;
       remote[key] = _plainValue(entry.value);
     }
-    if (remote.isEmpty) return;
-    final Map<String, Object?> merged = mergeSettings(
-      local: _localSettings(),
-      baseline: _settingsBaseline,
-      remote: remote,
-    );
+    return remote;
+  }
+
+  Future<void> _syncSettings(String uid, int generation) async {
+    final DocumentSnapshot<Map<String, dynamic>> snap = await _firestore
+        .collection('users/$uid/settings')
+        .doc('app')
+        .get();
+    final Map<String, Object?> local = _localSettings();
+    final Map<String, Object?> remote = snap.data() == null
+        ? <String, Object?>{}
+        : _remoteSettings(_plain(snap.data()!));
+    final bool firstMerge = _settingsBaseline.isEmpty && remote.isNotEmpty;
+    Map<String, Object?> merged;
+    if (firstMerge) {
+      // Safe first merge: remote wins shared keys, local-only keys are kept.
+      merged = <String, Object?>{
+        ...remote,
+        for (final MapEntry<String, Object?> entry in local.entries)
+          if (!remote.containsKey(entry.key)) entry.key: entry.value,
+      };
+    } else {
+      merged = mergeSettings(
+        local: local,
+        baseline: _settingsBaseline,
+        remote: remote,
+      );
+    }
+    await _applySettingsToPreferences(local: local, merged: merged);
+    if (merged.isNotEmpty && canonical(merged) != canonical(remote)) {
+      final List<_DocWrite> writes = <_DocWrite>[
+        _DocWrite('app', <String, Object?>{
+          'values': merged,
+          'schemaVersion': kSyncSchemaVersion,
+        }),
+      ];
+      final bool sent = await _writeAll(uid, 'settings', writes);
+      _settingsBaseline = merged;
+      _persistSettingsBaseline();
+      if (!sent) return;
+    }
+    _settingsBaseline = merged;
+    _persistSettingsBaseline();
+    if (generation != 0) await _refreshPending(uid, generation);
+  }
+
+  Future<void> _applySettingsToPreferences({
+    required Map<String, Object?> local,
+    required Map<String, Object?> merged,
+  }) async {
     bool changed = false;
     for (final MapEntry<String, Object?> entry in merged.entries) {
-      _settingsBaseline[entry.key] = entry.value;
-      final Object? current = _preferences.get(entry.key);
-      if (canonical(current) == canonical(entry.value)) continue;
+      if (canonical(local[entry.key]) == canonical(entry.value)) continue;
       await _writePreference(entry.key, entry.value);
       changed = true;
     }
-    // Only a real change may rebuild the settings-backed providers; calling
-    // this on every snapshot was one of the sources of UI flutter.
     if (changed) _onSettingsApplied?.call();
   }
 
-  Future<void> _pushSettingsIfChanged() async {
-    final String? uid = _uid;
-    if (uid == null || !_enabled) return;
+  Future<void> _onRemoteSettings(
+    String uid,
+    DocumentSnapshot<Map<String, dynamic>> snap,
+    int generation,
+  ) async {
+    if (!_ready || generation != _generation) return;
+    final Map<String, dynamic>? data = snap.data();
+    if (data == null) return;
+    final Map<String, Object?> remote = _remoteSettings(_plain(data));
+    if (remote.isEmpty) return;
+    _applyingRemote = true;
+    try {
+      final Map<String, Object?> local = _localSettings();
+      final Map<String, Object?> merged = mergeSettings(
+        local: local,
+        baseline: _settingsBaseline,
+        remote: remote,
+      );
+      await _applySettingsToPreferences(local: local, merged: merged);
+      _settingsBaseline = merged;
+      _persistSettingsBaseline();
+    } finally {
+      _applyingRemote = false;
+    }
+    await _refreshPending(uid, generation);
+  }
+
+  Future<void> _pushSettingsNow(String uid) async {
+    if (!_ready) return;
+    final Map<String, Object?> local = _localSettings();
     final Map<String, Object?> changed = changedSettings(
-      local: _localSettings(),
+      local: local,
       baseline: _settingsBaseline,
     );
     if (changed.isEmpty) return;
-    try {
-      status.value = SyncStatus.syncing;
-      await _firestore.collection('users/$uid/settings').doc('app').set(
-        <String, Object?>{
-          'values': changed,
-          'schemaVersion': kSyncSchemaVersion,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-      _budget.record();
-      _settingsBaseline.addAll(changed);
-      status.value = SyncStatus.synced;
-    } catch (_) {
-      status.value = SyncStatus.offline;
+    if (_mode.isInstant) {
+      await _syncOnce(uid, _generation);
+    } else {
+      await _refreshPending(uid, _generation);
     }
   }
 
@@ -689,6 +1366,8 @@ class SyncService {
 
   // --------------------------------------------------------------- writes
 
+  bool get _budgetExceeded => !_budget.canWrite();
+
   Future<bool> _writeAll(
     String uid,
     String collection,
@@ -697,93 +1376,134 @@ class SyncService {
   }) async {
     if (writes.isEmpty) return true;
     if (!_budget.canWrite(cost: writes.length)) {
-      // Over the day's budget: keep the writes for the pause/exit flush
-      // instead of spending the quota on a burst.
-      for (final _DocWrite write in writes) {
-        _enqueue(collection, write);
+      _writeFailed = true;
+      if (!fromOutbox) {
+        for (final _DocWrite write in writes) {
+          _enqueue(uid, collection, write);
+        }
       }
+      _setState(
+        syncState.value.copyWith(status: SyncStatus.idle),
+      );
       return false;
     }
     bool failed = false;
     for (final List<_DocWrite> chunk in chunked(writes)) {
       try {
-        status.value = SyncStatus.syncing;
+        _setStatus(SyncStatus.syncing);
         final WriteBatch batch = _firestore.batch();
         for (final _DocWrite write in chunk) {
           batch.set(
             _firestore.collection('users/$uid/$collection').doc(write.id),
-            write.data,
-            SetOptions(merge: true),
+            <String, Object?>{
+              ...write.data,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
           );
         }
         await batch.commit();
         documentsWritten += chunk.length;
         _budget.record(cost: chunk.length);
-      } catch (_) {
+      } catch (error) {
         failed = true;
-        status.value = SyncStatus.offline;
+        _writeFailed = true;
         if (!fromOutbox) {
           for (final _DocWrite write in chunk) {
-            _enqueue(collection, write);
+            _enqueue(uid, collection, write);
           }
+        }
+        if (_uid == uid) {
+          _setState(
+            syncState.value.copyWith(
+              status: _isNetworkError(error)
+                  ? SyncStatus.offline
+                  : SyncStatus.error,
+              message: error.runtimeType.toString(),
+            ),
+          );
         }
       }
     }
-    if (!failed) status.value = SyncStatus.synced;
     return !failed;
   }
 
-  void _enqueue(String collection, _DocWrite write) {
-    final List<Map<String, Object?>> queue = _readOutbox();
-    queue.add(<String, Object?>{
-      'collection': collection,
-      ...write.toJson(),
-    });
-    while (queue.length > _outboxLimit) {
+  String _outboxKey(String uid) => 'sync.outbox.$uid';
+
+  void _enqueue(String uid, String collection, _DocWrite write) {
+    final List<Map<String, Object?>> queue = _readOutbox(uid);
+    queue.removeWhere(
+      (Map<String, Object?> item) =>
+          item['collection'] == collection && item['id'] == write.id,
+    );
+    queue.add(<String, Object?>{'collection': collection, ...write.toJson()});
+    while (queue.length > 800) {
       queue.removeAt(0);
     }
-    unawaited(_preferences.setString(_outboxKey, jsonEncode(queue)));
+    final String encoded = jsonEncode(queue);
+    if (_preferences.getString(_outboxKey(uid)) == encoded) return;
+    unawaited(_preferences.setString(_outboxKey(uid), encoded));
   }
 
-  List<Map<String, Object?>> _readOutbox() {
-    final String? raw = _preferences.getString(_outboxKey);
-    if (raw == null) return <Map<String, Object?>>[];
+  List<Map<String, Object?>> _readOutbox(String uid) {
+    final String? raw = _preferences.getString(_outboxKey(uid));
+    if (raw == null || raw.isEmpty) return <Map<String, Object?>>[];
     try {
       final Object? decoded = jsonDecode(raw);
       if (decoded is List) {
         return <Map<String, Object?>>[
           for (final Object? item in decoded)
             if (item is Map)
-              item.map<String, Object?>(
-                (Object? key, Object? value) =>
-                    MapEntry<String, Object?>(key.toString(), value),
-              ),
+              <String, Object?>{
+                for (final MapEntry<Object?, Object?> entry in item.entries)
+                  entry.key.toString(): _plainValue(entry.value),
+              },
         ];
       }
     } catch (_) {}
     return <Map<String, Object?>>[];
   }
 
-  /// Retries the outbox with exponential backoff; called on start and on
-  /// reconnect, and again on its own timer while it still has work.
+  int _outboxLength(String uid) => _readOutbox(uid).length;
+
   Future<void> flushOutbox() async {
     final String? uid = _uid;
-    if (uid == null || !_enabled) return;
-    final List<Map<String, Object?>> queue = _readOutbox();
+    if (uid == null || !_enabled || _mode.isOff) return;
+    await _flushOutboxInternal(uid, _generation);
+  }
+
+  Future<void> _flushOutboxInternal(String uid, int generation) async {
+    final List<Map<String, Object?>> queue = _readOutbox(uid);
     if (queue.isEmpty) {
       _outboxAttempts = 0;
       return;
     }
+    final List<Map<String, Object?>> remaining = <Map<String, Object?>>[];
+    bool failed = false;
+    final List<Map<String, Object?>> working =
+        List<Map<String, Object?>>.from(queue);
+    // Coalesce entries made for the same document while offline.
+    final Map<String, Map<String, Object?>> latest =
+        <String, Map<String, Object?>>{};
+    final List<String> order = <String>[];
+    for (final Map<String, Object?> item in working) {
+      final String? collection = item['collection'] as String?;
+      final String? id = item['id'] as String?;
+      if (collection == null || id == null) continue;
+      final String key = '$collection/$id';
+      if (!latest.containsKey(key)) order.add(key);
+      latest[key] = item;
+    }
     final Map<String, List<_DocWrite>> byCollection =
         <String, List<_DocWrite>>{};
-    for (final Map<String, Object?> item in queue) {
-      final Object? collection = item['collection'];
+    for (final String key in order) {
+      final Map<String, Object?> item = latest[key]!;
       final _DocWrite? write = _DocWrite.fromJson(item);
-      if (collection is! String || write == null) continue;
-      byCollection.putIfAbsent(collection, () => <_DocWrite>[]).add(write);
+      if (write == null) continue;
+      byCollection
+          .putIfAbsent(item['collection']! as String, () => <_DocWrite>[])
+          .add(write);
     }
     final Set<String> done = <String>{};
-    bool failed = false;
     for (final MapEntry<String, List<_DocWrite>> entry in byCollection.entries) {
       for (final List<_DocWrite> chunk in chunked(entry.value)) {
         try {
@@ -791,51 +1511,122 @@ class SyncService {
           for (final _DocWrite write in chunk) {
             batch.set(
               _firestore.collection('users/$uid/${entry.key}').doc(write.id),
-              write.data,
-              SetOptions(merge: true),
+              <String, Object?>{
+                ...write.data,
+                'updatedAt': FieldValue.serverTimestamp(),
+              },
             );
           }
           await batch.commit();
+          documentsWritten += chunk.length;
           _budget.record(cost: chunk.length);
           for (final _DocWrite write in chunk) {
             done.add('${entry.key}/${write.id}');
           }
-        } catch (_) {
+        } catch (error) {
           failed = true;
-          status.value = SyncStatus.offline;
+          if (generation == _generation && _uid == uid) {
+            _setState(
+              syncState.value.copyWith(
+                status: _isNetworkError(error)
+                    ? SyncStatus.offline
+                    : SyncStatus.error,
+                message: error.runtimeType.toString(),
+              ),
+            );
+          }
         }
       }
     }
-    final List<Map<String, Object?>> remaining = <Map<String, Object?>>[
-      for (final Map<String, Object?> item in queue)
-        if (!done.contains('${item['collection']}/${item['id']}')) item,
-    ];
-    await _preferences.setString(_outboxKey, jsonEncode(remaining));
+    for (final Map<String, Object?> item in queue) {
+      if (!done.contains('${item['collection']}/${item['id']}')) {
+        remaining.add(item);
+      }
+    }
+    await _preferences.setString(_outboxKey(uid), jsonEncode(remaining));
+    if (generation == _generation && _uid == uid) {
+      await _refreshPending(uid, generation);
+    }
     if (remaining.isEmpty) {
       _outboxAttempts = 0;
-      status.value = SyncStatus.synced;
+      if (generation == _generation && _uid == uid && _mode.isInstant) {
+        _setStatus(SyncStatus.synced);
+        await _markSynced(uid);
+      }
     } else if (failed) {
-      _scheduleOutboxRetry();
+      _scheduleOutboxRetry(uid, generation);
     }
   }
 
-  void _scheduleOutboxRetry() {
-    if (!_ready) return;
+  void _scheduleOutboxRetry(String uid, int generation) {
+    if (!_ready || generation != _generation) return;
     _outboxTimer?.cancel();
     _outboxAttempts = math.min(_outboxAttempts + 1, 8);
     final Duration delay = Duration(
       seconds: math.min(math.pow(2, _outboxAttempts).toInt(), 300),
     );
-    _outboxTimer = Timer(delay, () => unawaited(flushOutbox()));
+    _outboxTimer = Timer(delay, () {
+      if (generation == _generation && _ready) {
+        unawaited(_syncOnce(uid, generation));
+      }
+    });
   }
 
-  /// Tombstones older than 30 days are removed; every device has seen them.
-  Future<void> _cleanupTombstones() async {
-    final String? uid = _uid;
-    if (uid == null || !_enabled) return;
-    final DateTime cutoff = DateTime.now().subtract(kTombstoneTtl);
-    // One equality filter only, so no composite index is required; the age
-    // is checked here.
+  Future<void> _refreshPending(String uid, int generation) async {
+    if (_uid != uid || generation != _generation) return;
+    int pending = _outboxLength(uid);
+    try {
+      final List<LibraryEntry> entries = await _library.watchAll().first;
+      final Set<String> ids = <String>{};
+      for (final LibraryEntry entry in entries) {
+        ids.add(entry.animeRef.opaque);
+        if (_sentLibrary[entry.animeRef.opaque] != _librarySignature(entry)) {
+          pending++;
+        }
+      }
+      for (final String id in _knownLibrary.keys) {
+        if (!ids.contains(id)) pending++;
+      }
+      final List<WatchProgress> progress = await _progress.watchAll().first;
+      final Set<String> progressIds = <String>{};
+      for (final WatchProgress item in progress) {
+        progressIds.add(item.episodeRef.opaque);
+        if (_sentProgress[item.episodeRef.opaque] != _progressSignature(item)) {
+          pending++;
+        }
+      }
+      for (final String id in _knownProgress.keys) {
+        if (!progressIds.contains(id)) pending++;
+      }
+      if (_stats != null) {
+        final Map<String, DailyWatchStats> baseline =
+            await _loadStatsBaseline(uid);
+        for (final DailyWatchStats day
+            in await _stats.watchDaily().first) {
+          final String key = _dayKey(day.date);
+          if (_sentStats[key] != _statsSignature(day) &&
+              baseline[key] == null) {
+            pending++;
+          } else if (baseline[key] != null &&
+              _statsSignature(baseline[key]!) != _statsSignature(day)) {
+            pending++;
+          }
+        }
+      }
+      if (changedSettings(
+        local: _localSettings(),
+        baseline: _settingsBaseline,
+      ).isNotEmpty) {
+        pending++;
+      }
+    } catch (_) {}
+    if (_uid != uid || generation != _generation) return;
+    _setState(syncState.value.copyWith(pendingChanges: pending));
+  }
+
+  Future<void> _cleanupTombstones(String uid) async {
+    if (_uid != uid || !_enabled) return;
+    final DateTime cutoff = DateTime.now().toUtc().subtract(kTombstoneTtl);
     for (final String collection in <String>['library', 'progress']) {
       try {
         final QuerySnapshot<Map<String, dynamic>> old = await _firestore
@@ -849,68 +1640,51 @@ class SyncService {
           await doc.reference.delete();
         }
       } catch (_) {
-        // Cleaning up is not important enough to retry.
+        // Best-effort cleanup.
       }
     }
   }
 
-  // -------------------------------------------------------------- flushes
+  // ------------------------------------------------- functional push APIs
 
-  /// Immediate progress push (pause, episode change, exit, background),
-  /// bypassing the 60-second pacing.
+  Future<void> _pushProgressNow(String uid) async {
+    if (!_ready || _uid != uid) return;
+    _lastProgressPush = DateTime.now();
+    await _syncOnce(uid, _generation);
+  }
+
+  Future<void> _pushStatsNow(String uid) async {
+    if (!_ready || _uid != uid) return;
+    _lastStatsPush = DateTime.now();
+    await _syncOnce(uid, _generation);
+  }
+
+  /// Immediate progress push (pause, episode change, exit, background).
   Future<void> flushProgress() async {
-    if (!_ready) return;
+    final String? uid = _uid;
+    if (uid == null || !_ready) return;
     _progressTimer?.cancel();
     try {
-      await _pushProgressNow();
+      if (_mode.isInstant) {
+        await _syncOnce(uid, _generation);
+      } else if (_due(uid, _mode)) {
+        await _syncOnce(uid, _generation);
+      }
     } catch (_) {}
     await flushOutbox();
   }
 
-  /// Immediate statistics push (background), bypassing the five-minute pace.
+  /// Immediate statistics push (background).
   Future<void> flushStats() async {
-    if (!_ready) return;
+    final String? uid = _uid;
+    if (uid == null || !_ready) return;
     _statsTimer?.cancel();
     try {
-      await _pushStatsNow();
-    } catch (_) {}
-  }
-
-  // -------------------------------------------------------------- helpers
-
-  void _suppressLocal() {
-    _suppressLocalUntil = DateTime.now().add(const Duration(seconds: 2));
-  }
-
-  static DateTime? _date(Object? value) {
-    if (value is Timestamp) return value.toDate();
-    if (value is String) return DateTime.tryParse(value);
-    if (value is Map) {
-      final int? seconds = (value['seconds'] as num?)?.toInt();
-      if (seconds != null) {
-        return DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+      if (_mode.isInstant) {
+        await _syncOnce(uid, _generation);
+      } else if (_due(uid, _mode)) {
+        await _syncOnce(uid, _generation);
       }
-    }
-    return null;
-  }
-
-  static Map<String, Object?> _plain(Map<String, dynamic> data) =>
-      data.map<String, Object?>(
-        (String key, dynamic value) =>
-            MapEntry<String, Object?>(key, _plainValue(value)),
-      );
-
-  static Object? _plainValue(Object? value) {
-    if (value is Timestamp) return value.toDate().toIso8601String();
-    if (value is Map) {
-      return value.map<String, Object?>(
-        (Object? key, Object? item) =>
-            MapEntry<String, Object?>(key.toString(), _plainValue(item)),
-      );
-    }
-    if (value is List) {
-      return value.map<Object?>(_plainValue).toList(growable: false);
-    }
-    return value;
+    } catch (_) {}
   }
 }

@@ -1,4 +1,5 @@
 import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 
 /// The schema version written on every synced document, so a future migration
 /// can read old documents without guessing.
@@ -112,8 +113,12 @@ bool isSyncedSettingKey(String key) {
   // The last tab is a device-level preference, not a shared setting.
   if (key == 'appearance.lastTab') return false;
   if (key == 'appearance.lastTabRestored') return false;
+  // Every bookkeeping key, including the sync mode of this device, the
+  // device id, the outbox and the conflict baselines, stays on the device.
   if (key == 'sync_outbox') return false;
   if (key == 'sync_writes') return false;
+  if (key.startsWith('sync.')) return false;
+  if (key.startsWith('sync_')) return false;
   if (key.startsWith('guest.')) return false;
   if (key.startsWith('diagnostics.')) return false;
   if (key.startsWith('explore.')) return false;
@@ -135,7 +140,108 @@ Map<String, Object?> mergeSettings({
         local.containsKey(key) && baseline[key] != local[key];
     result[key] = localChanged ? local[key] : entry.value;
   }
+  // A key that only exists locally is kept; a merge never drops it.
+  for (final MapEntry<String, Object?> entry in local.entries) {
+    if (!remote.containsKey(entry.key)) result[entry.key] = entry.value;
+  }
   return result;
+}
+
+/// Adds two daily statistics snapshots field by field. Used with a per-device
+/// delta (local minus its last synced baseline) so remote totals are never
+/// double counted.
+DailyWatchStats addDailyStats(DailyWatchStats a, DailyWatchStats b) {
+  final Map<String, AnimeWatchTime> anime = <String, AnimeWatchTime>{
+    for (final MapEntry<String, AnimeWatchTime> entry in a.animeSeconds.entries)
+      entry.key: entry.value,
+  };
+  for (final MapEntry<String, AnimeWatchTime> entry in b.animeSeconds.entries) {
+    final AnimeWatchTime? previous = anime[entry.key];
+    if (previous == null) {
+      anime[entry.key] = entry.value;
+    } else {
+      anime[entry.key] = previous.copyWith(
+        title: entry.value.title.isNotEmpty ? entry.value.title : previous.title,
+        coverUrl: entry.value.coverUrl.isNotEmpty
+            ? entry.value.coverUrl
+            : previous.coverUrl,
+        seconds: previous.seconds + entry.value.seconds,
+      );
+    }
+  }
+  final Map<String, int> genres = <String, int>{
+    for (final MapEntry<String, int> entry in a.genreSeconds.entries)
+      entry.key: entry.value,
+  };
+  for (final MapEntry<String, int> entry in b.genreSeconds.entries) {
+    genres[entry.key] = (genres[entry.key] ?? 0) + entry.value;
+  }
+  final List<int> hours = List<int>.filled(24, 0);
+  for (int i = 0; i < 24; i++) {
+    final int first = i < a.hourSeconds.length ? a.hourSeconds[i] : 0;
+    final int second = i < b.hourSeconds.length ? b.hourSeconds[i] : 0;
+    hours[i] = first + second;
+  }
+  return DailyWatchStats(
+    date: a.date,
+    watchedSeconds: a.watchedSeconds + b.watchedSeconds,
+    episodes: a.episodes + b.episodes,
+    animeSeconds: anime,
+    genreSeconds: genres,
+    hourSeconds: hours,
+  );
+}
+
+/// The part of [local] that has not been synced since [baseline], clamped at
+/// zero so a reset can never subtract from another device's totals.
+DailyWatchStats statsDelta(DailyWatchStats local, DailyWatchStats? baseline) {
+  if (baseline == null) return local;
+  int nonNegative(int value) => value < 0 ? 0 : value;
+  final Map<String, AnimeWatchTime> anime = <String, AnimeWatchTime>{};
+  for (final MapEntry<String, AnimeWatchTime> entry in local.animeSeconds.entries) {
+    final int previous = baseline.animeSeconds[entry.key]?.seconds ?? 0;
+    final int seconds = nonNegative(entry.value.seconds - previous);
+    if (seconds > 0) {
+      anime[entry.key] = entry.value.copyWith(seconds: seconds);
+    }
+  }
+  final Map<String, int> genres = <String, int>{};
+  for (final MapEntry<String, int> entry in local.genreSeconds.entries) {
+    final int seconds = nonNegative(
+      entry.value - (baseline.genreSeconds[entry.key] ?? 0),
+    );
+    if (seconds > 0) genres[entry.key] = seconds;
+  }
+  final List<int> hours = List<int>.filled(24, 0);
+  for (int i = 0; i < 24; i++) {
+    final int current = i < local.hourSeconds.length ? local.hourSeconds[i] : 0;
+    final int previous = i < baseline.hourSeconds.length
+        ? baseline.hourSeconds[i]
+        : 0;
+    hours[i] = nonNegative(current - previous);
+  }
+  return DailyWatchStats(
+    date: local.date,
+    watchedSeconds: nonNegative(
+      local.watchedSeconds - baseline.watchedSeconds,
+    ),
+    episodes: nonNegative(local.episodes - baseline.episodes),
+    animeSeconds: anime,
+    genreSeconds: genres,
+    hourSeconds: hours,
+  );
+}
+
+/// Merges a device's daily statistics with the cloud copy without double
+/// counting: remote total + the local change since the last baseline.
+DailyWatchStats mergeDailyStats({
+  required DailyWatchStats local,
+  required DailyWatchStats? baseline,
+  required DailyWatchStats? remote,
+}) {
+  final DailyWatchStats delta = statsDelta(local, baseline);
+  if (remote == null) return delta;
+  return addDailyStats(remote, delta);
 }
 
 /// The settings that changed locally since the last successful push.

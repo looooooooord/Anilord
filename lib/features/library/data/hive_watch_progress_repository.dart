@@ -99,6 +99,12 @@ class HiveWatchProgressRepository implements WatchProgressRepository {
   }
 
   @override
+  Future<void> remove(EpisodeRef episodeRef) async {
+    await _box.delete(episodeRef.opaque);
+    _emit();
+  }
+
+  @override
   Future<void> markWatched(EpisodeRef episodeRef) =>
       _mark(episodeRef, isWatched: true);
 

@@ -153,6 +153,12 @@ class _MemoryProgress implements WatchProgressRepository {
   Future<void> importRemote(WatchProgress progress) => save(progress);
 
   @override
+  Future<void> remove(EpisodeRef episodeRef) async {
+    _items.remove(episodeRef.opaque);
+    touch();
+  }
+
+  @override
   Future<void> markWatched(EpisodeRef episodeRef) async {
     final WatchProgress? item = _items[episodeRef.opaque];
     if (item == null) return;

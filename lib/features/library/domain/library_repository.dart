@@ -48,4 +48,7 @@ abstract interface class WatchProgressRepository {
   Future<void> markWatched(EpisodeRef episodeRef);
 
   Future<void> markUnwatched(EpisodeRef episodeRef);
+
+  /// Removes one episode's progress locally (for a remote deletion).
+  Future<void> remove(EpisodeRef episodeRef);
 }

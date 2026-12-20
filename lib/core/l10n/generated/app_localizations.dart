@@ -3856,6 +3856,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'يمكنك تغيير الاسم الظاهر بدءًا من {date}.'**
   String authErrorDisplayNameCooldown(String date);
+
+  /// No description provided for @syncStatusIdle.
+  ///
+  /// In ar, this message translates to:
+  /// **'بانتظار المزامنة'**
+  String get syncStatusIdle;
+
+  /// No description provided for @syncStatusError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّرت المزامنة'**
+  String get syncStatusError;
 }
 
 class _AppLocalizationsDelegate

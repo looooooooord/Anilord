@@ -2176,4 +2176,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String authErrorDisplayNameCooldown(String date) {
     return 'يمكنك تغيير الاسم الظاهر بدءًا من $date.';
   }
+
+  @override
+  String get syncStatusIdle => 'بانتظار المزامنة';
+
+  @override
+  String get syncStatusError => 'تعذّرت المزامنة';
 }

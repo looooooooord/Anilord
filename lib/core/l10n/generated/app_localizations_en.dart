@@ -2154,4 +2154,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String authErrorDisplayNameCooldown(String date) {
     return 'You can change your display name from $date.';
   }
+
+  @override
+  String get syncStatusIdle => 'Waiting to sync';
+
+  @override
+  String get syncStatusError => 'Sync failed';
 }
