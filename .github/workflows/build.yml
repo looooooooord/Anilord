@@ -58,6 +58,16 @@ jobs:
             exit "${status}"
           fi
 
+      # Job logs need admin rights, but artifacts are public: keep the log so
+      # anyone can read why the emulator run failed.
+      - name: Keep the rules test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rules-log
+          path: rules.log
+          if-no-files-found: warn
+
   build:
     name: Build release APKs
     runs-on: ubuntu-latest
