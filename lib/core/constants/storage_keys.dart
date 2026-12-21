@@ -25,6 +25,8 @@ abstract final class StorageKeys {
   static const String firestorePendingWipe = 'system.firestorePendingWipe';
 
   static const String playerPreferences = 'player.preferences';
+  static const String playerAnimeOptions = 'player.animeOptions';
+  static const String playerServerScores = 'player.serverScores';
 
   static const String downloadPreferences = 'downloads.preferences';
 

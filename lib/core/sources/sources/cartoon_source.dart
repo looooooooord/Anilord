@@ -373,6 +373,10 @@ class CartoonSource implements AnimeSource {
           releasedAt: _parseDate(
             map['created_at'] ?? map['publish_date'] ?? map['date'],
           ),
+          introStartSeconds:
+              map.integer('intro_start') ?? map.integer('opening_start'),
+          introEndSeconds:
+              map.integer('intro_end') ?? map.integer('opening_end'),
         ),
       );
     }

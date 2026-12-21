@@ -11,6 +11,8 @@ class Episode {
     this.thumbnailUrl,
     this.duration,
     this.releasedAt,
+    this.introStartSeconds,
+    this.introEndSeconds,
   });
 
   final EpisodeRef ref;
@@ -20,6 +22,10 @@ class Episode {
   final Duration? duration;
   final DateTime? releasedAt;
 
+  /// Opening window published by the source, when it knows it.
+  final int? introStartSeconds;
+  final int? introEndSeconds;
+
   Episode copyWith({
     EpisodeRef? ref,
     int? number,
@@ -27,6 +33,8 @@ class Episode {
     String? thumbnailUrl,
     Duration? duration,
     DateTime? releasedAt,
+    int? introStartSeconds,
+    int? introEndSeconds,
   }) {
     return Episode(
       ref: ref ?? this.ref,
@@ -35,6 +43,8 @@ class Episode {
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       duration: duration ?? this.duration,
       releasedAt: releasedAt ?? this.releasedAt,
+      introStartSeconds: introStartSeconds ?? this.introStartSeconds,
+      introEndSeconds: introEndSeconds ?? this.introEndSeconds,
     );
   }
 
@@ -45,6 +55,8 @@ class Episode {
     'thumbnailUrl': thumbnailUrl,
     'durationSeconds': duration?.inSeconds,
     'releasedAt': releasedAt?.toIso8601String(),
+    if (introStartSeconds != null) 'introStartSeconds': introStartSeconds,
+    if (introEndSeconds != null) 'introEndSeconds': introEndSeconds,
   };
 
   static Episode fromJson(Map<String, Object?> json) => Episode(
@@ -59,6 +71,8 @@ class Episode {
         ? Duration(seconds: (json['durationSeconds'] as num).toInt())
         : null,
     releasedAt: DateTime.tryParse(json['releasedAt'] as String? ?? ''),
+    introStartSeconds: (json['introStartSeconds'] as num?)?.toInt(),
+    introEndSeconds: (json['introEndSeconds'] as num?)?.toInt(),
   );
 
   /// Stands in for a title the source owns, for handle comparison only.
@@ -72,9 +86,19 @@ class Episode {
       other.title == title &&
       other.thumbnailUrl == thumbnailUrl &&
       other.duration == duration &&
-      other.releasedAt == releasedAt;
+      other.releasedAt == releasedAt &&
+      other.introStartSeconds == introStartSeconds &&
+      other.introEndSeconds == introEndSeconds;
 
   @override
-  int get hashCode =>
-      Object.hash(ref, number, title, thumbnailUrl, duration, releasedAt);
+  int get hashCode => Object.hash(
+    ref,
+    number,
+    title,
+    thumbnailUrl,
+    duration,
+    releasedAt,
+    introStartSeconds,
+    introEndSeconds,
+  );
 }

@@ -971,7 +971,7 @@
   "authNext": "التالي",
   "photoLabel": "الصورة",
   "photoChooseOptional": "اختيار صورة (اختياري)",
-  "skipAction": "تخطي",
+  "skipAction": "تخطّي",
   "birthDateChoose": "اختيار تاريخ الميلاد",
   "labelCountry": "الدولة",
   "cropImageTitle": "قص الصورة",
@@ -1121,5 +1121,73 @@
   "helpContactTitle": "تواصل معنا",
   "helpContactBody": "لم تجد إجابة؟ راسلنا على {email}.",
   "offlineStrip": "لا يوجد اتصال بالإنترنت — نعرض المحتوى المحفوظ.",
-  "newBadge": "جديد"
+  "newBadge": "جديد",
+  "playerLoading": "جارٍ تحضير الحلقة…",
+  "playbackErrorOffline": "لا يوجد اتصال بالإنترنت",
+  "playbackErrorNoLinks": "لا توجد روابط متاحة لهذه الحلقة",
+  "playbackErrorGeo": "هذه الحلقة غير متاحة في منطقتك",
+  "playbackErrorExpired": "انتهت صلاحية الرابط، حاول مجددًا",
+  "playbackErrorDecode": "تعذّر فك ترميز الفيديو",
+  "playbackErrorServer": "تعذّر الاتصال بالسيرفر",
+  "moreTooltip": "المزيد",
+  "episodesTooltip": "الحلقات",
+  "rotationLockOn": "قفل التدوير مفعّل",
+  "rotationLockOff": "قفل التدوير متوقف",
+  "screenshotTooltip": "لقطة شاشة",
+  "screenshotSaved": "حُفظت اللقطة في معرض Anilord",
+  "screenshotFailed": "تعذّر حفظ اللقطة",
+  "settingsSectionServer": "السيرفر",
+  "settingsSectionAudio": "الصوت",
+  "settingsSectionPicture": "الصورة",
+  "settingsSectionOptions": "خيارات",
+  "autoQualitySmart": "جودة تلقائية ذكية",
+  "fallbackQuality": "الجودة الاحتياطية",
+  "audioTracks": "المسارات الصوتية",
+  "audioTrackDefault": "المسار الافتراضي",
+  "loudnessNormalize": "تطبيع الصوت",
+  "dialogueBoost": "تقوية الحوار",
+  "aspectFit": "ملاءمة",
+  "aspect169": "16:9",
+  "aspect43": "4:3",
+  "nightFilter": "الفلتر الدافئ",
+  "skipOutro": "تخطّي النهاية",
+  "lastEpisode": "الحلقة الأخيرة",
+  "nextCardStartsIn": "بعد {seconds} ث",
+  "@nextCardStartsIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "episodesPanelTitle": "الحلقات",
+  "jumpToEpisodeHint": "رقم الحلقة",
+  "seasonLabel": "الموسم {number}",
+  "@seasonLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "allSeasons": "كل المواسم",
+  "watchedStatus": "تمت المشاهدة",
+  "watchingStatus": "جارٍ المشاهدة",
+  "downloadedStatus": "مُحمّلة",
+  "currentStatus": "الحالية",
+  "playerNoSubtitles": "لا توجد ترجمات متاحة",
+  "gestureDoubleTap": "الضغط المزدوج للتقديم",
+  "gestureVertical": "سحب الصوت والسطوع",
+  "gestureBoost": "الضغط المطوّل للسرعة",
+  "gesturePinch": "القرص للتكبير",
+  "backgroundAudio": "متابعة الصوت في الخلفية",
+  "playerEndsAt": "ينتهي {time}",
+  "@playerEndsAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pause": "إيقاف مؤقت"
 }

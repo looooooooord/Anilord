@@ -240,7 +240,11 @@ Future<void> showDownloadRowActions(
         label: l10n.play,
         onSelected: () => context.push<void>(
           '/watch/${item.episodeRef.opaque}',
-          extra: PlayerLaunch(anime: item.anime, episodeRef: item.episodeRef),
+          extra: PlayerLaunch(
+            anime: item.anime,
+            episodeRef: item.episodeRef,
+            episodeNumber: item.episodeNumber,
+          ),
         ),
       ),
       CardAction(
@@ -287,7 +291,11 @@ void _openDetails(BuildContext context, AnimeSummary anime) {
 void _watch(BuildContext context, LatestEpisode item) {
   context.push(
     '/watch/${item.episodeRef.opaque}',
-    extra: PlayerLaunch(anime: item.anime, episodeRef: item.episodeRef),
+    extra: PlayerLaunch(
+      anime: item.anime,
+      episodeRef: item.episodeRef,
+      episodeNumber: item.episodeNumber,
+    ),
   );
 }
 

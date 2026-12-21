@@ -695,7 +695,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           ? null
           : () => context.push(
               '/watch/${plan.ref.opaque}',
-              extra: PlayerLaunch(anime: summary, episodeRef: plan.ref),
+              extra: PlayerLaunch(
+                anime: summary,
+                episodeRef: plan.ref,
+                episodeNumber: plan.number,
+              ),
             ),
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 52),
@@ -1142,7 +1146,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final Widget tile = InkWell(
       onTap: () => context.push(
         '/watch/${episode.ref.opaque}',
-        extra: PlayerLaunch(anime: summary, episodeRef: episode.ref),
+        extra: PlayerLaunch(
+          anime: summary,
+          episodeRef: episode.ref,
+          episodeNumber: episode.number,
+          episodeTitle: episode.title,
+        ),
       ),
       onLongPress: () => _episodeActions(episode),
       child: Padding(

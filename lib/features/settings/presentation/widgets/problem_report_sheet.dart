@@ -17,12 +17,16 @@ class ProblemReportSheet extends ConsumerStatefulWidget {
     this.episodeNumber,
     this.sourceId,
     this.serverIndex,
+    this.initialType,
+    this.initialNote,
   });
 
   final String? animeTitle;
   final int? episodeNumber;
   final String? sourceId;
   final int? serverIndex;
+  final String? initialType;
+  final String? initialNote;
 
   @override
   ConsumerState<ProblemReportSheet> createState() => _ProblemReportSheetState();
@@ -31,7 +35,15 @@ class ProblemReportSheet extends ConsumerStatefulWidget {
 class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
   final TextEditingController _controller = TextEditingController();
   bool _busy = false;
-  String _type = 'الحلقة لا تعمل';
+  late String _type = widget.initialType ?? 'الحلقة لا تعمل';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialNote != null && widget.initialNote!.isNotEmpty) {
+      _controller.text = widget.initialNote!;
+    }
+  }
 
   static const List<String> _types = <String>[
     'الحلقة لا تعمل',

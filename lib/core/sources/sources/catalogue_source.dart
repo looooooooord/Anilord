@@ -820,6 +820,11 @@ List<Map<String, Object?>> _parseEpisodeDocuments(Map<String, Object?> args) {
             document.str('date') ??
             '',
       ),
+      introStartSeconds:
+          document.integer('intro_start') ??
+          document.integer('opening_start'),
+      introEndSeconds:
+          document.integer('intro_end') ?? document.integer('opening_end'),
     );
     episodes.add(episode.toJson());
   }

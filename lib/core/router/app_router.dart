@@ -17,6 +17,7 @@ import 'package:anilord/features/explore/presentation/explore_screen.dart';
 import 'package:anilord/features/latest/presentation/latest_screen.dart';
 import 'package:anilord/features/library/presentation/library_screen.dart';
 import 'package:anilord/features/notifications/presentation/notifications_screen.dart';
+import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:anilord/features/player/presentation/player_screen.dart';
 import 'package:anilord/features/profile/presentation/profile_screen.dart';
 import 'package:anilord/features/settings/presentation/legal_screens.dart';
@@ -257,7 +258,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _fadeTransition(
               state,
-              PlayerScreen(opaque: state.pathParameters['episode']),
+              PlayerScreen(
+                opaque: state.pathParameters['episode'],
+                launch: state.extra is PlayerLaunch
+                    ? state.extra! as PlayerLaunch
+                    : null,
+              ),
             ),
       ),
       StatefulShellRoute(

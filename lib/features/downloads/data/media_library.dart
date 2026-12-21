@@ -71,6 +71,26 @@ class MediaLibrary {
     }
   }
 
+  /// Publishes a screenshot into `Pictures/Anilord/` through MediaStore; no
+  /// broad permission is needed on Android 10 and newer.
+  Future<LibraryFile?> publishImage({
+    required String path,
+    required String displayName,
+  }) async {
+    try {
+      final Map<Object?, Object?>? raw = await _channel.invokeMapMethod<Object?, Object?>(
+        'publishImage',
+        <String, Object?>{'path': path, 'displayName': displayName},
+      );
+      if (raw == null) return null;
+      final String? uri = raw['uri'] as String?;
+      if (uri == null || uri.isEmpty) return null;
+      return LibraryFile(uri: uri, path: raw['path'] as String? ?? '');
+    } on Object {
+      return null;
+    }
+  }
+
   /// Removes a published file when the user deletes the download.
   Future<bool> remove(String? uri) async {
     if (uri == null || uri.isEmpty) return false;

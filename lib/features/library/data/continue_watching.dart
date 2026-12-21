@@ -56,6 +56,7 @@ class ContinueWatchingEntry {
       coverUrl: progress.coverUrl,
     ),
     episodeRef: progress.nextEpisodeRef ?? progress.episodeRef,
+    episodeNumber: episodeNumber,
   );
 }
 

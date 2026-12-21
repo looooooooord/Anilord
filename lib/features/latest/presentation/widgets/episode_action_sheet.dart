@@ -160,6 +160,7 @@ class _EpisodeActions extends ConsumerWidget {
                       extra: PlayerLaunch(
                         anime: item.anime,
                         episodeRef: item.episodeRef,
+                        episodeNumber: item.episodeNumber,
                       ),
                     );
                   },
