@@ -147,6 +147,15 @@
     }
   },
   "watchNow": "شاهد الآن",
+  "shareCardWatch": "شاهد الآن على Anilord",
+  "shareCardRating": "التقييم {value}",
+  "@shareCardRating": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "continueWatching": "تابع الحلقة {number}",
   "@continueWatching": {
     "placeholders": {

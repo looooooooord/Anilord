@@ -716,6 +716,18 @@ abstract class AppLocalizations {
   /// **'شاهد الآن'**
   String get watchNow;
 
+  /// No description provided for @shareCardWatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'شاهد الآن على Anilord'**
+  String get shareCardWatch;
+
+  /// No description provided for @shareCardRating.
+  ///
+  /// In ar, this message translates to:
+  /// **'التقييم {value}'**
+  String shareCardRating(String value);
+
   /// No description provided for @continueWatching.
   ///
   /// In ar, this message translates to:

@@ -368,6 +368,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get watchNow => 'شاهد الآن';
 
   @override
+  String get shareCardWatch => 'شاهد الآن على Anilord';
+
+  @override
+  String shareCardRating(String value) {
+    return 'التقييم $value';
+  }
+
+  @override
   String continueWatching(int number) {
     return 'تابع الحلقة $number';
   }

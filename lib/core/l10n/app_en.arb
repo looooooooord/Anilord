@@ -147,6 +147,15 @@
     }
   },
   "watchNow": "Watch now",
+  "shareCardWatch": "Watch now on Anilord",
+  "shareCardRating": "Rating {value}",
+  "@shareCardRating": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "continueWatching": "Continue episode {number}",
   "@continueWatching": {
     "placeholders": {

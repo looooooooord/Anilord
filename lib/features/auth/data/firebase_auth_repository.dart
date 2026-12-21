@@ -34,14 +34,21 @@ class FirebaseAuthRepository implements AuthRepository {
 
   static String _normalizeEmail(String value) => value.trim().toLowerCase();
 
-  Future<void> _enforceAndRecordCooldown(String key, Duration wait) async {
+  /// Waits out the 60-second gate before a new mail is requested.
+  Future<void> _checkCooldown(String key, Duration wait) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final int last = prefs.getInt(key) ?? 0;
     final int now = DateTime.now().millisecondsSinceEpoch;
     if (last > 0 && now - last < wait.inMilliseconds) {
       throw const AuthTooManyRequestsFailure();
     }
-    await prefs.setInt(key, now);
+  }
+
+  /// Starts the gate only after the server accepted the request, so a send
+  /// that failed can be retried at once instead of after a minute.
+  Future<void> _recordCooldown(String key) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(key, DateTime.now().millisecondsSinceEpoch);
   }
 
   /// Initializes the Google SDK once per process.
@@ -635,17 +642,18 @@ class FirebaseAuthRepository implements AuthRepository {
     if (user == null) throw const AuthInvalidCredentialsFailure();
     if (_verificationInFlight) throw const AuthTooManyRequestsFailure();
     _verificationInFlight = true;
+    const String cooldownKey = 'auth.lastVerificationSent';
     try {
-      await _enforceAndRecordCooldown(
-        'auth.lastVerificationSent',
-        const Duration(seconds: 60),
-      );
+      await _checkCooldown(cooldownKey, const Duration(seconds: 60));
       await user.sendEmailVerification();
+      await _recordCooldown(cooldownKey);
     } on FirebaseAuthException catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
       throw _mapAuthError(error);
     } on AuthFailure {
       rethrow;
-    } catch (_) {
+    } catch (error) {
+      DiagnosticsLog.instance.error('auth', error);
       throw const AuthUnknownFailure();
     } finally {
       _verificationInFlight = false;
@@ -738,12 +746,11 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> sendPasswordReset(String email) async {
     if (_resetInFlight) throw const AuthTooManyRequestsFailure();
     _resetInFlight = true;
+    final String cooldownKey = 'auth.lastResetSent.${_normalizeEmail(email)}';
     try {
-      await _enforceAndRecordCooldown(
-        'auth.lastResetSent.${_normalizeEmail(email)}',
-        const Duration(seconds: 60),
-      );
+      await _checkCooldown(cooldownKey, const Duration(seconds: 60));
       await _auth.sendPasswordResetEmail(email: _normalizeEmail(email));
+      await _recordCooldown(cooldownKey);
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
     } on AuthFailure {

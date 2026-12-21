@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show File;
 import 'dart:ui' show ImageFilter;
 
+import 'package:anilord/core/constants/app_links.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -28,6 +30,7 @@ import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/auth/presentation/widgets/guest_prompt.dart';
+import 'package:anilord/features/details/presentation/share_card.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_button.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_sheets.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
@@ -1346,11 +1349,53 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
   }
 
+  /// Shares one card: the portrait cover on top and the title, story,
+  /// episodes (or «فيلم»), rating and the call to action below it.
   Future<void> _share(AnimeSummary summary, AppLocalizations l10n) async {
     final AppNumbers numbers = ref.read(appNumbersProvider);
+    final AnimeDetails? details = ref
+        .read(animeDetailsProvider(summary.ref))
+        .asData
+        ?.value;
+    final List<Episode> episodes =
+        ref.read(animeEpisodesProvider(summary.ref)).asData?.value ??
+        const <Episode>[];
+    final int? count =
+        summary.totalEpisodes ??
+        details?.totalEpisodes ??
+        (episodes.isEmpty ? null : episodes.length);
+    final bool isMovie = summary.type == AnimeType.movie;
+    final List<String> info = <String>[
+      if (isMovie)
+        l10n.typeMovie
+      else if (count != null && count > 0)
+        l10n.episodeCountLabel(count),
+      if (summary.rating != null && summary.rating! > 0)
+        l10n.shareCardRating(numbers.decimal(summary.rating!)),
+    ];
+    final String caption = numbers.text(
+      '${l10n.shareText(isolatedTitle(summary.title))}\n'
+      '${l10n.shareCardWatch}',
+    );
+
+    final File? card = await buildShareCard(
+      ShareCardSpec(
+        title: summary.title,
+        coverUrl: summary.coverUrl,
+        synopsis: details?.synopsis,
+        infoLine: numbers.text(info.join(' • ')),
+        callToAction: numbers.text(l10n.shareCardWatch),
+        link: shareTitleBaseUrl.isEmpty
+            ? null
+            : '$shareTitleBaseUrl${summary.ref.opaque}',
+        rtl: Directionality.of(context) == TextDirection.rtl,
+      ),
+    );
+
     await SharePlus.instance.share(
       ShareParams(
-        text: numbers.text(l10n.shareText(isolatedTitle(summary.title))),
+        text: caption,
+        files: card == null ? null : <XFile>[XFile(card.path)],
       ),
     );
   }

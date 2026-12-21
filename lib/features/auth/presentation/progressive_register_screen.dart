@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:anilord/core/constants/countries.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -281,7 +282,10 @@ class _ProgressiveRegisterScreenState
           await ref
               .read(authControllerProvider.notifier)
               .sendEmailVerification();
-        } catch (_) {}
+        } catch (error) {
+          // The verify screen can send it again; keep the reason on record.
+          DiagnosticsLog.instance.error('auth', error);
+        }
       }());
       if (!mounted) return;
       _goTo(_nameStep);
