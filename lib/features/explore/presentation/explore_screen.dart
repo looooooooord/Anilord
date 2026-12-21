@@ -60,9 +60,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   late final PagingController<int, AnimeSummary> _suggestions;
   bool _suggestionsMore = true;
 
-  // Every launch shuffles the suggestions with a new seed, and the titles the
-  // previous session opened with are moved behind the rest.
-  late final int _launchSeed = DateTime.now().microsecondsSinceEpoch;
+  // The suggestion shuffle is stable for the session and the day: the same
+  // seed all day, a new one tomorrow, or earlier on pull-to-refresh.
+  late final int _launchSeed = timeBucketSeed(
+    DateTime.now(),
+    bucket: const Duration(days: 1),
+  );
   Set<String> _recentSuggestions = <String>{};
 
   // Explicit search states; a newer query cancels the old stream and timeout.
@@ -307,7 +310,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   void _listenSearch(String query, AnimeFilters filters, int generation) {
     final AnimeRepository repository = ref.read(animeRepositoryProvider);
     _searchEvents = repository
-        .searchEvents(query, filters)
+        .searchEvents(query, filters, cancelTag: _searchKey)
         .listen(
           (SearchSourceEvent event) {
             if (!mounted) return;
@@ -339,10 +342,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   }
 
   void _cancelSearch() {
+    final String tag = _searchKey;
     _searchEvents?.cancel();
     _searchEvents = null;
     _searchTimeout?.cancel();
     _searchTimeout = null;
+    if (tag.isNotEmpty) {
+      ref.read(animeRepositoryProvider).releaseSearchTag(tag);
+    }
     _search.cancel();
     _searchKey = '';
   }
@@ -427,6 +434,20 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       ref.read(exploreRequestProvider.notifier).consume();
       _filters = next;
       _apply(_searchController.text);
+    });
+
+    // A content-type or +18 change rebuilds the repository: refill the
+    // suggestions from the newly enabled catalogues and rerun an active search.
+    ref.listen<AnimeRepository>(animeRepositoryProvider, (
+      AnimeRepository? previous,
+      AnimeRepository next,
+    ) {
+      if (identical(previous, next)) return;
+      _cancelSearch();
+      _suggestions.refresh();
+      if (_query.isNotEmpty || _filters.isActive) {
+        _apply(_searchController.text);
+      }
     });
 
     return Scaffold(

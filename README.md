@@ -172,6 +172,22 @@ Editing it: change the JSON, bump `version`, commit, and update the constant if
 you host it somewhere else. Nothing from the document is ever surfaced in the
 interface or logged in release builds.
 
+### Internal source inventory (never shown in the UI)
+
+| Source id | Hidden role | Latest | Featured / Explore | Search | Details | Episodes | Servers | Relations | Main fields | What it lacks |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `catalogue` | Arabic subbed anime index and document store | Yes (`recent` index, paged) | Yes (`best_mal_ranked` index, paged) | Yes (Algolia indexes, typo tolerance, facets) | Yes (series index + related ids) | Yes (Firestore summary, then `episodes` query) | Yes (Firestore `servers2`, then `servers`; extracts direct/HLS links) | `related_anime_ids` resolved to summaries | Title, English/alt title, poster/banner, tags/genres, nested rating, status, type, year, episode count, story, studio, season, duration | Some old records have a leading slash in `doc_ref` (fixed by canonical path); some lack artwork or dates |
+| `cartoon-sp` | Dubbed / Spacetoon Go catalogue | Yes (`/api/sp/recentEpisodes`, first page) | Yes (full `/api/sp/tvshows` listing cached 24h, local paging and sorting) | Local normalized matching over the cached listing | Yes (from listing) | Yes (`/api/sp/episodes`, list/unwrapped envelope, with fallback query shape) | Yes (`/api/sp/episode/link`, playlist ladder) | No native relation list; franchise key built from normalized title | Title, alt title, cover/banner paths, planet/tags genres, 5-point rating, movie flag, year, status, episode count | No server-side search or filters, recent feed only first page, no episode story/status, relative asset paths need base URL |
+| `cartoon-tg` | Cartoons and classic childhood catalogue | Yes (`/api/recentEpisodes`, first page; formerly empty) | Yes (full `/api/tvshows` listing cached 24h, local paging) | Local normalized matching over the cached listing | Yes (from listing, story/description fallback) | Yes (`/api/episodes` with query-shape fallbacks and envelope unwrapping) | Yes (`/api/episode`, playlist ladder) | No native relation list; franchise key built from normalized title | Title, alt title, poster/banner/thumbnail paths, category genres, rating, movie/category flags, year, episode count | No server-side search or filters, recent feed only first page, relative asset paths need base URL |
+
+Content-type mapping: «أنمي» → `catalogue`; «أنمي مدبلج» → `cartoon-sp`; «كرتون وكرتون الطفولة» → `cartoon-tg`; «الكل» → all three. A source outside the choice is disabled in the effective remote config and never constructed, including in the background notification check.
+
+## Network and cache rules
+
+- One shared request gate (`lib/core/sources/support/source_network.dart`): per-source timeouts (10 s default, 6 s search, 5 s related), bounded retries (3 attempts, exponential backoff with jitter) only for transient GET errors (timeouts, connection errors, 5xx, 429), no retry for 4xx/not-found/parse errors; in-flight de-duplication by source + operation + key; global limit 8 and per-source limit 2 with a priority queue (visible before prefetch); per-source token bucket (burst 3, minimum interval 120 ms); per-source circuit breaker (opens after 3 failures, exponential cooldown 30 s → 5 min, one half-open probe, closes on success).
+- Two-level content cache (`lib/core/sources/support/content_cache.dart`): memory LRU (120 entries) plus disk LRU (40 MiB, index included), namespaced per source/feed and keyed by enabled sources + +18 gate state, schema version 2 (incompatible cache is cleared), corrupt entries are dropped, serialized writes with a short flush timer, size measured off the main isolate. TTLs: latest 3 min (usable 24 h), featured 10 min (48 h), details/recommendations 12 h, episodes 6 h, search 2 min (15 min), catalogue 24 h. Stale entries render immediately and refresh quietly; Latest/featured emit the cached page before any request.
+
+
 ## Downloads
 
 `DownloadService` (Riverpod) is the only entry point. It picks the preferred

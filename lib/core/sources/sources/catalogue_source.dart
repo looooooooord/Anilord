@@ -66,7 +66,7 @@ class CatalogueSource implements AnimeSource {
       if (hit is! Map) continue;
       try {
         items.add(_mapLatest(hit.cast<String, dynamic>()));
-      } on NotFoundFailure {
+      } on Object {
         // A malformed record must not hide the rest of the feed.
         continue;
       }
@@ -90,7 +90,7 @@ class CatalogueSource implements AnimeSource {
       if (hit is! Map) continue;
       try {
         items.add(_mapSummary(hit.cast<String, dynamic>()));
-      } on NotFoundFailure {
+      } on Object {
         continue;
       }
     }
@@ -172,7 +172,7 @@ class CatalogueSource implements AnimeSource {
       try {
         final summary = _mapSummary(hit.cast<String, dynamic>());
         if (filters.matches(summary, filterCapabilities)) items.add(summary);
-      } on NotFoundFailure {
+      } on Object {
         continue;
       }
     }
@@ -516,15 +516,37 @@ class CatalogueSource implements AnimeSource {
     if (animeId.isEmpty) throw const NotFoundFailure();
     final title = pick('name') ?? pick('title') ?? animeId;
     final episodeId = pick('episode_id') ?? '';
-    final episodeName = pick('episode_name');
+    final episodeName = pick('episode_name') ?? pick('title');
+    // Some records reuse the show's row id as `episode_id`; the title or a
+    // declared number is always more trustworthy than digits inside that key.
     final episodeNumber =
-        _firstNumber(episodeId) ?? _firstNumber(episodeName) ?? 0;
+        resolveEpisodeNumber(
+          declared:
+              _firstNumber(pick('episode_number')) ??
+              _firstNumber(pick('number')),
+          title: episodeName,
+          key: episodeId,
+        ) ??
+        0;
     final path = _canonicalPath(pick('doc_ref'), pick('path'), animeId);
+    final poster = hit.obj('poster');
     final cover =
         pick('poster_uri') ??
         pick('poster_url_aniList') ??
         pick('thumb_uri') ??
+        pick('cover_uri') ??
+        poster.str('large') ??
+        poster.str('medium') ??
         '';
+    final List<String> genres = <String>[
+      ...hit.list('tags').asStringList(),
+      ...hit.list('genres').asStringList(),
+    ];
+    final String? typeText = pick('type');
+    final AnimeType type = detectAnimeType(
+      sourceType: typeText == null ? null : AnimeType.fromRaw(typeText),
+      title: title,
+    );
 
     return LatestEpisode(
       animeRef: AnimeRef(sourceId: id, key: animeId, path: path),
@@ -537,10 +559,39 @@ class CatalogueSource implements AnimeSource {
       ),
       episodeNumber: episodeNumber,
       coverUrl: cover,
-      genres: hit.list('tags').asStringList(),
-      rating: _saneRating(hit.dbl('rating')),
+      genres: genres,
+      rating: _saneRating(_ratingOf(hit)),
       releasedAt: _parseTimestamp(hit['date'] ?? highlight?['date']),
+      isMovie: type == AnimeType.movie,
     );
+  }
+
+  static int? resolveEpisodeNumber({
+    int? declared,
+    String? title,
+    String? key,
+    int? fallbackIndex,
+  }) {
+    if (declared != null && declared > 0) return declared;
+    final String? cleanTitle = title?.trim();
+    if (cleanTitle != null && cleanTitle.isNotEmpty) {
+      final RegExpMatch? labelled = RegExp(
+        r'(?:الحلق[هة]|حلق[هة]|episode|ep|e)\s*[.:#-]?\s*(\d{1,4})',
+        caseSensitive: false,
+      ).firstMatch(normalizeDigits(cleanTitle));
+      if (labelled != null) {
+        final int? value = int.tryParse(labelled.group(1)!);
+        if (value != null && value > 0) return value;
+      }
+    }
+    final String? cleanKey = key?.trim();
+    if (cleanKey != null && cleanKey.isNotEmpty) {
+      final int? fromKey = int.tryParse(normalizeDigits(cleanKey));
+      if (fromKey != null && fromKey > 0) return fromKey;
+    }
+    final int? fromTitle = episodeNumberFromTitle(cleanTitle);
+    if (fromTitle != null) return fromTitle;
+    return fallbackIndex;
   }
 
   static int? _firstNumber(String? value) {
@@ -552,27 +603,48 @@ class CatalogueSource implements AnimeSource {
 
   static DateTime? _parseTimestamp(Object? value) {
     if (value == null) return null;
-    if (value is num) {
-      return DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000);
+    if (value is num) return _fromEpoch(value.toInt());
+    if (value is String) {
+      final String text = value.trim();
+      if (text.isEmpty) return null;
+      final int? epoch = int.tryParse(text);
+      if (epoch != null && epoch > 100000000) return _fromEpoch(epoch);
+      return DateTime.tryParse(text);
     }
-    if (value is String) return DateTime.tryParse(value);
     if (value is Map) {
-      final seconds = value['_seconds'] ?? value['seconds'];
-      if (seconds is num) {
-        return DateTime.fromMillisecondsSinceEpoch(seconds.toInt() * 1000);
-      }
-      if (seconds is Map) {
-        final inner = int.tryParse(
-          seconds.cast<String, dynamic>().str('value') ?? '',
-        );
-        if (inner != null) {
-          return DateTime.fromMillisecondsSinceEpoch(inner * 1000);
+      final Map<String, dynamic> map = value.cast<String, dynamic>();
+      for (final String key in <String>['_seconds', 'seconds', 'epoch']) {
+        final Object? seconds = map[key];
+        if (seconds is num) return _fromEpoch(seconds.toInt());
+        if (seconds is String) {
+          final int? parsed = int.tryParse(seconds);
+          if (parsed != null) return _fromEpoch(parsed);
+        }
+        if (seconds is Map) {
+          final String? inner = seconds.cast<String, dynamic>().str('value');
+          final int? parsed = int.tryParse(inner ?? '');
+          if (parsed != null) return _fromEpoch(parsed);
         }
       }
-      final timestamp = value.cast<String, dynamic>().str('timestampValue');
-      if (timestamp != null) return DateTime.tryParse(timestamp);
+      for (final String key in <String>[
+        'timestampValue',
+        'date',
+        'iso',
+        'value',
+      ]) {
+        final DateTime? parsed = _parseTimestamp(map[key]);
+        if (parsed != null) return parsed;
+      }
     }
     return null;
+  }
+
+  /// Accepts seconds and milliseconds since the epoch.
+  static DateTime? _fromEpoch(int value) {
+    if (value <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(
+      value > 100000000000 ? value : value * 1000,
+    );
   }
 
   Future<List<VideoStream>> _resolve(_Flavor flavor, _ServerEntry entry) async {
@@ -657,6 +729,18 @@ class CatalogueSource implements AnimeSource {
     }
     return _Flavor.direct;
   }
+
+  /// Test seams: parse saved responses without touching the network.
+  @visibleForTesting
+  LatestEpisode parseLatestForTest(Map<String, dynamic> hit) => _mapLatest(hit);
+
+  @visibleForTesting
+  AnimeSummary parseSummaryForTest(Map<String, dynamic> hit) =>
+      _mapSummary(hit);
+
+  @visibleForTesting
+  static DateTime? parseTimestampForTest(Object? value) =>
+      _parseTimestamp(value);
 
   void _log(String step, Object error) {
     if (!kDebugMode) return;

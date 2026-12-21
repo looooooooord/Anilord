@@ -194,6 +194,22 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       ref.invalidate(downloadItemsProvider);
     });
 
+    // Changing the content-type choice enables or disables a catalogue
+    // immediately: the repository is rebuilt and every visible list refills.
+    ref.listen<ContentPreferences>(contentPreferencesProvider, (
+      ContentPreferences? previous,
+      ContentPreferences next,
+    ) {
+      if (previous?.kinds == next.kinds) return;
+      ref.invalidate(animeRepositoryProvider);
+      ref.invalidate(latestFeedProvider);
+      ref.invalidate(featuredBatchesProvider);
+      ref.invalidate(featuredFeedProvider);
+      ref.invalidate(searchFeedProvider);
+      ref.invalidate(libraryEntriesProvider);
+      ref.invalidate(continueWatchingProvider);
+    });
+
     // Turning +18 content on or off, or the age lock lifting, applies to every
     // open list at once instead of after a restart.
     ref.listen<bool>(adultContentEnabledProvider, (bool? previous, bool next) {

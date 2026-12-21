@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/providers.dart';
@@ -31,6 +33,15 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
   void initState() {
     super.initState();
     _cacheBytes = CacheManager.imageBytes;
+    unawaited(_refreshCacheSize());
+  }
+
+  Future<void> _refreshCacheSize() async {
+    final int content = await ref
+        .read(animeRepositoryProvider)
+        .cacheSizeBytes();
+    if (!mounted) return;
+    setState(() => _cacheBytes = CacheManager.imageBytes + content);
   }
 
   Future<void> _deleteDownloads(
@@ -71,11 +82,18 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
     );
     if (confirmed != true || !mounted) return;
 
-    final int freed = CacheManager.clearImages();
+    final int images = CacheManager.clearImages();
+    final int content = await ref
+        .read(animeRepositoryProvider)
+        .clearCacheAndMeasure();
+    final int freed = images + content;
     ref.invalidate(animeRepositoryProvider);
     ref.invalidate(latestFeedProvider);
+    ref.invalidate(featuredBatchesProvider);
     ref.invalidate(featuredFeedProvider);
+    if (!mounted) return;
     setState(() => _cacheBytes = CacheManager.imageBytes);
+    unawaited(_refreshCacheSize());
 
     AppToast.show(context, l10n.cacheCleared(formatBytes(context, freed)));
   }

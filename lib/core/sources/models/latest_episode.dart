@@ -14,6 +14,7 @@ class LatestEpisode {
     this.genres = const <String>[],
     this.rating,
     this.releasedAt,
+    this.isMovie = false,
   });
 
   final AnimeRef animeRef;
@@ -26,6 +27,7 @@ class LatestEpisode {
   final List<String> genres;
   final double? rating;
   final DateTime? releasedAt;
+  final bool isMovie;
 
   AnimeSummary get anime => AnimeSummary(
     ref: animeRef,
@@ -44,6 +46,7 @@ class LatestEpisode {
     List<String>? genres,
     double? rating,
     DateTime? releasedAt,
+    bool? isMovie,
   }) {
     return LatestEpisode(
       animeRef: animeRef ?? this.animeRef,
@@ -54,6 +57,7 @@ class LatestEpisode {
       genres: genres ?? this.genres,
       rating: rating ?? this.rating,
       releasedAt: releasedAt ?? this.releasedAt,
+      isMovie: isMovie ?? this.isMovie,
     );
   }
 
@@ -66,6 +70,7 @@ class LatestEpisode {
     'genres': genres,
     'rating': rating,
     'releasedAt': releasedAt?.toIso8601String(),
+    'isMovie': isMovie,
   };
 
   static LatestEpisode fromJson(Map<String, Object?> json) => LatestEpisode(
@@ -86,6 +91,7 @@ class LatestEpisode {
     ],
     rating: (json['rating'] as num?)?.toDouble(),
     releasedAt: DateTime.tryParse(json['releasedAt'] as String? ?? ''),
+    isMovie: json['isMovie'] as bool? ?? false,
   );
 
   @override
@@ -98,7 +104,8 @@ class LatestEpisode {
       other.coverUrl == coverUrl &&
       listEquals(other.genres, genres) &&
       other.rating == rating &&
-      other.releasedAt == releasedAt;
+      other.releasedAt == releasedAt &&
+      other.isMovie == isMovie;
 
   @override
   int get hashCode => Object.hash(
@@ -110,5 +117,6 @@ class LatestEpisode {
     Object.hashAll(genres),
     rating,
     releasedAt,
+    isMovie,
   );
 }

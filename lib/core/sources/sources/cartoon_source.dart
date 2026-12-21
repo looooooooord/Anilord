@@ -103,41 +103,93 @@ class CartoonSource implements AnimeSource {
 
   @override
   Future<PagedResult<LatestEpisode>> getLatestEpisodes(int page) async {
-    if (catalogue != CartoonCatalogue.spaceToonGo || page > 0) {
-      return const PagedResult.empty();
+    if (page > 0) return const PagedResult.empty();
+    final String path = catalogue == CartoonCatalogue.spaceToonGo
+        ? '/api/sp/recentEpisodes'
+        : '/api/recentEpisodes';
+    final raw = await _request(path);
+    final List<Map<String, dynamic>> rows = _asList(raw);
+    if (rows.isEmpty) return const PagedResult.empty();
+
+    // The show listing carries genres, rating and type the recent feed lacks;
+    // its cache answers instantly, and a failure never hides the feed.
+    final Map<int, AnimeSummary> summaries = <int, AnimeSummary>{};
+    try {
+      for (final Map<String, dynamic> show in await _catalogue()) {
+        final int? showId = show.integer('id');
+        if (showId != null) {
+          try {
+            summaries[showId] = _mapShow(show);
+          } on Object {
+            // One bad show row must not hide the rest.
+          }
+        }
+      }
+    } on Object {
+      // Recent episodes still render without the extra metadata.
     }
-    final raw = await _request('/api/sp/recentEpisodes');
-    if (raw is! List) return const PagedResult.empty();
+
     final items = <LatestEpisode>[];
-    for (final item in raw.whereType<Map<String, dynamic>>()) {
-      final map = item;
-      final showId = map.integer('tv_series_id');
-      final title = map.str('name');
+    for (final map in rows) {
+      final showId =
+          map.integer('tv_series_id') ??
+          map.integer('show_id') ??
+          map.integer('series_id');
+      final title =
+          map.str('name') ??
+          map.str('show_name') ??
+          map.str('title') ??
+          (showId == null ? null : summaries[showId]?.title);
       if (showId == null || title == null) continue;
-      final episodeId = map.integer('id')?.toString() ?? '';
+      final episodeId =
+          map.str('id') ??
+          map.integer('id')?.toString() ??
+          map.str('episode_id') ??
+          '';
       final animeId = _encodeId(showId);
+      final AnimeSummary? summary = summaries[showId];
+      final String? rawCover =
+          map.str('cover_full_path') ??
+          map.str('cover') ??
+          map.str('thumbnail') ??
+          map.str('thumb');
+      final String cover =
+          _mediaUrl(rawCover, 'thumbnails') ?? summary?.coverUrl ?? '';
+      final bool isMovie =
+          map.integer('is_movie') == 1 ||
+          summary?.type == AnimeType.movie ||
+          detectAnimeType(title: title) == AnimeType.movie;
+      final int? declared =
+          map.integer('number') ??
+          map.integer('episode_number') ??
+          map.integer('order_id');
       items.add(
         LatestEpisode(
-          animeRef: AnimeRef(sourceId: id, key: animeId),
+          animeRef: AnimeRef(sourceId: id, key: animeId, path: animeId),
           animeTitle: title,
           episodeRef: EpisodeRef(
             sourceId: id,
             animeKey: animeId,
+            animePath: animeId,
             key: episodeId,
           ),
           episodeNumber: resolveEpisodeNumber(
-            declared: map.integer('number'),
-            title: map.str('pref') ?? map.str('title'),
+            declared: declared,
+            title:
+                map.str('pref') ?? map.str('episode_name') ?? map.str('title'),
             key: episodeId,
             fallbackIndex: items.length + 1,
           ),
-          coverUrl: map.str('cover_full_path') ?? '',
-          releasedAt: DateTime.tryParse(
-            map.str('created_at') ??
-                map.str('publish_date') ??
-                map.str('date') ??
-                '',
+          coverUrl: cover,
+          genres: <String>[
+            ...?summary?.genres,
+            ..._splitGenres(map.str('tags')),
+          ],
+          rating: _normalizeRating(map.dbl('rating')) ?? summary?.rating,
+          releasedAt: _parseDate(
+            map['created_at'] ?? map['publish_date'] ?? map['date'],
           ),
+          isMovie: isMovie,
         ),
       );
     }
@@ -225,8 +277,13 @@ class CartoonSource implements AnimeSource {
         summary: summary,
         synopsis: cleanHtml(
           show.str(
-            catalogue == CartoonCatalogue.spaceToonGo ? 'pref' : 'description',
-          ),
+                catalogue == CartoonCatalogue.spaceToonGo
+                    ? 'pref'
+                    : 'description',
+              ) ??
+              show.str('story') ??
+              show.str('pref') ??
+              show.str('description'),
         ),
         season: seasonLabelFromTitle(summary.title),
         totalEpisodes: catalogue == CartoonCatalogue.spaceToonGo
@@ -242,27 +299,58 @@ class CartoonSource implements AnimeSource {
   Future<List<Episode>> getEpisodes(AnimeRef ref) async {
     final showId = _showIdOf(ref.key);
     if (showId == null) return const [];
-    final path = catalogue == CartoonCatalogue.spaceToonGo
-        ? '/api/sp/episodes?id=$showId'
-        : '/api/episodes?id=$showId';
-    final raw = await _request(path);
-    if (raw is! List) return const [];
+    final List<String> paths = catalogue == CartoonCatalogue.spaceToonGo
+        ? <String>[
+            '/api/sp/episodes?id=$showId',
+            '/api/sp/episode?showId=$showId',
+          ]
+        : <String>[
+            '/api/episodes?id=$showId',
+            '/api/episodes?showId=$showId',
+            '/api/episodes?show_id=$showId',
+          ];
+    List<Map<String, dynamic>> rows = const <Map<String, dynamic>>[];
+    Object? lastError;
+    for (final String path in paths) {
+      try {
+        rows = _asList(await _request(path));
+        if (rows.isNotEmpty) break;
+      } on Object catch (error) {
+        lastError = error;
+        // Fall through to the next accepted query shape.
+      }
+    }
+    if (rows.isEmpty) {
+      if (lastError != null) throw lastError;
+      return const [];
+    }
 
     final episodes = <Episode>[];
-    for (final item in raw.whereType<Map<String, dynamic>>()) {
-      final map = item;
-      final episodeId = map.str('id');
+    for (final map in rows) {
+      final episodeId =
+          map.str('id') ??
+          map.integer('id')?.toString() ??
+          map.str('episode_id');
       if (episodeId == null) continue;
       final season = map.str('season');
       final rawTitle = catalogue == CartoonCatalogue.spaceToonGo
-          ? map.str('pref')
-          : map.str('title');
+          ? map.str('pref') ?? map.str('title')
+          : map.str('title') ?? map.str('pref');
       final title = season != null && rawTitle != null
           ? '$season · $rawTitle'
           : rawTitle;
-      final thumbnail = catalogue == CartoonCatalogue.spaceToonGo
-          ? map.str('cover_full_path')
-          : _asset(map.str('thumbnail'), 'thumbnails');
+      final String? thumbnail =
+          _mediaUrl(
+            map.str('cover_full_path') ??
+                map.str('thumbnail') ??
+                map.str('thumb') ??
+                map.str('cover'),
+            'thumbnails',
+          ) ??
+          (catalogue == CartoonCatalogue.spaceToonGo
+              ? null
+              : _asset(map.str('thumbnail'), 'thumbnails')) ??
+          _mediaUrl(map.str('cover_full_path'), 'thumbnails');
       episodes.add(
         Episode(
           ref: EpisodeRef(
@@ -272,23 +360,18 @@ class CartoonSource implements AnimeSource {
             key: episodeId,
           ),
           number: resolveEpisodeNumber(
-            declared: catalogue == CartoonCatalogue.spaceToonGo
-                ? map.integer('number')
-                : map.integer('order_id'),
+            declared:
+                map.integer('number') ??
+                map.integer('episode_number') ??
+                map.integer('order_id'),
             title: rawTitle,
             key: episodeId,
             fallbackIndex: episodes.length + 1,
           ),
           title: title,
-          thumbnailUrl:
-              thumbnail ??
-              _asset(map.str('thumb'), 'thumbnails') ??
-              map.str('cover_full_path'),
-          releasedAt: DateTime.tryParse(
-            map.str('created_at') ??
-                map.str('publish_date') ??
-                map.str('date') ??
-                '',
+          thumbnailUrl: thumbnail,
+          releasedAt: _parseDate(
+            map['created_at'] ?? map['publish_date'] ?? map['date'],
           ),
         ),
       );
@@ -470,12 +553,7 @@ class CartoonSource implements AnimeSource {
       _cacheStale =
           fetchedAt == null ||
           DateTime.now().difference(fetchedAt) > const Duration(hours: 24);
-      final Object? shows = decoded['shows'];
-      if (shows is! List) return null;
-      return <Map<String, dynamic>>[
-        for (final Object? show in shows)
-          if (show is Map) show.cast<String, dynamic>(),
-      ];
+      return _asList(decoded['shows']);
     } on Object {
       return null;
     }
@@ -522,11 +600,7 @@ class CartoonSource implements AnimeSource {
         ? '/api/sp/tvshows'
         : '/api/tvshows';
     final raw = await _request(path);
-    if (raw is! List) {
-      throw const NotFoundFailure();
-    }
-    final shows = raw
-        .whereType<Map<String, dynamic>>()
+    final shows = _asList(raw)
         .where((item) => _titleOf(item).isNotEmpty)
         .toList(growable: false);
     if (shows.isEmpty) {
@@ -541,47 +615,57 @@ class CartoonSource implements AnimeSource {
   Future<Object?> _request(String path, {Map<String, dynamic>? body}) async {
     Object? failure;
     for (final base in _bases) {
-      for (var attempt = 0; attempt < 2; attempt++) {
-        try {
-          final response = await _dio.request<String>(
-            '$base$path',
-            data: body,
-            options: Options(
-              method: body == null ? 'GET' : 'POST',
-              responseType: ResponseType.plain,
-              contentType: body == null ? null : Headers.jsonContentType,
-              headers: <String, String>{
-                ..._headers,
-                'Referer': '$base/',
-                'Accept': 'application/json, text/plain, */*',
-              },
-            ),
+      try {
+        final response = await _dio.request<String>(
+          '$base$path',
+          data: body,
+          options: Options(
+            method: body == null ? 'GET' : 'POST',
+            responseType: ResponseType.plain,
+            contentType: body == null ? null : Headers.jsonContentType,
+            headers: <String, String>{
+              ..._headers,
+              'Referer': '$base/',
+              'Accept': 'application/json, text/plain, */*',
+            },
+          ),
+        );
+        final text = response.data;
+        if (response.statusCode == 429) {
+          // Throttling is final for the gate; retrying a mirror would just
+          // multiply the burst. The shared gate backs off instead.
+          throw DioException(
+            requestOptions: response.requestOptions,
+            response: response,
+            type: DioExceptionType.badResponse,
           );
-          final text = response.data;
-          if (response.statusCode == 429 && attempt == 0) {
-            // The site throttles bursts of link requests; give it a moment.
-            await Future<void>.delayed(const Duration(milliseconds: 900));
-            continue;
-          }
-          if (response.statusCode != 200 || text == null || text.isEmpty) {
-            failure = const NotFoundFailure();
-            break;
-          }
-          _lastBase = base;
-          // Remember the host that answered so later requests skip the dead
-          // one, and its referer matches the stream host's expectation.
-          if (_bases.first != base) {
-            _bases
-              ..remove(base)
-              ..insert(0, base);
-          }
-          return CartoonyCrypto.decode(text);
-        } on DioException catch (error) {
-          failure = error;
-          break;
-        } on FormatException {
-          rethrow;
         }
+        if (response.statusCode != 200 || text == null || text.isEmpty) {
+          failure = const NetworkFailure();
+          continue;
+        }
+        _lastBase = base;
+        // Remember the host that answered so later requests skip the dead
+        // one, and its referer matches the stream host's expectation.
+        if (_bases.first != base) {
+          _bases
+            ..remove(base)
+            ..insert(0, base);
+        }
+        return CartoonyCrypto.decode(text);
+      } on DioException catch (error) {
+        failure = error;
+        final int status = error.response?.statusCode ?? 0;
+        if (status == 429 || status == 403) break;
+        continue;
+      } on FormatException catch (error) {
+        // A malformed envelope is a parse error, not a reason to hammer
+        // another host with the same request.
+        failure = error;
+        break;
+      } on Object catch (error) {
+        failure = error;
+        continue;
       }
     }
     final error = failure;
@@ -681,10 +765,64 @@ class CartoonSource implements AnimeSource {
         .toList(growable: false);
   }
 
-  String? _asset(String? name, String folder) {
-    if (name == null || name.isEmpty) return null;
-    if (name.startsWith('http')) return name;
-    return '${_bases.first}/assets/img/$folder/$name';
+  String? _asset(String? name, String folder) => _mediaUrl(name, folder);
+
+  String? _mediaUrl(String? name, String folder) {
+    if (name == null) return null;
+    final String value = name.trim();
+    if (value.isEmpty) return null;
+    final String base = _lastBase.isNotEmpty ? _lastBase : _bases.first;
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return value;
+    }
+    if (value.startsWith('/')) return '$base$value';
+    if (value.startsWith('assets/')) return '$base/$value';
+    return '$base/assets/img/$folder/$value';
+  }
+
+  static List<String> _splitGenres(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const <String>[];
+    return raw
+        .split(RegExp(r'[,،|/]'))
+        .map((String item) => item.trim())
+        .where((String item) => item.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  static double? _normalizeRating(double? rating) {
+    if (rating == null || rating <= 0) return null;
+    final double value = rating > 10
+        ? rating / 10
+        : (rating <= 5 ? rating * 2 : rating);
+    return (value.clamp(0, 10) * 2).round() / 2;
+  }
+
+  static DateTime? _parseDate(Object? value) {
+    if (value == null) return null;
+    if (value is num) {
+      final int number = value.toInt();
+      if (number <= 0) return null;
+      return DateTime.fromMillisecondsSinceEpoch(
+        number > 100000000000 ? number : number * 1000,
+      );
+    }
+    if (value is String) {
+      final String text = value.trim();
+      if (text.isEmpty) return null;
+      final int? number = int.tryParse(text);
+      if (number != null && number > 100000000) {
+        return _parseDate(number);
+      }
+      return DateTime.tryParse(text);
+    }
+    if (value is Map) {
+      final Map<String, dynamic> map = value.cast<String, dynamic>();
+      for (final String key in <String>['seconds', '_seconds', 'date']) {
+        final DateTime? parsed = _parseDate(map[key]);
+        if (parsed != null) return parsed;
+      }
+    }
+    return null;
   }
 
   AnimeSummary _mapShow(Map<String, dynamic> show) {
@@ -694,14 +832,19 @@ class CartoonSource implements AnimeSource {
     final isMovie = catalogue == CartoonCatalogue.spaceToonGo
         ? show.integer('is_movie') == 1
         : (show.str('category') ?? '').contains('فيلم');
-    final rating = show.dbl('rating');
+    final double? rating = _normalizeRating(show.dbl('rating'));
     final yearText = show.str('release_year') ?? '';
     final year = yearText.length >= 4
         ? int.tryParse(yearText.substring(0, 4))
         : int.tryParse(yearText);
     final poster = catalogue == CartoonCatalogue.spaceToonGo
-        ? show.str('cover_full_path')
-        : _asset(show.str('poster_cover'), 'posters');
+        ? _mediaUrl(
+            show.str('cover_full_path') ??
+                show.str('poster_cover') ??
+                show.str('cover'),
+            'posters',
+          )
+        : _asset(show.str('poster_cover') ?? show.str('cover'), 'posters');
     final category = show.str('category');
     final completion = catalogue == CartoonCatalogue.spaceToonGo
         ? (show.integer('is_completed') == 1
@@ -727,8 +870,16 @@ class CartoonSource implements AnimeSource {
       coverUrl: poster ?? '',
       bannerUrl:
           (catalogue == CartoonCatalogue.spaceToonGo
-              ? show.str('trailer_cover_full_path')
-              : _asset(show.str('poster_banner'), 'posters')) ??
+              ? _mediaUrl(
+                  show.str('trailer_cover_full_path') ??
+                      show.str('banner') ??
+                      show.str('poster_banner'),
+                  'posters',
+                )
+              : _asset(
+                  show.str('poster_banner') ?? show.str('banner'),
+                  'posters',
+                )) ??
           poster,
       genres: _genresOf(show),
       type: detectAnimeType(
@@ -737,7 +888,7 @@ class CartoonSource implements AnimeSource {
       ),
       year: year == 0 ? null : year,
       status: completion,
-      rating: rating == null ? null : (rating * 2).clamp(0, 10).toDouble(),
+      rating: rating,
       dubbed: isDubbedTitle(title),
     );
   }
@@ -746,4 +897,37 @@ class CartoonSource implements AnimeSource {
     if (!kDebugMode) return;
     debugPrint('[${catalogue.label}:$step] ${error.runtimeType}');
   }
+}
+
+/// Reads a list of rows from either a bare array or the envelope objects the
+/// cartoon catalogues use (`data`, `items`, `episodes`, `tvshows`, `shows`).
+List<Map<String, dynamic>> _asList(Object? raw, {int depth = 0}) {
+  if (raw is List) {
+    return <Map<String, dynamic>>[
+      for (final Object? item in raw)
+        if (item is Map) item.cast<String, dynamic>(),
+    ];
+  }
+  if (raw is Map && depth < 3) {
+    final Map<String, dynamic> map = raw.cast<String, dynamic>();
+    for (final String key in <String>[
+      'data',
+      'items',
+      'episodes',
+      'tvshows',
+      'shows',
+      'result',
+      'results',
+    ]) {
+      final Object? nested = map[key];
+      if (nested != null) {
+        final List<Map<String, dynamic>> rows = _asList(
+          nested,
+          depth: depth + 1,
+        );
+        if (rows.isNotEmpty) return rows;
+      }
+    }
+  }
+  return const <Map<String, dynamic>>[];
 }

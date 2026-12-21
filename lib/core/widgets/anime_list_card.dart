@@ -290,7 +290,9 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
 }
 
 AnimeCardBadge _episodeBadge(LatestEpisode episode) {
-  final AnimeType type = detectAnimeType(title: episode.animeTitle);
+  final AnimeType type = episode.isMovie
+      ? AnimeType.movie
+      : detectAnimeType(title: episode.animeTitle);
   return type == AnimeType.movie
       ? AnimeCardBadge.type(type)
       : AnimeCardBadge.episode(episode.episodeNumber);

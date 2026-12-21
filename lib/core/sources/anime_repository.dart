@@ -13,8 +13,9 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
-import 'package:anilord/core/sources/support/feed_cache.dart';
+import 'package:anilord/core/sources/support/content_cache.dart';
 import 'package:anilord/core/sources/support/recommendations.dart';
+import 'package:anilord/core/sources/support/source_network.dart';
 import 'package:anilord/core/sources/support/source_timing.dart';
 import 'package:anilord/core/sources/support/title_normalization.dart';
 import 'package:flutter/foundation.dart';
@@ -27,17 +28,43 @@ import 'package:flutter/foundation.dart';
 class AnimeRepository {
   AnimeRepository({
     required List<AnimeSource> sources,
-    FeedCache? feedCache,
-    this.timeout = const Duration(seconds: 15),
+    ContentCache? cache,
+    SourceNetwork? network,
+    this.timeout = const Duration(seconds: 10),
     ContentGate Function()? gate,
   }) : _sources = List<AnimeSource>.unmodifiable(sources),
        _gateOf = gate ?? (() => ContentGate.open),
-       _feedCache = feedCache ?? FeedCache();
+       _contentCache = cache ?? ContentCache(),
+       _network = network ?? SourceNetwork();
 
   final List<AnimeSource> _sources;
   final ContentGate Function() _gateOf;
-  final FeedCache _feedCache;
+  final ContentCache _contentCache;
+  final SourceNetwork _network;
   final Duration timeout;
+
+  /// Cache namespace/key scope: enabled sources plus the +18 gate state, so a
+  /// disabled source or a hidden work can never be served from a stale key.
+  String get _scopeKey {
+    final List<String> ids = <String>[
+      for (final AnimeSource s in _sources) s.id,
+    ]..sort();
+    return '${ids.join(',')}|${gate.hidesAdult ? 'adultHidden' : 'adultOpen'}';
+  }
+
+  String _sourceNamespace(String sourceId) => 'source:$sourceId';
+
+  String _detailsCacheKey(AnimeRef ref) =>
+      'details|${ref.key}|${ref.path ?? ''}|${gate.hidesAdult}';
+
+  String _episodesCacheKey(AnimeRef ref) =>
+      'episodes|${ref.key}|${ref.path ?? ''}|${gate.hidesAdult}';
+
+  String _recCacheKey(AnimeRef ref) =>
+      'rec|${ref.key}|${ref.path ?? ''}|${gate.hidesAdult}';
+
+  String _searchCacheKey(String query, AnimeFilters filters) =>
+      '${query.trim()}|${filters.toJson()}|$_scopeKey';
 
   /// The account's content gate, read on every use so a toggle applies at
   /// once instead of waiting for a new repository.
@@ -45,10 +72,6 @@ class AnimeRepository {
 
   /// The one resolver every player and download reads streams from.
   late final StreamResolver resolver = StreamResolver(load: servers);
-
-  static const Duration _cacheTtl = Duration(minutes: 10);
-  static const int _cacheLimit = 200;
-  final Map<String, _CacheEntry> _cache = <String, _CacheEntry>{};
 
   late _Feed<LatestEpisode> _latest = _newLatestFeed();
 
@@ -60,21 +83,27 @@ class AnimeRepository {
   _Feed<LatestEpisode> _newLatestFeed() => _Feed<LatestEpisode>(
     this,
     (source, page) => source.getLatestEpisodes(page),
+    feedKey: 'latest|$_scopeKey',
     latest: true,
     dateOf: (item) => item.releasedAt,
+    keyOf: (item) => item.episodeRef.opaque,
     visible: (item) => gate.allows(genres: item.genres, title: item.animeTitle),
   );
 
   _Feed<AnimeSummary> _newFeaturedFeed() => _Feed<AnimeSummary>(
     this,
     (source, page) => source.getFeatured(page),
+    feedKey: 'featured|$_scopeKey',
+    keyOf: (item) => item.ref.opaque,
     visible: (item) => gate.allows(genres: item.genres, title: item.title),
   );
 
   /// Drops every in-memory answer and page cursor, so the next request reads
   /// the catalogues afresh. Used by «مسح ذاكرة التخزين المؤقت».
   void clearCaches() {
-    _cache.clear();
+    _contentCache.clearMemory();
+    unawaited(_contentCache.clear());
+    _network.reset();
     resolver.clear();
     _latest = _newLatestFeed();
     _featured = _newFeaturedFeed();
@@ -82,11 +111,60 @@ class AnimeRepository {
     _searchKey = '';
   }
 
+  /// Releases a cancelled search tag from the shared request gate.
+  void releaseSearchTag(String tag) => _network.releaseTag(tag);
+
+  /// Cache size on disk, measured off the main isolate.
+  Future<int> cacheSizeBytes() => _contentCache.diskSizeBytes();
+
+  /// Clears every cached content entry (memory + disk) and returns bytes freed.
+  Future<int> clearCacheAndMeasure() async {
+    final int freed = await _contentCache.clearAllAndMeasure();
+    clearCaches();
+    return freed;
+  }
+
   /// The catalogues behind this repository.
   List<AnimeSource> get sources => _sources;
 
-  Future<PagedResult<LatestEpisode>> latestEpisodes() =>
-      _latest.load(next: false);
+  Future<PagedResult<LatestEpisode>> latestEpisodes() async {
+    final PagedResult<LatestEpisode>? cached = await cachedLatest();
+    if (cached != null && cached.items.isNotEmpty) {
+      final CacheRecord<List<LatestEpisode>>? fresh = await _readLatestCache();
+      if (fresh != null &&
+          fresh.isFresh(ContentCacheKind.latest, DateTime.now())) {
+        return cached;
+      }
+    }
+    final PagedResult<LatestEpisode> result = await _latest.load(next: false);
+    if (result.items.isNotEmpty) unawaited(_writeLatestCache(result));
+    return result;
+  }
+
+  Future<void> _writeLatestCache(PagedResult<LatestEpisode> snapshot) =>
+      _contentCache.write(
+        'feed',
+        'latest|$_scopeKey',
+        snapshot.items,
+        (Object value) => <String, Object?>{
+          'items': <Map<String, Object?>>[
+            for (final LatestEpisode item in value as List<LatestEpisode>)
+              item.toJson(),
+          ],
+        },
+      );
+
+  Future<CacheRecord<List<LatestEpisode>>?> _readLatestCache() =>
+      _contentCache.read<List<LatestEpisode>>(
+        'feed',
+        'latest|$_scopeKey',
+        (Map<String, Object?> json) => <LatestEpisode>[
+          for (final Object? item
+              in (json['items'] as List? ?? const <Object?>[]))
+            if (item is Map)
+              LatestEpisode.fromJson(item.cast<String, Object?>()),
+        ],
+      );
 
   /// The newest episodes, emitted once per catalogue the moment it answers.
   ///
@@ -97,23 +175,26 @@ class AnimeRepository {
     if (cached != null) yield cached;
     yield* _latest.batches(
       onFirstPage: (PagedResult<LatestEpisode> snapshot) =>
-          _feedCache.write('latest', <Map<String, Object?>>[
-            for (final LatestEpisode item in snapshot.items) item.toJson(),
-          ]),
+          _contentCache.write('feed', 'latest|$_scopeKey', <String, Object?>{
+            'items': <Map<String, Object?>>[
+              for (final LatestEpisode item in snapshot.items) item.toJson(),
+            ],
+          }, (Object value) => value as Map<String, Object?>),
     );
   }
 
   /// The first page of the latest feed stored by an earlier session.
   Future<PagedResult<LatestEpisode>?> cachedLatest() async {
-    final rows = await _feedCache.read('latest');
-    if (rows == null || rows.isEmpty) return null;
-    final List<LatestEpisode> items = <LatestEpisode>[];
-    for (final row in rows) {
-      final LatestEpisode item = LatestEpisode.fromJson(row);
-      if (gate.allows(genres: item.genres, title: item.animeTitle)) {
-        items.add(item);
-      }
+    final CacheRecord<List<LatestEpisode>>? record = await _readLatestCache();
+    if (record == null ||
+        !record.isUsable(ContentCacheKind.latest, DateTime.now())) {
+      return null;
     }
+    final List<LatestEpisode> items = <LatestEpisode>[
+      for (final LatestEpisode item in record.value)
+        if (gate.allows(genres: item.genres, title: item.animeTitle)) item,
+    ];
+    if (items.isEmpty) return null;
     return PagedResult<LatestEpisode>(items: items, hasNextPage: true);
   }
 
@@ -122,7 +203,52 @@ class AnimeRepository {
 
   bool get hasMoreLatestEpisodes => _latest.hasMore;
 
-  Future<PagedResult<AnimeSummary>> featured() => _featured.load(next: false);
+  Future<PagedResult<AnimeSummary>> featured() async {
+    final CacheRecord<List<AnimeSummary>>? fresh = await _contentCache
+        .readFresh(
+          'feed',
+          'featured|$_scopeKey',
+          (Map<String, Object?> json) => <AnimeSummary>[
+            for (final Object? item
+                in (json['items'] as List? ?? const <Object?>[]))
+              if (item is Map)
+                AnimeSummary.fromJson(item.cast<String, Object?>()),
+          ],
+          ContentCacheKind.featured,
+        );
+    if (fresh != null) {
+      return PagedResult<AnimeSummary>(
+        items: gate.filter(fresh.value),
+        hasNextPage: true,
+      );
+    }
+    return _featured.load(next: false);
+  }
+
+  Future<void> _writeFeaturedCache(List<AnimeSummary> items) =>
+      _contentCache.write(
+        'feed',
+        'featured|$_scopeKey',
+        items,
+        (Object value) => <String, Object?>{
+          'items': <Map<String, Object?>>[
+            for (final AnimeSummary item in value as List<AnimeSummary>)
+              item.toJson(),
+          ],
+        },
+      );
+
+  Future<CacheRecord<List<AnimeSummary>>?> _readFeaturedCache() =>
+      _contentCache.read<List<AnimeSummary>>(
+        'feed',
+        'featured|$_scopeKey',
+        (Map<String, Object?> json) => <AnimeSummary>[
+          for (final Object? item
+              in (json['items'] as List? ?? const <Object?>[]))
+            if (item is Map)
+              AnimeSummary.fromJson(item.cast<String, Object?>()),
+        ],
+      );
 
   /// The featured titles, emitted once per catalogue the moment it answers,
   /// after the first page saved by the previous session.
@@ -131,22 +257,20 @@ class AnimeRepository {
     if (cached != null) yield cached;
     yield* _featured.batches(
       onFirstPage: (PagedResult<AnimeSummary> snapshot) =>
-          _feedCache.write('featured', <Map<String, Object?>>[
-            for (final AnimeSummary item in snapshot.items) item.toJson(),
-          ]),
+          _writeFeaturedCache(snapshot.items),
     );
   }
 
   /// The first page of the featured feed stored by an earlier session.
   Future<PagedResult<AnimeSummary>?> cachedFeatured() async {
-    final rows = await _feedCache.read('featured');
-    if (rows == null || rows.isEmpty) return null;
-    return PagedResult<AnimeSummary>(
-      items: gate.filter(<AnimeSummary>[
-        for (final row in rows) AnimeSummary.fromJson(row),
-      ]),
-      hasNextPage: true,
-    );
+    final CacheRecord<List<AnimeSummary>>? record = await _readFeaturedCache();
+    if (record == null ||
+        !record.isUsable(ContentCacheKind.featured, DateTime.now())) {
+      return null;
+    }
+    final List<AnimeSummary> items = gate.filter(record.value);
+    if (items.isEmpty) return null;
+    return PagedResult<AnimeSummary>(items: items, hasNextPage: true);
   }
 
   Future<PagedResult<AnimeSummary>> nextFeatured() =>
@@ -154,17 +278,36 @@ class AnimeRepository {
 
   bool get hasMoreFeatured => _featured.hasMore;
 
-  Future<PagedResult<AnimeSummary>> search(String query, AnimeFilters filters) {
+  Future<PagedResult<AnimeSummary>> search(
+    String query,
+    AnimeFilters filters,
+  ) async {
     final key = '${query.trim()}|${filters.toJson()}';
+    final List<AnimeSummary>? cached = await cachedSearchAsync(query, filters);
+    if (cached != null) {
+      return PagedResult<AnimeSummary>(items: cached, hasNextPage: false);
+    }
+    _ensureSearchFeed(key, query, filters);
+    final PagedResult<AnimeSummary> result = await _searchFeed!.load(
+      next: false,
+    );
+    if (result.items.isNotEmpty) {
+      unawaited(_writeSearchCache(query, filters, result.items));
+    }
+    return result;
+  }
+
+  void _ensureSearchFeed(String key, String query, AnimeFilters filters) {
     if (key != _searchKey || _searchFeed == null) {
       _searchKey = key;
       _searchFeed = _Feed<AnimeSummary>(
         this,
         (source, page) => source.search(query, filters, page),
+        feedKey: 'search|$key|$_scopeKey',
+        keyOf: (item) => item.ref.opaque,
         visible: (item) => gate.allows(genres: item.genres, title: item.title),
       );
     }
-    return _searchFeed!.load(next: false);
   }
 
   /// The same query, streamed: the first catalogue to answer is shown at
@@ -174,15 +317,14 @@ class AnimeRepository {
     AnimeFilters filters,
   ) {
     final key = '${query.trim()}|${filters.toJson()}';
-    if (key != _searchKey || _searchFeed == null) {
-      _searchKey = key;
-      _searchFeed = _Feed<AnimeSummary>(
-        this,
-        (source, page) => source.search(query, filters, page),
-        visible: (item) => gate.allows(genres: item.genres, title: item.title),
-      );
-    }
-    return _searchFeed!.batches();
+    _ensureSearchFeed(key, query, filters);
+    return _searchFeed!.batches(
+      onFirstPage: (PagedResult<AnimeSummary> snapshot) async {
+        if (snapshot.items.isNotEmpty) {
+          await _writeSearchCache(query, filters, snapshot.items);
+        }
+      },
+    );
   }
 
   Future<PagedResult<AnimeSummary>> nextSearch() {
@@ -230,27 +372,74 @@ class AnimeRepository {
   }
 
   /// Reads the details of [ref] from its own catalogue.
+  ///
+  /// A fresh cache entry answers immediately. A stale one answers immediately
+  /// too and refreshes quietly in the background.
   Future<AnimeDetails> details(AnimeRef ref) async {
     final source = _sourceOf(ref.sourceId);
     if (source == null) throw const NotFoundFailure();
-    final key = 'details|${ref.sourceId}|${ref.key}';
-    final cached = _cached<AnimeDetails>(key);
-    if (cached != null) return cached;
-    final details = await _attemptOrThrow(
+    final String namespace = _sourceNamespace(ref.sourceId);
+    final String cacheKey = _detailsCacheKey(ref);
+    final CacheRecord<AnimeDetails>? cached = await _contentCache
+        .read<AnimeDetails>(namespace, cacheKey, AnimeDetails.fromJson);
+    if (cached != null &&
+        cached.isUsable(ContentCacheKind.details, DateTime.now())) {
+      if (gate.hidesSummary(cached.value.summary)) {
+        throw const RestrictedContentFailure();
+      }
+      if (!cached.isFresh(ContentCacheKind.details, DateTime.now())) {
+        unawaited(_refreshDetails(source, ref, namespace, cacheKey));
+      }
+      return cached.value;
+    }
+    final AnimeDetails details = await _attemptOrThrow(
       source,
       () => source.getDetails(ref),
       'details',
     );
+    return _acceptDetails(details, namespace, cacheKey);
+  }
+
+  Future<AnimeDetails> _acceptDetails(
+    AnimeDetails details,
+    String namespace,
+    String cacheKey,
+  ) async {
     // A deep link, a notification or an old route can carry any handle: the
     // gate answers before the page is allowed to exist.
     if (gate.hidesSummary(details.summary)) {
       throw const RestrictedContentFailure();
     }
-    final allowed = details.related.isEmpty
+    final AnimeDetails allowed = details.related.isEmpty
         ? details
         : details.copyWith(related: gate.filter(details.related));
-    _store(key, allowed);
+    unawaited(
+      _contentCache.write(
+        namespace,
+        cacheKey,
+        allowed,
+        (Object value) => (value as AnimeDetails).toJson(),
+      ),
+    );
     return allowed;
+  }
+
+  Future<void> _refreshDetails(
+    AnimeSource source,
+    AnimeRef ref,
+    String namespace,
+    String cacheKey,
+  ) async {
+    try {
+      final AnimeDetails fresh = await _attemptOrThrow(
+        source,
+        () => source.getDetails(ref),
+        'details',
+      );
+      await _acceptDetails(fresh, namespace, cacheKey);
+    } on Object catch (error) {
+      _log(source, 'details', error);
+    }
   }
 
   /// Titles that belong with [subject] when its own catalogue published no
@@ -277,16 +466,66 @@ class AnimeRepository {
     return groups.merged;
   }
 
-  /// Cached first-page results for one query, if present and fresh.
+  /// Cached first-page results for one query, if present and fresh in memory.
   List<AnimeSummary>? cachedSearch(String query, AnimeFilters filters) {
-    final String key = 'search|${query.trim()}|${filters.toJson()}';
-    return _cached<List<AnimeSummary>>(key);
+    final String key = _searchCacheKey(query, filters);
+    final List<AnimeSummary>? memory = _contentCache
+        .peekMemory<List<AnimeSummary>>('search', key);
+    if (memory != null) return gate.filter(memory).toList(growable: false);
+    return null;
   }
+
+  /// Cached first-page results for one query, memory first, then disk.
+  Future<List<AnimeSummary>?> cachedSearchAsync(
+    String query,
+    AnimeFilters filters,
+  ) async {
+    final String key = _searchCacheKey(query, filters);
+    final CacheRecord<List<AnimeSummary>>? record = await _contentCache
+        .readFresh<List<AnimeSummary>>(
+          'search',
+          key,
+          _decodeSummaries,
+          ContentCacheKind.search,
+        );
+    if (record == null) return null;
+    final List<AnimeSummary> items = gate
+        .filter(record.value)
+        .toList(growable: false);
+    return items.isEmpty ? null : items;
+  }
+
+  static List<AnimeSummary> _decodeSummaries(
+    Map<String, Object?> json,
+  ) => <AnimeSummary>[
+    for (final Object? item in (json['items'] as List? ?? const <Object?>[]))
+      if (item is Map) AnimeSummary.fromJson(item.cast<String, Object?>()),
+  ];
+
+  Future<void> _writeSearchCache(
+    String query,
+    AnimeFilters filters,
+    List<AnimeSummary> items,
+  ) => _contentCache.write(
+    'search',
+    _searchCacheKey(query, filters),
+    <AnimeSummary>[...items],
+    (Object value) => <String, Object?>{
+      'items': <Map<String, Object?>>[
+        for (final AnimeSummary item in value as List<AnimeSummary>)
+          item.toJson(),
+      ],
+    },
+  );
 
   /// One event per source, as soon as that source answers or fails. Each
   /// source is independent and has a short timeout; the slowest source never
   /// holds back the others.
-  Stream<SearchSourceEvent> searchEvents(String query, AnimeFilters filters) {
+  Stream<SearchSourceEvent> searchEvents(
+    String query,
+    AnimeFilters filters, {
+    String? cancelTag,
+  }) {
     final List<AnimeSource> active = _sources;
     final StreamController<SearchSourceEvent> controller =
         StreamController<SearchSourceEvent>();
@@ -294,19 +533,31 @@ class AnimeRepository {
       unawaited(controller.close());
       return controller.stream;
     }
-    final String cacheKey = 'search|${query.trim()}|${filters.toJson()}';
     final Map<String, List<AnimeSummary>> bySource =
         <String, List<AnimeSummary>>{};
     var remaining = active.length;
+    var closed = false;
+    controller.onCancel = () {
+      closed = true;
+      if (cancelTag != null) _network.cancelTag(cancelTag);
+    };
     for (final AnimeSource source in active) {
       unawaited(() async {
         SearchSourceEvent event;
         try {
-          final PagedResult<AnimeSummary> result = await timedSource(
-            source.id,
-            'search',
-            () => source.search(query, filters, 0),
-          ).timeout(const Duration(seconds: 6));
+          final PagedResult<AnimeSummary> result = await _network
+              .run<PagedResult<AnimeSummary>>(
+                sourceId: source.id,
+                operation: 'search',
+                dedupeKey: '${query.trim()}|${filters.toJson()}|$_scopeKey',
+                cancelTag: cancelTag,
+                timeout: const Duration(seconds: 6),
+                run: () => timedSource(
+                  source.id,
+                  'search',
+                  () => source.search(query, filters, 0),
+                ),
+              );
           final List<AnimeSummary> items = gate
               .filter(result.items)
               .toList(growable: false);
@@ -317,13 +568,16 @@ class AnimeRepository {
           event = SearchSourceEvent.failure(source.id);
         }
         remaining--;
-        if (!controller.isClosed) controller.add(event);
+        if (!closed && !controller.isClosed) controller.add(event);
         if (remaining == 0) {
+          if (cancelTag != null) _network.releaseTag(cancelTag);
           final List<AnimeSummary> merged = <AnimeSummary>[
             for (final List<AnimeSummary> items in bySource.values) ...items,
           ];
-          if (merged.isNotEmpty) _store(cacheKey, merged);
-          await controller.close();
+          if (merged.isNotEmpty && !closed) {
+            unawaited(_writeSearchCache(query, filters, merged));
+          }
+          if (!controller.isClosed) await controller.close();
         }
       }());
     }
@@ -351,11 +605,19 @@ class AnimeRepository {
     String query,
   ) async {
     try {
-      final PagedResult<AnimeSummary> result = await timedSource(
-        source.id,
-        'related',
-        () => source.search(query, const AnimeFilters(), 0),
-      ).timeout(const Duration(seconds: 5));
+      final PagedResult<AnimeSummary> result = await _network
+          .run<PagedResult<AnimeSummary>>(
+            sourceId: source.id,
+            operation: 'related',
+            priority: RequestPriority.prefetch,
+            dedupeKey: '$query|$_scopeKey',
+            timeout: const Duration(seconds: 5),
+            run: () => timedSource(
+              source.id,
+              'related',
+              () => source.search(query, const AnimeFilters(), 0),
+            ),
+          );
       return gate.filter(result.items).toList(growable: false);
     } on Object catch (error) {
       _log(source, 'related', error);
@@ -373,18 +635,14 @@ class AnimeRepository {
     final AnimeSource? source = _sourceOf(ref.sourceId);
     if (source == null) return;
 
-    final String memoryKey = 'rec|${ref.opaque}';
-    final String diskKey =
-        'rec_${ref.sourceId}_${ref.key.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_')}';
-    List<AnimeSummary> cached =
-        _cached<List<AnimeSummary>>(memoryKey) ?? const <AnimeSummary>[];
-    if (cached.isEmpty) {
-      final rows = await _feedCache.read(diskKey);
-      if (rows != null && rows.isNotEmpty) {
-        cached = gate.filter(<AnimeSummary>[
-          for (final row in rows) AnimeSummary.fromJson(row),
-        ]);
-      }
+    final String namespace = _sourceNamespace(ref.sourceId);
+    final String cacheKey = _recCacheKey(ref);
+    List<AnimeSummary> cached = const <AnimeSummary>[];
+    final CacheRecord<List<AnimeSummary>>? record = await _contentCache
+        .read<List<AnimeSummary>>(namespace, cacheKey, _decodeSummaries);
+    if (record != null &&
+        record.isUsable(ContentCacheKind.recommendations, DateTime.now())) {
+      cached = gate.filter(record.value).toList(growable: false);
     }
     if (cached.isNotEmpty) {
       yield RecommendationsSnapshot(items: cached, done: false);
@@ -488,11 +746,18 @@ class AnimeRepository {
     }
     final List<AnimeSummary> finalItems = <AnimeSummary>[...shown, ...similar];
     if (finalItems.isNotEmpty) {
-      _store(memoryKey, finalItems);
       unawaited(
-        _feedCache.write(diskKey, <Map<String, Object?>>[
-          for (final AnimeSummary item in finalItems) item.toJson(),
-        ]),
+        _contentCache.write(
+          namespace,
+          cacheKey,
+          finalItems,
+          (Object value) => <String, Object?>{
+            'items': <Map<String, Object?>>[
+              for (final AnimeSummary item in value as List<AnimeSummary>)
+                item.toJson(),
+            ],
+          },
+        ),
       );
       yield RecommendationsSnapshot(items: finalItems, done: true);
     } else if (cached.isNotEmpty) {
@@ -504,19 +769,70 @@ class AnimeRepository {
   }
 
   /// Reads the episodes of [ref] from its own catalogue.
+  ///
+  /// A cached list answers at once (stale-while-revalidate).
   Future<List<Episode>> episodes(AnimeRef ref) async {
     final source = _sourceOf(ref.sourceId);
     if (source == null) throw const NotFoundFailure();
-    final key = 'episodes|${ref.sourceId}|${ref.key}';
-    final cached = _cached<List<Episode>>(key);
-    if (cached != null) return cached;
-    final episodes = await _attemptOrThrow(
+    final String namespace = _sourceNamespace(ref.sourceId);
+    final String cacheKey = _episodesCacheKey(ref);
+    final CacheRecord<List<Episode>>? cached = await _contentCache
+        .read<List<Episode>>(
+          namespace,
+          cacheKey,
+          (Map<String, Object?> json) => <Episode>[
+            for (final Object? item
+                in (json['items'] as List? ?? const <Object?>[]))
+              if (item is Map) Episode.fromJson(item.cast<String, Object?>()),
+          ],
+        );
+    if (cached != null &&
+        cached.isUsable(ContentCacheKind.episodes, DateTime.now())) {
+      if (!cached.isFresh(ContentCacheKind.episodes, DateTime.now())) {
+        unawaited(_refreshEpisodes(source, ref, namespace, cacheKey));
+      }
+      return cached.value;
+    }
+    final List<Episode> episodes = await _attemptOrThrow(
       source,
       () => source.getEpisodes(ref),
       'episodes',
     );
-    _store(key, episodes);
+    await _storeEpisodes(namespace, cacheKey, episodes);
     return episodes;
+  }
+
+  Future<void> _storeEpisodes(
+    String namespace,
+    String cacheKey,
+    List<Episode> episodes,
+  ) => _contentCache.write(
+    namespace,
+    cacheKey,
+    episodes,
+    (Object value) => <String, Object?>{
+      'items': <Map<String, Object?>>[
+        for (final Episode episode in value as List<Episode>) episode.toJson(),
+      ],
+    },
+  );
+
+  Future<void> _refreshEpisodes(
+    AnimeSource source,
+    AnimeRef ref,
+    String namespace,
+    String cacheKey,
+  ) async {
+    try {
+      final List<Episode> fresh = await _attemptOrThrow(
+        source,
+        () => source.getEpisodes(ref),
+        'episodes',
+      );
+      await _storeEpisodes(namespace, cacheKey, fresh);
+    } on Object catch (error) {
+      _log(source, 'episodes', error);
+    }
   }
 
   /// Reads the mirrors of [ref] from its own catalogue, ordered by
@@ -549,46 +865,56 @@ class AnimeRepository {
     return null;
   }
 
-  /// Runs one catalogue call with a timeout and one retry. Returns null so a
-  /// feed can skip the catalogue silently.
+  /// Runs one catalogue call through the shared request gate. Returns null so
+  /// a feed can skip the catalogue silently; the gate handles retries,
+  /// timeouts, rate limits and the circuit breaker.
   Future<T?> _attempt<T extends Object>(
     AnimeSource source,
     Future<T> Function() call,
-    String step,
-  ) async {
-    for (var attempt = 0; attempt < 2; attempt++) {
-      try {
-        return await timedSource(source.id, step, call).timeout(timeout);
-      } on Object catch (error) {
-        _log(source, step, error);
-        if (attempt == 0) await _backoff();
-      }
+    String step, {
+    String? dedupeKey,
+    RequestPriority priority = RequestPriority.visible,
+    String? cancelTag,
+    Duration? timeout,
+  }) async {
+    try {
+      return await _network.run<T>(
+        sourceId: source.id,
+        operation: step,
+        dedupeKey: dedupeKey,
+        cancelTag: cancelTag,
+        priority: priority,
+        timeout: timeout ?? this.timeout,
+        run: () => timedSource(source.id, step, call),
+      );
+    } on Object catch (error) {
+      _log(source, step, error);
+      return null;
     }
-    return null;
   }
 
-  /// Runs one catalogue call with a timeout and one retry, then reports the
-  /// failure as one of the generic, localised types.
+  /// Runs one catalogue call through the shared request gate, then reports
+  /// the failure as one of the generic, localised types.
   Future<T> _attemptOrThrow<T extends Object>(
     AnimeSource source,
     Future<T> Function() call,
-    String step,
-  ) async {
-    Object? error;
-    for (var attempt = 0; attempt < 2; attempt++) {
-      try {
-        return await timedSource(source.id, step, call).timeout(timeout);
-      } on Object catch (failure) {
-        error = failure;
-        _log(source, step, failure);
-        if (attempt == 0) await _backoff();
-      }
+    String step, {
+    RequestPriority priority = RequestPriority.visible,
+    Duration? timeout,
+  }) async {
+    try {
+      return await _network.run<T>(
+        sourceId: source.id,
+        operation: step,
+        priority: priority,
+        timeout: timeout ?? this.timeout,
+        run: () => timedSource(source.id, step, call),
+      );
+    } on Object catch (error) {
+      _log(source, step, error);
+      throw animeFailureFrom(error);
     }
-    throw animeFailureFrom(error!);
   }
-
-  Future<void> _backoff() =>
-      Future<void>.delayed(const Duration(milliseconds: 250));
 
   static int _compareServers(VideoServer a, VideoServer b) {
     final left = a.best;
@@ -608,39 +934,10 @@ class AnimeRepository {
     VideoFormat.other => 3,
   };
 
-  T? _cached<T extends Object>(String key) {
-    final entry = _cache[key];
-    if (entry == null) return null;
-    if (DateTime.now().difference(entry.storedAt) > _cacheTtl) {
-      _cache.remove(key);
-      return null;
-    }
-    final value = entry.value;
-    return value is T ? value : null;
-  }
-
-  void _store(String key, Object value) {
-    final now = DateTime.now();
-    _cache.removeWhere(
-      (entryKey, entry) => now.difference(entry.storedAt) > _cacheTtl,
-    );
-    if (_cache.length >= _cacheLimit) {
-      _cache.remove(_cache.keys.first);
-    }
-    _cache[key] = _CacheEntry(value, now);
-  }
-
   void _log(AnimeSource source, String step, Object error) {
     if (!kDebugMode) return;
     debugPrint('[source:${source.id}] $step failed with ${error.runtimeType}');
   }
-}
-
-class _CacheEntry {
-  const _CacheEntry(this.value, this.storedAt);
-
-  final Object value;
-  final DateTime storedAt;
 }
 
 /// One source's search answer. [failed] marks a source that did not answer.
@@ -670,18 +967,25 @@ class _Feed<T extends Object> {
   _Feed(
     this._repository,
     this._fetch, {
+    this.feedKey = 'feed',
     this.latest = false,
     this.dateOf,
     this.visible,
+    this.keyOf,
   });
 
   final AnimeRepository _repository;
   final Future<PagedResult<T>> Function(AnimeSource source, int page) _fetch;
+  final String feedKey;
 
   /// Items the content gate keeps out of the feed.
   final bool Function(T item)? visible;
 
-  /// Latest feeds order by release date when every item has one.
+  /// Stable identity for de-duplication across pages of the same source.
+  final String Function(T item)? keyOf;
+
+  /// Latest feeds order globally by release date; undated items keep their
+  /// position at the end.
   final bool latest;
   final DateTime? Function(T item)? dateOf;
 
@@ -747,6 +1051,8 @@ class _Feed<T extends Object> {
       source,
       () => _fetch(source, page),
       'feed',
+      dedupeKey: '$feedKey|$page',
+      priority: page == 0 ? RequestPriority.visible : RequestPriority.prefetch,
     );
     if (result == null) {
       // A catalogue that failed keeps its previous items, and no further
@@ -762,22 +1068,29 @@ class _Feed<T extends Object> {
           ];
     _cursors[sourceId] = page;
     _hasMore[sourceId] = result.hasNextPage;
-    _lists[sourceId] = page == 0
-        ? <T>[...items]
-        : <T>[...?_lists[sourceId], ...items];
+    if (page == 0) {
+      final Set<String> seen = <String>{};
+      _lists[sourceId] = <T>[
+        for (final T item in items)
+          if (keyOf == null || seen.add(keyOf!(item))) item,
+      ];
+      return;
+    }
+    final List<T> existing = _lists[sourceId] ?? <T>[];
+    final Set<String> seen = <String>{
+      if (keyOf != null)
+        for (final T item in existing) keyOf!(item),
+    };
+    _lists[sourceId] = <T>[
+      ...existing,
+      for (final T item in items)
+        if (keyOf == null || seen.add(keyOf!(item))) item,
+    ];
   }
 
   PagedResult<T> _snapshot() {
-    final items = latest && _allDated() ? _sortByDate() : _interleave();
+    final items = latest && dateOf != null ? _sortByDate() : _interleave();
     return PagedResult<T>(items: items, hasNextPage: _hasMoreAny);
-  }
-
-  bool _allDated() {
-    final dateOf = this.dateOf;
-    if (dateOf == null) return false;
-    final items = <T>[for (final list in _lists.values) ...list];
-    if (items.isEmpty) return false;
-    return items.every((item) => dateOf(item) != null);
   }
 
   List<T> _interleave() {
@@ -799,16 +1112,23 @@ class _Feed<T extends Object> {
 
   List<T> _sortByDate() {
     final dateOf = this.dateOf!;
-    final entries = <({int position, DateTime date, T item})>[];
+    final List<T> interleaved = _interleave();
+    final entries = <({int position, T item})>[];
     var position = 0;
-    for (final item in _interleave()) {
-      final date = dateOf(item);
-      if (date == null) continue;
-      entries.add((position: position++, date: date, item: item));
+    for (final T item in interleaved) {
+      entries.add((position: position++, item: item));
     }
     entries.sort((a, b) {
-      final byDate = b.date.compareTo(a.date);
-      if (byDate != 0) return byDate;
+      final DateTime? left = dateOf(a.item);
+      final DateTime? right = dateOf(b.item);
+      if (left != null && right != null) {
+        final int byDate = right.compareTo(left);
+        if (byDate != 0) return byDate;
+      } else if (left != null) {
+        return -1;
+      } else if (right != null) {
+        return 1;
+      }
       return a.position.compareTo(b.position);
     });
     return <T>[for (final entry in entries) entry.item];

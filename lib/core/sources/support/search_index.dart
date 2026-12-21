@@ -36,11 +36,18 @@ const List<String> latestAttributes = <String>[
   'doc_ref',
   'poster_uri',
   'poster_url_aniList',
+  'poster',
+  'cover_uri',
   'thumb_uri',
+  'banner_uri',
   'tags',
+  'genres',
   'type',
   'date',
   'title',
+  'rating',
+  'average_rate',
+  'episode_number',
   'filler',
 ];
 

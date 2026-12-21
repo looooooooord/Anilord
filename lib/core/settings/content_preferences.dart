@@ -47,6 +47,21 @@ class ContentPreferences {
     for (final ContentKind kind in kinds) kind.name,
   ];
 
+  /// Reads the stored content choice; a missing or corrupt value means «الكل».
+  static ContentPreferences fromStored(String? raw) {
+    if (raw == null || raw.isEmpty) return const ContentPreferences.all();
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final ContentPreferences value = ContentPreferences.fromJson(decoded);
+        return value.isEmpty ? const ContentPreferences.all() : value;
+      }
+    } on Object {
+      // The default keeps every catalogue available.
+    }
+    return const ContentPreferences.all();
+  }
+
   static ContentPreferences fromJson(List<Object?> names) {
     final Set<ContentKind> kinds = <ContentKind>{
       for (final Object? name in names)
@@ -66,18 +81,9 @@ class ContentPreferencesController extends Notifier<ContentPreferences> {
   @override
   ContentPreferences build() {
     final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
-    final String? raw = preferences.getString(StorageKeys.contentKinds);
-    if (raw == null) return const ContentPreferences.all();
-    try {
-      final Object? decoded = jsonDecode(raw);
-      if (decoded is List) {
-        final ContentPreferences value = ContentPreferences.fromJson(decoded);
-        return value.isEmpty ? const ContentPreferences.all() : value;
-      }
-    } on Object {
-      // The default keeps every catalogue available.
-    }
-    return const ContentPreferences.all();
+    return ContentPreferences.fromStored(
+      preferences.getString(StorageKeys.contentKinds),
+    );
   }
 
   Future<void> toggle(ContentKind kind) async {
@@ -99,7 +105,18 @@ class ContentPreferencesController extends Notifier<ContentPreferences> {
 /// catalogue is disabled, so it is never constructed and never requested.
 final effectiveSourceConfigProvider = Provider<SourceConfig>((ref) {
   final SourceConfig config = ref.watch(sourceConfigProvider);
-  final Set<String> allowed = ref.watch(contentPreferencesProvider).sourceIds;
+  final ContentPreferences preferences = ref.watch(contentPreferencesProvider);
+  return applyContentPreferences(config, preferences);
+});
+
+/// Narrows [config] to the catalogues allowed by [preferences]. A catalogue
+/// outside the choice is disabled, so it is never built and never called.
+/// Shared with the background notification check so it obeys the same choice.
+SourceConfig applyContentPreferences(
+  SourceConfig config,
+  ContentPreferences preferences,
+) {
+  final Set<String> allowed = preferences.sourceIds;
   return SourceConfig(
     version: config.version,
     minAppVersion: config.minAppVersion,
@@ -119,7 +136,7 @@ final effectiveSourceConfigProvider = Provider<SourceConfig>((ref) {
               ),
     },
   );
-});
+}
 
 /// The catalogue ids content from the library or history may come from.
 final visibleSourceIdsProvider = Provider<Set<String>>(

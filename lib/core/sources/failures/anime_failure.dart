@@ -13,6 +13,11 @@ final class NetworkFailure extends AnimeFailure {
   const NetworkFailure();
 }
 
+/// The source is paused by its circuit breaker after repeated failures.
+final class SourceUnavailableFailure extends AnimeFailure {
+  const SourceUnavailableFailure();
+}
+
 /// The requested title or episode does not exist.
 final class NotFoundFailure extends AnimeFailure {
   const NotFoundFailure();

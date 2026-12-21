@@ -256,6 +256,19 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A content-type or +18 change rebuilds the repository: restart the feed
+    // from the newly enabled catalogues instead of keeping old results.
+    ref.listen<AnimeRepository>(animeRepositoryProvider, (
+      AnimeRepository? previous,
+      AnimeRepository next,
+    ) {
+      if (identical(previous, next) || !mounted) return;
+      _entered.clear();
+      _settled.clear();
+      _batch?.cancel();
+      _batch = null;
+      _controller.refresh();
+    });
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);

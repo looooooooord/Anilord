@@ -29,6 +29,7 @@ enum AnimeStatus {
       return AnimeStatus.ongoing;
     }
     if (value.contains('قادم') ||
+        value.contains('قريب') ||
         value.contains('upcoming') ||
         value.contains('not yet') ||
         value.contains('unaired')) {

@@ -6,6 +6,7 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/session/firestore_cache.dart';
+import 'package:anilord/core/startup/startup_guard.dart';
 import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
@@ -31,6 +32,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+bool _crashlyticsReady = false;
+
 Future<void> main() async {
   // A failing frame shows the calm placeholder instead of the red screen.
   ErrorWidget.builder = (FlutterErrorDetails details) =>
@@ -38,11 +41,15 @@ Future<void> main() async {
 
   if (kReleaseMode) {
     FlutterError.onError = (FlutterErrorDetails details) {
-      FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+      if (_crashlyticsReady) {
+        FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+      }
       FlutterError.presentError(details);
     };
     PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      if (_crashlyticsReady) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      }
       return true;
     };
   } else {
@@ -55,53 +62,91 @@ Future<void> main() async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  // A sign-out that could not finish its cache wipe retries here, before any
-  // screen can read a document of the previous account.
-  await clearPendingFirestoreWipe();
-  // The diagnostics log runs in release too; it only holds internal ids.
-  await DiagnosticsLog.instance.initialize();
-  await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
-    DeviceOrientation.portraitUp,
-  ]);
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  MediaKit.ensureInitialized();
+  final StartupGuard startup = StartupGuard();
 
-  final SharedPreferences preferences = await SharedPreferences.getInstance();
-  // The native splash follows the same appearance on the next launch.
-  await syncNativeNightMode(
-    AppThemeModeX.fromName(preferences.getString(StorageKeys.themeMode)).name,
+  // The diagnostics log is the first thing that opens, so every later startup
+  // phase is traced even when one of those phases fails.
+  await startup.step('diagnostics', DiagnosticsLog.instance.initialize);
+
+  SharedPreferences? preferences = await startup.step(
+    'preferences',
+    SharedPreferences.getInstance,
   );
-  await Hive.initFlutter();
-  await _warmBottomLayer();
-  await openDownloadStorage();
-  await openLibraryStorage();
-  await openWatchStatsStorage();
-  try {
-    await NotificationStore.open();
-  } on Object {
-    // The centre stays empty when storage cannot open.
+  if (preferences == null) {
+    // A broken preference store must not exit the app on launch: continue
+    // with an empty in-memory store so the first screen still paints.
+    try {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      preferences = await SharedPreferences.getInstance();
+    } on Object {
+      preferences = null;
+    }
   }
 
+  await startup.step('nativeNightMode', () async {
+    if (preferences == null) return;
+    await syncNativeNightMode(
+      AppThemeModeX.fromName(preferences.getString(StorageKeys.themeMode)).name,
+    );
+  });
+  startup.stepSync('systemChrome', () {
+    unawaited(
+      SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+        DeviceOrientation.portraitUp,
+      ]),
+    );
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  });
+
+  await startup.step(
+    'firebase',
+    Firebase.initializeApp,
+    timeout: const Duration(seconds: 6),
+  );
+  _crashlyticsReady = true;
+
+  await startup.step(
+    'hive',
+    Hive.initFlutter,
+    timeout: const Duration(seconds: 3),
+  );
+  await startup.step('downloadStorage', openDownloadStorage);
+  await startup.step('libraryStorage', openLibraryStorage);
+  await startup.step('watchStatsStorage', openWatchStatsStorage);
+
+  if (preferences == null) {
+    // No preference store at all: paint the fallback rather than crashing.
+    runApp(const AppErrorFallback());
+    return;
+  }
+  final SharedPreferences ready = preferences;
   runApp(
     ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+      overrides: [sharedPreferencesProvider.overrideWithValue(ready)],
       child: const AnilordApp(),
     ),
   );
 
-  // Nothing below is needed for the first frame: the statistics backfill, the
-  // notification channels and the first episode check all wait for it, so a
-  // cold start paints as early as the splash allows.
+  // Nothing below is needed for the first frame. Every step is guarded, so a
+  // missing notification plugin, media engine or cache never breaks the app.
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(_afterFirstFrame(preferences));
+    startup.firstFrame();
+    unawaited(_afterFirstFrame(ready, startup));
   });
 }
 
 /// Deferred start-up work, run once the first frame is on screen.
-Future<void> _afterFirstFrame(SharedPreferences preferences) async {
-  await _backfillWatchStats();
-  await _startNotifications(preferences);
+Future<void> _afterFirstFrame(
+  SharedPreferences preferences,
+  StartupGuard startup,
+) async {
+  await startup.step('pendingFirestoreWipe', clearPendingFirestoreWipe);
+  startup.stepSync('mediaKit', MediaKit.ensureInitialized);
+  await startup.step('splashMark', _warmBottomLayer);
+  await startup.step('notificationStore', NotificationStore.open);
+  await startup.step('watchStatsBackfill', _backfillWatchStats);
+  await startup.step('notifications', () => _startNotifications(preferences));
 }
 
 /// Decodes the splash mark before the first frame, so the hand-off from the

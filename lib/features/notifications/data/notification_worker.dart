@@ -6,6 +6,7 @@ import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/adult_content.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
@@ -176,8 +177,14 @@ abstract final class NotificationRunner {
     final ContentGate gate = ContentGate(
       hidesAdult: !(preferences.getBool(StorageKeys.adultContent) ?? false),
     );
+    final SourceConfig config = applyContentPreferences(
+      _sourceConfig(preferences),
+      ContentPreferences.fromStored(
+        preferences.getString(StorageKeys.contentKinds),
+      ),
+    );
     final AnimeRepository repository = buildAnimeRepository(
-      config: _sourceConfig(preferences),
+      config: config,
       gate: () => gate,
     );
     final PagedResult<LatestEpisode> feed;
