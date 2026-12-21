@@ -5,6 +5,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/support/title_normalization.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/anime_list_card.dart';
 
 /// Small type badge shared by related and search cards: فيلم، أوفا، حلقة خاصة،
 /// قريباً or the series label.
@@ -36,7 +37,7 @@ class AnimeTypeBadge extends StatelessWidget {
     final bool isUpcoming = upcoming;
     final bool isDark = theme.brightness == Brightness.dark;
     final Color color = isUpcoming
-        ? const Color(0xFF3E7BFA)
+        ? animeStatusColor(AnimeStatus.upcoming, scheme)
         : scheme.onSurfaceVariant;
     final String label = isUpcoming
         ? l10n.statusUpcoming

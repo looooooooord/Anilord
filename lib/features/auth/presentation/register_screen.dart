@@ -1,10 +1,11 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -168,11 +169,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   void _show(AuthFailure failure) {
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    showAuthMessage(context, authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+    showAuthMessage(
+      context,
+      authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+    );
   }
 
   void _finish() {
@@ -214,7 +214,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 controller: _displayName,
                 focusNode: _displayNameFocus,
                 label: l10n.labelDisplayName,
-                icon: PhosphorIconsRegular.user,
+                icon: AppIcons.user,
                 textInputAction: TextInputAction.next,
                 autofillHints: const <String>[AutofillHints.name],
                 enabled: !_busy,
@@ -243,7 +243,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 controller: _email,
                 focusNode: _emailFocus,
                 label: l10n.labelEmail,
-                icon: PhosphorIconsRegular.envelopeSimple,
+                icon: AppIcons.envelopeSimple,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autofillHints: const <String>[AutofillHints.email],
@@ -256,7 +256,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 controller: _password,
                 focusNode: _passwordFocus,
                 label: l10n.labelPassword,
-                icon: PhosphorIconsRegular.lockSimple,
+                icon: AppIcons.lockSimple,
                 obscureText: _obscure,
                 textInputAction: TextInputAction.next,
                 autofillHints: const <String>[AutofillHints.newPassword],
@@ -271,7 +271,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 controller: _confirm,
                 focusNode: _confirmFocus,
                 label: l10n.labelConfirmPassword,
-                icon: PhosphorIconsRegular.lockSimple,
+                icon: AppIcons.lockSimple,
                 obscureText: _obscure,
                 textInputAction: TextInputAction.done,
                 enabled: !_busy,

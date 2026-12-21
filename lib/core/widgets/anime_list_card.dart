@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -8,6 +8,8 @@ import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/sources/support/title_normalization.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -56,7 +58,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
          genres: episode.genres,
          rating: episode.rating,
          coverUrl: episode.coverUrl,
-         badge: AnimeCardBadge.episode(episode.episodeNumber),
+         badge: _episodeBadge(episode),
          heroTag: heroTag,
          releasedAt: episode.releasedAt,
          onTap: onTap,
@@ -186,13 +188,16 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
                           const SizedBox(width: AppSpacing.xs),
                         ],
                         if (widget.anime != null) ...[
-                          AnimeTypeBadge.forAnime(
-                            widget.anime!,
-                            compact: true,
-                          ),
+                          AnimeTypeBadge.forAnime(widget.anime!, compact: true),
                           const SizedBox(width: AppSpacing.xs),
                         ],
                         Flexible(child: _badge(context, numbers)),
+                        if (widget.releasedAt != null &&
+                            DateTime.now().difference(widget.releasedAt!) <
+                                const Duration(hours: 24)) ...<Widget>[
+                          const SizedBox(width: AppSpacing.xxs + 2),
+                          const _NewBadge(key: ValueKey<String>('new-badge')),
+                        ],
                       ],
                     ),
                     if (widget.releasedAt != null) ...[
@@ -251,6 +256,23 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
 
     switch (widget.variant) {
       case AnimeCardVariant.episode:
+        if (widget.badge.type != null && widget.badge.episode == null) {
+          return _Pill(
+            label: switch (widget.badge.type!) {
+              AnimeType.movie => l10n.typeMovie,
+              AnimeType.ova => l10n.typeOva,
+              AnimeType.ona => l10n.typeOna,
+              AnimeType.special => l10n.typeSpecial,
+              AnimeType.tv || AnimeType.unknown => l10n.typeTv,
+            },
+            foreground: scheme.onSurfaceVariant,
+            background: scheme.surfaceContainerHighest,
+            textStyle: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          );
+        }
         return _Pill(
           label: numbers.text(l10n.episodeBadge(widget.badge.episode ?? 0)),
           foreground: scheme.primary,
@@ -268,17 +290,29 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
   }
 }
 
-// Kept above the pill so the list and the grid always agree.
-const Color _amber = Color(0xFFF5B301);
+AnimeCardBadge _episodeBadge(LatestEpisode episode) {
+  final AnimeType type = detectAnimeType(title: episode.animeTitle);
+  return type == AnimeType.movie
+      ? AnimeCardBadge.type(type)
+      : AnimeCardBadge.episode(episode.episodeNumber);
+}
 
-Color animeStatusColor(AnimeStatus status, ColorScheme scheme) =>
-    switch (status) {
-      AnimeStatus.ongoing => const Color(0xFF3FA45B),
-      AnimeStatus.completed => scheme.onSurfaceVariant,
-      AnimeStatus.upcoming => const Color(0xFF3E7BFA),
-      AnimeStatus.paused => _amber,
-      AnimeStatus.unknown => scheme.onSurfaceVariant,
-    };
+/// Status label colours shared by the list card, grid card and details page.
+/// Each role has its own light/dark tone so the small pill text keeps AA
+/// contrast on every surface.
+Color animeStatusColor(AnimeStatus status, ColorScheme scheme) {
+  final bool dark = scheme.brightness == Brightness.dark;
+  return switch (status) {
+    AnimeStatus.ongoing =>
+      dark ? AppColors.statusOngoingOnDark : AppColors.statusOngoingOnLight,
+    AnimeStatus.completed => scheme.onSurfaceVariant,
+    AnimeStatus.upcoming =>
+      dark ? AppColors.statusUpcomingOnDark : AppColors.statusUpcomingOnLight,
+    AnimeStatus.paused =>
+      dark ? AppColors.statusPausedOnDark : AppColors.statusPausedOnLight,
+    AnimeStatus.unknown => scheme.onSurfaceVariant,
+  };
+}
 
 String animeStatusLabel(AppLocalizations l10n, AnimeStatus status) =>
     switch (status) {
@@ -331,14 +365,18 @@ class AnimeStatusPill extends StatelessWidget {
 }
 
 class AnimeCardBadge {
-  const AnimeCardBadge._(this.episode, this.status);
+  const AnimeCardBadge._(this.episode, this.status, this.type);
 
-  const AnimeCardBadge.episode(int number) : this._(number, null);
+  const AnimeCardBadge.episode(int number) : this._(number, null, null);
 
-  const AnimeCardBadge.status(AnimeStatus status) : this._(null, status);
+  const AnimeCardBadge.status(AnimeStatus status) : this._(null, status, null);
+
+  const AnimeCardBadge.type(AnimeType animeType)
+    : this._(null, null, animeType);
 
   final int? episode;
   final AnimeStatus? status;
+  final AnimeType? type;
 }
 
 /// The muted clock row under an episode card, refreshed every minute.
@@ -360,7 +398,7 @@ class _ReleaseTime extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Icon(
-          PhosphorIconsRegular.clock,
+          AppIcons.clock,
           size: 13,
           color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
         ),
@@ -371,13 +409,33 @@ class _ReleaseTime extends ConsumerWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.numeric(
-              Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// «جديد»: shown on episodes released in the last 24 hours.
+class _NewBadge extends StatelessWidget {
+  const _NewBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool isDark = theme.brightness == Brightness.dark;
+    return _Pill(
+      label: AppLocalizations.of(context).newBadge,
+      foreground: scheme.primary,
+      background: scheme.primary.withValues(alpha: isDark ? 0.2 : 0.12),
+      textStyle: theme.textTheme.labelSmall?.copyWith(
+        color: scheme.primary,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 }

@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_colors.dart';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/format/app_numbers.dart';
@@ -176,11 +179,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } on AuthFailure catch (failure) {
       if (mounted) {
         _message(
-          authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ),
+          authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
         );
       }
     } on Object {
@@ -327,10 +326,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await _guard(() async {
       await ref
           .read(authControllerProvider.notifier)
-          .updateDetails(
-            age: age,
-            birthDate: birthDateFromAge(age),
-          );
+          .updateDetails(age: age, birthDate: birthDateFromAge(age));
       if (mounted) _message(l10n.profileSaved);
     });
   }
@@ -411,11 +407,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (confirmed != true || !mounted) return;
     await _guard(() async {
       try {
-        await ref.read(authControllerProvider.notifier).unlinkProvider(provider);
+        await ref
+            .read(authControllerProvider.notifier)
+            .unlinkProvider(provider);
       } on AuthRequiresRecentLoginFailure {
         await _reauthForSensitiveAction();
         if (!mounted) return;
-        await ref.read(authControllerProvider.notifier).unlinkProvider(provider);
+        await ref
+            .read(authControllerProvider.notifier)
+            .unlinkProvider(provider);
       }
       if (mounted) _message(l10n.providerUnlinked);
     });
@@ -425,11 +425,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AppUser user = _user;
     if (user.hasProvider('google') && !user.hasProvider('email')) {
-      await ref.read(authControllerProvider.notifier).reauthenticate(google: true);
+      await ref
+          .read(authControllerProvider.notifier)
+          .reauthenticate(google: true);
       return;
     }
     if (user.hasProvider('google') && user.hasProvider('email')) {
-      await ref.read(authControllerProvider.notifier).reauthenticate(google: true);
+      await ref
+          .read(authControllerProvider.notifier)
+          .reauthenticate(google: true);
       return;
     }
     final String? password = await AppSheets.raw<String>(
@@ -466,23 +470,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return SyncModeX.fromName(prefs.getString(SyncModeX.preferenceKey));
   }
 
-  String _syncModeLabel(AppLocalizations l10n, SyncMode mode) =>
-      switch (mode) {
-        SyncMode.off => l10n.syncModeOff,
-        SyncMode.instant => l10n.syncModeInstant,
-        SyncMode.hourly => l10n.syncModeHourly,
-        SyncMode.sixHours => l10n.syncModeSixHours,
-        SyncMode.daily => l10n.syncModeDaily,
-      };
+  String _syncModeLabel(AppLocalizations l10n, SyncMode mode) => switch (mode) {
+    SyncMode.off => l10n.syncModeOff,
+    SyncMode.instant => l10n.syncModeInstant,
+    SyncMode.hourly => l10n.syncModeHourly,
+    SyncMode.sixHours => l10n.syncModeSixHours,
+    SyncMode.daily => l10n.syncModeDaily,
+  };
 
-  String _syncModeHint(AppLocalizations l10n, SyncMode mode) =>
-      switch (mode) {
-        SyncMode.off => l10n.syncModeOffHint,
-        SyncMode.instant => l10n.syncModeInstantHint,
-        SyncMode.hourly => l10n.syncModeScheduledHint,
-        SyncMode.sixHours => l10n.syncModeScheduledHint,
-        SyncMode.daily => l10n.syncModeScheduledHint,
-      };
+  String _syncModeHint(AppLocalizations l10n, SyncMode mode) => switch (mode) {
+    SyncMode.off => l10n.syncModeOffHint,
+    SyncMode.instant => l10n.syncModeInstantHint,
+    SyncMode.hourly => l10n.syncModeScheduledHint,
+    SyncMode.sixHours => l10n.syncModeScheduledHint,
+    SyncMode.daily => l10n.syncModeScheduledHint,
+  };
 
   Future<void> _chooseSyncMode() async {
     if (_busy) return;
@@ -496,8 +498,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         builder: (BuildContext sheetContext) => _SyncModeList(
           selected: current,
           l10n: l10n,
-          onSelected: (SyncMode mode) =>
-              Navigator.of(sheetContext).pop(mode),
+          onSelected: (SyncMode mode) => Navigator.of(sheetContext).pop(mode),
         ),
       ),
     );
@@ -526,9 +527,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (user.isGuest) return;
     setState(() => _syncingNow = true);
     try {
-      final bool ok = await ref
-          .read(syncServiceProvider)
-          .syncNow(uid: user.id);
+      final bool ok = await ref.read(syncServiceProvider).syncNow(uid: user.id);
       if (!mounted) return;
       _message(ok ? l10n.syncNowSuccess : l10n.syncNowFailed);
     } catch (_) {
@@ -543,9 +542,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final DateTime local = at.toLocal();
     final MaterialLocalizations material = MaterialLocalizations.of(context);
     final String date = material.formatMediumDate(local);
-    final String time = material.formatTimeOfDay(
-      TimeOfDay.fromDateTime(local),
-    );
+    final String time = material.formatTimeOfDay(TimeOfDay.fromDateTime(local));
     return '$date • $time';
   }
 
@@ -553,32 +550,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ThemeData theme = Theme.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
     final SyncMode mode = _syncMode;
-    final bool working =
-        _syncingNow || state.status == SyncStatus.syncing;
+    final bool working = _syncingNow || state.status == SyncStatus.syncing;
     final String status = syncStatusText(l10n, mode, state.status);
     return SettingsSection(
       title: l10n.syncLabel,
       children: <Widget>[
         SettingsRow(
-          icon: PhosphorIconsRegular.arrowsClockwise,
+          icon: AppIcons.arrowsClockwise,
           title: l10n.syncModeTitle,
           value: _syncModeLabel(l10n, mode),
           subtitle: _syncModeHint(l10n, mode),
           onTap: _busy ? null : _chooseSyncMode,
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.clockCounterClockwise,
+          icon: AppIcons.clockCounterClockwise,
           title: l10n.syncLastTimeTitle,
           value: _formatSyncTime(context, state.lastSyncedAt),
         ),
         if (state.pendingChanges > 0)
           SettingsRow(
-            icon: PhosphorIconsRegular.cloudArrowUp,
+            icon: AppIcons.cloudArrowUp,
             title: l10n.syncPendingTitle,
             value: l10n.syncPendingCount(state.pendingChanges),
           ),
         SettingsRow(
-          icon: PhosphorIconsRegular.arrowClockwise,
+          icon: AppIcons.arrowClockwise,
           title: l10n.syncNowAction,
           subtitle: status,
           enabled: !working && !_busy,
@@ -714,7 +710,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: scheme.surface,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         leadingWidth: 64,
@@ -725,8 +721,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             tooltip: l10n.backLabel,
             icon: Icon(
               Directionality.of(context) == TextDirection.rtl
-                  ? PhosphorIconsRegular.arrowRight
-                  : PhosphorIconsRegular.arrowLeft,
+                  ? AppIcons.arrowRight
+                  : AppIcons.arrowLeft,
             ),
           ),
         ),
@@ -750,7 +746,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 title: l10n.accountInfoSection,
                 children: <Widget>[
                   SettingsRow(
-                    icon: PhosphorIconsRegular.identificationBadge,
+                    icon: AppIcons.identificationBadge,
                     title: l10n.displayNameLabel,
                     value: user.displayName,
                     trailing: nextDisplayName == null
@@ -759,7 +755,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     onTap: _busy ? null : _editDisplayName,
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.at,
+                    icon: AppIcons.at,
                     title: l10n.usernameLabel,
                     value: user.username == null ? null : '@${user.username}',
                     trailing: nextUsername == null
@@ -768,7 +764,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     onTap: _busy ? null : _editUsername,
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.envelopeSimple,
+                    icon: AppIcons.envelopeSimple,
                     title: l10n.emailLabel,
                     value: user.email ?? l10n.notSet,
                     onTap: user.hasProvider('email') && !_busy
@@ -776,7 +772,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         : null,
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.calendarBlank,
+                    icon: AppIcons.calendarBlank,
                     title: l10n.ageLabel,
                     value: user.age == null
                         ? l10n.notSet
@@ -789,7 +785,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         : () => _message(l10n.birthDateLockedToast),
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.globe,
+                    icon: AppIcons.globe,
                     title: l10n.countryLabel,
                     value: country == null
                         ? l10n.notSet
@@ -804,7 +800,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         : () => _message(l10n.countryLockedToast),
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.translate,
+                    icon: AppIcons.translate,
                     title: l10n.appLanguageLabel,
                     value: language == 'ar'
                         ? l10n.languageArabic
@@ -813,7 +809,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         _chooseLanguage(language == 'ar' ? 'en' : 'ar'),
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.clockCounterClockwise,
+                    icon: AppIcons.clockCounterClockwise,
                     title: l10n.joinedLabel,
                     value: user.joinedAt == null
                         ? l10n.notSet
@@ -824,23 +820,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
               ValueListenableBuilder<SyncState>(
                 valueListenable: ref.read(syncServiceProvider).syncState,
-                builder:
-                    (
-                      BuildContext context,
-                      SyncState state,
-                      Widget? child,
-                    ) => _syncSection(context, state),
+                builder: (
+                  BuildContext context,
+                  SyncState state,
+                  Widget? child,
+                ) => _syncSection(context, state),
               ),
               SettingsSection(
                 title: l10n.accountSettingsSection,
                 children: <Widget>[
                   SettingsRow(
-                    icon: PhosphorIconsRegular.lockSimple,
+                    icon: AppIcons.lockSimple,
                     title: l10n.changePasswordTitle,
                     onTap: _busy ? null : _editPassword,
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.linkSimple,
+                    icon: AppIcons.linkSimple,
                     title: l10n.linkingTitle,
                     footer: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -865,13 +860,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.signOut,
+                    icon: AppIcons.signOut,
                     title: l10n.signOutAction,
                     destructive: true,
                     onTap: _busy ? null : _signOut,
                   ),
                   SettingsRow(
-                    icon: PhosphorIconsRegular.trash,
+                    icon: AppIcons.trash,
                     title: l10n.deleteAccountAction,
                     destructive: true,
                     onTap: _busy ? null : _deleteAccount,
@@ -911,7 +906,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(
-                  PhosphorIconsFill.checkCircle,
+                  AppIcons.checkCircleFill,
                   size: 15,
                   color: scheme.onSurfaceVariant,
                 ),
@@ -991,7 +986,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(7),
                           child: Icon(
-                            PhosphorIconsRegular.camera,
+                            AppIcons.camera,
                             size: 17,
                             color: scheme.onSurfaceVariant,
                           ),
@@ -1129,13 +1124,13 @@ class _AvatarSheet extends StatelessWidget {
             ),
           ),
           tile(
-            PhosphorIconsRegular.imageSquare,
+            AppIcons.imageSquare,
             l10n.chooseFromGallery,
             () => Navigator.of(context).pop(const _AvatarChoice.pick()),
           ),
           if (hasPhoto)
             tile(
-              PhosphorIconsRegular.trash,
+              AppIcons.trash,
               l10n.removePhoto,
               () => Navigator.of(context).pop(const _AvatarChoice.remove()),
             ),
@@ -1152,7 +1147,7 @@ class _LockedClockIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Icon(
-      PhosphorIconsRegular.clock,
+      AppIcons.clock,
       size: 15,
       color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
     );
@@ -1300,7 +1295,7 @@ class _ChangeLockedPopupState extends State<_ChangeLockedPopup> {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                PhosphorIconsRegular.lockSimple,
+                AppIcons.lockSimple,
                 size: 26,
                 color: scheme.onSurfaceVariant,
               ),
@@ -1324,7 +1319,10 @@ class _ChangeLockedPopupState extends State<_ChangeLockedPopup> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  cell(CountdownParts.twoDigits(parts.days), l10n.countdownDays),
+                  cell(
+                    CountdownParts.twoDigits(parts.days),
+                    l10n.countdownDays,
+                  ),
                   colon,
                   cell(
                     CountdownParts.twoDigits(parts.hours),
@@ -1485,7 +1483,7 @@ class _DisplayNameEditorState extends ConsumerState<_DisplayNameEditor> {
             focusNode: _focus,
             autofocus: true,
             label: l10n.displayNameLabel,
-            icon: PhosphorIconsRegular.user,
+            icon: AppIcons.user,
             textInputAction: TextInputAction.done,
             autofillHints: const <String>[AutofillHints.name],
             enabled: !_saving && !_saved,
@@ -1516,7 +1514,7 @@ class _DisplayNameEditorState extends ConsumerState<_DisplayNameEditor> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : _saved
-                ? const Icon(PhosphorIconsRegular.check, size: 20)
+                ? const Icon(AppIcons.check, size: 20)
                 : Text(l10n.saveChanges),
           ),
         ],
@@ -1526,10 +1524,7 @@ class _DisplayNameEditorState extends ConsumerState<_DisplayNameEditor> {
 }
 
 class _UsernameEditor extends ConsumerStatefulWidget {
-  const _UsernameEditor({
-    required this.current,
-    required this.displayNameHint,
-  });
+  const _UsernameEditor({required this.current, required this.displayNameHint});
 
   final String current;
   final String displayNameHint;
@@ -1539,7 +1534,8 @@ class _UsernameEditor extends ConsumerStatefulWidget {
 }
 
 class _UsernameEditorState extends ConsumerState<_UsernameEditor> {
-  final GlobalKey<UsernameFieldState> _fieldKey = GlobalKey<UsernameFieldState>();
+  final GlobalKey<UsernameFieldState> _fieldKey =
+      GlobalKey<UsernameFieldState>();
   late final TextEditingController _controller = TextEditingController(
     text: widget.current,
   );
@@ -1589,9 +1585,7 @@ class _UsernameEditorState extends ConsumerState<_UsernameEditor> {
       _error = null;
     });
     try {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateUsername(username);
+      await ref.read(authControllerProvider.notifier).updateUsername(username);
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -1701,7 +1695,7 @@ class _UsernameEditorState extends ConsumerState<_UsernameEditor> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : _saved
-                ? const Icon(PhosphorIconsRegular.check, size: 20)
+                ? const Icon(AppIcons.check, size: 20)
                 : Text(l10n.saveChanges),
           ),
         ],
@@ -1894,7 +1888,7 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
               AuthTextField(
                 controller: _current,
                 label: l10n.currentPasswordLabel,
-                icon: PhosphorIconsRegular.lockSimple,
+                icon: AppIcons.lockSimple,
                 obscureText: !_showCurrent,
                 onToggleVisibility: () =>
                     setState(() => _showCurrent = !_showCurrent),
@@ -1908,7 +1902,7 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
                 controller: _next,
                 focusNode: _nextFocus,
                 label: l10n.newPasswordLabel,
-                icon: PhosphorIconsRegular.lock,
+                icon: AppIcons.lock,
                 obscureText: !_showNext,
                 onToggleVisibility: () =>
                     setState(() => _showNext = !_showNext),
@@ -1922,7 +1916,7 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
                 controller: _confirm,
                 focusNode: _confirmFocus,
                 label: l10n.confirmPasswordLabel,
-                icon: PhosphorIconsRegular.lock,
+                icon: AppIcons.lock,
                 obscureText: !_showNext,
                 textInputAction: TextInputAction.done,
                 validator: (String? value) =>
@@ -2073,11 +2067,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
 }
 
 /// The line under the sync control: what the sync is doing right now.
-String syncStatusText(
-  AppLocalizations l10n,
-  SyncMode mode,
-  SyncStatus status,
-) {
+String syncStatusText(AppLocalizations l10n, SyncMode mode, SyncStatus status) {
   if (mode.isOff || status == SyncStatus.off) return l10n.syncStatusOff;
   switch (status) {
     case SyncStatus.off:
@@ -2140,8 +2130,8 @@ class _SyncModeList extends StatelessWidget {
                 children: <Widget>[
                   Icon(
                     mode == selected
-                        ? PhosphorIconsFill.checkCircle
-                        : PhosphorIconsRegular.circle,
+                        ? AppIcons.checkCircleFill
+                        : AppIcons.circle,
                     size: 22,
                     color: mode == selected
                         ? scheme.primary
@@ -2152,10 +2142,7 @@ class _SyncModeList extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          label(mode),
-                          style: theme.textTheme.bodyLarge,
-                        ),
+                        Text(label(mode), style: theme.textTheme.bodyLarge),
                         const SizedBox(height: 2),
                         Text(
                           hint(mode),
@@ -2238,7 +2225,7 @@ class _EmailLinkSheetState extends State<_EmailLinkSheet> {
               AuthTextField(
                 controller: _password,
                 label: l10n.labelPassword,
-                icon: PhosphorIconsRegular.lockSimple,
+                icon: AppIcons.lockSimple,
                 obscureText: _obscure,
                 autofillHints: const <String>[AutofillHints.newPassword],
                 textInputAction: TextInputAction.done,
@@ -2329,7 +2316,7 @@ class _EmailChangeSheetState extends State<_EmailChangeSheet> {
               AuthTextField(
                 controller: _email,
                 label: l10n.emailVerificationNewEmail,
-                icon: PhosphorIconsRegular.envelopeSimple,
+                icon: AppIcons.envelopeSimple,
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const <String>[AutofillHints.email],
                 textInputAction: TextInputAction.done,
@@ -2390,11 +2377,13 @@ class _DeleteProgressDialogState extends State<_DeleteProgressDialog> {
     } on AuthFailure catch (failure) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      widget.onFailed(authFailureMessage(
-              widget.l10n,
-              failure,
-              numbers: appNumbersOf(context),
-            ));
+      widget.onFailed(
+        authFailureMessage(
+          widget.l10n,
+          failure,
+          numbers: appNumbersOf(context),
+        ),
+      );
     } on Object {
       if (!mounted) return;
       Navigator.of(context).pop();

@@ -1179,5 +1179,21 @@
         "type": "String"
       }
     }
-  }
+  },
+  "backToTopTooltip": "العودة إلى الأعلى",
+  "settingsGroupWatch": "المشاهدة",
+  "settingsGroupApp": "التطبيق",
+  "settingsGroupOther": "أخرى",
+  "settingsSectionPrivacy": "الخصوصية والأمان",
+  "settingsSectionHelp": "المساعدة",
+  "settingsHelpGuide": "دليل الاستخدام",
+  "settingsHelpFaq": "الأسئلة الشائعة",
+  "settingsHelpGuideHint": "كيف تشاهد وتنزّل وتحفظ أعمالك",
+  "settingsReset": "إعادة ضبط الإعدادات",
+  "settingsResetTitle": "إعادة ضبط الإعدادات؟",
+  "settingsResetBody": "ستعود خيارات المظهر واللغة والمشغّل والتنزيل والإشعارات إلى الافتراضي. تبقى مكتبتك وتنزيلاتك وحسابك كما هي.",
+  "settingsResetDone": "أُعيد ضبط الإعدادات",
+  "helpContactTitle": "تواصل معنا",
+  "helpContactBody": "لم تجد إجابة؟ راسلنا على {email}.",
+  "offlineStrip": "لا يوجد اتصال بالإنترنت — نعرض المحتوى المحفوظ."
 }

@@ -1,10 +1,11 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
@@ -97,11 +98,10 @@ class _EmailVerificationScreenState
       _startCountdown();
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      showAuthMessage(context, authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      showAuthMessage(
+        context,
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
     } on Object {
       if (mounted) showAuthMessage(context, l10n.authErrorUnknown);
     } finally {
@@ -166,11 +166,10 @@ class _EmailVerificationScreenState
       showAuthMessage(context, l10n.emailVerificationChangeSent);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      showAuthMessage(context, authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      showAuthMessage(
+        context,
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
     } on Object {
       if (mounted) showAuthMessage(context, l10n.authErrorUnknown);
     } finally {
@@ -199,7 +198,7 @@ class _EmailVerificationScreenState
             children: <Widget>[
               const SizedBox(height: AppSpacing.xxl),
               Icon(
-                PhosphorIconsRegular.envelopeSimple,
+                AppIcons.envelopeSimple,
                 size: 64,
                 color: scheme.primary,
               ).animate().fadeIn(duration: AppDurations.slow),
@@ -396,7 +395,7 @@ class _NewEmailSheetState extends State<_NewEmailSheet> {
             AuthTextField(
               controller: _email,
               label: l10n.emailVerificationNewEmail,
-              icon: PhosphorIconsRegular.envelopeSimple,
+              icon: AppIcons.envelopeSimple,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               autofillHints: const <String>[AutofillHints.email],

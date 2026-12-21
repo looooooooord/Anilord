@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -96,7 +97,7 @@ class _ChoiceSheet<T> extends StatelessWidget {
                         ),
                         if (isSelected)
                           Icon(
-                            PhosphorIconsFill.checkCircle,
+                            AppIcons.checkCircleFill,
                             size: 20,
                             color: scheme.primary,
                           ),
@@ -148,10 +149,10 @@ class _SubtitleSheet extends ConsumerWidget {
   const _SubtitleSheet();
 
   static const List<Color> _colors = <Color>[
-    Colors.white,
-    Color(0xFFFFEB3B),
-    Color(0xFF4DD0E1),
-    Color(0xFF81C784),
+    AppColors.mediaWhite,
+    AppColors.subtitleYellow,
+    AppColors.subtitleCyan,
+    AppColors.subtitleGreen,
   ];
 
   @override
@@ -203,7 +204,10 @@ class _SubtitleSheet extends ConsumerWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: <Color>[Color(0xFF2A2433), Color(0xFF0B0A0D)],
+                  colors: <Color>[
+                    AppColors.previewTop,
+                    AppColors.previewBottom,
+                  ],
                 ),
               ),
               child: Container(
@@ -212,7 +216,7 @@ class _SubtitleSheet extends ConsumerWidget {
                   vertical: AppSpacing.xxs,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(
+                  color: AppColors.mediaScrim.withValues(
                     alpha: prefs.subtitleBackdropAlpha,
                   ),
                   borderRadius: BorderRadius.circular(AppRadii.small),
@@ -220,7 +224,7 @@ class _SubtitleSheet extends ConsumerWidget {
                 child: Text(
                   l10n.subtitlePreview,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: theme.textTheme.bodyLarge?.copyWith(
                     color: Color(prefs.subtitleColor),
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -355,7 +359,7 @@ class _PillChoice extends StatelessWidget {
               : scheme.surfaceContainerHighest,
           borderRadius: AppRadii.pillShape,
           border: Border.all(
-            color: selected ? scheme.primary : Colors.transparent,
+            color: selected ? scheme.primary : AppColors.transparent,
           ),
         ),
         child: Text(

@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:toastification/toastification.dart';
 
 import 'package:anilord/core/theme/app_colors.dart';
@@ -19,6 +19,21 @@ abstract final class AppToast {
     '/library',
     '/settings',
   };
+
+  static ToastificationItem? _current;
+  static String? _lastMessage;
+  static DateTime? _lastShownAt;
+
+  /// The same message is not repeated inside this window.
+  static const Duration _suppressWindow = Duration(milliseconds: 2500);
+
+  /// Visible for tests: clears the single-toast state between test cases.
+  @visibleForTesting
+  static void resetForTests() {
+    _current = null;
+    _lastMessage = null;
+    _lastShownAt = null;
+  }
 
   static bool _showsNavBar(BuildContext context) {
     try {
@@ -87,6 +102,15 @@ abstract final class AppToast {
     VoidCallback? onAction,
     AppToastKind kind = AppToastKind.info,
   }) {
+    final DateTime now = DateTime.now();
+    if (message == _lastMessage &&
+        _lastShownAt != null &&
+        now.difference(_lastShownAt!) < _suppressWindow) {
+      return;
+    }
+    _lastMessage = message;
+    _lastShownAt = now;
+
     final ThemeData? theme = context == null ? null : Theme.of(context);
     final ColorScheme? scheme = theme?.colorScheme;
     final bool dark = theme?.brightness == Brightness.dark;
@@ -95,23 +119,27 @@ abstract final class AppToast {
       AppToastKind.success =>
         semantic?.success ??
             (dark ? AppColors.successOnDark : AppColors.successOnLight),
-      AppToastKind.info => scheme?.onSurfaceVariant,
+      AppToastKind.info =>
+        semantic?.info ?? (dark ? AppColors.infoOnDark : AppColors.infoOnLight),
       AppToastKind.warning =>
         semantic?.warning ??
             (dark ? AppColors.warningOnDark : AppColors.warningOnLight),
-      AppToastKind.error => scheme?.error,
+      AppToastKind.error => scheme?.error ?? semantic?.error,
     };
     final IconData icon = switch (kind) {
-      AppToastKind.success => PhosphorIconsFill.checkCircle,
-      AppToastKind.info => PhosphorIconsFill.info,
-      AppToastKind.warning => PhosphorIconsFill.warning,
-      AppToastKind.error => PhosphorIconsFill.warningOctagon,
+      AppToastKind.success => AppIcons.checkCircleFill,
+      AppToastKind.info => AppIcons.info,
+      AppToastKind.warning => AppIcons.warning,
+      AppToastKind.error => AppIcons.warningOctagonFill,
     };
 
-    ToastificationItem? current;
+    // One toast at a time: a new message replaces the visible one instead of
+    // stacking above it or over the navigation dock.
+    final ToastificationItem? previous = _current;
+    if (previous != null) toastification.dismiss(previous);
     bool handled = false;
 
-    current = toastification.show(
+    _current = toastification.show(
       context: context,
       type: switch (kind) {
         AppToastKind.success => ToastificationType.success,
@@ -166,7 +194,7 @@ abstract final class AppToast {
               onPressed: () {
                 if (handled) return;
                 handled = true;
-                final ToastificationItem? shown = current;
+                final ToastificationItem? shown = _current;
                 if (shown != null) toastification.dismiss(shown);
                 onAction?.call();
               },

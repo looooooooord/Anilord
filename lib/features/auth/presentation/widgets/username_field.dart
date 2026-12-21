@@ -1,10 +1,12 @@
 import 'dart:async';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_colors.dart';
@@ -198,11 +200,7 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
       },
     );
     if (_disposed || !mounted || verified.isEmpty) return;
-    if (!_machine.setSuggestions(
-      username,
-      verified,
-      requestId: requestId,
-    )) {
+    if (!_machine.setSuggestions(username, verified, requestId: requestId)) {
       return;
     }
     if (!mounted) return;
@@ -242,8 +240,9 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
       UsernameStatus.available => semantic.success,
       UsernameStatus.taken => scheme.error,
       UsernameStatus.invalid => semantic.warning,
-      UsernameStatus.checking =>
-        scheme.onSurfaceVariant.withValues(alpha: 0.85),
+      UsernameStatus.checking => scheme.onSurfaceVariant.withValues(
+        alpha: 0.85,
+      ),
       UsernameStatus.unknown => scheme.onSurfaceVariant,
       UsernameStatus.empty => scheme.onSurfaceVariant,
     };
@@ -264,7 +263,7 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
           focusNode: widget.focusNode,
           autofocus: widget.autofocus,
           label: widget.label ?? l10n.labelUsername,
-          icon: PhosphorIconsRegular.at,
+          icon: AppIcons.at,
           prefixText: '@',
           textInputAction: widget.textInputAction,
           enabled: widget.enabled,
@@ -273,21 +272,22 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
           onFieldSubmitted: widget.onFieldSubmitted,
           autofillHints: const <String>[AutofillHints.username],
           inputFormatters: <TextInputFormatter>[
-            TextInputFormatter.withFunction(
-              (TextEditingValue oldValue, TextEditingValue newValue) {
-                final String text = formatUsernameInput(newValue.text);
-                if (text == newValue.text) return newValue;
-                final int offset = newValue.selection.isValid
-                    ? math.min(newValue.selection.baseOffset, text.length)
-                    : text.length;
-                return newValue.copyWith(
-                  text: text,
-                  selection: TextSelection.collapsed(
-                    offset: offset.clamp(0, text.length),
-                  ),
-                );
-              },
-            ),
+            TextInputFormatter.withFunction((
+              TextEditingValue oldValue,
+              TextEditingValue newValue,
+            ) {
+              final String text = formatUsernameInput(newValue.text);
+              if (text == newValue.text) return newValue;
+              final int offset = newValue.selection.isValid
+                  ? math.min(newValue.selection.baseOffset, text.length)
+                  : text.length;
+              return newValue.copyWith(
+                text: text,
+                selection: TextSelection.collapsed(
+                  offset: offset.clamp(0, text.length),
+                ),
+              );
+            }),
           ],
         ),
         if (state.status != UsernameStatus.empty)
@@ -312,13 +312,12 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
                 else
                   Icon(
                     switch (state.status) {
-                      UsernameStatus.available => PhosphorIconsFill.checkCircle,
-                      UsernameStatus.taken => PhosphorIconsFill.xCircle,
-                      UsernameStatus.invalid =>
-                        PhosphorIconsRegular.warningCircle,
-                      UsernameStatus.unknown => PhosphorIconsRegular.cloudSlash,
-                      UsernameStatus.empty => PhosphorIconsRegular.circle,
-                      UsernameStatus.checking => PhosphorIconsRegular.circle,
+                      UsernameStatus.available => AppIcons.checkCircleFill,
+                      UsernameStatus.taken => AppIcons.xCircleFill,
+                      UsernameStatus.invalid => AppIcons.warningCircle,
+                      UsernameStatus.unknown => AppIcons.cloudSlash,
+                      UsernameStatus.empty => AppIcons.circle,
+                      UsernameStatus.checking => AppIcons.circle,
                     },
                     size: 15,
                     color: statusColor,
@@ -348,7 +347,8 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
               ],
             ),
           ),
-        if (state.status == UsernameStatus.taken && state.suggestions.isNotEmpty)
+        if (state.status == UsernameStatus.taken &&
+            state.suggestions.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start: AppSpacing.xs,
@@ -362,7 +362,7 @@ class UsernameFieldState extends ConsumerState<UsernameField> {
                 for (final String suggestion in state.suggestions.take(3))
                   ActionChip(
                     avatar: Icon(
-                      PhosphorIconsRegular.plus,
+                      AppIcons.plus,
                       size: 13,
                       color: scheme.primary,
                     ),

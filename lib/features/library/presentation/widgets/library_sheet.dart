@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -72,14 +73,14 @@ class _LibrarySheet extends ConsumerWidget {
               ),
             ),
             trailing: current?.section == section
-                ? Icon(PhosphorIconsFill.check, color: scheme.primary, size: 20)
+                ? Icon(AppIcons.checkFill, color: scheme.primary, size: 20)
                 : null,
             onTap: () => _select(context, ref, section),
           ),
         if (current != null) ...<Widget>[
           const Divider(height: AppSpacing.md),
           ListTile(
-            leading: Icon(PhosphorIconsRegular.trash, color: scheme.error),
+            leading: Icon(AppIcons.trash, color: scheme.error),
             title: Text(
               l10n.removeFromLibrary,
               style: theme.textTheme.bodyLarge?.copyWith(color: scheme.error),

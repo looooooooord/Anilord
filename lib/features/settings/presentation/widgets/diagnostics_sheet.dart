@@ -1,7 +1,8 @@
 import 'dart:io';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
@@ -28,7 +29,9 @@ class _DiagnosticsActions extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final String? path = await DiagnosticsLog.instance.filePath();
     if (path == null) {
-      if (context.mounted) AppToast.error(context, l10n.diagnosticsExportFailed);
+      if (context.mounted) {
+        AppToast.error(context, l10n.diagnosticsExportFailed);
+      }
       return;
     }
     final File file = File(path);
@@ -46,7 +49,9 @@ class _DiagnosticsActions extends StatelessWidget {
         ),
       );
     } on Object {
-      if (context.mounted) AppToast.error(context, l10n.diagnosticsExportFailed);
+      if (context.mounted) {
+        AppToast.error(context, l10n.diagnosticsExportFailed);
+      }
     }
   }
 
@@ -67,13 +72,13 @@ class _DiagnosticsActions extends StatelessWidget {
       children: <Widget>[
         _row(
           context,
-          icon: PhosphorIconsRegular.export,
+          icon: AppIcons.export,
           label: l10n.diagnosticsExport,
           onTap: () => _export(context),
         ),
         _row(
           context,
-          icon: PhosphorIconsRegular.trash,
+          icon: AppIcons.trash,
           label: l10n.diagnosticsClear,
           onTap: () => _clear(context),
           destructive: true,

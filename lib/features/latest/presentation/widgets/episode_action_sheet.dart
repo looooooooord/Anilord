@@ -1,8 +1,8 @@
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -120,7 +120,7 @@ class _EpisodeActions extends ConsumerWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
                               Icon(
-                                PhosphorIconsRegular.clock,
+                                AppIcons.clock,
                                 size: 13,
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -170,7 +170,7 @@ class _EpisodeActions extends ConsumerWidget {
                     minimumSize: const Size.fromHeight(52),
                     shape: const StadiumBorder(),
                   ),
-                  icon: const Icon(PhosphorIconsFill.play, size: 18),
+                  icon: const Icon(AppIcons.playFill, size: 18),
                   label: Text(
                     l10n.watchNow,
                     maxLines: 1,
@@ -192,7 +192,7 @@ class _EpisodeActions extends ConsumerWidget {
                     minimumSize: const Size.fromHeight(52),
                     shape: const StadiumBorder(),
                   ),
-                  icon: const Icon(PhosphorIconsRegular.info, size: 18),
+                  icon: const Icon(AppIcons.info, size: 18),
                   label: Text(
                     l10n.detailsAction,
                     maxLines: 1,

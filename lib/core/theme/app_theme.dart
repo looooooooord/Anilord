@@ -16,8 +16,9 @@ abstract final class AppTheme {
 
   /// Neutral canvases: white cards on an off-white page, charcoal or true
   /// black on the two dark appearances.
-  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightSurface = AppColors.surfaceOnLight;
   static const Color lightScaffold = Color(0xFFF6F6F7);
+  static const Color blackSurface = AppColors.splashDark;
 
   static const Color hairlineAlpha = Color(0x14000000);
 
@@ -71,8 +72,13 @@ abstract final class AppTheme {
     // Dark and black soften their text: 87% for primary, 60% for secondary
     // and 38% for disabled. The roles carry it, so every widget follows,
     // and the contrast stays well above AA on charcoal and true black.
+    final Color error = isDark ? AppColors.errorOnDark : AppColors.errorOnLight;
     final ColorScheme scheme = base.colorScheme.copyWith(
-      surfaceTint: Colors.transparent,
+      surfaceTint: AppColors.transparent,
+      primary: isDark ? AppColors.redOnDark : AppColors.redOnLight,
+      onPrimary: AppColors.surfaceOnLight,
+      error: error,
+      onError: isDark ? AppTheme.blackSurface : AppColors.surfaceOnLight,
       onSurface: isDark
           ? base.colorScheme.onSurface.withValues(alpha: 0.87)
           : base.colorScheme.onSurface,
@@ -121,19 +127,25 @@ abstract final class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: base.scaffoldBackgroundColor,
         foregroundColor: scheme.onSurface,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: AppSpacing.xl,
         toolbarHeight: AppAppBar.height,
         titleTextStyle: textTheme.headlineMedium,
-        iconTheme: IconThemeData(size: 24, color: scheme.onSurface),
-        actionsIconTheme: IconThemeData(size: 24, color: scheme.onSurface),
+        iconTheme: IconThemeData(
+          size: AppSizes.iconLarge,
+          color: scheme.onSurface,
+        ),
+        actionsIconTheme: IconThemeData(
+          size: AppSizes.iconLarge,
+          color: scheme.onSurface,
+        ),
       ),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainerLow,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 0,
         shadowColor: Colors.transparent,
         margin: EdgeInsets.zero,
@@ -146,7 +158,7 @@ abstract final class AppTheme {
         backgroundColor: isDark
             ? scheme.surfaceContainerHigh
             : scheme.surfaceContainerLowest,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 0,
         shape: const RoundedRectangleBorder(
           borderRadius: AppRadii.extraLargeShape,
@@ -163,7 +175,7 @@ abstract final class AppTheme {
         backgroundColor: isDark
             ? scheme.surfaceContainerHigh
             : scheme.surfaceContainerLowest,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         modalBackgroundColor: isDark
             ? scheme.surfaceContainerHigh
             : scheme.surfaceContainerLowest,
@@ -176,7 +188,7 @@ abstract final class AppTheme {
         color: isDark
             ? scheme.surfaceContainerHigh
             : scheme.surfaceContainerLowest,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: AppRadii.largeShape),
         textStyle: textTheme.bodyMedium,
@@ -192,7 +204,7 @@ abstract final class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: base.scaffoldBackgroundColor,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 0,
         indicatorColor: scheme.primary.withValues(alpha: 0.14),
       ),
@@ -202,7 +214,11 @@ abstract final class AppTheme {
         unselectedLabelColor: scheme.onSurfaceVariant,
         dividerColor: Colors.transparent,
       ),
-      dividerTheme: DividerThemeData(color: hairline, space: 0.5, thickness: 0.5),
+      dividerTheme: DividerThemeData(
+        color: hairline,
+        space: 0.5,
+        thickness: 0.5,
+      ),
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,
         textColor: scheme.onSurface,
@@ -231,14 +247,12 @@ abstract final class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith<Color?>(
-          (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? scheme.onPrimary
-              : null,
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? scheme.onPrimary : null,
         ),
         trackColor: WidgetStateProperty.resolveWith<Color?>(
-          (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? scheme.primary
-              : null,
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? scheme.primary : null,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) => states.contains(WidgetState.selected)

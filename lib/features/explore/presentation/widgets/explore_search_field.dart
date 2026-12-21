@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -63,7 +63,7 @@ class ExploreSearchField extends StatelessWidget {
                 color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
               ),
               prefixIcon: Icon(
-                PhosphorIconsRegular.magnifyingGlass,
+                AppIcons.magnifyingGlass,
                 size: 20,
                 color: scheme.onSurfaceVariant,
               ),
@@ -75,7 +75,7 @@ class ExploreSearchField extends StatelessWidget {
                       onPressed: onClear,
                       tooltip: clearTooltip,
                       icon: Icon(
-                        PhosphorIconsRegular.xCircle,
+                        AppIcons.xCircle,
                         size: 20,
                         color: scheme.onSurfaceVariant,
                       ),
@@ -92,9 +92,7 @@ class ExploreSearchField extends StatelessWidget {
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: 13,
-              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 13),
             ),
           ),
         );
@@ -126,7 +124,7 @@ class _FilterAction extends StatelessWidget {
           onPressed: onPressed,
           tooltip: tooltip,
           icon: Icon(
-            PhosphorIconsRegular.slidersHorizontal,
+            AppIcons.slidersHorizontal,
             size: 20,
             color: count > 0 ? scheme.primary : scheme.onSurfaceVariant,
           ),
@@ -139,9 +137,7 @@ class _FilterAction extends StatelessWidget {
               child: Container(
                 constraints: const BoxConstraints(minWidth: 16),
                 height: 16,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xxs,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: scheme.primary,

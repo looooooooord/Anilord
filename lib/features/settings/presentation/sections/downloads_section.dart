@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/data_saver.dart';
@@ -100,7 +100,7 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
       title: l10n.settingsSectionDownloads,
       children: <Widget>[
         SettingsRow(
-          icon: PhosphorIconsRegular.leaf,
+          icon: AppIcons.leaf,
           title: l10n.dataSaverTitle,
           value: switch (saver.mode) {
             DataSaverMode.off => l10n.dataSaverOff,
@@ -133,7 +133,7 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.downloadSimple,
+          icon: AppIcons.downloadSimple,
           title: l10n.settingsDownloadQuality,
           value: prefs.quality.resolution,
           onTap: () async {
@@ -155,7 +155,7 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.arrowCircleDown,
+          icon: AppIcons.arrowCircleDown,
           title: l10n.settingsFallbackQuality,
           value: prefs.fallbackQuality.resolution,
           onTap: () async {
@@ -177,14 +177,14 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
           },
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.wifiHigh,
+          icon: AppIcons.wifiHigh,
           title: l10n.settingsWifiOnly,
           value: prefs.wifiOnly,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(wifiOnly: value)),
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.gauge,
+          icon: AppIcons.gauge,
           title: l10n.settingsMaxSpeed,
           value: _speedText(l10n, prefs.maxSpeedMbps),
           onTap: () async {
@@ -205,7 +205,7 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.stack,
+          icon: AppIcons.stack,
           title: l10n.settingsConcurrent,
           value: '${prefs.concurrentDownloads}',
           onTap: () async {
@@ -223,35 +223,35 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
           },
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.trash,
+          icon: AppIcons.trash,
           title: l10n.settingsDeleteAfterWatch,
           value: prefs.deleteAfterWatch,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(deleteAfterWatch: value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.images,
+          icon: AppIcons.images,
           title: l10n.settingsShowInGallery,
           value: prefs.showInGallery,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(showInGallery: value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.bellSimple,
+          icon: AppIcons.bellSimple,
           title: l10n.settingsDownloadNotifications,
           value: prefs.notifications,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(notifications: value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.playCircle,
+          icon: AppIcons.playCircle,
           title: l10n.settingsAutoResume,
           value: prefs.autoResume,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(autoResume: value)),
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.hardDrives,
+          icon: AppIcons.hardDrives,
           title: l10n.settingsStorageUsed,
           value: formatBytes(context, totalUsed),
           footer: ClipRRect(
@@ -265,12 +265,12 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
           ),
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.broom,
+          icon: AppIcons.broom,
           title: l10n.settingsClearCache,
           onTap: () => _clearCache(l10n),
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.trash,
+          icon: AppIcons.trash,
           title: l10n.settingsDeleteAllDownloads,
           destructive: true,
           onTap: () => _deleteDownloads(context, ref, l10n),

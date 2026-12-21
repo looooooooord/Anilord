@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -4102,6 +4105,102 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تم إلغاء ربط المزوّد'**
   String get providerUnlinked;
+
+  /// No description provided for @backToTopTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'العودة إلى الأعلى'**
+  String get backToTopTooltip;
+
+  /// No description provided for @settingsGroupWatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'المشاهدة'**
+  String get settingsGroupWatch;
+
+  /// No description provided for @settingsGroupApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'التطبيق'**
+  String get settingsGroupApp;
+
+  /// No description provided for @settingsGroupOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'أخرى'**
+  String get settingsGroupOther;
+
+  /// No description provided for @settingsSectionPrivacy.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخصوصية والأمان'**
+  String get settingsSectionPrivacy;
+
+  /// No description provided for @settingsSectionHelp.
+  ///
+  /// In ar, this message translates to:
+  /// **'المساعدة'**
+  String get settingsSectionHelp;
+
+  /// No description provided for @settingsHelpGuide.
+  ///
+  /// In ar, this message translates to:
+  /// **'دليل الاستخدام'**
+  String get settingsHelpGuide;
+
+  /// No description provided for @settingsHelpFaq.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأسئلة الشائعة'**
+  String get settingsHelpFaq;
+
+  /// No description provided for @settingsHelpGuideHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'كيف تشاهد وتنزّل وتحفظ أعمالك'**
+  String get settingsHelpGuideHint;
+
+  /// No description provided for @settingsReset.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة ضبط الإعدادات'**
+  String get settingsReset;
+
+  /// No description provided for @settingsResetTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة ضبط الإعدادات؟'**
+  String get settingsResetTitle;
+
+  /// No description provided for @settingsResetBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستعود خيارات المظهر واللغة والمشغّل والتنزيل والإشعارات إلى الافتراضي. تبقى مكتبتك وتنزيلاتك وحسابك كما هي.'**
+  String get settingsResetBody;
+
+  /// No description provided for @settingsResetDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُعيد ضبط الإعدادات'**
+  String get settingsResetDone;
+
+  /// No description provided for @helpContactTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تواصل معنا'**
+  String get helpContactTitle;
+
+  /// No description provided for @helpContactBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تجد إجابة؟ راسلنا على {email}.'**
+  String helpContactBody(Object email);
+
+  /// No description provided for @offlineStrip.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال بالإنترنت — نعرض المحتوى المحفوظ.'**
+  String get offlineStrip;
 }
 
 class _AppLocalizationsDelegate

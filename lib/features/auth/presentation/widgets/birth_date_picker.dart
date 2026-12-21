@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -341,7 +341,7 @@ class LockedValueIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Icon(
-      PhosphorIconsRegular.lockSimple,
+      AppIcons.lockSimple,
       size: 15,
       color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
     );

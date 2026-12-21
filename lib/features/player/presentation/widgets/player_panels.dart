@@ -1,7 +1,8 @@
 import 'dart:ui';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -61,10 +62,7 @@ class PlayerSidePanel extends StatelessWidget {
                         ),
                         IconButton(
                           onPressed: onClose,
-                          icon: const Icon(
-                            PhosphorIconsRegular.x,
-                            color: Colors.white,
-                          ),
+                          icon: const Icon(AppIcons.x, color: Colors.white),
                         ),
                       ],
                     ),
@@ -110,9 +108,7 @@ class PlayerPanelSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(
-              bottom: AppSpacing.xs,
-            ),
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xs),
             child: Text(
               title,
               style: theme.textTheme.labelLarge?.copyWith(
@@ -164,18 +160,13 @@ class PlayerPanelOption extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: selected ? Colors.white : Colors.white70,
-                  fontWeight:
-                      selected ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
             ),
             trailing ??
                 (selected
-                    ? Icon(
-                        PhosphorIconsFill.check,
-                        size: 18,
-                        color: scheme.primary,
-                      )
+                    ? Icon(AppIcons.checkFill, size: 18, color: scheme.primary)
                     : const SizedBox.shrink()),
           ],
         ),

@@ -14,9 +14,6 @@ abstract final class AppTextStyles {
   ];
 
   /// [base] with the tabular numeric family, so counters never jiggle.
-  static TextStyle numeric(TextStyle? base) =>
-      (base ?? const TextStyle()).copyWith(
-        fontFamily: numericFamily,
-        fontFeatures: tabular,
-      );
+  static TextStyle numeric(TextStyle? base) => (base ?? const TextStyle())
+      .copyWith(fontFamily: numericFamily, fontFeatures: tabular);
 }

@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_button.dart';
 
 /// A first-page failure: one mark, one short line, one way back.
 class AppErrorState extends StatelessWidget {
@@ -43,16 +44,12 @@ class AppErrorState extends StatelessWidget {
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.md),
-          FilledButton.tonal(
+          AppButton(
+            label: retryLabel,
             onPressed: onRetry,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadii.pillShape,
-              ),
-              textStyle: theme.textTheme.labelLarge,
-            ),
-            child: Text(retryLabel),
+            variant: AppButtonVariant.secondary,
+            icon: AppIcons.refresh,
+            compact: true,
           ),
         ],
       ),
@@ -148,7 +145,7 @@ class PagingErrorRow extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            PhosphorIconsRegular.warningCircle,
+            AppIcons.warningCircle,
             size: 18,
             color: scheme.onSurfaceVariant,
           ),
@@ -163,9 +160,7 @@ class PagingErrorRow extends StatelessWidget {
           ),
           TextButton(
             onPressed: onRetry,
-            style: TextButton.styleFrom(
-              textStyle: theme.textTheme.labelMedium,
-            ),
+            style: TextButton.styleFrom(textStyle: theme.textTheme.labelMedium),
             child: Text(retryLabel),
           ),
         ],

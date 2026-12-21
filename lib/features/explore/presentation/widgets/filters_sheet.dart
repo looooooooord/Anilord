@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/constants/genre_catalog.dart';
@@ -321,9 +322,9 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
       onSelected: (_) => onTap(),
       showCheckmark: false,
       selectedColor: scheme.primary,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       side: BorderSide(
-        color: selected ? Colors.transparent : scheme.outlineVariant,
+        color: selected ? AppColors.transparent : scheme.outlineVariant,
       ),
       shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
       labelStyle: theme.textTheme.labelMedium?.copyWith(

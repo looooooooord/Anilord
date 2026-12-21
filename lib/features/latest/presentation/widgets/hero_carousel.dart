@@ -1,4 +1,9 @@
 import 'dart:async';
+
+import 'package:anilord/core/theme/app_colors.dart';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,7 +12,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
@@ -217,14 +221,17 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
               ),
             ),
           ),
-          ColoredBox(color: Colors.black.withValues(alpha: 0.52)),
+          ColoredBox(color: AppColors.mediaScrim.withValues(alpha: 0.52)),
           // Keeps the status icons legible.
-          const DecoratedBox(
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: <Color>[Color(0x99000000), Colors.transparent],
+                colors: <Color>[
+                  AppColors.mediaScrim.withValues(alpha: 0.6),
+                  AppColors.transparent,
+                ],
                 stops: <double>[0, 0.32],
               ),
             ),
@@ -236,7 +243,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: <Color>[
-                  Colors.transparent,
+                  AppColors.transparent,
                   scheme.surface.withValues(alpha: 0.6),
                   scheme.surface,
                 ],
@@ -282,11 +289,12 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                         enlargeFactor: 0.18,
                         pageSnapping: true,
                         autoPlay: false,
-                        onPageChanged: (int index, CarouselPageChangedReason _) {
-                          setState(() => _index = index);
-                          _precache();
-                          _restart();
-                        },
+                        onPageChanged:
+                            (int index, CarouselPageChangedReason _) {
+                              setState(() => _index = index);
+                              _precache();
+                              _restart();
+                            },
                       ),
                       itemBuilder:
                           (BuildContext context, int index, int pageIndex) {
@@ -364,7 +372,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
               textDirection: AppTitleText.directionOf(item.title),
               semanticsLabel: item.title,
               style: theme.textTheme.titleLarge?.copyWith(
-                color: Colors.white,
+                color: AppColors.mediaWhite,
                 fontWeight: FontWeight.w700,
                 height: 1.25,
               ),
@@ -380,7 +388,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.72),
+                  color: AppColors.mediaWhite.withValues(alpha: 0.72),
                 ),
               ),
             ),
@@ -392,7 +400,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
               size: 13,
               color: scheme.primary,
               valueStyle: theme.textTheme.labelMedium?.copyWith(
-                color: Colors.white,
+                color: AppColors.mediaWhite,
               ),
             ),
           ],
@@ -413,7 +421,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
       children: <Widget>[
         FilledButton.icon(
           onPressed: () => _watch(item),
-          icon: const Icon(PhosphorIconsFill.play, size: 16),
+          icon: const Icon(AppIcons.playFill, size: 16),
           label: Text(l10n.heroWatchNow),
           style: FilledButton.styleFrom(
             backgroundColor: scheme.primary,
@@ -431,18 +439,16 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
           width: 46,
           height: 46,
           child: Material(
-            color: Colors.white.withValues(alpha: 0.16),
+            color: AppColors.mediaWhite.withValues(alpha: 0.16),
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => showLibrarySheet(context, item),
               customBorder: const CircleBorder(),
               child: Icon(
-                entry == null
-                    ? PhosphorIconsRegular.plus
-                    : entry.section.activeIcon,
+                entry == null ? AppIcons.plus : entry.section.activeIcon,
                 size: 20,
-                color: entry == null ? Colors.white : scheme.primary,
+                color: entry == null ? AppColors.mediaWhite : scheme.primary,
               ),
             ),
           ),
@@ -465,7 +471,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
             decoration: BoxDecoration(
               color: i == _index
                   ? scheme.primary
-                  : Colors.white.withValues(alpha: 0.4),
+                  : AppColors.mediaWhite.withValues(alpha: 0.4),
               borderRadius: AppRadii.pillShape,
             ),
           ),
@@ -505,7 +511,7 @@ class _Poster extends StatelessWidget {
             borderRadius: BorderRadius.circular(_posterRadius),
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
+                color: AppColors.mediaScrim.withValues(alpha: 0.45),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),

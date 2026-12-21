@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/anime_type_badge.dart';
@@ -19,8 +20,6 @@ const SliverGridDelegateWithFixedCrossAxisCount animeGridDelegate =
       mainAxisSpacing: AppSpacing.md,
       childAspectRatio: 0.5,
     );
-
-const Color _gridAmber = Color(0xFFF5B301);
 
 class AnimeGridCard extends StatefulWidget {
   const AnimeGridCard({
@@ -133,12 +132,7 @@ class _RatingScrim extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        6,
-        18,
-        6,
-        AppSpacing.xs,
-      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 18, 6, AppSpacing.xs),
       decoration: BoxDecoration(
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(AppRadii.medium),
@@ -147,17 +141,17 @@ class _RatingScrim extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: <Color>[
-            Colors.transparent,
-            Colors.black.withValues(alpha: 0.74),
+            AppColors.transparent,
+            AppColors.mediaScrim.withValues(alpha: 0.74),
           ],
         ),
       ),
       child: RatingStar(
         rating: rating,
         size: 11,
-        color: _gridAmber,
+        color: AppColors.rating,
         valueStyle: theme.textTheme.labelSmall?.copyWith(
-          color: Colors.white,
+          color: AppColors.mediaWhite,
           fontWeight: FontWeight.w600,
           fontSize: 10,
           height: 1.1,

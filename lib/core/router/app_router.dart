@@ -8,6 +8,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_shell.dart';
 import 'package:anilord/core/widgets/route_error_screen.dart';
 import 'package:anilord/core/widgets/shell_navigator_container.dart';
+import 'package:anilord/core/widgets/tab_scroll_controllers.dart';
 import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
@@ -80,6 +81,8 @@ abstract final class AppRoutes {
   static const String setup = '/setup';
   static const String privacy = '/privacy';
   static const String terms = '/terms';
+  static const String helpGuide = '/help/guide';
+  static const String helpFaq = '/help/faq';
 }
 
 /// Pure guard for the current session state and requested path. The router
@@ -131,6 +134,9 @@ final _authRefreshProvider = Provider<ValueNotifier<int>>((ref) {
 /// navigator, state and scroll position.
 final routerProvider = Provider<GoRouter>((ref) {
   final ValueNotifier<int> refresh = ref.watch(_authRefreshProvider);
+  final List<ScrollController> tabScrollControllers = ref.watch(
+    tabScrollControllersProvider,
+  );
 
   return GoRouter(
     initialLocation: AppRoutes.splash,
@@ -181,6 +187,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             _fadeTransition(state, const TermsScreen()),
       ),
       GoRoute(
+        path: AppRoutes.helpGuide,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const HelpGuideScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.helpFaq,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            _fadeTransition(state, const HelpFaqScreen()),
+      ),
+      GoRoute(
         path: AppRoutes.setup,
         pageBuilder: (BuildContext context, GoRouterState state) =>
             _logoTransition(state, const SetupScreen()),
@@ -208,10 +224,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.complete,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(
-              state,
-              const ProfileCompletionHost(),
-            ),
+            _authTransition(state, const ProfileCompletionHost()),
       ),
       GoRoute(
         path: '/anime/:ref',
@@ -262,6 +275,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               List<Widget> children,
             ) => ShellNavigatorContainer(
               navigationShell: navigationShell,
+              scrollControllers: tabScrollControllers,
               children: children,
             ),
         branches: [

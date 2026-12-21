@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -88,17 +89,17 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             IconButton(
               tooltip: l10n.notificationsMarkAllRead,
               onPressed: () => NotificationStore.instance?.markAllRead(),
-              icon: const Icon(PhosphorIconsRegular.checks),
+              icon: const Icon(AppIcons.checks),
             ),
           PopupMenuButton<void>(
             tooltip: l10n.clearAll,
             color: theme.colorScheme.surface,
-            surfaceTintColor: Colors.transparent,
+            surfaceTintColor: AppColors.transparent,
             elevation: 3,
             shape: const RoundedRectangleBorder(
               borderRadius: AppRadii.largeShape,
             ),
-            icon: const Icon(PhosphorIconsRegular.dotsThreeVertical),
+            icon: const Icon(AppIcons.dotsThreeVertical),
             itemBuilder: (BuildContext context) => <PopupMenuEntry<void>>[
               PopupMenuItem<void>(
                 onTap: _clearAll,
@@ -322,8 +323,8 @@ class _NotificationRow extends ConsumerWidget {
                 ),
                 child: Icon(
                   item.kind == AppNotificationKind.downloadFailed
-                      ? PhosphorIconsFill.warningCircle
-                      : PhosphorIconsFill.downloadSimple,
+                      ? AppIcons.warningCircleFill
+                      : AppIcons.downloadSimpleFill,
                   size: 12,
                   color: item.kind == AppNotificationKind.downloadFailed
                       ? scheme.error
@@ -343,11 +344,7 @@ class _NotificationRow extends ConsumerWidget {
           ? AlignmentDirectional.centerEnd
           : AlignmentDirectional.centerStart,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: Icon(
-        PhosphorIconsRegular.trash,
-        size: 18,
-        color: scheme.onSurfaceVariant,
-      ),
+      child: Icon(AppIcons.trash, size: 18, color: scheme.onSurfaceVariant),
     );
   }
 
@@ -382,7 +379,7 @@ class _Empty extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Icon(
-            PhosphorIconsRegular.bellSlash,
+            AppIcons.bellSlash,
             size: 40,
             color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
           ),

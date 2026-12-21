@@ -14,7 +14,6 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
-import 'package:anilord/core/widgets/snapshot_transition.dart';
 
 LatestEpisode _episode() {
   return LatestEpisode(
@@ -74,7 +73,10 @@ void main() {
       lessThan(DensityTokens.comfortable.notificationRowPadding),
     );
     expect(DensityTokens.of(ListDensity.compact), DensityTokens.compact);
-    expect(DensityTokens.of(ListDensity.comfortable), DensityTokens.comfortable);
+    expect(
+      DensityTokens.of(ListDensity.comfortable),
+      DensityTokens.comfortable,
+    );
   });
 
   testWidgets('the list card follows the density and keeps one card', (
@@ -112,13 +114,11 @@ void main() {
         .getSize(find.byType(AppNetworkImage))
         .height;
 
-    await container.read(appSettingsProvider.notifier).setDensity(
-      ListDensity.compact,
-    );
+    await container
+        .read(appSettingsProvider.notifier)
+        .setDensity(ListDensity.compact);
     await tester.pumpAndSettle();
-    final double compact = tester
-        .getSize(find.byType(AppNetworkImage))
-        .height;
+    final double compact = tester.getSize(find.byType(AppNetworkImage)).height;
 
     expect(find.byType(AnimeListCard), findsOneWidget);
     expect(comfortable, 138);
@@ -144,7 +144,10 @@ void main() {
       tester.getCenter(find.byType(SizedBox)),
     );
     await tester.pump(const Duration(milliseconds: 20));
-    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 0.98);
+    expect(
+      tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+      0.98,
+    );
 
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 150));
@@ -179,77 +182,10 @@ void main() {
             .first,
       );
       final Decoration? decoration = frame.foregroundDecoration;
-      return decoration is BoxDecoration
-          ? decoration.border?.top.width
-          : null;
+      return decoration is BoxDecoration ? decoration.border?.top.width : null;
     }
 
     expect(await hairline(AppTheme.dark, const ValueKey('dark')), 0.8);
     expect(await hairline(AppTheme.light, const ValueKey('light')), isNull);
-  });
-
-  testWidgets('reduce motion applies the change without a snapshot', (
-    WidgetTester tester,
-  ) async {
-    bool applied = false;
-    late BuildContext captured;
-    await tester.pumpWidget(
-      _app(
-        home: MediaQuery(
-          data: const MediaQueryData(disableAnimations: true),
-          child: SnapshotBoundary(
-            child: Builder(
-              builder: (BuildContext context) {
-                captured = context;
-                return const Scaffold(body: SizedBox.expand());
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await SnapshotTransition.run(
-      captured,
-      apply: () async => applied = true,
-    );
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(applied, isTrue);
-    expect(snapshotTransitionRunning, isFalse);
-    expect(find.byType(CustomPaint), findsWidgets);
-  });
-
-  testWidgets('a theme change applies even when the capture is unavailable', (
-    WidgetTester tester,
-  ) async {
-    bool applied = false;
-    late BuildContext captured;
-    await tester.pumpWidget(
-      _app(
-        home: SnapshotBoundary(
-          child: Builder(
-            builder: (BuildContext context) {
-              captured = context;
-              return const Scaffold(body: SizedBox.expand());
-            },
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await SnapshotTransition.run(
-      captured,
-      apply: () async => applied = true,
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
-
-    expect(applied, isTrue);
-    expect(snapshotTransitionRunning, isFalse);
   });
 }

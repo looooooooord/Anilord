@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
@@ -63,11 +64,20 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     final bool configured =
         ref.read(sharedPreferencesProvider).getBool(StorageKeys.setupDone) ??
         false;
+    const List<String> tabs = <String>[
+      AppRoutes.latest,
+      AppRoutes.explore,
+      AppRoutes.library,
+      AppRoutes.settings,
+    ];
+    final int lastTab =
+        (ref.read(sharedPreferencesProvider).getInt(StorageKeys.lastTab) ?? 0)
+            .clamp(0, tabs.length - 1);
     final String next = target != null
         ? target.path
         : (!configured
               ? AppRoutes.setup
-              : (user == null ? AppRoutes.signIn : AppRoutes.latest));
+              : (user == null ? AppRoutes.signIn : tabs[lastTab]));
     notificationIntent.value = null;
 
     if (next == AppRoutes.setup) {
@@ -90,7 +100,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     final bool nativeDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: nativeDark ? Colors.black : Colors.white,
+      backgroundColor: nativeDark
+          ? AppColors.splashDark
+          : AppColors.splashLight,
       body: AnimatedOpacity(
         // The native splash already shows the mark, so the first Flutter frame
         // paints it at full opacity: no blink while the image decodes.

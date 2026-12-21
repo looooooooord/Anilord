@@ -19,6 +19,12 @@ class LegalContent {
   static List<LegalSection> terms(String languageCode) =>
       languageCode == 'en' ? _termsEn : _termsAr;
 
+  static List<LegalSection> helpGuide(String languageCode) =>
+      languageCode == 'en' ? _guideEn : _guideAr;
+
+  static List<LegalSection> helpFaq(String languageCode) =>
+      languageCode == 'en' ? _faqEn : _faqAr;
+
   static final List<LegalSection> _privacyAr = <LegalSection>[
     const LegalSection('نظرة عامة', <String>[
       'يوضح هذا المستند ما يخزّنه Anilord على جهازك، وما لا يخزّنه، وكيف تتحكم فيه. لا نجمع بيانات شخصية على خوادمنا، فالتطبيق يعمل بلا حساب إلزامي.',
@@ -148,6 +154,80 @@ class LegalContent {
     ]),
     LegalSection('Contact', <String>[
       'For any question about these terms, write to $supportEmail.',
+    ]),
+  ];
+
+  static final List<LegalSection> _guideAr = <LegalSection>[
+    const LegalSection('ابدأ من الرئيسية', <String>[
+      'تبويب «الأحدث» يعرض الأعمال المميزة في الأعلى، ثم أحدث الحلقات. اسحب لأسفل للتحديث، وتابع التمرير لتحميل المزيد تلقائياً.',
+      'اضغط على أي بطاقة لفتح تفاصيل العمل، أو اضغط مطولاً لفتح قائمة الإجراءات: الإضافة للمكتبة، التنزيل، المشاركة والمزيد.',
+    ]),
+    const LegalSection('ابحث واستكشف', <String>[
+      'من تبويب «استكشاف» اكتب اسم العمل أو استخدم المرشحات حسب النوع والحالة والسنة. تُحفظ عمليات البحث الأخيرة على جهازك فقط.',
+    ]),
+    const LegalSection('مكتبتك', <String>[
+      'أضف الأعمال إلى «أُشاهده» أو «سأشاهده قريباً» أو «أكملته». من المكتبة يمكنك البحث والترتيب والتبديل بين العرض المريح والمضغوط، وتحديد عدة أعمال بالضغط المطول.',
+    ]),
+    const LegalSection('التنزيل والمشاهدة دون اتصال', <String>[
+      'من صفحة العمل أو من قائمة البطاقة اختر «تنزيل». تُحفظ الحلقات داخل مساحة التطبيق ويمكن مشاهدتها دون اتصال من شاشة التنزيلات.',
+    ]),
+    const LegalSection('الإعدادات', <String>[
+      'من «الإعدادات» غيّر المظهر واللغة وحجم الخط والأرقام، واضبط جودة المشغّل والتنزيل والإشعارات. زر «إعادة ضبط الإعدادات» في نهاية «حول التطبيق» يعيد هذه الخيارات فقط إلى الافتراضي.',
+    ]),
+  ];
+
+  static final List<LegalSection> _guideEn = <LegalSection>[
+    const LegalSection('Start from Latest', <String>[
+      'The Latest tab shows featured titles at the top, then the newest episodes. Pull down to refresh, and keep scrolling to load more automatically.',
+      'Tap a card to open its details, or long-press it for the action menu: add to library, download, share and more.',
+    ]),
+    const LegalSection('Search and explore', <String>[
+      'In Explore, type a title or narrow the list with filters for type, status and year. Recent searches stay on your device only.',
+    ]),
+    const LegalSection('Your library', <String>[
+      'Save titles to Watching, Plan to watch or Completed. In the library you can search, sort, switch between comfortable and compact rows, and long-press to select several titles.',
+    ]),
+    const LegalSection('Downloads and offline viewing', <String>[
+      'Choose Download from a title page or a card menu. Episodes are stored inside the app and can be watched without a connection from the Downloads screen.',
+    ]),
+    const LegalSection('Settings', <String>[
+      'In Settings you can change the theme, language, font size and digits, and tune the player, downloads and notifications. Reset settings at the end of About returns only these choices to their defaults.',
+    ]),
+  ];
+
+  static final List<LegalSection> _faqAr = <LegalSection>[
+    const LegalSection('هل أحتاج إلى حساب؟', <String>[
+      'لا. يمكنك المشاهدة والتنزيل دون تسجيل الدخول. الحساب اختياري ويُستخدم للمزامنة والاحتفاظ بمكتبتك بين الأجهزة.',
+    ]),
+    const LegalSection('لماذا لا تظهر بعض الأعمال؟', <String>[
+      'تحقق من «المحتوى المعروض» في الإعدادات، ومن إعداد المحتوى +18. بعض الأعمال تختفي مؤقتاً عند تعذّر الاتصال بأحد المصادر.',
+    ]),
+    const LegalSection('كيف أغيّر اللغة أو حجم الخط؟', <String>[
+      'من الإعدادات ← الظهور والعرض. تُطبَّق اللغة فوراً على كل الشاشات، ويُحفظ اختيارك للفتح القادم.',
+    ]),
+    const LegalSection('لماذا لا يعمل التنزيل على بيانات الهاتف؟', <String>[
+      'خيار «التنزيل عبر Wi-Fi فقط» مفعّل افتراضياً. يمكنك تغييره من الإعدادات ← التنزيل والتخزين.',
+    ]),
+    const LegalSection('كيف أبلّغ عن مشكلة؟', <String>[
+      'من الإعدادات ← الخصوصية والأمان ← الإبلاغ عن مشكلة. اكتب وصفاً قصيراً وسنراجعه في أقرب وقت.',
+    ]),
+  ];
+
+  static final List<LegalSection> _faqEn = <LegalSection>[
+    const LegalSection('Do I need an account?', <String>[
+      'No. You can watch and download without signing in. An account is optional and keeps your library in sync across devices.',
+    ]),
+    const LegalSection('Why is a title missing?', <String>[
+      'Check Content shown and the +18 content setting in Settings. A title can also disappear for a while when its source cannot be reached.',
+    ]),
+    const LegalSection('How do I change the language or font size?', <String>[
+      'Open Settings, then Appearance & display. The language applies to every screen at once and your choice is kept for the next launch.',
+    ]),
+    const LegalSection('Why do downloads wait on mobile data?', <String>[
+      'Download on Wi-Fi only is on by default. You can change it in Settings, then Downloads & storage.',
+    ]),
+    const LegalSection('How do I report a problem?', <String>[
+      'Open Settings, then Privacy & security, then Report a problem. Write a short description and we will review it.',
     ]),
   ];
 }

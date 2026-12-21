@@ -39,10 +39,61 @@ abstract final class AppRadii {
   static const BorderRadius pillShape = BorderRadius.all(Radius.circular(pill));
 }
 
+/// Component metrics. Touch targets never drop below [touchTarget] (48dp).
+abstract final class AppSizes {
+  /// Screen horizontal padding on phones.
+  static const double screenPadding = AppSpacing.md;
+
+  /// Card inner padding.
+  static const double cardPadding = AppSpacing.md;
+
+  /// A hairline divider or border.
+  static const double hairline = 0.5;
+
+  /// Icons: inline, controls, navigation, and large state marks.
+  static const double iconSmall = 16;
+  static const double iconMedium = 20;
+  static const double iconLarge = 24;
+  static const double iconXLarge = 40;
+
+  /// Every tappable control is at least this tall and wide.
+  static const double touchTarget = 48;
+
+  /// Button and input heights.
+  static const double buttonHeight = 48;
+  static const double buttonHeightSmall = 40;
+
+  /// Minimum height of one settings/list row.
+  static const double listItemHeight = 56;
+
+  /// The one poster/cover aspect ratio used across the app.
+  static const double posterAspectRatio = 2 / 3;
+
+  /// The widest a reading column may grow on a tablet.
+  static const double maxContentWidth = 760;
+
+  /// A hero is wider and taller once there is room for it.
+  static const double tabletHeroHeight = 520;
+  static const double phoneHeroHeight = 430;
+}
+
+/// Layout breakpoints and floating-layer limits.
+abstract final class AppBreakpoints {
+  /// From this width a page switches to its two-pane tablet layout.
+  static const double tablet = 720;
+  static const double desktop = 1100;
+
+  /// The widest a centred dialog, sheet or toast may grow.
+  static const double dialogMaxWidth = 400;
+  static const double sheetMaxWidth = 560;
+  static const double toastMaxWidth = 520;
+}
+
 /// Motion durations. Default curve for every animation is [AppCurves.standard].
 abstract final class AppDurations {
   static const Duration fast = Duration(milliseconds: 150);
   static const Duration normal = Duration(milliseconds: 250);
+  static const Duration standard = Duration(milliseconds: 220);
   static const Duration slow = Duration(milliseconds: 400);
 
   /// A floating sheet slides up a touch slower than it leaves.
@@ -55,6 +106,7 @@ abstract final class AppDurations {
 
 abstract final class AppCurves {
   static const Curve standard = Curves.easeOutCubic;
+  static const Curve emphasized = Curves.easeInOutCubicEmphasized;
   static const Curve sheet = Curves.easeOutCubic;
 }
 
@@ -84,6 +136,16 @@ abstract final class AppMotion {
 
   /// Scale a dialog settles from.
   static const double dialogScaleFrom = 0.94;
+
+  /// How far the tab bar slides down when it hides on scroll.
+  static const double navDockHideOffset = 1.6;
+
+  /// Pixels of downward scroll before the dock hides, and upward scroll
+  /// before it returns.
+  static const double navDockScrollThreshold = 28;
+
+  /// Pixels of scroll before the back-to-top control appears.
+  static const double backToTopThreshold = 720;
 }
 
 /// Metrics of the system notification for a running download.

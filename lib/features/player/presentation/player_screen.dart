@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:audio_session/audio_session.dart';
 import 'package:floating/floating.dart';
 import 'package:flutter/foundation.dart';
@@ -9,7 +11,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -166,7 +167,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   bool _levelShown = false;
   bool _levelRight = false;
-  IconData _levelIcon = PhosphorIconsRegular.speakerHigh;
+  IconData _levelIcon = AppIcons.speakerHigh;
   double _levelValue = 0;
   Timer? _levelTimer;
 
@@ -890,7 +891,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 const Icon(
-                  PhosphorIconsRegular.warningCircle,
+                  AppIcons.warningCircle,
                   size: 44,
                   color: Colors.white70,
                 ),
@@ -1061,10 +1062,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _watchedMarked = true;
       await ref.read(watchProgressRepositoryProvider).markWatched(_episodeRef);
       unawaited(
-        ref.read(watchStatsRepositoryProvider).markEpisodeWatched(
-              _episodeRef.opaque,
-              day: DateTime.now(),
-            ),
+        ref
+            .read(watchStatsRepositoryProvider)
+            .markEpisodeWatched(_episodeRef.opaque, day: DateTime.now()),
       );
     }
 
@@ -1278,7 +1278,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       children: <Widget>[
         if (item.status == DownloadStatus.paused)
           ListTile(
-            leading: const Icon(PhosphorIconsRegular.play, size: 20),
+            leading: const Icon(AppIcons.play, size: 20),
             title: Text(l10n.downloadResume),
             onTap: () => Navigator.of(context).pop('resume'),
           )
@@ -1286,22 +1286,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             item.status == DownloadStatus.preparing ||
             item.status == DownloadStatus.queued)
           ListTile(
-            leading: const Icon(PhosphorIconsRegular.pause, size: 20),
+            leading: const Icon(AppIcons.pause, size: 20),
             title: Text(l10n.downloadPause),
             onTap: () => Navigator.of(context).pop('pause'),
           ),
         if (item.status == DownloadStatus.completed)
           ListTile(
-            leading: const Icon(PhosphorIconsRegular.playCircle, size: 20),
+            leading: const Icon(AppIcons.playCircle, size: 20),
             title: Text(l10n.downloadOfflineReady),
             onTap: () => Navigator.of(context).pop('ready'),
           ),
         ListTile(
-          leading: Icon(
-            PhosphorIconsRegular.trash,
-            size: 20,
-            color: scheme.error,
-          ),
+          leading: Icon(AppIcons.trash, size: 20, color: scheme.error),
           title: Text(
             l10n.downloadCancel,
             style: TextStyle(color: scheme.error),
@@ -1451,17 +1447,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _showLevel(
         right: true,
         icon: value == 0
-            ? PhosphorIconsRegular.speakerSlash
-            : (value < 0.5
-                  ? PhosphorIconsRegular.speakerLow
-                  : PhosphorIconsRegular.speakerHigh),
+            ? AppIcons.speakerSlash
+            : (value < 0.5 ? AppIcons.speakerLow : AppIcons.speakerHigh),
         value: value,
       );
     } else {
       final double value = (_brightness + delta).clamp(0.02, 1.0);
       _brightness = value;
       unawaited(_brightnessApi.setApplicationScreenBrightness(value));
-      _showLevel(right: false, icon: PhosphorIconsRegular.sun, value: value);
+      _showLevel(right: false, icon: AppIcons.sun, value: value);
     }
   }
 
@@ -1626,7 +1620,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             if (_locked && _lockHint)
               Center(
                 child: _RoundIcon(
-                  icon: PhosphorIconsRegular.lockSimple,
+                  icon: AppIcons.lockSimple,
                   size: 64,
                   background: false,
                   onPressed: _toggleLock,
@@ -1681,7 +1675,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                PhosphorIconsRegular.warningCircle,
+                AppIcons.warningCircle,
                 size: 44,
                 color: Colors.white.withValues(alpha: 0.8),
               ),
@@ -1717,8 +1711,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               alignment: AlignmentDirectional.topStart,
               child: _RoundIcon(
                 icon: Directionality.of(context) == TextDirection.rtl
-                    ? PhosphorIconsRegular.arrowRight
-                    : PhosphorIconsRegular.arrowLeft,
+                    ? AppIcons.arrowRight
+                    : AppIcons.arrowLeft,
                 onPressed: _leave,
                 tooltip: l10n.backLabel,
                 background: false,
@@ -1767,8 +1761,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       children: [
                         _RoundIcon(
                           icon: Directionality.of(context) == TextDirection.rtl
-                              ? PhosphorIconsRegular.arrowRight
-                              : PhosphorIconsRegular.arrowLeft,
+                              ? AppIcons.arrowRight
+                              : AppIcons.arrowLeft,
                           onPressed: _leave,
                           tooltip: l10n.backLabel,
                         ),
@@ -1804,12 +1798,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             onPressed: () => _setSleep(null),
                             tooltip: l10n.sleepActiveTooltip,
                             icon: Icon(
-                              PhosphorIconsRegular.moonStars,
+                              AppIcons.moonStars,
                               color: theme.colorScheme.primary,
                             ),
                           ),
                         _RoundIcon(
-                          icon: PhosphorIconsRegular.hardDrives,
+                          icon: AppIcons.hardDrives,
                           onPressed: () => setState(() {
                             _panel = _Panel.servers;
                             _overlay = true;
@@ -1818,7 +1812,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         ),
                         _downloadButton(l10n),
                         _RoundIcon(
-                          icon: PhosphorIconsRegular.gearSix,
+                          icon: AppIcons.gearSix,
                           onPressed: () => setState(() {
                             _panel = _Panel.settings;
                             _overlay = true;
@@ -1826,16 +1820,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           tooltip: l10n.settingsTooltip,
                         ),
                         _RoundIcon(
-                          icon: PhosphorIconsRegular.flag,
+                          icon: AppIcons.flag,
                           onPressed: () {
                             showModalBottomSheet<void>(
                               context: context,
                               isScrollControlled: true,
-                              builder: (BuildContext ctx) =>
-                                  ProblemReportSheet(
-                                    animeTitle: _animeSummary?.title,
-                                    episodeNumber: _currentEpisode?.number,
-                                  ),
+                              builder: (BuildContext ctx) => ProblemReportSheet(
+                                animeTitle: _animeSummary?.title,
+                                episodeNumber: _currentEpisode?.number,
+                              ),
                             );
                           },
                           tooltip: 'report',
@@ -1849,7 +1842,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           _centerButton(
-                            icon: PhosphorIconsRegular.skipBack,
+                            icon: AppIcons.skipBack,
                             size: 32,
                             tooltip: l10n.previousEpisode,
                             enabled: _previousEpisode() != null,
@@ -1862,7 +1855,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           ),
                           const SizedBox(width: AppSpacing.xxl),
                           _centerButton(
-                            icon: PhosphorIconsRegular.arrowCounterClockwise,
+                            icon: AppIcons.arrowCounterClockwise,
                             size: 30,
                             tooltip: l10n.seekBackSeconds(prefs.seekSeconds),
                             onPressed: () => _seekBy(-prefs.seekSeconds),
@@ -1871,14 +1864,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           _playButton(),
                           const SizedBox(width: AppSpacing.xl),
                           _centerButton(
-                            icon: PhosphorIconsRegular.arrowClockwise,
+                            icon: AppIcons.arrowClockwise,
                             size: 30,
                             tooltip: l10n.seekForwardSeconds(prefs.seekSeconds),
                             onPressed: () => _seekBy(prefs.seekSeconds),
                           ),
                           const SizedBox(width: AppSpacing.xxl),
                           _centerButton(
-                            icon: PhosphorIconsRegular.skipForward,
+                            icon: AppIcons.skipForward,
                             size: 32,
                             tooltip: l10n.nextEpisode,
                             enabled: next != null,
@@ -1939,7 +1932,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               transitionBuilder: (Widget child, Animation<double> animation) =>
                   ScaleTransition(scale: animation, child: child),
               child: Icon(
-                _playing ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
+                _playing ? AppIcons.pauseFill : AppIcons.playFill,
                 key: ValueKey<bool>(_playing),
                 size: 34,
                 color: Colors.white,
@@ -2011,17 +2004,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
           const SizedBox(width: AppSpacing.xs),
           _RoundIcon(
-            icon: PhosphorIconsRegular.lockSimple,
+            icon: AppIcons.lockSimple,
             onPressed: _toggleLock,
             tooltip: l10n.lockTooltip,
           ),
           _RoundIcon(
-            icon: PhosphorIconsRegular.crop,
+            icon: AppIcons.crop,
             onPressed: _cycleFit,
             tooltip: l10n.aspectTooltip,
           ),
           _RoundIcon(
-            icon: PhosphorIconsRegular.pictureInpicture,
+            icon: AppIcons.pictureInpicture,
             onPressed: _enterPip,
             tooltip: l10n.pipTooltip,
           ),
@@ -2074,7 +2067,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         textStyle: theme.textTheme.labelMedium,
       ),
-      icon: const Icon(PhosphorIconsRegular.fastForward, size: 16),
+      icon: const Icon(AppIcons.fastForward, size: 16),
       label: Text(l10n.skipIntro),
     );
   }
@@ -2206,7 +2199,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              PhosphorIconsRegular.clockCounterClockwise,
+              AppIcons.clockCounterClockwise,
               size: 16,
               color: Colors.white70,
             ),
@@ -2548,7 +2541,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           end: AppSpacing.xxs,
                         ),
                         child: Icon(
-                          PhosphorIconsRegular.warningCircle,
+                          AppIcons.warningCircle,
                           size: 16,
                           color: Colors.white54,
                         ),
@@ -2624,8 +2617,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return '$label×';
   }
 
-  String _format(Duration duration) =>
-      appNumbersOf(context).duration(duration);
+  String _format(Duration duration) => appNumbersOf(context).duration(duration);
 }
 
 class _Scrim extends StatelessWidget {

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 
@@ -48,17 +48,23 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.byIcon(PhosphorIconsFill.sparkle), findsOneWidget);
-    expect(find.text('الأحدث'), findsOneWidget);
+    expect(find.byIcon(AppIcons.latestFill), findsOneWidget);
+    // The Minimal Dock keeps labels in semantics/tooltips only.
+    expect(find.text('الأحدث'), findsNothing);
+    expect(find.bySemanticsLabel('الأحدث'), findsOneWidget);
+    final Iterable<AnimatedScale> scales = tester
+        .widgetList<AnimatedScale>(find.byType(AnimatedScale));
+    expect(scales.any((AnimatedScale s) => s.scale == 1.08), isTrue);
 
-    await tester.tap(find.byIcon(PhosphorIconsRegular.compass));
+    await tester.tap(find.byIcon(AppIcons.explore));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(selected, 1);
-    expect(find.byIcon(PhosphorIconsFill.compass), findsOneWidget);
-    expect(find.text('استكشاف'), findsOneWidget);
+    expect(find.byIcon(AppIcons.exploreFill), findsOneWidget);
+    expect(find.text('استكشاف'), findsNothing);
+    expect(find.bySemanticsLabel('استكشاف'), findsOneWidget);
   });
 
   testWidgets('it keeps its shape and fits in a right-to-left layout', (
@@ -75,7 +81,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('الإعدادات'), findsOneWidget);
-    expect(find.byIcon(PhosphorIconsFill.gearSix), findsOneWidget);
+    expect(find.text('الإعدادات'), findsNothing);
+    expect(find.bySemanticsLabel('الإعدادات'), findsOneWidget);
+    expect(find.byIcon(AppIcons.gearSixFill), findsOneWidget);
   });
 }

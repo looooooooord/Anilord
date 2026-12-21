@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_colors.dart';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -87,17 +90,17 @@ class _Card extends ConsumerWidget {
       subtitle: l10n.continueWatchingSection,
       actions: <CardAction>[
         CardAction(
-          icon: PhosphorIconsFill.play,
+          icon: AppIcons.playFill,
           label: l10n.continueAction,
           onSelected: () => _open(context),
         ),
         CardAction(
-          icon: PhosphorIconsRegular.info,
+          icon: AppIcons.info,
           label: l10n.detailsAction,
           onSelected: () => context.push('/anime/${entry.animeRef.opaque}'),
         ),
         CardAction(
-          icon: PhosphorIconsRegular.checkCircle,
+          icon: AppIcons.checkCircle,
           label: l10n.markWatchedAction,
           onSelected: () => _guard(
             context,
@@ -106,7 +109,7 @@ class _Card extends ConsumerWidget {
           ),
         ),
         CardAction(
-          icon: PhosphorIconsRegular.eyeSlash,
+          icon: AppIcons.eyeSlash,
           label: l10n.continueRemove,
           destructive: true,
           onSelected: () {
@@ -122,11 +125,7 @@ class _Card extends ConsumerWidget {
               );
             }
             unawaited(
-              _guard(
-                context,
-                l10n,
-                () => controller.hide(entry.animeRef),
-              ),
+              _guard(context, l10n, () => controller.hide(entry.animeRef)),
             );
           },
         ),
@@ -164,97 +163,100 @@ class _Card extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onLongPress: () => _menu(context, ref),
         child: SizedBox(
-        width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Material(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: AppRadii.mediumShape,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => _open(context),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: <Widget>[
-                      AppNetworkImage(
-                        url: entry.coverUrl,
-                        radius: 0,
-                        alignment: Alignment.topCenter,
-                      ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: <Color>[
-                              Color(0x00000000),
-                              Color(0x66000000),
-                            ],
-                          ),
+          width: width,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Material(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: AppRadii.mediumShape,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _open(context),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: <Widget>[
+                        AppNetworkImage(
+                          url: entry.coverUrl,
+                          radius: 0,
+                          alignment: Alignment.topCenter,
                         ),
-                      ),
-                      Center(
-                        child: Container(
-                          width: 34,
-                          height: 34,
+                        DecoratedBox(
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.42),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            PhosphorIconsFill.play,
-                            size: 16,
-                            color: Colors.white,
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: <Color>[
+                                AppColors.transparent,
+                                AppColors.mediaScrim.withValues(alpha: 0.4),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: LinearProgressIndicator(
-                          value: entry.fraction,
-                          minHeight: 2.5,
-                          color: scheme.primary,
-                          backgroundColor: Colors.white.withValues(alpha: 0.24),
+                        Center(
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: AppColors.mediaScrim.withValues(
+                                alpha: 0.42,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              AppIcons.playFill,
+                              size: 16,
+                              color: AppColors.mediaWhite,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: LinearProgressIndicator(
+                            value: entry.fraction,
+                            minHeight: 2.5,
+                            color: scheme.primary,
+                            backgroundColor: AppColors.mediaWhite.withValues(
+                              alpha: 0.24,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              entry.animeTitle.isEmpty
-                  ? l10n.continueWatchingSection
-                  : entry.animeTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w500,
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                entry.animeTitle.isEmpty
+                    ? l10n.continueWatchingSection
+                    : entry.animeTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              entry.isNext
-                  ? l10n.continueNextEpisode(entry.episodeNumber)
-                  : l10n.continueEpisodeRemaining(
-                      entry.episodeNumber,
-                      entry.remainingMinutes,
-                    ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
+              const SizedBox(height: 2),
+              Text(
+                entry.isNext
+                    ? l10n.continueNextEpisode(entry.episodeNumber)
+                    : l10n.continueEpisodeRemaining(
+                        entry.episodeNumber,
+                        entry.remainingMinutes,
+                      ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
-

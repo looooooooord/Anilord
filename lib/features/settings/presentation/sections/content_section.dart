@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/adult_content.dart';
@@ -17,9 +17,9 @@ String _kindLabel(AppLocalizations l10n, ContentKind kind) => switch (kind) {
 };
 
 IconData _kindIcon(ContentKind kind) => switch (kind) {
-  ContentKind.anime => PhosphorIconsRegular.playCircle,
-  ContentKind.dubbed => PhosphorIconsRegular.translate,
-  ContentKind.cartoons => PhosphorIconsRegular.paintBrush,
+  ContentKind.anime => AppIcons.playCircle,
+  ContentKind.dubbed => AppIcons.translate,
+  ContentKind.cartoons => AppIcons.paintBrush,
 };
 
 /// The chosen kinds as the row value: «الكل» or the names, joined.
@@ -66,7 +66,7 @@ Future<void> _selectContent(BuildContext context, WidgetRef ref) async {
           children: <Widget>[
             _ContentCard(
               label: l10n.contentAll,
-              icon: PhosphorIconsRegular.squaresFour,
+              icon: AppIcons.squaresFour,
               selected: all,
               onTap: () => setSheet(
                 () => draft = all
@@ -172,9 +172,7 @@ class _ContentCard extends StatelessWidget {
               ),
             ),
             Icon(
-              selected
-                  ? PhosphorIconsFill.checkCircle
-                  : PhosphorIconsRegular.circle,
+              selected ? AppIcons.checkCircleFill : AppIcons.circle,
               size: 18,
               color: selected
                   ? scheme.primary
@@ -204,13 +202,13 @@ class ContentSection extends ConsumerWidget {
       title: l10n.settingsSectionContent,
       children: <Widget>[
         SettingsRow(
-          icon: PhosphorIconsRegular.funnel,
+          icon: AppIcons.funnel,
           title: l10n.contentTitle,
           value: _contentLabel(l10n, content),
           onTap: () => _selectContent(context, ref),
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.shieldChevron,
+          icon: AppIcons.shieldChevron,
           title: l10n.adultContentTitle,
           subtitle: unlocked ? null : l10n.adultContentHint,
           trailing: unlocked
@@ -220,7 +218,7 @@ class ContentSection extends ConsumerWidget {
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 )
               : Icon(
-                  PhosphorIconsRegular.lockSimple,
+                  AppIcons.lockSimple,
                   size: 16,
                   color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
                 ),

@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_colors.dart';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -235,9 +238,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   Future<void> _rememberSuggestions(List<AnimeSummary> items) async {
     await ref.read(sharedPreferencesProvider).setStringList(
       StorageKeys.suggestionsHistory,
-      <String>[
-        for (final AnimeSummary item in items.take(12)) item.ref.opaque,
-      ],
+      <String>[for (final AnimeSummary item in items.take(12)) item.ref.opaque],
     );
   }
 
@@ -308,28 +309,30 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
 
   void _listenSearch(String query, AnimeFilters filters, int generation) {
     final AnimeRepository repository = ref.read(animeRepositoryProvider);
-    _searchEvents = repository.searchEvents(query, filters).listen(
-      (SearchSourceEvent event) {
-        if (!mounted) return;
-        if (event.failed) {
-          _search.sourceFailed(generation, event.sourceId);
-        } else {
-          _search.sourceResult(generation, event.sourceId, event.items);
-        }
-        setState(() {});
-      },
-      onError: (Object error, StackTrace stack) {
-        if (!mounted) return;
-        _search.timeout(generation);
-        setState(() {});
-      },
-      onDone: () {
-        if (!mounted) return;
-        _search.timeout(generation);
-        _searchTimeout?.cancel();
-        setState(() {});
-      },
-    );
+    _searchEvents = repository
+        .searchEvents(query, filters)
+        .listen(
+          (SearchSourceEvent event) {
+            if (!mounted) return;
+            if (event.failed) {
+              _search.sourceFailed(generation, event.sourceId);
+            } else {
+              _search.sourceResult(generation, event.sourceId, event.items);
+            }
+            setState(() {});
+          },
+          onError: (Object error, StackTrace stack) {
+            if (!mounted) return;
+            _search.timeout(generation);
+            setState(() {});
+          },
+          onDone: () {
+            if (!mounted) return;
+            _search.timeout(generation);
+            _searchTimeout?.cancel();
+            setState(() {});
+          },
+        );
     _searchTimeout?.cancel();
     _searchTimeout = Timer(const Duration(seconds: 8), () {
       if (!mounted) return;
@@ -487,7 +490,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                       child: IconButton(
                         onPressed: _shuffling ? null : _randomAnime,
                         tooltip: l10n.randomAnimeAction,
-                        icon: const Icon(PhosphorIconsRegular.shuffle),
+                        icon: const Icon(AppIcons.shuffle),
                       ),
                     ),
                   ],
@@ -580,7 +583,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                   0,
                 ),
                 leading: Icon(
-                  PhosphorIconsRegular.clockCounterClockwise,
+                  AppIcons.clockCounterClockwise,
                   size: 20,
                   color: scheme.onSurfaceVariant,
                 ),
@@ -595,7 +598,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                       ref.read(recentSearchesProvider.notifier).remove(query),
                   tooltip: l10n.removeSearchAction,
                   icon: Icon(
-                    PhosphorIconsRegular.x,
+                    AppIcons.x,
                     size: 16,
                     color: scheme.onSurfaceVariant,
                   ),
@@ -644,14 +647,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                       ) => const CardsSkeleton(),
                       firstPageErrorIndicatorBuilder:
                           (BuildContext context, Object error) => AppErrorState(
-                            icon: PhosphorIconsRegular.wifiSlash,
+                            icon: AppIcons.wifiSlash,
                             message: l10n.errorLoad,
                             retryLabel: l10n.retry,
                             onRetry: _suggestions.refresh,
                           ),
                       noItemsFoundIndicatorBuilder: (BuildContext context) =>
                           AppEmptyState(
-                            icon: PhosphorIconsRegular.sparkle,
+                            icon: AppIcons.sparkle,
                             message: l10n.emptySuggestions,
                           ),
                       newPageProgressIndicatorBuilder: (BuildContext context) =>
@@ -742,13 +745,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
             const CardsSkeleton(),
         firstPageErrorIndicatorBuilder: (BuildContext context, Object error) =>
             AppErrorState(
-              icon: PhosphorIconsRegular.wifiSlash,
+              icon: AppIcons.wifiSlash,
               message: l10n.errorLoad,
               retryLabel: l10n.retry,
               onRetry: _suggestions.refresh,
             ),
         noItemsFoundIndicatorBuilder: (BuildContext context) => AppEmptyState(
-          icon: PhosphorIconsRegular.sparkle,
+          icon: AppIcons.sparkle,
           message: l10n.emptySuggestions,
         ),
         newPageProgressIndicatorBuilder: (BuildContext context) =>
@@ -779,12 +782,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           return const CardsSkeleton();
         case SearchPhase.empty:
           return AppEmptyState(
-            icon: PhosphorIconsRegular.magnifyingGlass,
+            icon: AppIcons.magnifyingGlass,
             message: l10n.emptySearch,
           );
         case SearchPhase.error:
           return AppErrorState(
-            icon: PhosphorIconsRegular.wifiSlash,
+            icon: AppIcons.wifiSlash,
             message: l10n.errorLoad,
             retryLabel: l10n.retry,
             onRetry: _retryResults,
@@ -823,9 +826,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                         onTap: () => _openDetails(item),
                         onLongPress: () {
                           unawaited(cardLongPressHaptic());
-                          unawaited(
-                            showAnimeCardActions(context, ref, item),
-                          );
+                          unawaited(showAnimeCardActions(context, ref, item));
                         },
                       ),
                     );
@@ -844,9 +845,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                           onTap: () => _openDetails(item),
                           onLongPress: () {
                             unawaited(cardLongPressHaptic());
-                            unawaited(
-                              showAnimeCardActions(context, ref, item),
-                            );
+                            unawaited(showAnimeCardActions(context, ref, item));
                           },
                         ),
                         if (index != items.length - 1) const AppCardDivider(),
@@ -947,7 +946,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           ActionChip(
             onPressed: () => _setFilters(const AnimeFilters()),
             label: Text(l10n.clearAll),
-            backgroundColor: Colors.transparent,
+            backgroundColor: AppColors.transparent,
             side: BorderSide(color: scheme.outlineVariant),
             shape: const RoundedRectangleBorder(
               borderRadius: AppRadii.pillShape,

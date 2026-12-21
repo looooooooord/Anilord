@@ -1,4 +1,9 @@
 import 'dart:async';
+
+import 'package:anilord/core/theme/app_colors.dart';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'dart:ui' show ImageFilter;
 
 import 'package:avatar_glow/avatar_glow.dart';
@@ -6,7 +11,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -103,7 +107,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
   }
 
   void _scheduleRelatedCheck() {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _requestRelatedNearViewport());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _requestRelatedNearViewport(),
+    );
   }
 
   AnimeRef? get _ref {
@@ -125,7 +131,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       return Scaffold(
         body: SafeArea(
           child: AppErrorState(
-            icon: PhosphorIconsRegular.warningCircle,
+            icon: AppIcons.warningCircle,
             message: l10n.errorNotFound,
             retryLabel: l10n.backLabel,
             onRetry: () => context.go(AppRoutes.latest),
@@ -167,7 +173,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
         return Scaffold(
           body: SafeArea(
             child: AppErrorState(
-              icon: PhosphorIconsRegular.wifiSlash,
+              icon: AppIcons.wifiSlash,
               message: l10n.errorLoad,
               retryLabel: l10n.retry,
               onRetry: () => ref.invalidate(animeDetailsProvider(animeRef)),
@@ -181,7 +187,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           sliver: SliverFillRemaining(
             hasScrollBody: false,
             child: AppErrorState(
-              icon: PhosphorIconsRegular.wifiSlash,
+              icon: AppIcons.wifiSlash,
               message: l10n.errorLoad,
               retryLabel: l10n.retry,
               onRetry: () => ref.invalidate(animeDetailsProvider(animeRef)),
@@ -383,12 +389,15 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                   height: bannerHeight,
                 ),
                 // Keeps the status icons readable over a bright artwork.
-                const DecoratedBox(
+                DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: <Color>[Color(0x6B000000), Colors.transparent],
+                      colors: <Color>[
+                        AppColors.mediaScrim.withValues(alpha: 0.42),
+                        AppColors.transparent,
+                      ],
                       stops: <double>[0, 0.32],
                     ),
                   ),
@@ -399,7 +408,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: <Color>[
-                        Colors.transparent,
+                        AppColors.transparent,
                         scheme.surface.withValues(alpha: 0.55),
                         scheme.surface,
                       ],
@@ -437,7 +446,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(
-                  PhosphorIconsRegular.shieldCheck,
+                  AppIcons.shieldCheck,
                   size: 42,
                   color: scheme.onSurfaceVariant,
                 ),
@@ -488,8 +497,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: AppColors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         leadingWidth: 64,
@@ -503,7 +512,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               AnimatedContainer(
                 duration: AppDurations.fast,
                 curve: AppCurves.standard,
-                color: collapsed ? scheme.surface : Colors.transparent,
+                color: collapsed ? scheme.surface : AppColors.transparent,
               ),
         ),
         title: ValueListenableBuilder<bool>(
@@ -528,12 +537,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
-                builder: (BuildContext ctx) => ProblemReportSheet(
-                  animeTitle: summary.title,
-                ),
+                builder: (BuildContext ctx) =>
+                    ProblemReportSheet(animeTitle: summary.title),
               );
             },
-            icon: const Icon(PhosphorIconsRegular.flag),
+            icon: const Icon(AppIcons.flag),
             tooltip: 'الإبلاغ عن مشكلة',
           ),
         ],
@@ -627,9 +635,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       children: <Widget>[
                         if (summary.rating != null) ...<Widget>[
                           Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              top: 1,
-                            ),
+                            padding: const EdgeInsetsDirectional.only(top: 1),
                             child: RatingStar(
                               rating: summary.rating,
                               size: 14,
@@ -706,7 +712,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(PhosphorIconsFill.play, size: 18),
+              const Icon(AppIcons.playFill, size: 18),
               const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
@@ -757,7 +763,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           _RoundAction(
             tooltip: l10n.librarySheetTitle,
             icon: entry == null
-                ? PhosphorIconsRegular.bookmarkSimple
+                ? AppIcons.bookmarkSimple
                 : entry.section.activeIcon,
             active: entry != null,
             onPressed: () async {
@@ -769,7 +775,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           const SizedBox(width: AppSpacing.xs),
           _RoundAction(
             tooltip: l10n.downloadAction,
-            icon: PhosphorIconsRegular.downloadSimple,
+            icon: AppIcons.downloadSimple,
             onPressed: () => showEpisodeDownloadMenu(
               context,
               summary,
@@ -780,7 +786,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           const SizedBox(width: AppSpacing.xs),
           _RoundAction(
             tooltip: l10n.shareAction,
-            icon: PhosphorIconsRegular.shareNetwork,
+            icon: AppIcons.shareNetwork,
             onPressed: () => _share(summary, l10n),
           ),
         ],
@@ -997,7 +1003,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                     showDownloadAllRange(context, summary, visible);
                   },
             tooltip: l10n.downloadAll,
-            icon: const Icon(PhosphorIconsRegular.downloadSimple),
+            icon: const Icon(AppIcons.downloadSimple),
           ),
           IconButton(
             onPressed: () => setState(() => _ascending = !_ascending),
@@ -1006,7 +1012,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               turns: _ascending ? 0 : 0.5,
               duration: AppDurations.fast,
               curve: AppCurves.standard,
-              child: const Icon(PhosphorIconsRegular.sortAscending),
+              child: const Icon(AppIcons.sortAscending),
             ),
           ),
         ],
@@ -1048,9 +1054,9 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             onSelected: (_) => setState(() => _rangeIndex = index),
             showCheckmark: false,
             selectedColor: scheme.primary,
-            backgroundColor: Colors.transparent,
+            backgroundColor: AppColors.transparent,
             side: BorderSide(
-              color: selected ? Colors.transparent : scheme.outlineVariant,
+              color: selected ? AppColors.transparent : scheme.outlineVariant,
             ),
             shape: const RoundedRectangleBorder(
               borderRadius: AppRadii.pillShape,
@@ -1103,12 +1109,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             ),
             if (episode.thumbnailUrl == null)
               Container(
-                color: Colors.black.withValues(alpha: 0.45),
+                color: AppColors.mediaScrim.withValues(alpha: 0.45),
                 alignment: Alignment.center,
                 child: Text(
                   '${episode.number}',
                   style: theme.textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
+                    color: AppColors.mediaWhite,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1121,7 +1127,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 child: LinearProgressIndicator(
                   value: current.isWatched ? 1 : current.fraction,
                   minHeight: 3,
-                  backgroundColor: Colors.transparent,
+                  backgroundColor: AppColors.transparent,
                   color: scheme.primary,
                 ),
               ),
@@ -1169,10 +1175,10 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                       ),
                       if (current?.isWatched ?? false) ...[
                         const SizedBox(width: AppSpacing.xxs),
-                        const Icon(
-                          PhosphorIconsFill.checkCircle,
+                        Icon(
+                          AppIcons.checkCircleFill,
                           size: 16,
-                          color: Color(0xFF3FA45B),
+                          color: AppColors.statusOngoingOnLight,
                         ),
                       ],
                     ],
@@ -1250,11 +1256,7 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             ),
             const SizedBox(height: AppSpacing.xs),
             ListTile(
-              leading: Icon(
-                watched
-                    ? PhosphorIconsRegular.xCircle
-                    : PhosphorIconsRegular.checkCircle,
-              ),
+              leading: Icon(watched ? AppIcons.xCircle : AppIcons.checkCircle),
               title: Text(
                 watched ? l10n.markUnwatched : l10n.markWatched,
                 style: theme.textTheme.bodyLarge,
@@ -1411,9 +1413,7 @@ class _BackButton extends StatelessWidget {
               alignment: Alignment.center,
               color: scheme.surface.withValues(alpha: 0.35),
               child: Icon(
-                rtl
-                    ? PhosphorIconsRegular.arrowRight
-                    : PhosphorIconsRegular.arrowLeft,
+                rtl ? AppIcons.arrowRight : AppIcons.arrowLeft,
                 size: 20,
                 color: scheme.onSurface,
               ),
@@ -1478,10 +1478,10 @@ class _StatusPill extends StatelessWidget {
     final bool isDark = theme.brightness == Brightness.dark;
 
     final Color color = switch (status) {
-      AnimeStatus.ongoing => const Color(0xFF3FA45B),
+      AnimeStatus.ongoing => AppColors.statusOngoingOnLight,
       AnimeStatus.completed => scheme.onSurfaceVariant,
-      AnimeStatus.upcoming => const Color(0xFF3E7BFA),
-      AnimeStatus.paused => const Color(0xFFF5B301),
+      AnimeStatus.upcoming => AppColors.statusUpcomingOnLight,
+      AnimeStatus.paused => AppColors.rating,
       AnimeStatus.unknown => scheme.onSurfaceVariant,
     };
     final String label = switch (status) {
@@ -1803,10 +1803,12 @@ class _DetailsSkeleton extends StatelessWidget {
                           : context.go(AppRoutes.latest),
                       tooltip: l10n.backLabel,
                       style: IconButton.styleFrom(
-                        backgroundColor: Colors.black.withValues(alpha: 0.3),
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.mediaScrim.withValues(
+                          alpha: 0.3,
+                        ),
+                        foregroundColor: AppColors.mediaWhite,
                       ),
-                      icon: const Icon(PhosphorIconsRegular.arrowLeft),
+                      icon: const Icon(AppIcons.arrowLeft),
                     ),
                   ),
                 ),

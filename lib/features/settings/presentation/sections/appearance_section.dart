@@ -1,13 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
-import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_sheets.dart';
 
@@ -48,7 +47,7 @@ class AppearanceSection extends ConsumerWidget {
       title: l10n.settingsSectionAppearance,
       children: <Widget>[
         SettingsRow(
-          icon: PhosphorIconsRegular.translate,
+          icon: AppIcons.translate,
           title: l10n.settingsLanguage,
           value: locale.languageCode == 'en'
               ? l10n.languageEnglish
@@ -64,17 +63,15 @@ class AppearanceSection extends ConsumerWidget {
               ],
             );
             if (code == null || !context.mounted) return;
-            await SnapshotTransition.run(
-              context,
-              mode: SnapshotRevealMode.fade,
-              apply: () => ref
-                  .read(localeControllerProvider.notifier)
-                  .select(Locale(code)),
-            );
+            // Language changes apply straight away; MaterialApp rebuilds the
+            // text in place. No snapshot or overlay is placed over the screen.
+            await ref
+                .read(localeControllerProvider.notifier)
+                .select(Locale(code));
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.moon,
+          icon: AppIcons.moon,
           title: l10n.settingsTheme,
           value: themeLabel,
           onTap: () async {
@@ -99,26 +96,22 @@ class AppearanceSection extends ConsumerWidget {
                   ],
                 );
             if (mode == null || !context.mounted) return;
-            await SnapshotTransition.run(
-              context,
-              apply: () =>
-                  ref.read(themeControllerProvider.notifier).select(mode),
-            );
+            // MaterialApp crossfades the theme in 220ms through its own
+            // AnimatedTheme. Nothing is captured or left over the page.
+            await ref.read(themeControllerProvider.notifier).select(mode);
           },
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.sparkle,
+          icon: AppIcons.sparkle,
           title: l10n.settingsAmoled,
           subtitle: l10n.settingsAmoledHint,
           value: amoled,
           enabled: isDark,
-          onChanged: (bool value) => SnapshotTransition.run(
-            context,
-            apply: () => ref.read(amoledModeProvider.notifier).setEnabled(value),
-          ),
+          onChanged: (bool value) =>
+              ref.read(amoledModeProvider.notifier).setEnabled(value),
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.textT,
+          icon: AppIcons.textT,
           title: l10n.settingsFontSize,
           value: sizeLabel,
           onTap: () async {
@@ -147,7 +140,7 @@ class AppearanceSection extends ConsumerWidget {
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.hash,
+          icon: AppIcons.hash,
           title: l10n.settingsDigits,
           value: digitsLabel,
           onTap: () async {
@@ -171,7 +164,7 @@ class AppearanceSection extends ConsumerWidget {
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.rows,
+          icon: AppIcons.rows,
           title: l10n.settingsDensity,
           value: densityLabel,
           onTap: () async {
@@ -196,7 +189,7 @@ class AppearanceSection extends ConsumerWidget {
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.squaresFour,
+          icon: AppIcons.squaresFour,
           title: l10n.settingsCardLayout,
           value: layoutLabel,
           onTap: () async {

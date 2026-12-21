@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:anilord/core/theme/app_colors.dart';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -30,13 +33,16 @@ class _WatchStatsScreenState extends ConsumerState<WatchStatsScreen> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final AsyncValue<List<DailyWatchStats>> dailyAsync =
-        ref.watch(watchStatsDailyProvider);
-    final AsyncValue<WatchStatsTotals> totalsAsync =
-        ref.watch(watchStatsTotalsProvider);
+    final AsyncValue<List<DailyWatchStats>> dailyAsync = ref.watch(
+      watchStatsDailyProvider,
+    );
+    final AsyncValue<WatchStatsTotals> totalsAsync = ref.watch(
+      watchStatsTotalsProvider,
+    );
 
     final List<DailyWatchStats> daily = dailyAsync.asData?.value ?? const [];
-    final WatchStatsTotals totals = totalsAsync.asData?.value ?? const WatchStatsTotals();
+    final WatchStatsTotals totals =
+        totalsAsync.asData?.value ?? const WatchStatsTotals();
     final libraryEntries =
         ref.watch(libraryEntriesProvider).asData?.value ?? const [];
     final progressList =
@@ -67,9 +73,7 @@ class _WatchStatsScreenState extends ConsumerState<WatchStatsScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.watchStatsTitle),
-      ),
+      appBar: AppBar(title: Text(l10n.watchStatsTitle)),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -158,7 +162,7 @@ class _StatsData {
       // week start: Saturday for Arabic, Monday for English
       int daysSinceStart;
       if (isArabic) {
-        // Saturday=6 in DateTime.weekday (Mon=1..Sun=7). 
+        // Saturday=6 in DateTime.weekday (Mon=1..Sun=7).
         daysSinceStart = (now.weekday - 6 + 7) % 7;
       } else {
         daysSinceStart = (now.weekday - 1) % 7;
@@ -196,7 +200,8 @@ class _StatsData {
       for (int h = 0; h < 24; h++) {
         if (h < d.hourSeconds.length) hourAgg[h] += d.hourSeconds[h];
       }
-      weekdayAgg[d.date.weekday] = (weekdayAgg[d.date.weekday] ?? 0) + d.watchedSeconds;
+      weekdayAgg[d.date.weekday] =
+          (weekdayAgg[d.date.weekday] ?? 0) + d.watchedSeconds;
     }
 
     if (period == _Period.all) {
@@ -207,7 +212,8 @@ class _StatsData {
       // anime
       animeAgg.clear();
       animeInfo.clear();
-      for (final MapEntry<String, AnimeWatchTime> e in totals.animeSeconds.entries) {
+      for (final MapEntry<String, AnimeWatchTime> e
+          in totals.animeSeconds.entries) {
         animeAgg[e.key] = e.value.seconds;
         animeInfo[e.key] = e.value;
       }
@@ -232,7 +238,9 @@ class _StatsData {
     final List<bool> weekDots = <bool>[];
     for (int i = 0; i < 7; i++) {
       final DateTime day = weekStart.add(Duration(days: i));
-      final DailyWatchStats? d = daily.where((x) => _sameDay(x.date, day)).firstOrNull;
+      final DailyWatchStats? d = daily
+          .where((x) => _sameDay(x.date, day))
+          .firstOrNull;
       weekDots.add((d?.watchedSeconds ?? 0) >= 300);
     }
 
@@ -245,7 +253,9 @@ class _StatsData {
       final DateTime ws = today.subtract(Duration(days: ds));
       for (int i = 0; i < 7; i++) {
         final DateTime day = ws.add(Duration(days: i));
-        final DailyWatchStats? d = daily.where((x) => _sameDay(x.date, day)).firstOrNull;
+        final DailyWatchStats? d = daily
+            .where((x) => _sameDay(x.date, day))
+            .firstOrNull;
         bars.add(((d?.watchedSeconds ?? 0) / 60.0));
         labels.add(numbers.date(day, pattern: 'E'));
       }
@@ -253,7 +263,9 @@ class _StatsData {
       final int daysInMonth = DateTime(now.year, now.month + 1, 0).day;
       for (int day = 1; day <= daysInMonth; day++) {
         final DateTime d = DateTime(now.year, now.month, day);
-        final DailyWatchStats? rec = daily.where((x) => _sameDay(x.date, d)).firstOrNull;
+        final DailyWatchStats? rec = daily
+            .where((x) => _sameDay(x.date, d))
+            .firstOrNull;
         bars.add(((rec?.watchedSeconds ?? 0) / 60.0));
         labels.add(numbers.integer(day));
       }
@@ -417,13 +429,13 @@ class _PeriodControl extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: selected
                       ? Theme.of(context).colorScheme.primary
-                      : Colors.transparent,
+                      : AppColors.transparent,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   labels[p]!,
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: selected
                         ? Theme.of(context).colorScheme.onPrimary
                         : Theme.of(context).colorScheme.onSurface,
@@ -450,22 +462,22 @@ class _MainCards extends StatelessWidget {
     final AppNumbers numbers = appNumbersOf(context);
     final items = <_CardItem>[
       _CardItem(
-        icon: PhosphorIconsRegular.clock,
+        icon: AppIcons.clock,
         value: _formatDuration(data.totalSeconds, l10n, numbers),
         label: l10n.watchStatsWatchTime,
       ),
       _CardItem(
-        icon: PhosphorIconsRegular.playCircle,
+        icon: AppIcons.playCircle,
         value: numbers.count(data.episodes),
         label: l10n.watchStatsEpisodesWatched,
       ),
       _CardItem(
-        icon: PhosphorIconsRegular.checkCircle,
+        icon: AppIcons.checkCircle,
         value: numbers.count(data.completed),
         label: l10n.watchStatsCompleted,
       ),
       _CardItem(
-        icon: PhosphorIconsRegular.play,
+        icon: AppIcons.play,
         value: numbers.count(data.inProgress),
         label: l10n.watchStatsInProgress,
       ),
@@ -477,9 +489,7 @@ class _MainCards extends StatelessWidget {
       mainAxisSpacing: AppSpacing.sm,
       crossAxisSpacing: AppSpacing.sm,
       childAspectRatio: 1.3,
-      children: items
-          .map((_CardItem item) => _StatCard(item: item))
-          .toList(),
+      children: items.map((_CardItem item) => _StatCard(item: item)).toList(),
     );
   }
 }
@@ -513,16 +523,14 @@ class _StatCard extends StatelessWidget {
           Text(
             item.value,
             style: AppTextStyles.numeric(
-              Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           Text(
             item.label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -551,20 +559,18 @@ class _StreakCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(PhosphorIconsFill.fire, color: Color(0xFFE50914), size: 32),
+              const Icon(AppIcons.fireFill, color: AppColors.keyData, size: 32),
               const SizedBox(width: AppSpacing.sm),
               Text(
                 '${data.currentStreak}',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(context).textTheme.headlineMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const Spacer(),
               Text(
                 l10n.watchStatsLongestStreak(data.longestStreak),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -583,11 +589,9 @@ class _StreakCard extends StatelessWidget {
                 height: 28,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: watched ? const Color(0xFFE50914) : Colors.transparent,
+                  color: watched ? AppColors.keyData : AppColors.transparent,
                   border: Border.all(
-                    color: watched
-                        ? const Color(0xFFE50914)
-                        : scheme.outlineVariant,
+                    color: watched ? AppColors.keyData : scheme.outlineVariant,
                   ),
                 ),
                 child: isToday
@@ -595,7 +599,10 @@ class _StreakCard extends StatelessWidget {
                         margin: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: scheme.onSurface, width: 1.5),
+                          border: Border.all(
+                            color: scheme.onSurface,
+                            width: 1.5,
+                          ),
                         ),
                       )
                     : null,
@@ -631,9 +638,10 @@ class _ActivityChart extends StatelessWidget {
           barGroups: List<BarChartGroupData>.generate(
             data.activityBars.length,
             (int i) {
-              final bool isToday = i == data.activityBars.length - 1 && !_isAllTime(data);
+              final bool isToday =
+                  i == data.activityBars.length - 1 && !_isAllTime(data);
               final Color color = isToday
-                  ? const Color(0xFFE50914)
+                  ? AppColors.keyData
                   : scheme.onSurfaceVariant.withValues(alpha: 0.5);
               return BarChartGroupData(
                 x: i,
@@ -642,16 +650,24 @@ class _ActivityChart extends StatelessWidget {
                     toY: data.activityBars[i],
                     color: color,
                     width: 8,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(4),
+                    ),
                   ),
                 ],
               );
             },
           ),
           titlesData: FlTitlesData(
-            leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            leftTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
@@ -662,7 +678,8 @@ class _ActivityChart extends StatelessWidget {
                   }
                   return Text(
                     appNumbersOf(context).text(data.activityLabels[i]),
-                    style: TextStyle(fontSize: 9, color: scheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(fontSize: 9, color: scheme.onSurfaceVariant),
                   );
                 },
               ),
@@ -696,8 +713,10 @@ class _GenresChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(l10n.watchStatsTopGenre,
-              style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            l10n.watchStatsTopGenre,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
             height: 180,
@@ -708,14 +727,15 @@ class _GenresChart extends StatelessWidget {
                   (int i) {
                     final _GenreSlice slice = data.genreSlices[i];
                     final Color color = i == 0
-                        ? const Color(0xFFE50914)
-                        : i == data.genreSlices.length - 1 && slice.genre == 'other'
-                            ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
-                            : Color.lerp(
-                                const Color(0xFFE50914),
-                                scheme.onSurfaceVariant,
-                                (i + 1) / (data.genreSlices.length + 1),
-                              )!;
+                        ? AppColors.keyData
+                        : i == data.genreSlices.length - 1 &&
+                              slice.genre == 'other'
+                        ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
+                        : Color.lerp(
+                            AppColors.keyData,
+                            scheme.onSurfaceVariant,
+                            (i + 1) / (data.genreSlices.length + 1),
+                          )!;
                     return PieChartSectionData(
                       value: slice.seconds.toDouble(),
                       color: color,
@@ -731,16 +751,20 @@ class _GenresChart extends StatelessWidget {
           ...data.genreSlices.map((_GenreSlice slice) {
             final int idx = data.genreSlices.indexOf(slice);
             final Color color = idx == 0
-                ? const Color(0xFFE50914)
+                ? AppColors.keyData
                 : slice.genre == 'other'
-                    ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
-                    : Color.lerp(
-                        const Color(0xFFE50914),
-                        scheme.onSurfaceVariant,
-                        (idx + 1) / (data.genreSlices.length + 1),
-                      )!;
-            final String name = slice.genre == 'other' ? l10n.watchStatsOther : slice.genre;
-            final double pct = data.totalSeconds > 0 ? slice.seconds / data.totalSeconds : 0;
+                ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
+                : Color.lerp(
+                    AppColors.keyData,
+                    scheme.onSurfaceVariant,
+                    (idx + 1) / (data.genreSlices.length + 1),
+                  )!;
+            final String name = slice.genre == 'other'
+                ? l10n.watchStatsOther
+                : slice.genre;
+            final double pct = data.totalSeconds > 0
+                ? slice.seconds / data.totalSeconds
+                : 0;
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
@@ -751,11 +775,7 @@ class _GenresChart extends StatelessWidget {
                   Text(appNumbersOf(context).percent(pct)),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
-                    _formatDuration(
-                      slice.seconds,
-                      l10n,
-                      appNumbersOf(context),
-                    ),
+                    _formatDuration(slice.seconds, l10n, appNumbersOf(context)),
                   ),
                 ],
               ),
@@ -786,11 +806,15 @@ class _MostWatched extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(l10n.watchStatsMostWatched,
-              style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            l10n.watchStatsMostWatched,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
           ...data.mostWatched.map((_AnimeTime item) {
-            final double progress = maxSeconds > 0 ? item.seconds / maxSeconds : 0;
+            final double progress = maxSeconds > 0
+                ? item.seconds / maxSeconds
+                : 0;
             final bool isFirst = item == data.mostWatched.first;
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
@@ -810,19 +834,31 @@ class _MostWatched extends StatelessWidget {
                               color: scheme.surfaceContainerHighest,
                             ),
                           )
-                        : Container(width: 32, height: 48, color: scheme.surfaceContainerHighest),
+                        : Container(
+                            width: 32,
+                            height: 48,
+                            color: scheme.surfaceContainerHighest,
+                          ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(item.info.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          item.info.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 2),
                         LinearProgressIndicator(
                           value: progress,
-                          color: isFirst ? const Color(0xFFE50914) : scheme.onSurfaceVariant,
-                          backgroundColor: scheme.onSurface.withValues(alpha: 0.1),
+                          color: isFirst
+                              ? AppColors.keyData
+                              : scheme.onSurfaceVariant,
+                          backgroundColor: scheme.onSurface.withValues(
+                            alpha: 0.1,
+                          ),
                         ),
                       ],
                     ),
@@ -868,7 +904,7 @@ class _Facts extends StatelessWidget {
       child: Column(
         children: <Widget>[
           _FactRow(
-            icon: PhosphorIconsRegular.chartBar,
+            icon: AppIcons.chartBar,
             label: l10n.watchStatsAveragePerDay,
             value: _formatDuration(
               data.averagePerDay,
@@ -877,13 +913,13 @@ class _Facts extends StatelessWidget {
             ),
           ),
           _FactRow(
-            icon: PhosphorIconsRegular.clock,
+            icon: AppIcons.clock,
             label: l10n.watchStatsMostWatchedTime,
             value: bucketLabels[data.topHourBucket],
           ),
           if (data.topWeekday.isNotEmpty)
             _FactRow(
-              icon: PhosphorIconsRegular.calendar,
+              icon: AppIcons.calendar,
               label: l10n.watchStatsMostActiveDay,
               value: data.topWeekday,
             ),
@@ -894,7 +930,11 @@ class _Facts extends StatelessWidget {
 }
 
 class _FactRow extends StatelessWidget {
-  const _FactRow({required this.icon, required this.label, required this.value});
+  const _FactRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
   final IconData icon;
   final String label;
   final String value;
@@ -912,7 +952,8 @@ class _FactRow extends StatelessWidget {
           Text(
             value,
             style: AppTextStyles.numeric(
-              const TextStyle(fontWeight: FontWeight.w600),
+              Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -930,20 +971,20 @@ class _EmptyState extends StatelessWidget {
       padding: const EdgeInsets.only(top: AppSpacing.xxl),
       child: Column(
         children: <Widget>[
-          Icon(PhosphorIconsRegular.chartBar, size: 48, color: scheme.onSurfaceVariant),
+          Icon(AppIcons.chartBar, size: 48, color: scheme.onSurfaceVariant),
           const SizedBox(height: AppSpacing.md),
-          Text(l10n.watchStatsEmpty, style: TextStyle(color: scheme.onSurfaceVariant)),
+          Text(
+            l10n.watchStatsEmpty,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
         ],
       ),
     );
   }
 }
 
-String _formatDuration(
-  int seconds,
-  AppLocalizations l10n,
-  AppNumbers numbers,
-) {
+String _formatDuration(int seconds, AppLocalizations l10n, AppNumbers numbers) {
   if (seconds < 3600) {
     return numbers.text(l10n.durationMinutesShort((seconds / 60).round()));
   }

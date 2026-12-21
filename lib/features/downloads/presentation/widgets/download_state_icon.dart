@@ -1,6 +1,6 @@
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -75,7 +75,7 @@ class DownloadStateIcon extends StatelessWidget {
     final DownloadStatus? status = value?.status;
     final Widget child = switch (status) {
       null => _button(
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         tooltip: idleTooltip,
         color: base,
         onPressed: onIdle,
@@ -83,16 +83,14 @@ class DownloadStateIcon extends StatelessWidget {
       DownloadStatus.queued => _tap(
         tooltip: busyTooltip,
         onTap: onTap,
-        child: Icon(
-          PhosphorIconsRegular.clock,
-          size: size * 0.5,
-          color: base,
-        ).animate(onPlay: (AnimationController c) => c.repeat()).scaleXY(
-          begin: 0.9,
-          end: 1,
-          duration: const Duration(milliseconds: 900),
-          curve: Curves.easeInOut,
-        ),
+        child: Icon(AppIcons.clock, size: size * 0.5, color: base)
+            .animate(onPlay: (AnimationController c) => c.repeat())
+            .scaleXY(
+              begin: 0.9,
+              end: 1,
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeInOut,
+            ),
       ),
       DownloadStatus.preparing => _tap(
         tooltip: busyTooltip,
@@ -123,7 +121,7 @@ class DownloadStateIcon extends StatelessWidget {
         onTap: onTap,
         child: _ring(
           value!.progress,
-          glyph: PhosphorIconsFill.pause,
+          glyph: AppIcons.pauseFill,
           progressColor: base,
           track: track,
         ),
@@ -131,26 +129,22 @@ class DownloadStateIcon extends StatelessWidget {
       DownloadStatus.waitingForWifi => _tap(
         tooltip: waitingTooltip,
         onTap: onTap,
-        child: Icon(
-          PhosphorIconsRegular.wifiSlash,
-          size: size * 0.5,
-          color: base,
-        ),
+        child: Icon(AppIcons.wifiSlash, size: size * 0.5, color: base),
       ),
       DownloadStatus.completed => _button(
-        icon: PhosphorIconsFill.checkCircle,
+        icon: AppIcons.checkCircleFill,
         tooltip: completedTooltip,
         color: done,
         onPressed: onTap,
       ),
       DownloadStatus.cancelled => _button(
-        icon: PhosphorIconsRegular.warningOctagon,
+        icon: AppIcons.warningOctagon,
         tooltip: failedTooltip,
         color: failed,
         onPressed: onRetry ?? onTap,
       ),
       DownloadStatus.failed => _button(
-        icon: PhosphorIconsRegular.arrowClockwise,
+        icon: AppIcons.arrowClockwise,
         tooltip: failedTooltip,
         color: failed,
         onPressed: onRetry ?? onTap,
@@ -257,7 +251,7 @@ class DownloadStateIcon extends StatelessWidget {
                 Text(
                   '$percent',
                   textDirection: TextDirection.ltr,
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     fontSize: size * 0.3,
                     height: 1,
                     fontWeight: FontWeight.w700,

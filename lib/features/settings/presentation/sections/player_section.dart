@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
@@ -47,7 +47,7 @@ class PlayerSection extends ConsumerWidget {
       title: l10n.settingsSectionPlayer,
       children: <Widget>[
         SettingsRow(
-          icon: PhosphorIconsRegular.television,
+          icon: AppIcons.television,
           title: l10n.settingsDefaultQuality,
           value: qualityLabel,
           onTap: () async {
@@ -76,86 +76,81 @@ class PlayerSection extends ConsumerWidget {
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.gauge,
+          icon: AppIcons.gauge,
           title: l10n.settingsDefaultSpeed,
           value: _speedLabel(prefs.speed),
           onTap: () async {
-            final double? speed =
-                await showSettingsChoiceSheet<double>(
-                  context,
-                  title: l10n.settingsDefaultSpeed,
-                  selected: prefs.speed,
-                  options: <ChoiceOption<double>>[
-                    for (final double value in _speeds)
-                      ChoiceOption<double>(
-                        value: value,
-                        label: _speedLabel(value),
-                      ),
-                  ],
-                );
+            final double? speed = await showSettingsChoiceSheet<double>(
+              context,
+              title: l10n.settingsDefaultSpeed,
+              selected: prefs.speed,
+              options: <ChoiceOption<double>>[
+                for (final double value in _speeds)
+                  ChoiceOption<double>(value: value, label: _speedLabel(value)),
+              ],
+            );
             if (speed == null) return;
             await controller.update(prefs.copyWith(speed: speed));
           },
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.clock,
+          icon: AppIcons.clock,
           title: l10n.settingsSeekDuration,
           value: l10n.secondsShort(prefs.seekSeconds),
           onTap: () async {
-            final int? seconds =
-                await showSettingsChoiceSheet<int>(
-                  context,
-                  title: l10n.settingsSeekDuration,
-                  selected: prefs.seekSeconds,
-                  options: <ChoiceOption<int>>[
-                    for (final int value in _seek)
-                      ChoiceOption<int>(
-                        value: value,
-                        label: l10n.secondsShort(value),
-                      ),
-                  ],
-                );
+            final int? seconds = await showSettingsChoiceSheet<int>(
+              context,
+              title: l10n.settingsSeekDuration,
+              selected: prefs.seekSeconds,
+              options: <ChoiceOption<int>>[
+                for (final int value in _seek)
+                  ChoiceOption<int>(
+                    value: value,
+                    label: l10n.secondsShort(value),
+                  ),
+              ],
+            );
             if (seconds == null) return;
             await controller.update(prefs.copyWith(seekSeconds: seconds));
           },
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.handPointing,
+          icon: AppIcons.handPointing,
           title: l10n.settingsGestures,
           value: prefs.gestures,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(gestures: value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.skipForward,
+          icon: AppIcons.skipForward,
           title: l10n.settingsAutoPlayNext,
           value: prefs.autoPlayNext,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(autoPlayNext: value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.fastForward,
+          icon: AppIcons.fastForward,
           title: l10n.settingsSkipIntro,
           value: prefs.skipIntro,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(skipIntro: value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.playCircle,
+          icon: AppIcons.playCircle,
           title: l10n.settingsResume,
           value: prefs.resume,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(resume: value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.television,
+          icon: AppIcons.television,
           title: l10n.settingsAutoPip,
           value: prefs.autoPip,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(autoPip: value)),
         ),
         SettingsRow(
-          icon: PhosphorIconsRegular.subtitles,
+          icon: AppIcons.subtitles,
           title: l10n.settingsSubtitles,
           value: subtitleLabel,
           onTap: () => showSubtitleSettingsSheet(context),

@@ -1095,5 +1095,21 @@
   "unlinkAction": "Unlink",
   "unlinkProviderTitle": "Unlink {provider}?",
   "unlinkProviderBody": "You will no longer be able to use {provider} to sign in to this account.",
-  "providerUnlinked": "Provider unlinked"
+  "providerUnlinked": "Provider unlinked",
+  "backToTopTooltip": "Back to top",
+  "settingsGroupWatch": "Watching",
+  "settingsGroupApp": "App",
+  "settingsGroupOther": "More",
+  "settingsSectionPrivacy": "Privacy & security",
+  "settingsSectionHelp": "Help",
+  "settingsHelpGuide": "How to use the app",
+  "settingsHelpFaq": "Frequently asked questions",
+  "settingsHelpGuideHint": "How to watch, download and save titles",
+  "settingsReset": "Reset settings",
+  "settingsResetTitle": "Reset settings?",
+  "settingsResetBody": "Appearance, language, player, download and notification options return to their defaults. Your library, downloads and account stay as they are.",
+  "settingsResetDone": "Settings were reset",
+  "helpContactTitle": "Contact us",
+  "helpContactBody": "Did not find an answer? Write to us at {email}.",
+  "offlineStrip": "No internet connection — showing saved content."
 }

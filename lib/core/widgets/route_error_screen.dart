@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -32,8 +32,8 @@ class RouteErrorScreen extends StatelessWidget {
           tooltip: l10n.backLabel,
           icon: Icon(
             Directionality.of(context) == TextDirection.rtl
-                ? PhosphorIconsRegular.arrowRight
-                : PhosphorIconsRegular.arrowLeft,
+                ? AppIcons.arrowRight
+                : AppIcons.arrowLeft,
           ),
         ),
       ),
@@ -44,7 +44,7 @@ class RouteErrorScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Icon(
-                PhosphorIconsRegular.warningCircle,
+                AppIcons.warningCircle,
                 size: 40,
                 color: scheme.onSurfaceVariant,
               ),

@@ -6,11 +6,7 @@ import 'package:anilord/features/settings/data/legal_content.dart';
 
 /// A readable long-form page shared by the privacy and terms screens.
 class LegalPage extends StatelessWidget {
-  const LegalPage({
-    super.key,
-    required this.title,
-    required this.sections,
-  });
+  const LegalPage({super.key, required this.title, required this.sections});
 
   final String title;
   final List<LegalSection> sections;
@@ -70,7 +66,9 @@ class PrivacyScreen extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     return LegalPage(
       title: l10n.privacyTitle,
-      sections: LegalContent.privacy(Localizations.localeOf(context).languageCode),
+      sections: LegalContent.privacy(
+        Localizations.localeOf(context).languageCode,
+      ),
     );
   }
 }
@@ -83,7 +81,39 @@ class TermsScreen extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     return LegalPage(
       title: l10n.termsTitle,
-      sections: LegalContent.terms(Localizations.localeOf(context).languageCode),
+      sections: LegalContent.terms(
+        Localizations.localeOf(context).languageCode,
+      ),
+    );
+  }
+}
+
+class HelpGuideScreen extends StatelessWidget {
+  const HelpGuideScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    return LegalPage(
+      title: l10n.settingsHelpGuide,
+      sections: LegalContent.helpGuide(
+        Localizations.localeOf(context).languageCode,
+      ),
+    );
+  }
+}
+
+class HelpFaqScreen extends StatelessWidget {
+  const HelpFaqScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    return LegalPage(
+      title: l10n.settingsHelpFaq,
+      sections: LegalContent.helpFaq(
+        Localizations.localeOf(context).languageCode,
+      ),
     );
   }
 }

@@ -76,6 +76,9 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      - name: Design-token guard
+        run: python3 tools/check_design_tokens.py
+
       - name: Test
         run: flutter test
 

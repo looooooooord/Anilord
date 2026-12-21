@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -30,7 +30,7 @@ class NotificationBell extends ConsumerWidget {
               onPressed: () => context.push(AppRoutes.notifications),
               tooltip: l10n.notificationsTitle,
               icon: Icon(
-                PhosphorIconsRegular.bell,
+                AppIcons.bell,
                 size: 22,
                 color: scheme.onSurfaceVariant,
               ),

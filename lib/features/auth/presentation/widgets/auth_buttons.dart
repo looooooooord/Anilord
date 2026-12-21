@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -29,9 +30,7 @@ class AuthPrimaryButton extends StatelessWidget {
         foregroundColor: scheme.onPrimary,
         disabledBackgroundColor: scheme.primary.withValues(alpha: 0.55),
         disabledForegroundColor: scheme.onPrimary.withValues(alpha: 0.9),
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.pillShape,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         textStyle: theme.textTheme.labelLarge,
       ),
       child: AnimatedSwitcher(
@@ -72,24 +71,22 @@ class AuthGoogleButton extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
 
-    const Color ink = Color(0xFF1F1F1F);
+    const Color ink = AppColors.googleInk;
 
     return OutlinedButton(
       onPressed: enabled && !loading ? onPressed : null,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.mediaWhite,
         foregroundColor: ink,
-        disabledBackgroundColor: Colors.white.withValues(alpha: 0.55),
+        disabledBackgroundColor: AppColors.mediaWhite.withValues(alpha: 0.55),
         disabledForegroundColor: ink.withValues(alpha: 0.6),
         side: BorderSide(
           color: scheme.brightness == Brightness.dark
-              ? Colors.transparent
-              : const Color(0xFFE3E3E3),
+              ? AppColors.transparent
+              : AppColors.googleBorder,
         ),
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.pillShape,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         textStyle: theme.textTheme.labelLarge?.copyWith(color: ink),
       ),
       child: AnimatedSwitcher(
@@ -126,10 +123,10 @@ class AuthGoogleButton extends StatelessWidget {
 class _GoogleMarkPainter extends CustomPainter {
   const _GoogleMarkPainter();
 
-  static const Color _blue = Color(0xFF4285F4);
-  static const Color _green = Color(0xFF34A853);
-  static const Color _yellow = Color(0xFFFBBC05);
-  static const Color _red = Color(0xFFEA4335);
+  static const Color _blue = AppColors.googleBlue;
+  static const Color _green = AppColors.googleGreen;
+  static const Color _yellow = AppColors.googleYellow;
+  static const Color _red = AppColors.googleRed;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -236,14 +233,13 @@ class AuthFooterPrompt extends StatelessWidget {
           children: [
             TextSpan(
               text: prompt,
-              style: TextStyle(color: scheme.onSurfaceVariant),
+              style: DefaultTextStyle.of(context).style
+                  .copyWith(color: scheme.onSurfaceVariant),
             ),
             TextSpan(
               text: action,
-              style: TextStyle(
-                color: scheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
+              style: DefaultTextStyle.of(context).style
+                  .copyWith(color: scheme.primary, fontWeight: FontWeight.w600),
             ),
           ],
         ),

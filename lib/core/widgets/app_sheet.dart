@@ -1,9 +1,12 @@
 import 'dart:ui';
 
+import 'package:anilord/core/theme/app_colors.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_button.dart';
 
 /// The app's floating sheet, dialog and menu surfaces.
 ///
@@ -113,7 +116,9 @@ abstract final class AppSheets {
       useRootNavigator: true,
       barrierDismissible: dismissible,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.black.withValues(alpha: AppMotion.sheetBarrierAlpha),
+      barrierColor: AppColors.mediaScrim.withValues(
+        alpha: AppMotion.sheetBarrierAlpha,
+      ),
       transitionDuration: AppDurations.dialog,
       pageBuilder:
           (
@@ -127,11 +132,13 @@ abstract final class AppSheets {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
+                    constraints: const BoxConstraints(
+                      maxWidth: AppBreakpoints.dialogMaxWidth,
+                    ),
                     child: Material(
                       color: AppSheets.surfaceColor(theme),
                       elevation: AppSheets.surfaceElevation(theme),
-                      shadowColor: Colors.black.withValues(
+                      shadowColor: AppColors.mediaScrim.withValues(
                         alpha: AppMotion.sheetShadowAlpha,
                       ),
                       shape: AppSheets.surfaceShape(theme),
@@ -184,7 +191,9 @@ abstract final class AppSheets {
       useRootNavigator: true,
       barrierDismissible: dismissible,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.black.withValues(alpha: AppMotion.sheetBarrierAlpha),
+      barrierColor: AppColors.mediaScrim.withValues(
+        alpha: AppMotion.sheetBarrierAlpha,
+      ),
       transitionDuration: AppDurations.dialog,
       pageBuilder:
           (
@@ -198,11 +207,13 @@ abstract final class AppSheets {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
+                    constraints: const BoxConstraints(
+                      maxWidth: AppBreakpoints.dialogMaxWidth,
+                    ),
                     child: Material(
                       color: AppSheets.surfaceColor(theme),
                       elevation: AppSheets.surfaceElevation(theme),
-                      shadowColor: Colors.black.withValues(
+                      shadowColor: AppColors.mediaScrim.withValues(
                         alpha: AppMotion.sheetShadowAlpha,
                       ),
                       shape: AppSheets.surfaceShape(theme),
@@ -244,45 +255,27 @@ abstract final class AppSheets {
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: <Widget>[
                                 if (secondaryLabel != null)
-                                  TextButton(
+                                  AppButton(
+                                    label: secondaryLabel,
+                                    variant: AppButtonVariant.text,
+                                    compact: true,
                                     onPressed: () =>
                                         Navigator.of(dialogContext)
                                             .pop<T>(secondaryValue),
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: scheme.onSurfaceVariant,
-                                      minimumSize: const Size(0, 42),
-                                      padding:
-                                          const EdgeInsetsDirectional.symmetric(
-                                            horizontal: AppSpacing.md,
-                                          ),
-                                      textStyle: theme.textTheme.labelLarge,
-                                    ),
-                                    child: Text(secondaryLabel),
                                   ),
                                 if (secondaryLabel != null)
                                   const SizedBox(width: AppSpacing.xs),
-                                FilledButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext)
-                                          .pop<T>(primaryValue),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: destructive
-                                        ? scheme.error
-                                        : scheme.primary,
-                                    foregroundColor: destructive
-                                        ? scheme.onError
-                                        : scheme.onPrimary,
-                                    minimumSize: const Size(0, 42),
-                                    padding:
-                                        const EdgeInsetsDirectional.symmetric(
-                                          horizontal: AppSpacing.lg,
-                                        ),
-                                    shape: const RoundedRectangleBorder(
-                                      borderRadius: AppRadii.pillShape,
-                                    ),
-                                    textStyle: theme.textTheme.labelLarge,
+                                Flexible(
+                                  child: AppButton(
+                                    label: primaryLabel,
+                                    variant: destructive
+                                        ? AppButtonVariant.destructive
+                                        : AppButtonVariant.primary,
+                                    compact: true,
+                                    onPressed: () =>
+                                        Navigator.of(dialogContext)
+                                            .pop<T>(primaryValue),
                                   ),
-                                  child: Text(primaryLabel),
                                 ),
                               ],
                             ),
@@ -331,7 +324,7 @@ class AppSheetRoute<T> extends ModalSheetRoute<T> {
     super.settings,
   }) : super(
          swipeDismissible: true,
-         barrierColor: Colors.transparent,
+         barrierColor: AppColors.transparent,
          transitionDuration: AppDurations.sheetOpen,
          transitionCurve: AppCurves.sheet,
          swipeDismissSensitivity: const SwipeDismissSensitivity(
@@ -354,7 +347,7 @@ class AppSheetRoute<T> extends ModalSheetRoute<T> {
                ),
                Positioned.fill(
                  child: ModalBarrier(
-                   color: Colors.black.withValues(
+                   color: AppColors.mediaScrim.withValues(
                      alpha: AppMotion.sheetBarrierAlpha,
                    ),
                    dismissible: route.barrierDismissible,
@@ -373,11 +366,18 @@ class AppSheetRoute<T> extends ModalSheetRoute<T> {
   Widget buildViewport(BuildContext context, Widget child) {
     final EdgeInsets padding = MediaQuery.viewPaddingOf(context);
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final double width = MediaQuery.sizeOf(context).width;
+    // On a tablet the sheet keeps a readable width and stays centred instead
+    // of stretching across the whole screen.
+    final double side =
+        (width - AppBreakpoints.sheetMaxWidth) / 2 > AppMotion.sheetMargin
+        ? (width - AppBreakpoints.sheetMaxWidth) / 2
+        : AppMotion.sheetMargin;
     return SheetViewport(
       padding: EdgeInsets.fromLTRB(
-        AppMotion.sheetMargin,
+        side,
         padding.top + AppMotion.sheetMargin,
-        AppMotion.sheetMargin,
+        side,
         padding.bottom + AppMotion.sheetMargin + keyboard,
       ),
       child: child,
@@ -428,7 +428,7 @@ class _AppSheetSurface extends StatelessWidget {
         size: SheetSize.fit,
         color: AppSheets.surfaceColor(theme),
         elevation: AppSheets.surfaceElevation(theme),
-        shadowColor: Colors.black.withValues(
+        shadowColor: AppColors.mediaScrim.withValues(
           alpha: AppMotion.sheetShadowAlpha,
         ),
         shape: AppSheets.surfaceShape(theme),

@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
@@ -9,6 +10,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/preferences.dart';
+
 import 'dart:async';
 
 import 'package:anilord/core/widgets/anime_grid_card.dart';
@@ -65,9 +67,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     _tabIndex = _tabs.index;
     _tabs.addListener(_handleTabChange);
     final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
-    _sort = LibrarySort.fromName(
-      prefs.getString(StorageKeys.librarySort),
-    );
+    _sort = LibrarySort.fromName(prefs.getString(StorageKeys.librarySort));
     _ascending = prefs.getBool(StorageKeys.librarySortAscending) ?? false;
   }
 
@@ -241,13 +241,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final ColorScheme scheme = theme.colorScheme;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool isDark = theme.brightness == Brightness.dark;
-    final AsyncValue<List<LibraryEntry>> entriesAsync =
-        ref.watch(libraryEntriesProvider);
+    final AsyncValue<List<LibraryEntry>> entriesAsync = ref.watch(
+      libraryEntriesProvider,
+    );
     final List<LibraryEntry> entries =
         entriesAsync.asData?.value ?? const <LibraryEntry>[];
     final List<WatchProgress> progress =
         ref.watch(watchProgressProvider).asData?.value ??
-            const <WatchProgress>[];
+        const <WatchProgress>[];
     final AnimeCardLayout layout = ref.watch(appSettingsProvider).cardLayout;
     final Map<LibrarySection, int> counts = <LibrarySection, int>{
       for (final LibrarySection section in LibrarySection.values)
@@ -265,95 +266,92 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       child: Scaffold(
         body: SafeArea(
           bottom: false,
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(
-            bottom: FloatingNavBar.reservedHeight(context),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                ),
-                child: AnimatedSwitcher(
-                  duration: AppDurations.fast,
-                  switchInCurve: AppCurves.standard,
-                  switchOutCurve: AppCurves.standard,
-                  child: _searching
-                      ? _searchBar(theme, scheme, l10n)
-                      : _titleRow(theme, scheme, l10n),
-                ),
-              ),
-              if (!_searching) const SizedBox(height: AppSpacing.xxs),
-              TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                overlayColor: WidgetStatePropertyAll<Color>(
-                  scheme.onSurface.withValues(alpha: 0.04),
-                ),
-                indicator: BoxDecoration(
-                  borderRadius: AppRadii.pillShape,
-                  color: scheme.primary.withValues(
-                    alpha: isDark ? 0.22 : 0.12,
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(
+              bottom: FloatingNavBar.reservedHeight(context),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: AppDurations.fast,
+                    switchInCurve: AppCurves.standard,
+                    switchOutCurve: AppCurves.standard,
+                    child: _searching
+                        ? _searchBar(theme, scheme, l10n)
+                        : _titleRow(theme, scheme, l10n),
                   ),
                 ),
-                labelColor: scheme.primary,
-                unselectedLabelColor: scheme.onSurfaceVariant,
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                ),
-                tabs: <Widget>[
-                  for (final LibrarySection section in LibrarySection.values)
-                    _tab(section, counts[section] ?? 0, theme, l10n),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
+                if (!_searching) const SizedBox(height: AppSpacing.xxs),
+                TabBar(
                   controller: _tabs,
-                  children: <Widget>[
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  dividerColor: AppColors.transparent,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  overlayColor: WidgetStatePropertyAll<Color>(
+                    scheme.onSurface.withValues(alpha: 0.04),
+                  ),
+                  indicator: BoxDecoration(
+                    borderRadius: AppRadii.pillShape,
+                    color: scheme.primary.withValues(
+                      alpha: isDark ? 0.22 : 0.12,
+                    ),
+                  ),
+                  labelColor: scheme.primary,
+                  unselectedLabelColor: scheme.onSurfaceVariant,
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.md,
+                    0,
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                  ),
+                  tabs: <Widget>[
                     for (final LibrarySection section in LibrarySection.values)
-                      _SectionList(
-                        section: section,
-                        layout: layout,
-                        entries: entries,
-                        progress: progress,
-                        query: _query,
-                        sort: _sort,
-                        ascending: _ascending,
-                        loading: entriesAsync.isLoading && entries.isEmpty,
-                        failed: entriesAsync.hasError && entries.isEmpty,
-                        onRetry: () => ref.invalidate(libraryEntriesProvider),
-                        selected: _selected,
-                        selecting: _selecting,
-                        onToggle: _toggleSelection,
-                        onSelectMode: _startSelection,
-                      ),
+                      _tab(section, counts[section] ?? 0, theme, l10n),
                   ],
                 ),
-              ),
-            ],
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabs,
+                    children: <Widget>[
+                      for (final LibrarySection section
+                          in LibrarySection.values)
+                        _SectionList(
+                          section: section,
+                          layout: layout,
+                          entries: entries,
+                          progress: progress,
+                          query: _query,
+                          sort: _sort,
+                          ascending: _ascending,
+                          loading: entriesAsync.isLoading && entries.isEmpty,
+                          failed: entriesAsync.hasError && entries.isEmpty,
+                          onRetry: () => ref.invalidate(libraryEntriesProvider),
+                          selected: _selected,
+                          selecting: _selecting,
+                          onToggle: _toggleSelection,
+                          onSelectMode: _startSelection,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 
-  Widget _titleRow(
-    ThemeData theme,
-    ColorScheme scheme,
-    AppLocalizations l10n,
-  ) {
+  Widget _titleRow(ThemeData theme, ColorScheme scheme, AppLocalizations l10n) {
     if (_selecting) return _selectionBar(theme, scheme, l10n);
     return Row(
       key: const ValueKey<String>('library-title'),
@@ -369,13 +367,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         IconButton(
           onPressed: _openSearch,
           tooltip: l10n.librarySearchHint,
-          icon: const Icon(PhosphorIconsRegular.magnifyingGlass, size: 24),
+          icon: const Icon(AppIcons.magnifyingGlass, size: 24),
           color: scheme.onSurface,
         ),
         IconButton(
           onPressed: _openSort,
           tooltip: l10n.sortByTitle,
-          icon: const Icon(PhosphorIconsRegular.arrowsDownUp, size: 24),
+          icon: const Icon(AppIcons.arrowsDownUp, size: 24),
           color: scheme.onSurface,
         ),
         const DownloadsEntryButton(),
@@ -395,7 +393,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         IconButton(
           onPressed: _clearSelection,
           tooltip: l10n.cancel,
-          icon: const Icon(PhosphorIconsRegular.x, size: 22),
+          icon: const Icon(AppIcons.x, size: 22),
           color: scheme.onSurface,
         ),
         Expanded(
@@ -411,19 +409,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         IconButton(
           onPressed: _selectAllInSection,
           tooltip: l10n.selectAll,
-          icon: const Icon(PhosphorIconsRegular.checkSquare, size: 22),
+          icon: const Icon(AppIcons.checkSquare, size: 22),
           color: scheme.onSurfaceVariant,
         ),
         IconButton(
           onPressed: _moveSelected,
           tooltip: l10n.moveToSection,
-          icon: const Icon(PhosphorIconsRegular.arrowsLeftRight, size: 22),
+          icon: const Icon(AppIcons.arrowsLeftRight, size: 22),
           color: scheme.onSurfaceVariant,
         ),
         IconButton(
           onPressed: _removeSelected,
           tooltip: l10n.removeFromLibrary,
-          icon: const Icon(PhosphorIconsRegular.trash, size: 22),
+          icon: const Icon(AppIcons.trash, size: 22),
           color: scheme.error,
         ),
       ],
@@ -453,7 +451,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 color: scheme.onSurfaceVariant,
               ),
               prefixIcon: Icon(
-                PhosphorIconsRegular.magnifyingGlass,
+                AppIcons.magnifyingGlass,
                 size: 20,
                 color: scheme.onSurfaceVariant,
               ),
@@ -484,7 +482,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         IconButton(
           onPressed: _closeSearch,
           tooltip: l10n.clearSearch,
-          icon: const Icon(PhosphorIconsRegular.x, size: 22),
+          icon: const Icon(AppIcons.x, size: 22),
           color: scheme.onSurfaceVariant,
         ),
       ],
@@ -576,7 +574,7 @@ class _SectionList extends ConsumerWidget {
 
     if (failed) {
       return AppErrorState(
-        icon: PhosphorIconsRegular.wifiSlash,
+        icon: AppIcons.wifiSlash,
         message: l10n.errorLoad,
         retryLabel: l10n.retry,
         onRetry: onRetry,
@@ -585,8 +583,7 @@ class _SectionList extends ConsumerWidget {
 
     // One pass for the whole list: looking a title's progress up per row used
     // to re-scan and re-sort every entry on each rebuild.
-    final Map<String, WatchProgress> latestProgress =
-        <String, WatchProgress>{};
+    final Map<String, WatchProgress> latestProgress = <String, WatchProgress>{};
     for (final WatchProgress item in progress) {
       final WatchProgress? current = latestProgress[item.animeRef.opaque];
       if (current == null || item.updatedAt.isAfter(current.updatedAt)) {
@@ -598,7 +595,8 @@ class _SectionList extends ConsumerWidget {
     final List<LibraryEntry> items = <LibraryEntry>[
       for (final LibraryEntry entry in entries)
         if (entry.section == section)
-          if (needle.isEmpty || entry.snapshot.title.toLowerCase().contains(needle))
+          if (needle.isEmpty ||
+              entry.snapshot.title.toLowerCase().contains(needle))
             entry,
     ]..sort((LibraryEntry a, LibraryEntry b) => _compare(a, b));
 
@@ -607,7 +605,7 @@ class _SectionList extends ConsumerWidget {
         return Padding(
           padding: const EdgeInsetsDirectional.only(top: AppSpacing.xxl),
           child: AppEmptyState(
-            icon: PhosphorIconsRegular.magnifyingGlass,
+            icon: AppIcons.magnifyingGlass,
             message: l10n.librarySearchEmpty,
           ),
         );
@@ -764,10 +762,10 @@ class _SectionList extends ConsumerWidget {
       LibrarySort.lastUpdated => a.updatedAt.compareTo(b.updatedAt),
       LibrarySort.dateAdded => a.addedAt.compareTo(b.addedAt),
       LibrarySort.alphabetical => a.snapshot.title.compareTo(b.snapshot.title),
-      LibrarySort.topRated =>
-        (a.snapshot.rating ?? 0).compareTo(b.snapshot.rating ?? 0),
+      LibrarySort.topRated => (a.snapshot.rating ?? 0).compareTo(
+        b.snapshot.rating ?? 0,
+      ),
     };
     return ascending ? result : -result;
   }
-
 }

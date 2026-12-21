@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 import 'package:anilord/core/constants/storage_keys.dart';
@@ -12,7 +12,6 @@ import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
-import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 
@@ -266,7 +265,7 @@ class _ChoiceCard extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      PhosphorIconsBold.check,
+                      AppIcons.checkBold,
                       size: 11,
                       color: scheme.onPrimary,
                     ),
@@ -295,24 +294,16 @@ class _LanguagePage extends ConsumerWidget {
           _ChoiceCard(
             label: l10n.languageArabic,
             selected: current == 'ar',
-            onTap: () => SnapshotTransition.run(
-              context,
-              mode: SnapshotRevealMode.fade,
-              apply: () => ref
-                  .read(localeControllerProvider.notifier)
-                  .select(const Locale('ar')),
-            ),
+            onTap: () => ref
+                .read(localeControllerProvider.notifier)
+                .select(const Locale('ar')),
           ),
           _ChoiceCard(
             label: l10n.languageEnglish,
             selected: current == 'en',
-            onTap: () => SnapshotTransition.run(
-              context,
-              mode: SnapshotRevealMode.fade,
-              apply: () => ref
-                  .read(localeControllerProvider.notifier)
-                  .select(const Locale('en')),
-            ),
+            onTap: () => ref
+                .read(localeControllerProvider.notifier)
+                .select(const Locale('en')),
           ),
         ],
       ),
@@ -336,58 +327,46 @@ class _AppearancePage extends ConsumerWidget {
           _ChoiceCard(
             label: l10n.themeSystem,
             selected: mode == AppThemeMode.system,
-            icon: PhosphorIconsRegular.circleHalf,
-            onTap: () => SnapshotTransition.run(
-              context,
-              apply: () async {
-                await ref.read(amoledModeProvider.notifier).setEnabled(false);
-                await ref
-                    .read(themeControllerProvider.notifier)
-                    .select(AppThemeMode.system);
-              },
-            ),
+            icon: AppIcons.circleHalf,
+            onTap: () async {
+              await ref.read(amoledModeProvider.notifier).setEnabled(false);
+              await ref
+                  .read(themeControllerProvider.notifier)
+                  .select(AppThemeMode.system);
+            },
           ),
           _ChoiceCard(
             label: l10n.themeLight,
             selected: mode == AppThemeMode.light,
-            icon: PhosphorIconsRegular.sun,
-            onTap: () => SnapshotTransition.run(
-              context,
-              apply: () async {
-                await ref.read(amoledModeProvider.notifier).setEnabled(false);
-                await ref
-                    .read(themeControllerProvider.notifier)
-                    .select(AppThemeMode.light);
-              },
-            ),
+            icon: AppIcons.sun,
+            onTap: () async {
+              await ref.read(amoledModeProvider.notifier).setEnabled(false);
+              await ref
+                  .read(themeControllerProvider.notifier)
+                  .select(AppThemeMode.light);
+            },
           ),
           _ChoiceCard(
             label: l10n.themeDark,
             selected: mode == AppThemeMode.dark && !amoled,
-            icon: PhosphorIconsRegular.moon,
-            onTap: () => SnapshotTransition.run(
-              context,
-              apply: () async {
-                await ref.read(amoledModeProvider.notifier).setEnabled(false);
-                await ref
-                    .read(themeControllerProvider.notifier)
-                    .select(AppThemeMode.dark);
-              },
-            ),
+            icon: AppIcons.moon,
+            onTap: () async {
+              await ref.read(amoledModeProvider.notifier).setEnabled(false);
+              await ref
+                  .read(themeControllerProvider.notifier)
+                  .select(AppThemeMode.dark);
+            },
           ),
           _ChoiceCard(
             label: l10n.setupBlack,
             selected: mode == AppThemeMode.dark && amoled,
-            icon: PhosphorIconsRegular.moonStars,
-            onTap: () => SnapshotTransition.run(
-              context,
-              apply: () async {
-                await ref
-                    .read(themeControllerProvider.notifier)
-                    .select(AppThemeMode.dark);
-                await ref.read(amoledModeProvider.notifier).setEnabled(true);
-              },
-            ),
+            icon: AppIcons.moonStars,
+            onTap: () async {
+              await ref
+                  .read(themeControllerProvider.notifier)
+                  .select(AppThemeMode.dark);
+              await ref.read(amoledModeProvider.notifier).setEnabled(true);
+            },
           ),
         ],
       ),
@@ -411,7 +390,8 @@ class _ContentPage extends ConsumerWidget {
       if (all) {
         controller.select(<ContentKind>{kind});
       } else if (prefs.kinds.contains(kind)) {
-        final Set<ContentKind> next = <ContentKind>{...prefs.kinds}..remove(kind);
+        final Set<ContentKind> next = <ContentKind>{...prefs.kinds}
+          ..remove(kind);
         if (next.isEmpty) return;
         controller.select(next);
       } else {
@@ -425,26 +405,26 @@ class _ContentPage extends ConsumerWidget {
         children: <Widget>[
           _ChoiceCard(
             label: l10n.contentAll,
-            icon: PhosphorIconsRegular.squaresFour,
+            icon: AppIcons.squaresFour,
             selected: all,
             onTap: () =>
                 controller.select(<ContentKind>{...ContentKind.values}),
           ),
           _ChoiceCard(
             label: l10n.contentAnime,
-            icon: PhosphorIconsRegular.television,
+            icon: AppIcons.television,
             selected: prefs.kinds.contains(ContentKind.anime),
             onTap: () => selectKind(ContentKind.anime),
           ),
           _ChoiceCard(
             label: l10n.contentDubbed,
-            icon: PhosphorIconsRegular.translate,
+            icon: AppIcons.translate,
             selected: prefs.kinds.contains(ContentKind.dubbed),
             onTap: () => selectKind(ContentKind.dubbed),
           ),
           _ChoiceCard(
             label: l10n.contentCartoons,
-            icon: PhosphorIconsRegular.paintBrush,
+            icon: AppIcons.paintBrush,
             selected: prefs.kinds.contains(ContentKind.cartoons),
             onTap: () => selectKind(ContentKind.cartoons),
           ),
@@ -468,7 +448,7 @@ class _NotificationsPage extends ConsumerWidget {
         children: <Widget>[
           _ChoiceCard(
             label: l10n.setupNotificationsCard,
-            icon: PhosphorIconsRegular.bell,
+            icon: AppIcons.bell,
             selected: enabled,
             onTap: () => ref
                 .read(notificationSettingsProvider.notifier)

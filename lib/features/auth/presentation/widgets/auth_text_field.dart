@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -116,13 +117,11 @@ class AuthTextField extends StatelessWidget {
                 tooltip: visibilityLabel,
                 color: scheme.onSurfaceVariant,
                 icon: Icon(
-                  obscureText
-                      ? PhosphorIconsRegular.eye
-                      : PhosphorIconsRegular.eyeSlash,
+                  obscureText ? AppIcons.eye : AppIcons.eyeSlash,
                   size: 20,
                 ),
               ),
-        border: border(Colors.transparent, 0),
+        border: border(AppColors.transparent, 0),
         enabledBorder: border(
           scheme.outlineVariant.withValues(alpha: isDark ? 0.4 : 0.6),
           1,

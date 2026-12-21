@@ -2313,4 +2313,55 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get providerUnlinked => 'تم إلغاء ربط المزوّد';
+
+  @override
+  String get backToTopTooltip => 'العودة إلى الأعلى';
+
+  @override
+  String get settingsGroupWatch => 'المشاهدة';
+
+  @override
+  String get settingsGroupApp => 'التطبيق';
+
+  @override
+  String get settingsGroupOther => 'أخرى';
+
+  @override
+  String get settingsSectionPrivacy => 'الخصوصية والأمان';
+
+  @override
+  String get settingsSectionHelp => 'المساعدة';
+
+  @override
+  String get settingsHelpGuide => 'دليل الاستخدام';
+
+  @override
+  String get settingsHelpFaq => 'الأسئلة الشائعة';
+
+  @override
+  String get settingsHelpGuideHint => 'كيف تشاهد وتنزّل وتحفظ أعمالك';
+
+  @override
+  String get settingsReset => 'إعادة ضبط الإعدادات';
+
+  @override
+  String get settingsResetTitle => 'إعادة ضبط الإعدادات؟';
+
+  @override
+  String get settingsResetBody =>
+      'ستعود خيارات المظهر واللغة والمشغّل والتنزيل والإشعارات إلى الافتراضي. تبقى مكتبتك وتنزيلاتك وحسابك كما هي.';
+
+  @override
+  String get settingsResetDone => 'أُعيد ضبط الإعدادات';
+
+  @override
+  String get helpContactTitle => 'تواصل معنا';
+
+  @override
+  String helpContactBody(Object email) {
+    return 'لم تجد إجابة؟ راسلنا على $email.';
+  }
+
+  @override
+  String get offlineStrip => 'لا يوجد اتصال بالإنترنت — نعرض المحتوى المحفوظ.';
 }

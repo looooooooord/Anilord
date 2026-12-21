@@ -26,8 +26,7 @@ class ProblemReportSheet extends ConsumerStatefulWidget {
   final int? serverIndex;
 
   @override
-  ConsumerState<ProblemReportSheet> createState() =>
-      _ProblemReportSheetState();
+  ConsumerState<ProblemReportSheet> createState() => _ProblemReportSheetState();
 }
 
 class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
@@ -62,15 +61,14 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     final int count = prefs.getInt(key) ?? 0;
     if (count >= 5) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.reportProblemLimitReached)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.reportProblemLimitReached)));
       }
       return;
     }
 
-    final String? uid =
-        ref.read(authControllerProvider).asData?.value?.id;
+    final String? uid = ref.read(authControllerProvider).asData?.value?.id;
     if (uid == null || uid == 'guest' || uid.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -104,14 +102,12 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
       await prefs.setInt(key, count + 1);
       if (!mounted) return;
       Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.reportProblemSuccess)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.reportProblemSuccess)));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.authErrorUnknown)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.authErrorUnknown)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

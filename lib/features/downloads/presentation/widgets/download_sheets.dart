@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -98,7 +99,7 @@ Future<void> showActiveDownloadSheet(
     <Widget>[
       _option(
         context,
-        icon: PhosphorIconsRegular.pause,
+        icon: AppIcons.pause,
         label: l10n.downloadPause,
         onTap: () {
           Navigator.of(context).pop();
@@ -109,7 +110,7 @@ Future<void> showActiveDownloadSheet(
       ),
       _option(
         context,
-        icon: PhosphorIconsRegular.x,
+        icon: AppIcons.x,
         label: l10n.downloadCancel,
         destructive: true,
         onTap: () {
@@ -137,7 +138,7 @@ Future<void> showDownloadItemSheet(
     <Widget>[
       _option(
         context,
-        icon: PhosphorIconsRegular.play,
+        icon: AppIcons.play,
         label: l10n.downloadResume,
         onTap: () {
           Navigator.of(context).pop();
@@ -148,7 +149,7 @@ Future<void> showDownloadItemSheet(
       ),
       _option(
         context,
-        icon: PhosphorIconsRegular.trash,
+        icon: AppIcons.trash,
         label: l10n.downloadCancel,
         destructive: true,
         onTap: () {
@@ -176,13 +177,13 @@ Future<void> showCompletedDownloadSheet(
     <Widget>[
       _option(
         context,
-        icon: PhosphorIconsRegular.playCircle,
+        icon: AppIcons.playCircle,
         label: l10n.downloadPlay,
         onTap: () => Navigator.of(context).pop(true),
       ),
       _option(
         context,
-        icon: PhosphorIconsRegular.trash,
+        icon: AppIcons.trash,
         label: l10n.downloadDelete,
         destructive: true,
         onTap: () => Navigator.of(context).pop(false),
@@ -226,34 +227,34 @@ Future<void> showEpisodeDownloadMenu(
     if (remaining.isNotEmpty)
       _option(
         context,
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         label: l10n.downloadNext,
         onTap: () => Navigator.of(context).pop(1),
       ),
     if (remaining.length >= 3)
       _option(
         context,
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         label: l10n.downloadNextThree,
         onTap: () => Navigator.of(context).pop(3),
       ),
     if (remaining.length >= 5)
       _option(
         context,
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         label: l10n.downloadNextFive,
         onTap: () => Navigator.of(context).pop(5),
       ),
     if (remaining.length > 1)
       _option(
         context,
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         label: l10n.downloadRemaining,
         onTap: () => Navigator.of(context).pop(remaining.length),
       ),
     _option(
       context,
-      icon: PhosphorIconsRegular.listChecks,
+      icon: AppIcons.listChecks,
       label: l10n.downloadSelectEpisodes,
       onTap: () => Navigator.of(context).pop(-1),
     ),
@@ -300,11 +301,7 @@ Future<void> _enqueue(
   AnimeSummary anime,
   List<Episode> episodes,
 ) async {
-  await showDownloadOptionsSheet(
-    context,
-    anime: anime,
-    episodes: episodes,
-  );
+  await showDownloadOptionsSheet(context, anime: anime, episodes: episodes);
 }
 
 /// Deletes one download and offers a short undo that restores it.

@@ -1,10 +1,11 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -303,14 +304,14 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
                       const CardsSkeleton(),
                   firstPageErrorIndicatorBuilder:
                       (BuildContext context, Object error) => AppErrorState(
-                        icon: PhosphorIconsRegular.wifiSlash,
+                        icon: AppIcons.wifiSlash,
                         message: l10n.errorLoad,
                         retryLabel: l10n.retry,
                         onRetry: _controller.refresh,
                       ),
                   noItemsFoundIndicatorBuilder: (BuildContext context) =>
                       AppEmptyState(
-                        icon: PhosphorIconsRegular.television,
+                        icon: AppIcons.television,
                         message: l10n.emptyLatest,
                       ),
                   newPageProgressIndicatorBuilder: (BuildContext context) =>
@@ -340,7 +341,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
       error: (Object error, StackTrace stackTrace) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         child: AppErrorState(
-          icon: PhosphorIconsRegular.wifiSlash,
+          icon: AppIcons.wifiSlash,
           message: l10n.errorLoad,
           retryLabel: l10n.retry,
           onRetry: () => ref.invalidate(featuredBatchesProvider),

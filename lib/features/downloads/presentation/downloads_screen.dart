@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_colors.dart';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
@@ -129,7 +132,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         IconButton(
           onPressed: _clearSelection,
           tooltip: l10n.cancel,
-          icon: const Icon(PhosphorIconsRegular.x, size: 22),
+          icon: const Icon(AppIcons.x, size: 22),
         ),
         Expanded(
           child: Text(
@@ -144,7 +147,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         IconButton(
           onPressed: _deleteSelected,
           tooltip: l10n.downloadDelete,
-          icon: const Icon(PhosphorIconsRegular.trash, size: 21),
+          icon: const Icon(AppIcons.trash, size: 21),
           color: scheme.error,
         ),
       ],
@@ -194,115 +197,114 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         if (!didPop) _clearSelection();
       },
       child: Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.xs,
-                AppSpacing.xs,
-                AppSpacing.xs,
-                0,
-              ),
-              child: _selecting
-                  ? _selectionHeader(theme, scheme, l10n)
-                  : Row(
-                children: <Widget>[
-                  IconButton(
-                    onPressed: () => context.pop(),
-                    tooltip: l10n.backLabel,
-                    icon: Icon(
-                      Directionality.of(context) == TextDirection.rtl
-                          ? PhosphorIconsRegular.caretRight
-                          : PhosphorIconsRegular.caretLeft,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      l10n.downloadsTitle,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  if (anyActive)
-                    IconButton(
-                      onPressed: () async {
-                        final DownloadService service = await ref.read(
-                          downloadServiceProvider.future,
-                        );
-                        await service.pauseAll();
-                        if (!context.mounted) return;
-                        _message(l10n.downloadPausedAll);
-                      },
-                      tooltip: l10n.downloadsPauseAll,
-                      icon: const Icon(PhosphorIconsRegular.pauseCircle),
-                    ),
-                  if (anyPaused)
-                    IconButton(
-                      onPressed: () async {
-                        final DownloadService service = await ref.read(
-                          downloadServiceProvider.future,
-                        );
-                        await service.resumeAll();
-                      },
-                      tooltip: l10n.downloadsResumeAll,
-                      icon: const Icon(PhosphorIconsRegular.playCircle),
-                    ),
-                ],
-              ),
-            ),
-            const _StorageSummary(),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: _Segments(
-                selected: _segment,
-                onChanged: _selectSegment,
-                labels: <String>[
-                  l10n.downloadsTabActive,
-                  l10n.downloadsTabCompleted,
-                ],
-              ),
-            ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: AppDurations.fast,
-                switchInCurve: AppCurves.standard,
-                switchOutCurve: AppCurves.standard,
-                child: _segment == 0
-                    ? _ActiveList(
-                        key: const ValueKey<String>('active'),
-                        items: active,
-                        onDelete: _cancel,
-                      )
-                    : _CompletedList(
-                        key: const ValueKey<String>('completed'),
-                        items: completed,
-                        onDelete: _delete,
-                        selected: _selected,
-                        selecting: _selecting,
-                        onToggle: _toggleSelected,
-                        onSelectMode: _startSelection,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  0,
+                ),
+                child: _selecting
+                    ? _selectionHeader(theme, scheme, l10n)
+                    : Row(
+                        children: <Widget>[
+                          IconButton(
+                            onPressed: () => context.pop(),
+                            tooltip: l10n.backLabel,
+                            icon: Icon(
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? AppIcons.caretRight
+                                  : AppIcons.caretLeft,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              l10n.downloadsTitle,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (anyActive)
+                            IconButton(
+                              onPressed: () async {
+                                final DownloadService service = await ref.read(
+                                  downloadServiceProvider.future,
+                                );
+                                await service.pauseAll();
+                                if (!context.mounted) return;
+                                _message(l10n.downloadPausedAll);
+                              },
+                              tooltip: l10n.downloadsPauseAll,
+                              icon: const Icon(AppIcons.pauseCircle),
+                            ),
+                          if (anyPaused)
+                            IconButton(
+                              onPressed: () async {
+                                final DownloadService service = await ref.read(
+                                  downloadServiceProvider.future,
+                                );
+                                await service.resumeAll();
+                              },
+                              tooltip: l10n.downloadsResumeAll,
+                              icon: const Icon(AppIcons.playCircle),
+                            ),
+                        ],
                       ),
               ),
-            ),
-          ],
+              const _StorageSummary(),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
+                child: _Segments(
+                  selected: _segment,
+                  onChanged: _selectSegment,
+                  labels: <String>[
+                    l10n.downloadsTabActive,
+                    l10n.downloadsTabCompleted,
+                  ],
+                ),
+              ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: AppDurations.fast,
+                  switchInCurve: AppCurves.standard,
+                  switchOutCurve: AppCurves.standard,
+                  child: _segment == 0
+                      ? _ActiveList(
+                          key: const ValueKey<String>('active'),
+                          items: active,
+                          onDelete: _cancel,
+                        )
+                      : _CompletedList(
+                          key: const ValueKey<String>('completed'),
+                          items: completed,
+                          onDelete: _delete,
+                          selected: _selected,
+                          selecting: _selecting,
+                          onToggle: _toggleSelected,
+                          onSelectMode: _startSelection,
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
 
   void _message(String text) => AppToast.show(context, text);
 }
-
 
 class _StorageSummary extends ConsumerWidget {
   const _StorageSummary();
@@ -340,7 +342,7 @@ class _StorageSummary extends ConsumerWidget {
             Row(
               children: <Widget>[
                 Icon(
-                  PhosphorIconsRegular.hardDrives,
+                  AppIcons.hardDrives,
                   size: 17,
                   color: scheme.onSurfaceVariant,
                 ),
@@ -445,7 +447,7 @@ class _Segments extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: selected == index
                         ? scheme.surface
-                        : Colors.transparent,
+                        : AppColors.transparent,
                     borderRadius: AppRadii.pillShape,
                   ),
                   child: Text(
@@ -481,7 +483,7 @@ class _ActiveList extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     if (items.isEmpty) {
       return AppEmptyState(
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         message: l10n.downloadsEmptyActive,
       );
     }
@@ -588,16 +590,13 @@ class _ActiveRow extends ConsumerWidget {
               await service.resume(item.id);
             }
           },
-          icon: Icon(
-            running ? PhosphorIconsRegular.pause : PhosphorIconsRegular.play,
-            size: 19,
-          ),
+          icon: Icon(running ? AppIcons.pause : AppIcons.play, size: 19),
         ),
         IconButton(
           tooltip: l10n.downloadCancel,
           visualDensity: VisualDensity.compact,
           onPressed: () => onDelete(item),
-          icon: const Icon(PhosphorIconsRegular.x, size: 19),
+          icon: const Icon(AppIcons.x, size: 19),
         ),
       ],
     );
@@ -649,7 +648,7 @@ class _CompletedList extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     if (items.isEmpty) {
       return AppEmptyState(
-        icon: PhosphorIconsRegular.checkCircle,
+        icon: AppIcons.checkCircle,
         message: l10n.downloadsEmptyCompleted,
       );
     }
@@ -756,7 +755,7 @@ class _Group extends ConsumerWidget {
       child: ClipRRect(
         borderRadius: AppRadii.largeShape,
         child: Theme(
-          data: theme.copyWith(dividerColor: Colors.transparent),
+          data: theme.copyWith(dividerColor: AppColors.transparent),
           child: GestureDetector(
             onLongPress: () => _deleteGroup(context, ref),
             child: ExpansionTile(
@@ -849,7 +848,7 @@ class _EpisodeRow extends ConsumerWidget {
         alignment: AlignmentDirectional.centerStart,
         padding: const EdgeInsetsDirectional.only(start: AppSpacing.lg),
         color: scheme.error.withValues(alpha: 0.14),
-        child: Icon(PhosphorIconsRegular.trash, color: scheme.error, size: 19),
+        child: Icon(AppIcons.trash, color: scheme.error, size: 19),
       ),
       child: InkWell(
         onTap: () {
@@ -876,29 +875,21 @@ class _EpisodeRow extends ConsumerWidget {
         child: Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
             AppSpacing.md,
-            DensityTokens.of(
-              ref.watch(appSettingsProvider).density,
-            ).episodeRowPadding,
+            DensityTokens.of(ref.watch(appSettingsProvider).density)
+                .episodeRowPadding,
             AppSpacing.md,
-            DensityTokens.of(
-              ref.watch(appSettingsProvider).density,
-            ).episodeRowPadding,
+            DensityTokens.of(ref.watch(appSettingsProvider).density)
+                .episodeRowPadding,
           ),
           child: Row(
             children: <Widget>[
               if (selecting)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    end: AppSpacing.sm,
-                  ),
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
                   child: SelectionMark(selected: selected),
                 )
               else
-                Icon(
-                  PhosphorIconsFill.checkCircle,
-                  size: 17,
-                  color: scheme.primary,
-                ),
+                Icon(AppIcons.checkCircleFill, size: 17, color: scheme.primary),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
@@ -938,7 +929,7 @@ class _EpisodeRow extends ConsumerWidget {
                 tooltip: l10n.downloadDelete,
                 visualDensity: VisualDensity.compact,
                 onPressed: () => onDelete(item),
-                icon: const Icon(PhosphorIconsRegular.trash, size: 17),
+                icon: const Icon(AppIcons.trash, size: 17),
               ),
             ],
           ),

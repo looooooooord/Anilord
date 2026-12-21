@@ -1,7 +1,8 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/system/app_permissions.dart';
@@ -30,8 +31,7 @@ class PermissionSheet extends StatefulWidget {
     await AppSheets.centered<void>(
       context,
       dismissible: true,
-      builder: (BuildContext sheetContext) =>
-          PermissionSheet(steps: pending),
+      builder: (BuildContext sheetContext) => PermissionSheet(steps: pending),
     );
   }
 
@@ -147,11 +147,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
                   color: scheme.primary.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  _icon(),
-                  size: 26,
-                  color: scheme.primary,
-                ),
+                child: Icon(_icon(), size: 26, color: scheme.primary),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -166,10 +162,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      l10n.permissionsStep(
-                        _index + 1,
-                        widget.steps.length,
-                      ),
+                      l10n.permissionsStep(_index + 1, widget.steps.length),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -180,7 +173,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
               IconButton(
                 onPressed: () =>
                     Navigator.of(context, rootNavigator: true).maybePop(),
-                icon: const Icon(PhosphorIconsRegular.x, size: 20),
+                icon: const Icon(AppIcons.x, size: 20),
                 tooltip: l10n.permissionsLater,
                 style: IconButton.styleFrom(
                   foregroundColor: scheme.onSurfaceVariant,
@@ -207,11 +200,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
             const SizedBox(height: AppSpacing.sm),
             Row(
               children: <Widget>[
-                Icon(
-                  PhosphorIconsRegular.warningCircle,
-                  size: 16,
-                  color: scheme.error,
-                ),
+                Icon(AppIcons.warningCircle, size: 16, color: scheme.error),
                 const SizedBox(width: AppSpacing.xxs),
                 Expanded(
                   child: Text(
@@ -225,10 +214,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
-          _Steps(
-            count: widget.steps.length,
-            current: _index,
-          ),
+          _Steps(count: widget.steps.length, current: _index),
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: <Widget>[
@@ -278,10 +264,10 @@ class _PermissionSheetState extends State<PermissionSheet> {
   }
 
   IconData _icon() => switch (_step.permission) {
-    AppPermission.notifications => PhosphorIconsRegular.bell,
-    AppPermission.storage => PhosphorIconsRegular.hardDrives,
-    AppPermission.background => PhosphorIconsRegular.arrowsClockwise,
-    AppPermission.battery => PhosphorIconsRegular.batteryCharging,
+    AppPermission.notifications => AppIcons.bell,
+    AppPermission.storage => AppIcons.hardDrives,
+    AppPermission.background => AppIcons.arrowsClockwise,
+    AppPermission.battery => AppIcons.batteryCharging,
   };
 
   String _title(AppLocalizations l10n) => switch (_step.permission) {

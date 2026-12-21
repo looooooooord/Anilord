@@ -14,11 +14,16 @@ class ShellNavigatorContainer extends StatefulWidget {
   const ShellNavigatorContainer({
     required this.navigationShell,
     required this.children,
+    this.scrollControllers,
     super.key,
   });
 
   final StatefulNavigationShell navigationShell;
   final List<Widget> children;
+
+  /// One controller per branch, shared with [AppShell] so tapping the active
+  /// dock tab or the back-to-top control can scroll that branch to the top.
+  final List<ScrollController>? scrollControllers;
 
   @override
   State<ShellNavigatorContainer> createState() =>
@@ -118,6 +123,13 @@ class _ShellNavigatorContainerState extends State<ShellNavigatorContainer>
     final bool visible = isCurrent || isOutgoing;
 
     Widget content = widget.children[index];
+    final List<ScrollController>? controllers = widget.scrollControllers;
+    if (controllers != null && index < controllers.length) {
+      content = PrimaryScrollController(
+        controller: controllers[index],
+        child: content,
+      );
+    }
 
     if (animate && isCurrent && _controller.value < 1) {
       content = AnimatedBuilder(

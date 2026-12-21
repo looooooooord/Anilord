@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 
 import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -105,7 +105,7 @@ class _CountrySheetState extends State<_CountrySheet> {
                         color: scheme.onSurfaceVariant,
                       ),
                       prefixIcon: Icon(
-                        PhosphorIconsRegular.magnifyingGlass,
+                        AppIcons.magnifyingGlass,
                         size: 19,
                         color: scheme.onSurfaceVariant,
                       ),
@@ -147,11 +147,7 @@ class _CountrySheetState extends State<_CountrySheet> {
                       ),
                     ),
                     trailing: selected
-                        ? Icon(
-                            PhosphorIconsRegular.check,
-                            size: 18,
-                            color: scheme.primary,
-                          )
+                        ? Icon(AppIcons.check, size: 18, color: scheme.primary)
                         : null,
                   );
                 },

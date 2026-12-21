@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -22,7 +23,7 @@ class DownloadsEntryButton extends ConsumerWidget {
         IconButton(
           onPressed: () => context.push('/downloads'),
           tooltip: l10n.downloadsTitle,
-          icon: const Icon(PhosphorIconsRegular.downloadSimple, size: 21),
+          icon: const Icon(AppIcons.downloadSimple, size: 21),
         ),
         if (count > 0)
           PositionedDirectional(
@@ -40,8 +41,8 @@ class DownloadsEntryButton extends ConsumerWidget {
                 ),
                 child: Text(
                   '$count',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppColors.mediaWhite,
                     fontSize: 9,
                     height: 1,
                     fontWeight: FontWeight.w700,

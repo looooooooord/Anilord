@@ -1,7 +1,41 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
+
+/// A muted group heading that separates the three settings areas: watching,
+/// app, and more. Section cards below it keep their own smaller titles.
+class SettingsGroupHeader extends StatelessWidget {
+  const SettingsGroupHeader({
+    required this.title,
+    this.first = false,
+    super.key,
+  });
+
+  final String title;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.xs,
+        first ? 0 : AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.sm,
+      ),
+      child: Text(
+        title,
+        style: theme.textTheme.titleLarge?.copyWith(
+          color: scheme.onSurface,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
 
 /// The visual unit of the settings: a small muted section title above one
 /// rounded surface holding its rows, split by indented hairlines.
@@ -66,8 +100,7 @@ class SettingsSection extends StatelessWidget {
                 children: [
                   for (int index = 0; index < children.length; index++) ...[
                     children[index],
-                    if (index != children.length - 1)
-                      const SettingsDivider(),
+                    if (index != children.length - 1) const SettingsDivider(),
                   ],
                 ],
               ),
@@ -188,7 +221,9 @@ class SettingsRow extends StatelessWidget {
               ),
               if (value != null)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.sm,
+                  ),
                   child: Text(
                     value!,
                     style: theme.textTheme.labelMedium?.copyWith(
@@ -199,16 +234,20 @@ class SettingsRow extends StatelessWidget {
                 ),
               if (trailing != null)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.xs,
+                  ),
                   child: trailing,
                 ),
               if (showChevron)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.xs,
+                  ),
                   child: Icon(
                     Directionality.of(context) == TextDirection.rtl
-                        ? PhosphorIconsRegular.caretLeft
-                        : PhosphorIconsRegular.caretRight,
+                        ? AppIcons.caretLeft
+                        : AppIcons.caretRight,
                     size: 15,
                     color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
                   ),

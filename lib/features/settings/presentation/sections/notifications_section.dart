@@ -1,8 +1,9 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
@@ -72,21 +73,21 @@ class NotificationsSection extends ConsumerWidget {
       title: l10n.settingsSectionNotifications,
       children: <Widget>[
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.bell,
+          icon: AppIcons.bell,
           title: l10n.settingsNewEpisodes,
           value: prefs.newEpisodes,
           onChanged: (bool value) =>
               _toggle(context, () => controller.setNewEpisodes(value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.bellRinging,
+          icon: AppIcons.bellRinging,
           title: l10n.settingsLibraryAlerts,
           value: prefs.libraryAlerts,
           onChanged: (bool value) =>
               _toggle(context, () => controller.setLibraryAlerts(value)),
         ),
         SettingsSwitchRow(
-          icon: PhosphorIconsRegular.moon,
+          icon: AppIcons.moon,
           title: l10n.settingsQuietHours,
           value: prefs.quietHours,
           onChanged: (bool value) =>
@@ -94,26 +95,16 @@ class NotificationsSection extends ConsumerWidget {
         ),
         if (prefs.quietHours) ...<Widget>[
           SettingsRow(
-            icon: PhosphorIconsRegular.clock,
+            icon: AppIcons.clock,
             title: l10n.settingsQuietFrom,
             value: _time(context, prefs.quietFromMinutes),
-            onTap: () => _pickTime(
-              context,
-              controller,
-              prefs,
-              from: true,
-            ),
+            onTap: () => _pickTime(context, controller, prefs, from: true),
           ),
           SettingsRow(
-            icon: PhosphorIconsRegular.clock,
+            icon: AppIcons.clock,
             title: l10n.settingsQuietTo,
             value: _time(context, prefs.quietToMinutes),
-            onTap: () => _pickTime(
-              context,
-              controller,
-              prefs,
-              from: false,
-            ),
+            onTap: () => _pickTime(context, controller, prefs, from: false),
           ),
         ],
       ],

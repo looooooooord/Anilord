@@ -1,10 +1,11 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -50,47 +51,39 @@ Future<void> showLatestEpisodeActions(
     subtitle: l10n.episodeBadge(item.episodeNumber),
     actions: <CardAction>[
       CardAction(
-        icon: PhosphorIconsFill.play,
+        icon: AppIcons.playFill,
         label: l10n.watchNow,
         onSelected: () => _watch(context, item),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.info,
+        icon: AppIcons.info,
         label: l10n.detailsAction,
         onSelected: () => _openDetails(context, item.anime),
       ),
       CardAction(
-        icon: saved == null
-            ? PhosphorIconsRegular.plus
-            : saved.section.activeIcon,
+        icon: saved == null ? AppIcons.plus : saved.section.activeIcon,
         label: l10n.addToLibrary,
         trailing: saved?.section.label(l10n),
         onSelected: () => _library(context, ref, item.anime, saved),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         label: l10n.downloadAction,
-        onSelected: () => _download(
-          context,
-          ref,
-          item.anime,
-          only: item.episodeRef,
-        ),
+        onSelected: () =>
+            _download(context, ref, item.anime, only: item.episodeRef),
       ),
       CardAction(
-        icon: watched
-            ? PhosphorIconsRegular.eyeSlash
-            : PhosphorIconsRegular.eye,
+        icon: watched ? AppIcons.eyeSlash : AppIcons.eye,
         label: watched ? l10n.markUnwatched : l10n.markWatchedAction,
         onSelected: () => _markWatched(ref, item, watched: !watched),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.copy,
+        icon: AppIcons.copy,
         label: l10n.copyTitleAction,
         onSelected: () => copyAnimeTitle(context, item.animeTitle),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.shareNetwork,
+        icon: AppIcons.shareNetwork,
         label: l10n.shareAction,
         onSelected: () => _share(l10n, item.animeTitle),
       ),
@@ -113,30 +106,28 @@ Future<void> showAnimeCardActions(
     coverUrl: anime.coverUrl.isEmpty ? (anime.bannerUrl ?? '') : anime.coverUrl,
     actions: <CardAction>[
       CardAction(
-        icon: PhosphorIconsRegular.info,
+        icon: AppIcons.info,
         label: l10n.detailsAction,
         onSelected: () => _openDetails(context, anime),
       ),
       CardAction(
-        icon: saved == null
-            ? PhosphorIconsRegular.plus
-            : saved.section.activeIcon,
+        icon: saved == null ? AppIcons.plus : saved.section.activeIcon,
         label: l10n.addToLibrary,
         trailing: saved?.section.label(l10n),
         onSelected: () => _library(context, ref, anime, saved),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         label: l10n.downloadAction,
         onSelected: () => _download(context, ref, anime),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.copy,
+        icon: AppIcons.copy,
         label: l10n.copyTitleAction,
         onSelected: () => copyAnimeTitle(context, anime.title),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.shareNetwork,
+        icon: AppIcons.shareNetwork,
         label: l10n.shareAction,
         onSelected: () => _share(l10n, anime.title),
       ),
@@ -159,19 +150,17 @@ Future<void> showHeroActions(
     coverUrl: anime.coverUrl,
     actions: <CardAction>[
       CardAction(
-        icon: PhosphorIconsRegular.info,
+        icon: AppIcons.info,
         label: l10n.detailsAction,
         onSelected: () => _openDetails(context, anime),
       ),
       CardAction(
-        icon: PhosphorIconsFill.play,
+        icon: AppIcons.playFill,
         label: l10n.watchNow,
         onSelected: () => _openDetails(context, anime),
       ),
       CardAction(
-        icon: saved == null
-            ? PhosphorIconsRegular.plus
-            : saved.section.activeIcon,
+        icon: saved == null ? AppIcons.plus : saved.section.activeIcon,
         label: l10n.addToLibrary,
         trailing: saved?.section.label(l10n),
         onSelected: () => _library(context, ref, anime, saved),
@@ -199,34 +188,34 @@ Future<void> showLibraryCardActions(
     subtitle: entry.section.label(l10n),
     actions: <CardAction>[
       CardAction(
-        icon: PhosphorIconsRegular.info,
+        icon: AppIcons.info,
         label: l10n.detailsAction,
         onSelected: () => _openDetails(context, entry.snapshot),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.arrowsLeftRight,
+        icon: AppIcons.arrowsLeftRight,
         label: l10n.moveToSection,
         onSelected: () => showLibrarySheet(context, entry.snapshot),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.trash,
+        icon: AppIcons.trash,
         label: l10n.removeFromLibrary,
         destructive: true,
         onSelected: () => _removeFromLibrary(context, ref, entry),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.downloadSimple,
+        icon: AppIcons.downloadSimple,
         label: l10n.downloadAction,
         onSelected: () => _download(context, ref, entry.snapshot),
       ),
       if (onSelect != null)
         CardAction(
-          icon: PhosphorIconsRegular.checkSquare,
+          icon: AppIcons.checkSquare,
           label: l10n.selectAction,
           onSelected: onSelect,
         ),
       CardAction(
-        icon: PhosphorIconsRegular.copy,
+        icon: AppIcons.copy,
         label: l10n.copyTitleAction,
         onSelected: () => copyAnimeTitle(context, entry.snapshot.title),
       ),
@@ -249,7 +238,7 @@ Future<void> showDownloadRowActions(
     subtitle: l10n.episodeBadge(item.episodeNumber),
     actions: <CardAction>[
       CardAction(
-        icon: PhosphorIconsFill.play,
+        icon: AppIcons.playFill,
         label: l10n.play,
         onSelected: () => context.push<void>(
           '/watch/${item.episodeRef.opaque}',
@@ -257,13 +246,13 @@ Future<void> showDownloadRowActions(
         ),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.trash,
+        icon: AppIcons.trash,
         label: l10n.deleteDownloadAction,
         destructive: true,
         onSelected: () => onDelete(item),
       ),
       CardAction(
-        icon: PhosphorIconsRegular.info,
+        icon: AppIcons.info,
         label: l10n.detailsAction,
         onSelected: () => _openDetails(context, item.anime),
       ),
@@ -384,9 +373,7 @@ Future<void> _markWatched(
   await repository.save(
     base.copyWith(
       isWatched: watched,
-      positionMs: watched
-          ? (duration > 0 ? duration : base.positionMs)
-          : 0,
+      positionMs: watched ? (duration > 0 ? duration : base.positionMs) : 0,
       updatedAt: DateTime.now(),
     ),
   );

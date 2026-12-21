@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -27,10 +27,10 @@ enum LibrarySort {
   };
 
   IconData get icon => switch (this) {
-    LibrarySort.lastUpdated => PhosphorIconsRegular.clockCounterClockwise,
-    LibrarySort.dateAdded => PhosphorIconsRegular.calendarPlus,
-    LibrarySort.alphabetical => PhosphorIconsRegular.sortAscending,
-    LibrarySort.topRated => PhosphorIconsRegular.star,
+    LibrarySort.lastUpdated => AppIcons.clockCounterClockwise,
+    LibrarySort.dateAdded => AppIcons.calendarPlus,
+    LibrarySort.alphabetical => AppIcons.sortAscending,
+    LibrarySort.topRated => AppIcons.star,
   };
 }
 
@@ -103,7 +103,7 @@ class _SortBodyState extends State<_SortBody> {
               ),
               trailing: value == _sort
                   ? Icon(
-                      PhosphorIconsFill.checkCircle,
+                      AppIcons.checkCircleFill,
                       size: 18,
                       color: scheme.primary,
                     )
@@ -115,12 +115,12 @@ class _SortBodyState extends State<_SortBody> {
             segments: <ButtonSegment<bool>>[
               ButtonSegment<bool>(
                 value: true,
-                icon: const Icon(PhosphorIconsRegular.sortAscending, size: 18),
+                icon: const Icon(AppIcons.sortAscending, size: 18),
                 label: Text(l10n.sortAscending),
               ),
               ButtonSegment<bool>(
                 value: false,
-                icon: const Icon(PhosphorIconsRegular.sortDescending, size: 18),
+                icon: const Icon(AppIcons.sortDescending, size: 18),
                 label: Text(l10n.sortDescending),
               ),
             ],

@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -13,7 +15,7 @@ class RatingStar extends ConsumerWidget {
     this.size = 14,
     this.showValue = true,
     this.valueStyle,
-    this.color = const Color(0xFFF5B301),
+    this.color = AppColors.rating,
     super.key,
   });
 
@@ -73,20 +75,12 @@ class _PartialStar extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: <Widget>[
-          Icon(
-            Icons.star_border_rounded,
-            size: size,
-            color: color.withValues(alpha: 0.55),
-          ),
+          Icon(AppIcons.star, size: size, color: color.withValues(alpha: 0.55)),
           Align(
             alignment: AlignmentDirectional.centerStart,
             widthFactor: fraction,
             child: ClipRect(
-              child: Icon(
-                Icons.star_rounded,
-                size: size,
-                color: color,
-              ),
+              child: Icon(AppIcons.starFilled, size: size, color: color),
             ),
           ),
         ],

@@ -1,8 +1,8 @@
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
@@ -56,11 +56,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     } on AuthFailure catch (failure) {
       if (!mounted) return;
       final AppLocalizations l10n = AppLocalizations.of(context);
-      showAuthMessage(context, authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      showAuthMessage(
+        context,
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -109,10 +108,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         Text(
           l10n.forgotTitle,
           style: theme.textTheme.headlineMedium,
-        ).animate().fadeIn(
-              duration: 320.ms,
-              curve: AppCurves.standard,
-            ),
+        ).animate().fadeIn(duration: 320.ms, curve: AppCurves.standard),
         const SizedBox(height: AppSpacing.xxl),
         Form(
           key: _formKey,
@@ -123,7 +119,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             controller: _email,
             focusNode: _emailFocus,
             label: l10n.labelEmail,
-            icon: PhosphorIconsRegular.envelopeSimple,
+            icon: AppIcons.envelopeSimple,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
             autofillHints: const <String>[AutofillHints.email],
@@ -132,20 +128,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             validator: (String? value) => validateEmail(l10n, value),
           ),
         ).animate().fadeIn(
-              delay: 80.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 80.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
         const SizedBox(height: AppSpacing.xl),
         AuthPrimaryButton(
           label: l10n.sendResetAction,
           loading: _busy,
           onPressed: _busy ? null : _send,
         ).animate().fadeIn(
-              delay: 140.ms,
-              duration: 300.ms,
-              curve: AppCurves.standard,
-            ),
+          delay: 140.ms,
+          duration: 300.ms,
+          curve: AppCurves.standard,
+        ),
       ],
     );
   }
@@ -171,11 +167,7 @@ class _SentState extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(
-          PhosphorIconsRegular.checkCircle,
-          size: 44,
-          color: scheme.primary,
-        ),
+        Icon(AppIcons.checkCircle, size: 44, color: scheme.primary),
         const SizedBox(height: AppSpacing.lg),
         Text(
           message,
@@ -185,9 +177,6 @@ class _SentState extends StatelessWidget {
         const SizedBox(height: AppSpacing.xxl),
         AuthPrimaryButton(label: button, onPressed: onPressed),
       ],
-    ).animate().fadeIn(
-          duration: 300.ms,
-          curve: AppCurves.standard,
-        );
+    ).animate().fadeIn(duration: 300.ms, curve: AppCurves.standard);
   }
 }

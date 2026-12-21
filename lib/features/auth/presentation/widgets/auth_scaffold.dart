@@ -1,7 +1,8 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -37,32 +38,36 @@ class AuthScaffold extends StatelessWidget {
               child: Stack(
                 children: [
                   LayoutBuilder(
-                    builder: (BuildContext context, BoxConstraints constraints) {
-                      final double minHeight =
-                          (constraints.maxHeight - AppSpacing.xxl * 2)
-                              .clamp(0.0, double.infinity);
-                      return SingleChildScrollView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xl,
-                          vertical: AppSpacing.xxl,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: minHeight),
-                          child: Center(
+                    builder:
+                        (BuildContext context, BoxConstraints constraints) {
+                          final double minHeight =
+                              (constraints.maxHeight - AppSpacing.xxl * 2)
+                                  .clamp(0.0, double.infinity);
+                          return SingleChildScrollView(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xl,
+                              vertical: AppSpacing.xxl,
+                            ),
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 420),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: children,
+                              constraints: BoxConstraints(minHeight: minHeight),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 420,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: children,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      );
-                    },
+                          );
+                        },
                   ),
                   if (showBack)
                     PositionedDirectional(
@@ -71,7 +76,7 @@ class AuthScaffold extends StatelessWidget {
                       child: IconButton(
                         onPressed: onBack,
                         tooltip: l10n.authBack,
-                        icon: const Icon(PhosphorIconsRegular.caretLeft),
+                        icon: const Icon(AppIcons.caretLeft),
                       ),
                     ),
                 ],

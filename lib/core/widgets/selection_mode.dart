@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/theme/app_tokens.dart';
 
@@ -59,7 +59,7 @@ class SelectionMark extends StatelessWidget {
           switchOutCurve: AppCurves.standard,
           child: selected
               ? Icon(
-                  PhosphorIconsFill.check,
+                  AppIcons.checkFill,
                   key: const ValueKey<bool>(true),
                   size: 14,
                   color: scheme.onPrimary,

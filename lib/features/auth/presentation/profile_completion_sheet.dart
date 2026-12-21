@@ -1,9 +1,11 @@
 import 'dart:async';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anilord/core/constants/countries.dart';
@@ -334,8 +336,8 @@ class _ProfileCompletionSheetState
             displayName: displayName,
             birthDate: birth,
             countryCode: country,
-            avatarUrl: _avatarUrl != null &&
-                    _avatarUrl!.startsWith('data:image')
+            avatarUrl:
+                _avatarUrl != null && _avatarUrl!.startsWith('data:image')
                 ? _avatarUrl
                 : null,
           );
@@ -431,7 +433,7 @@ class _ProfileCompletionSheetState
                   controller: _nameCtrl,
                   focusNode: _nameFocus,
                   label: l10n.labelDisplayName,
-                  icon: PhosphorIconsRegular.user,
+                  icon: AppIcons.user,
                   textInputAction: TextInputAction.next,
                   autofillHints: const <String>[AutofillHints.name],
                   autofocus: true,
@@ -457,10 +459,7 @@ class _ProfileCompletionSheetState
                             borderRadius: AppRadii.pillShape,
                           ),
                         ),
-                        icon: const Icon(
-                          PhosphorIconsRegular.imageSquare,
-                          size: 18,
-                        ),
+                        icon: const Icon(AppIcons.imageSquare, size: 18),
                         label: Text(
                           l10n.completionPhotoChange,
                           maxLines: 1,
@@ -477,7 +476,7 @@ class _ProfileCompletionSheetState
                                 _persistDraft();
                               },
                         tooltip: l10n.completionPhotoRemove,
-                        icon: const Icon(PhosphorIconsRegular.trash, size: 18),
+                        icon: const Icon(AppIcons.trash, size: 18),
                       ),
                   ],
                 ),
@@ -495,10 +494,7 @@ class _ProfileCompletionSheetState
                       borderRadius: AppRadii.largeShape,
                     ),
                   ),
-                  icon: const Icon(
-                    PhosphorIconsRegular.calendarBlank,
-                    size: 20,
-                  ),
+                  icon: const Icon(AppIcons.calendarBlank, size: 20),
                   label: Text(
                     _birthDate == null
                         ? l10n.birthDateChoose
@@ -535,7 +531,7 @@ class _ProfileCompletionSheetState
                       borderRadius: AppRadii.largeShape,
                     ),
                   ),
-                  icon: const Icon(PhosphorIconsRegular.globe, size: 20),
+                  icon: const Icon(AppIcons.globe, size: 20),
                   label: Text(
                     country == null
                         ? l10n.labelCountry
@@ -578,8 +574,8 @@ class _ProfileCompletionSheetState
                         tooltip: l10n.backLabel,
                         icon: Icon(
                           Directionality.of(context) == TextDirection.rtl
-                              ? PhosphorIconsRegular.arrowRight
-                              : PhosphorIconsRegular.arrowLeft,
+                              ? AppIcons.arrowRight
+                              : AppIcons.arrowLeft,
                         ),
                       ),
                       Expanded(
@@ -629,27 +625,25 @@ class _ProfileCompletionSheetState
                     duration: const Duration(milliseconds: 220),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (
-                      Widget child,
-                      Animation<double> animation,
-                    ) {
-                      final bool incoming =
-                          (child.key as ValueKey<Object?>?)?.value == _step;
-                      final Offset begin = Offset(
-                        (_forward ? 1 : -1) * (incoming ? 0.08 : -0.08),
-                        0,
-                      );
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: begin,
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
-                      );
-                    },
+                    transitionBuilder:
+                        (Widget child, Animation<double> animation) {
+                          final bool incoming =
+                              (child.key as ValueKey<Object?>?)?.value == _step;
+                          final Offset begin = Offset(
+                            (_forward ? 1 : -1) * (incoming ? 0.08 : -0.08),
+                            0,
+                          );
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: begin,
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
                     child: step,
                   ),
                 ],
@@ -681,7 +675,7 @@ class _ProfileCompletionSheetState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Icon(
-                          PhosphorIconsRegular.warningCircle,
+                          AppIcons.warningCircle,
                           size: 18,
                           color: scheme.error,
                         ),

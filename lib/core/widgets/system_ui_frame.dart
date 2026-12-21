@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 /// Keeps the status and navigation bar icons legible: dark icons on light
@@ -17,11 +18,11 @@ class SystemUiFrame extends StatelessWidget {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
+        statusBarColor: AppColors.transparent,
         statusBarIconBrightness: iconBrightness,
         statusBarBrightness: brightness,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarColor: AppColors.transparent,
+        systemNavigationBarDividerColor: AppColors.transparent,
         systemNavigationBarIconBrightness: iconBrightness,
         systemNavigationBarContrastEnforced: false,
         systemStatusBarContrastEnforced: false,

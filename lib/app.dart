@@ -15,14 +15,15 @@ import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/updates/app_update.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/app_offline_strip.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
-import 'package:anilord/core/widgets/snapshot_transition.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
@@ -68,9 +69,9 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   void initState() {
     super.initState();
     // Verification and reset emails follow the app language.
-    ref.read(authControllerProvider.notifier).setLanguageCode(
-          ref.read(localeControllerProvider).languageCode,
-        );
+    ref
+        .read(authControllerProvider.notifier)
+        .setLanguageCode(ref.read(localeControllerProvider).languageCode);
     ref.listen<Locale>(localeControllerProvider, (
       Locale? previous,
       Locale next,
@@ -94,15 +95,15 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         return;
       }
       final SyncMode mode = SyncModeX.fromName(
-        ref.read(sharedPreferencesProvider).getString(
-          SyncModeX.preferenceKey,
-        ),
+        ref.read(sharedPreferencesProvider).getString(SyncModeX.preferenceKey),
       );
       if (_syncedUserId == user.id && _syncedMode == mode) return;
       _syncedUserId = user.id;
       _syncedMode = mode;
       unawaited(
-        ref.read(syncServiceProvider).attach(user.id, enabled: true, mode: mode),
+        ref
+            .read(syncServiceProvider)
+            .attach(user.id, enabled: true, mode: mode),
       );
       unawaited(SyncScheduler.apply(mode));
     });
@@ -170,6 +171,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     final AppThemeMode themeMode = ref.watch(themeControllerProvider);
     final bool amoled = ref.watch(amoledModeProvider);
     final AppSettings settings = ref.watch(appSettingsProvider);
+    final bool offline = ref.watch(offlineProvider);
 
     // The device holds one account at a time. When the scope changes, every
     // preference-backed state is rebuilt from the new, empty scope; the
@@ -220,17 +222,18 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       config: const ToastificationConfig(
         alignment: AlignmentDirectional.bottomCenter,
         animationDuration: AppDurations.toast,
-        maxToastLimit: 3,
+        maxToastLimit: 1,
         applyMediaQueryViewInsets: true,
       ),
-      child: SnapshotBoundary(
-        child: MaterialApp.router(
+      child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         onGenerateTitle: (BuildContext context) =>
             AppLocalizations.of(context).appName,
         theme: AppTheme.light,
         darkTheme: amoled ? AppTheme.black : AppTheme.dark,
         themeMode: themeMode.themeMode,
+        themeAnimationDuration: AppDurations.standard,
+        themeAnimationCurve: AppCurves.standard,
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -240,16 +243,28 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         routerConfig: router,
         scrollBehavior: const AppScrollBehavior(),
         builder: (BuildContext context, Widget? child) => SystemUiFrame(
-          child: MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(settings.textScale.factor),
-            ),
-            child: OrientationGuard(
-              router: router,
-              child: AppUpdateGate(child: child ?? const SizedBox.shrink()),
-            ),
+          child: Column(
+            children: <Widget>[
+              if (offline) const AppOfflineStrip(),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: offline,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(settings.textScale.factor),
+                    ),
+                    child: OrientationGuard(
+                      router: router,
+                      child: AppUpdateGate(
+                        child: child ?? const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
         ),
       ),
     );

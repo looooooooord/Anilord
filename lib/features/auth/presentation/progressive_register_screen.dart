@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/format/app_numbers.dart';
@@ -286,11 +287,9 @@ class _ProgressiveRegisterScreenState
       _goTo(_nameStep);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      _showError(authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      _showError(
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
       if (failure is AuthEmailInUseFailure) _goTo(_emailStep);
     } catch (_) {
       _showError(l10n.authErrorUnknown);
@@ -324,11 +323,9 @@ class _ProgressiveRegisterScreenState
       }
     } on AuthFailure catch (failure) {
       if (!mounted) return;
-      _showError(authFailureMessage(
-            l10n,
-            failure,
-            numbers: appNumbersOf(context),
-          ));
+      _showError(
+        authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+      );
       if (failure is AuthUsernameTakenFailure) {
         // Keep the other data; return to the handle step with «مأخوذ».
         _username = '';
@@ -716,11 +713,7 @@ class _ProgressiveRegisterScreenState
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         child: Row(
           children: <Widget>[
-            Icon(
-              PhosphorIconsRegular.checkCircle,
-              size: 16,
-              color: scheme.primary,
-            ),
+            Icon(AppIcons.checkCircle, size: 16, color: scheme.primary),
             const SizedBox(width: AppSpacing.xs),
             Text(
               label,
@@ -749,7 +742,7 @@ class _ProgressiveRegisterScreenState
                 ),
               ),
             Icon(
-              PhosphorIconsRegular.pencilSimple,
+              AppIcons.pencilSimple,
               size: 14,
               color: scheme.onSurfaceVariant,
             ),
@@ -770,7 +763,7 @@ class _ProgressiveRegisterScreenState
           controller: _emailCtrl,
           focusNode: _emailFocus,
           label: l10n.labelEmail,
-          icon: PhosphorIconsRegular.envelopeSimple,
+          icon: AppIcons.envelopeSimple,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
           autofillHints: const <String>[AutofillHints.email],
@@ -787,7 +780,7 @@ class _ProgressiveRegisterScreenState
               controller: _passwordCtrl,
               focusNode: _passwordFocus,
               label: l10n.labelPassword,
-              icon: PhosphorIconsRegular.lockSimple,
+              icon: AppIcons.lockSimple,
               obscureText: _obscure,
               textInputAction: TextInputAction.next,
               autofillHints: const <String>[AutofillHints.newPassword],
@@ -806,7 +799,7 @@ class _ProgressiveRegisterScreenState
           controller: _confirmCtrl,
           focusNode: _confirmFocus,
           label: l10n.labelConfirmPassword,
-          icon: PhosphorIconsRegular.lockSimple,
+          icon: AppIcons.lockSimple,
           obscureText: _obscure,
           textInputAction: TextInputAction.done,
           enabled: !_busy,
@@ -820,7 +813,7 @@ class _ProgressiveRegisterScreenState
           controller: _nameCtrl,
           focusNode: _nameFocus,
           label: l10n.labelDisplayName,
-          icon: PhosphorIconsRegular.user,
+          icon: AppIcons.user,
           textInputAction: TextInputAction.next,
           autofillHints: const <String>[AutofillHints.name],
           enabled: !_busy,
@@ -856,7 +849,7 @@ class _ProgressiveRegisterScreenState
                   borderRadius: AppRadii.pillShape,
                 ),
               ),
-              icon: const Icon(PhosphorIconsRegular.imageSquare, size: 18),
+              icon: const Icon(AppIcons.imageSquare, size: 18),
               label: Text(l10n.photoChooseOptional),
             ),
             TextButton(
@@ -946,9 +939,7 @@ class _ProgressiveRegisterScreenState
           Row(
             children: <Widget>[
               Icon(
-                item.value
-                    ? PhosphorIconsFill.check
-                    : PhosphorIconsRegular.circle,
+                item.value ? AppIcons.checkFill : AppIcons.circle,
                 size: 14,
                 color: item.value ? scheme.primary : scheme.onSurfaceVariant,
               ),

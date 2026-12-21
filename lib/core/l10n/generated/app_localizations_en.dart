@@ -2293,4 +2293,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerUnlinked => 'Provider unlinked';
+
+  @override
+  String get backToTopTooltip => 'Back to top';
+
+  @override
+  String get settingsGroupWatch => 'Watching';
+
+  @override
+  String get settingsGroupApp => 'App';
+
+  @override
+  String get settingsGroupOther => 'More';
+
+  @override
+  String get settingsSectionPrivacy => 'Privacy & security';
+
+  @override
+  String get settingsSectionHelp => 'Help';
+
+  @override
+  String get settingsHelpGuide => 'How to use the app';
+
+  @override
+  String get settingsHelpFaq => 'Frequently asked questions';
+
+  @override
+  String get settingsHelpGuideHint => 'How to watch, download and save titles';
+
+  @override
+  String get settingsReset => 'Reset settings';
+
+  @override
+  String get settingsResetTitle => 'Reset settings?';
+
+  @override
+  String get settingsResetBody =>
+      'Appearance, language, player, download and notification options return to their defaults. Your library, downloads and account stay as they are.';
+
+  @override
+  String get settingsResetDone => 'Settings were reset';
+
+  @override
+  String get helpContactTitle => 'Contact us';
+
+  @override
+  String helpContactBody(Object email) {
+    return 'Did not find an answer? Write to us at $email.';
+  }
+
+  @override
+  String get offlineStrip => 'No internet connection — showing saved content.';
 }

@@ -69,9 +69,10 @@ class AppSettings {
   }
 }
 
-final appSettingsProvider = NotifierProvider<AppSettingsController, AppSettings>(
-  AppSettingsController.new,
-);
+final appSettingsProvider =
+    NotifierProvider<AppSettingsController, AppSettings>(
+      AppSettingsController.new,
+    );
 
 /// Owns the layout and type-size choices and persists them across launches.
 class AppSettingsController extends Notifier<AppSettings> {
@@ -82,7 +83,8 @@ class AppSettingsController extends Notifier<AppSettings> {
     final SharedPreferences? preferences = _preferences();
     if (preferences == null) return const AppSettings();
     return AppSettings(
-      cardLayout: preferences.getString(StorageKeys.cardLayout) ==
+      cardLayout:
+          preferences.getString(StorageKeys.cardLayout) ==
               AnimeCardLayout.grid.name
           ? AnimeCardLayout.grid
           : AnimeCardLayout.list,
@@ -90,9 +92,7 @@ class AppSettingsController extends Notifier<AppSettings> {
         preferences.getString(StorageKeys.textScale),
       ),
       digits: AppDigits.fromName(preferences.getString(StorageKeys.digits)),
-      density: ListDensity.fromName(
-        preferences.getString(StorageKeys.density),
-      ),
+      density: ListDensity.fromName(preferences.getString(StorageKeys.density)),
     );
   }
 
@@ -102,6 +102,17 @@ class AppSettingsController extends Notifier<AppSettings> {
     } on Object {
       return null;
     }
+  }
+
+  /// Returns every layout/digit choice to its default and clears the keys.
+  Future<void> reset() async {
+    state = const AppSettings();
+    final SharedPreferences? preferences = _preferences();
+    if (preferences == null) return;
+    await preferences.remove(StorageKeys.cardLayout);
+    await preferences.remove(StorageKeys.textScale);
+    await preferences.remove(StorageKeys.digits);
+    await preferences.remove(StorageKeys.density);
   }
 
   Future<void> setCardLayout(AnimeCardLayout layout) async {

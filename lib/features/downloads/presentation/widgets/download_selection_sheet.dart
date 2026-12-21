@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -222,7 +222,7 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
               IconButton(
                 onPressed: () => Navigator.of(context).pop(),
                 tooltip: l10n.cancel,
-                icon: const Icon(PhosphorIconsRegular.x, size: 20),
+                icon: const Icon(AppIcons.x, size: 20),
               ),
             ],
           ),
@@ -334,7 +334,7 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
                       ),
                 secondary: disabled
                     ? Icon(
-                        PhosphorIconsFill.checkCircle,
+                        AppIcons.checkCircleFill,
                         size: 18,
                         color: scheme.primary,
                       )
@@ -372,10 +372,7 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
                   onPressed: _selected.isEmpty || _busy
                       ? null
                       : () => _start(prefs.quality),
-                  icon: const Icon(
-                    PhosphorIconsRegular.downloadSimple,
-                    size: 17,
-                  ),
+                  icon: const Icon(AppIcons.downloadSimple, size: 17),
                   label: Text(l10n.downloadSelectedCount(_selected.length)),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 46),
@@ -443,11 +440,7 @@ class _QualityRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(
-            PhosphorIconsRegular.gauge,
-            size: 17,
-            color: scheme.onSurfaceVariant,
-          ),
+          Icon(AppIcons.gauge, size: 17, color: scheme.onSurfaceVariant),
           const SizedBox(width: AppSpacing.sm),
           Text(
             l10n.downloadSelectQuality,

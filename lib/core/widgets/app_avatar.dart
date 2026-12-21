@@ -1,8 +1,12 @@
 import 'dart:convert';
+
+import 'package:anilord/core/theme/app_colors.dart';
+
+import 'package:anilord/core/theme/app_icons.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// The person's picture in a circle, ringed in a neutral hairline.
 ///
@@ -25,8 +29,8 @@ class AppAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final String? path = avatarUrl;
-    final int cacheWidth =
-        (size * MediaQuery.devicePixelRatioOf(context)).round();
+    final int cacheWidth = (size * MediaQuery.devicePixelRatioOf(context))
+        .round();
 
     return Container(
       width: size,
@@ -41,45 +45,44 @@ class AppAvatar extends StatelessWidget {
       ),
       child: ClipOval(
         child: path == null || path.isEmpty
-            ? _fallback(scheme)
+            ? _fallback(context, scheme)
             : (path.startsWith('http://') || path.startsWith('https://')
-                ? Image.network(
-                    path,
-                    fit: BoxFit.cover,
-                    cacheWidth: cacheWidth,
-                    loadingBuilder: (
-                      BuildContext context,
-                      Widget child,
-                      ImageChunkEvent? progress,
-                    ) =>
-                        progress == null ? child : _skeleton(scheme),
-                    errorBuilder:
-                        (BuildContext context, Object error, StackTrace? stack) =>
-                            _fallback(scheme),
-                  )
-                : path.startsWith('data:')
-                    ? Image.memory(
-                        base64Decode(path.split(',').last),
-                        fit: BoxFit.cover,
-                        cacheWidth: cacheWidth,
-                        errorBuilder: (
-                          BuildContext context,
-                          Object error,
-                          StackTrace? stack,
-                        ) =>
-                            _fallback(scheme),
-                      )
-                    : Image.file(
-                        File(path),
-                        fit: BoxFit.cover,
-                        cacheWidth: cacheWidth,
-                        errorBuilder: (
-                          BuildContext context,
-                          Object error,
-                          StackTrace? stack,
-                        ) =>
-                            _fallback(scheme),
-                      )),
+                  ? Image.network(
+                      path,
+                      fit: BoxFit.cover,
+                      cacheWidth: cacheWidth,
+                      loadingBuilder: (
+                        BuildContext context,
+                        Widget child,
+                        ImageChunkEvent? progress,
+                      ) => progress == null ? child : _skeleton(scheme),
+                      errorBuilder: (
+                        BuildContext context,
+                        Object error,
+                        StackTrace? stack,
+                      ) => _fallback(context, scheme),
+                    )
+                  : path.startsWith('data:')
+                  ? Image.memory(
+                      base64Decode(path.split(',').last),
+                      fit: BoxFit.cover,
+                      cacheWidth: cacheWidth,
+                      errorBuilder: (
+                        BuildContext context,
+                        Object error,
+                        StackTrace? stack,
+                      ) => _fallback(context, scheme),
+                    )
+                  : Image.file(
+                      File(path),
+                      fit: BoxFit.cover,
+                      cacheWidth: cacheWidth,
+                      errorBuilder: (
+                        BuildContext context,
+                        Object error,
+                        StackTrace? stack,
+                      ) => _fallback(context, scheme),
+                    )),
       ),
     );
   }
@@ -93,7 +96,7 @@ class AppAvatar extends StatelessWidget {
 
   /// The initial of the display name on a colour chosen only by that letter,
   /// so the same person always gets the same circle.
-  Widget _fallback(ColorScheme scheme) {
+  Widget _fallback(BuildContext context, ColorScheme scheme) {
     final String name = (displayName ?? '').trim();
     final String initial = name.isEmpty ? '' : name.substring(0, 1);
     final Color background = initial.isEmpty
@@ -104,18 +107,18 @@ class AppAvatar extends StatelessWidget {
       child: Center(
         child: initial.isEmpty
             ? Icon(
-                PhosphorIconsRegular.user,
+                AppIcons.user,
                 size: size * 0.42,
                 color: scheme.onSurfaceVariant,
               )
             : Text(
                 initial.toUpperCase(),
-                style: TextStyle(
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontSize: size * 0.34,
                   fontWeight: FontWeight.w600,
                   color: scheme.brightness == Brightness.dark
                       ? scheme.onSurface
-                      : Colors.white,
+                      : AppColors.mediaWhite,
                 ),
               ),
       ),
@@ -134,7 +137,7 @@ class AppAvatar extends StatelessWidget {
     ];
     final Color base = Color(hues[seed % hues.length]);
     return brightness == Brightness.dark
-        ? Color.alphaBlend(base.withValues(alpha: 0.55), Colors.black)
+        ? Color.alphaBlend(base.withValues(alpha: 0.55), AppColors.mediaScrim)
         : base;
   }
 }
