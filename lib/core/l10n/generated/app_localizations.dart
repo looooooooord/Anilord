@@ -3443,7 +3443,7 @@ abstract class AppLocalizations {
   /// No description provided for @skipAction.
   ///
   /// In ar, this message translates to:
-  /// **'تخطي'**
+  /// **'تخطّي'**
   String get skipAction;
 
   /// No description provided for @birthDateChoose.
@@ -4009,6 +4009,288 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'جديد'**
   String get newBadge;
+
+  /// No description provided for @playerLoading.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ تحضير الحلقة…'**
+  String get playerLoading;
+
+  /// No description provided for @playbackErrorOffline.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال بالإنترنت'**
+  String get playbackErrorOffline;
+
+  /// No description provided for @playbackErrorNoLinks.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد روابط متاحة لهذه الحلقة'**
+  String get playbackErrorNoLinks;
+
+  /// No description provided for @playbackErrorGeo.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه الحلقة غير متاحة في منطقتك'**
+  String get playbackErrorGeo;
+
+  /// No description provided for @playbackErrorExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت صلاحية الرابط، حاول مجددًا'**
+  String get playbackErrorExpired;
+
+  /// No description provided for @playbackErrorDecode.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فك ترميز الفيديو'**
+  String get playbackErrorDecode;
+
+  /// No description provided for @playbackErrorServer.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الاتصال بالسيرفر'**
+  String get playbackErrorServer;
+
+  /// No description provided for @moreTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'المزيد'**
+  String get moreTooltip;
+
+  /// No description provided for @episodesTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقات'**
+  String get episodesTooltip;
+
+  /// No description provided for @rotationLockOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'قفل التدوير مفعّل'**
+  String get rotationLockOn;
+
+  /// No description provided for @rotationLockOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'قفل التدوير متوقف'**
+  String get rotationLockOff;
+
+  /// No description provided for @screenshotTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'لقطة شاشة'**
+  String get screenshotTooltip;
+
+  /// No description provided for @screenshotSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'حُفظت اللقطة في معرض Anilord'**
+  String get screenshotSaved;
+
+  /// No description provided for @screenshotFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ اللقطة'**
+  String get screenshotFailed;
+
+  /// No description provided for @settingsSectionServer.
+  ///
+  /// In ar, this message translates to:
+  /// **'السيرفر'**
+  String get settingsSectionServer;
+
+  /// No description provided for @settingsSectionAudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصوت'**
+  String get settingsSectionAudio;
+
+  /// No description provided for @settingsSectionPicture.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصورة'**
+  String get settingsSectionPicture;
+
+  /// No description provided for @settingsSectionOptions.
+  ///
+  /// In ar, this message translates to:
+  /// **'خيارات'**
+  String get settingsSectionOptions;
+
+  /// No description provided for @autoQualitySmart.
+  ///
+  /// In ar, this message translates to:
+  /// **'جودة تلقائية ذكية'**
+  String get autoQualitySmart;
+
+  /// No description provided for @fallbackQuality.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجودة الاحتياطية'**
+  String get fallbackQuality;
+
+  /// No description provided for @audioTracks.
+  ///
+  /// In ar, this message translates to:
+  /// **'المسارات الصوتية'**
+  String get audioTracks;
+
+  /// No description provided for @audioTrackDefault.
+  ///
+  /// In ar, this message translates to:
+  /// **'المسار الافتراضي'**
+  String get audioTrackDefault;
+
+  /// No description provided for @loudnessNormalize.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطبيع الصوت'**
+  String get loudnessNormalize;
+
+  /// No description provided for @dialogueBoost.
+  ///
+  /// In ar, this message translates to:
+  /// **'تقوية الحوار'**
+  String get dialogueBoost;
+
+  /// No description provided for @aspectFit.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاءمة'**
+  String get aspectFit;
+
+  /// No description provided for @aspect169.
+  ///
+  /// In ar, this message translates to:
+  /// **'16:9'**
+  String get aspect169;
+
+  /// No description provided for @aspect43.
+  ///
+  /// In ar, this message translates to:
+  /// **'4:3'**
+  String get aspect43;
+
+  /// No description provided for @nightFilter.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفلتر الدافئ'**
+  String get nightFilter;
+
+  /// No description provided for @skipOutro.
+  ///
+  /// In ar, this message translates to:
+  /// **'تخطّي النهاية'**
+  String get skipOutro;
+
+  /// No description provided for @lastEpisode.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة الأخيرة'**
+  String get lastEpisode;
+
+  /// No description provided for @nextCardStartsIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد {seconds} ث'**
+  String nextCardStartsIn(int seconds);
+
+  /// No description provided for @episodesPanelTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقات'**
+  String get episodesPanelTitle;
+
+  /// No description provided for @jumpToEpisodeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الحلقة'**
+  String get jumpToEpisodeHint;
+
+  /// No description provided for @seasonLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموسم {number}'**
+  String seasonLabel(int number);
+
+  /// No description provided for @allSeasons.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل المواسم'**
+  String get allSeasons;
+
+  /// No description provided for @watchedStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت المشاهدة'**
+  String get watchedStatus;
+
+  /// No description provided for @watchingStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ المشاهدة'**
+  String get watchingStatus;
+
+  /// No description provided for @downloadedStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'مُحمّلة'**
+  String get downloadedStatus;
+
+  /// No description provided for @currentStatus.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحالية'**
+  String get currentStatus;
+
+  /// No description provided for @playerNoSubtitles.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد ترجمات متاحة'**
+  String get playerNoSubtitles;
+
+  /// No description provided for @gestureDoubleTap.
+  ///
+  /// In ar, this message translates to:
+  /// **'الضغط المزدوج للتقديم'**
+  String get gestureDoubleTap;
+
+  /// No description provided for @gestureVertical.
+  ///
+  /// In ar, this message translates to:
+  /// **'سحب الصوت والسطوع'**
+  String get gestureVertical;
+
+  /// No description provided for @gestureBoost.
+  ///
+  /// In ar, this message translates to:
+  /// **'الضغط المطوّل للسرعة'**
+  String get gestureBoost;
+
+  /// No description provided for @gesturePinch.
+  ///
+  /// In ar, this message translates to:
+  /// **'القرص للتكبير'**
+  String get gesturePinch;
+
+  /// No description provided for @backgroundAudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة الصوت في الخلفية'**
+  String get backgroundAudio;
+
+  /// No description provided for @playerEndsAt.
+  ///
+  /// In ar, this message translates to:
+  /// **'ينتهي {time}'**
+  String playerEndsAt(String time);
+
+  /// No description provided for @pause.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف مؤقت'**
+  String get pause;
 }
 
 class _AppLocalizationsDelegate

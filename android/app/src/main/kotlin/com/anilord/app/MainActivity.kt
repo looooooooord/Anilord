@@ -128,6 +128,13 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("album"),
                         result
                     )
+                    "publishImage" -> publishImage(
+                        call.argument<String>("path"),
+                        call.argument<String>("displayName"),
+                        result
+                    )
+                    "batteryLevel" -> result.success(batteryLevel())
+                    "displayRotation" -> result.success(displayRotation())
                     "remove" -> remove(call.argument<String>("uri"), result)
                     "mergeHls" -> mergeHls(
                         call.argument<String>("outputPath"),
@@ -351,6 +358,140 @@ class MainActivity : FlutterActivity() {
             "uri" to Uri.fromFile(target).toString(),
             "path" to target.absolutePath
         )
+    }
+
+    /// Reads the display rotation so the rotation lock keeps the current side.
+    @Suppress("DEPRECATION")
+    private fun displayRotation(): Int {
+        return try {
+            windowManager.defaultDisplay.rotation
+        } catch (error: Throwable) {
+            0
+        }
+    }
+
+    /// Reads the battery percentage, or -1 when the platform has no value.
+    private fun batteryLevel(): Int {
+        return try {
+            val manager = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            val level = manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            if (level in 0..100) level else -1
+        } catch (error: Throwable) {
+            -1
+        }
+    }
+
+    /// Saves one screenshot into Pictures/Anilord through MediaStore on
+    /// Android 10+ (no permission needed) and the shared Pictures folder below.
+    private fun publishImage(
+        sourcePath: String?,
+        displayName: String?,
+        result: MethodChannel.Result
+    ) {
+        if (sourcePath == null || displayName == null) {
+            result.success(null)
+            return
+        }
+        Thread {
+            val outcome = try {
+                val source = File(sourcePath)
+                if (!source.exists()) {
+                    null
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val name = uniqueImageName(displayName)
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Anilord/")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                    val collection = MediaStore.Images.Media.getContentUri(
+                        MediaStore.VOLUME_EXTERNAL_PRIMARY
+                    )
+                    val uri = contentResolver.insert(collection, values)
+                    if (uri == null) {
+                        null
+                    } else {
+                        val output = contentResolver.openOutputStream(uri)
+                        if (output == null) {
+                            contentResolver.delete(uri, null, null)
+                            null
+                        } else {
+                            output.use { stream ->
+                                source.inputStream().use { input ->
+                                    input.copyTo(stream, 128 * 1024)
+                                }
+                            }
+                            val ready = ContentValues().apply {
+                                put(MediaStore.Images.Media.IS_PENDING, 0)
+                            }
+                            contentResolver.update(uri, ready, null, null)
+                            mapOf("uri" to uri.toString(), "path" to sourcePath)
+                        }
+                    }
+                } else {
+                    val directory = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                        "Anilord"
+                    )
+                    if (!directory.exists() && !directory.mkdirs()) null else {
+                        var name = displayName
+                        var index = 2
+                        while (File(directory, name).exists() && index < 50) {
+                            val dot = displayName.lastIndexOf('.')
+                            name = if (dot > 0) {
+                                displayName.substring(0, dot) + " ($index)" + displayName.substring(dot)
+                            } else {
+                                "$displayName ($index)"
+                            }
+                            index++
+                        }
+                        val target = File(directory, name)
+                        source.inputStream().use { input ->
+                            FileOutputStream(target).use { output ->
+                                input.copyTo(output, 128 * 1024)
+                            }
+                        }
+                        MediaScannerConnection.scanFile(
+                            applicationContext,
+                            arrayOf(target.absolutePath),
+                            arrayOf("image/jpeg"),
+                            null
+                        )
+                        mapOf("uri" to Uri.fromFile(target).toString(), "path" to target.absolutePath)
+                    }
+                }
+            } catch (error: Throwable) {
+                null
+            }
+            runOnUiThread { result.success(outcome) }
+        }.start()
+    }
+
+    private fun uniqueImageName(displayName: String): String {
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val dot = displayName.lastIndexOf('.')
+        val stem = if (dot > 0) displayName.substring(0, dot) else displayName
+        val extension = if (dot > 0) displayName.substring(dot) else ""
+        var candidate = displayName
+        var index = 2
+        while (index < 50) {
+            val exists = try {
+                contentResolver.query(
+                    collection,
+                    arrayOf(MediaStore.Images.Media._ID),
+                    "${MediaStore.Images.Media.DISPLAY_NAME}=? AND ${MediaStore.Images.Media.RELATIVE_PATH}=?",
+                    arrayOf(candidate, "Pictures/Anilord/"),
+                    null
+                )?.use { it.count > 0 } ?: false
+            } catch (error: Throwable) {
+                false
+            }
+            if (!exists) break
+            candidate = "$stem ($index)$extension"
+            index++
+        }
+        return candidate
     }
 
     private fun remove(uriText: String?, result: MethodChannel.Result) {

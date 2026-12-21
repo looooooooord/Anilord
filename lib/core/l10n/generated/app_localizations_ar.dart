@@ -1913,7 +1913,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get photoChooseOptional => 'اختيار صورة (اختياري)';
 
   @override
-  String get skipAction => 'تخطي';
+  String get skipAction => 'تخطّي';
 
   @override
   String get birthDateChoose => 'اختيار تاريخ الميلاد';
@@ -2228,4 +2228,151 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get newBadge => 'جديد';
+
+  @override
+  String get playerLoading => 'جارٍ تحضير الحلقة…';
+
+  @override
+  String get playbackErrorOffline => 'لا يوجد اتصال بالإنترنت';
+
+  @override
+  String get playbackErrorNoLinks => 'لا توجد روابط متاحة لهذه الحلقة';
+
+  @override
+  String get playbackErrorGeo => 'هذه الحلقة غير متاحة في منطقتك';
+
+  @override
+  String get playbackErrorExpired => 'انتهت صلاحية الرابط، حاول مجددًا';
+
+  @override
+  String get playbackErrorDecode => 'تعذّر فك ترميز الفيديو';
+
+  @override
+  String get playbackErrorServer => 'تعذّر الاتصال بالسيرفر';
+
+  @override
+  String get moreTooltip => 'المزيد';
+
+  @override
+  String get episodesTooltip => 'الحلقات';
+
+  @override
+  String get rotationLockOn => 'قفل التدوير مفعّل';
+
+  @override
+  String get rotationLockOff => 'قفل التدوير متوقف';
+
+  @override
+  String get screenshotTooltip => 'لقطة شاشة';
+
+  @override
+  String get screenshotSaved => 'حُفظت اللقطة في معرض Anilord';
+
+  @override
+  String get screenshotFailed => 'تعذّر حفظ اللقطة';
+
+  @override
+  String get settingsSectionServer => 'السيرفر';
+
+  @override
+  String get settingsSectionAudio => 'الصوت';
+
+  @override
+  String get settingsSectionPicture => 'الصورة';
+
+  @override
+  String get settingsSectionOptions => 'خيارات';
+
+  @override
+  String get autoQualitySmart => 'جودة تلقائية ذكية';
+
+  @override
+  String get fallbackQuality => 'الجودة الاحتياطية';
+
+  @override
+  String get audioTracks => 'المسارات الصوتية';
+
+  @override
+  String get audioTrackDefault => 'المسار الافتراضي';
+
+  @override
+  String get loudnessNormalize => 'تطبيع الصوت';
+
+  @override
+  String get dialogueBoost => 'تقوية الحوار';
+
+  @override
+  String get aspectFit => 'ملاءمة';
+
+  @override
+  String get aspect169 => '16:9';
+
+  @override
+  String get aspect43 => '4:3';
+
+  @override
+  String get nightFilter => 'الفلتر الدافئ';
+
+  @override
+  String get skipOutro => 'تخطّي النهاية';
+
+  @override
+  String get lastEpisode => 'الحلقة الأخيرة';
+
+  @override
+  String nextCardStartsIn(int seconds) {
+    return 'بعد $seconds ث';
+  }
+
+  @override
+  String get episodesPanelTitle => 'الحلقات';
+
+  @override
+  String get jumpToEpisodeHint => 'رقم الحلقة';
+
+  @override
+  String seasonLabel(int number) {
+    return 'الموسم $number';
+  }
+
+  @override
+  String get allSeasons => 'كل المواسم';
+
+  @override
+  String get watchedStatus => 'تمت المشاهدة';
+
+  @override
+  String get watchingStatus => 'جارٍ المشاهدة';
+
+  @override
+  String get downloadedStatus => 'مُحمّلة';
+
+  @override
+  String get currentStatus => 'الحالية';
+
+  @override
+  String get playerNoSubtitles => 'لا توجد ترجمات متاحة';
+
+  @override
+  String get gestureDoubleTap => 'الضغط المزدوج للتقديم';
+
+  @override
+  String get gestureVertical => 'سحب الصوت والسطوع';
+
+  @override
+  String get gestureBoost => 'الضغط المطوّل للسرعة';
+
+  @override
+  String get gesturePinch => 'القرص للتكبير';
+
+  @override
+  String get backgroundAudio => 'متابعة الصوت في الخلفية';
+
+  @override
+  String playerEndsAt(String time) {
+    return 'ينتهي $time';
+  }
+
+  @override
+  String get pause => 'إيقاف مؤقت';
 }

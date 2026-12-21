@@ -2212,4 +2212,151 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newBadge => 'New';
+
+  @override
+  String get playerLoading => 'Preparing the episode…';
+
+  @override
+  String get playbackErrorOffline => 'No internet connection';
+
+  @override
+  String get playbackErrorNoLinks => 'No links are available for this episode';
+
+  @override
+  String get playbackErrorGeo => 'This episode is not available in your region';
+
+  @override
+  String get playbackErrorExpired => 'The link expired. Try again.';
+
+  @override
+  String get playbackErrorDecode => 'The video could not be decoded';
+
+  @override
+  String get playbackErrorServer => 'Could not connect to the server';
+
+  @override
+  String get moreTooltip => 'More';
+
+  @override
+  String get episodesTooltip => 'Episodes';
+
+  @override
+  String get rotationLockOn => 'Rotation locked';
+
+  @override
+  String get rotationLockOff => 'Rotation unlocked';
+
+  @override
+  String get screenshotTooltip => 'Screenshot';
+
+  @override
+  String get screenshotSaved => 'Screenshot saved to the Anilord album';
+
+  @override
+  String get screenshotFailed => 'Could not save the screenshot';
+
+  @override
+  String get settingsSectionServer => 'Server';
+
+  @override
+  String get settingsSectionAudio => 'Audio';
+
+  @override
+  String get settingsSectionPicture => 'Picture';
+
+  @override
+  String get settingsSectionOptions => 'Options';
+
+  @override
+  String get autoQualitySmart => 'Smart auto quality';
+
+  @override
+  String get fallbackQuality => 'Fallback quality';
+
+  @override
+  String get audioTracks => 'Audio tracks';
+
+  @override
+  String get audioTrackDefault => 'Default track';
+
+  @override
+  String get loudnessNormalize => 'Loudness normalization';
+
+  @override
+  String get dialogueBoost => 'Dialogue boost';
+
+  @override
+  String get aspectFit => 'Fit';
+
+  @override
+  String get aspect169 => '16:9';
+
+  @override
+  String get aspect43 => '4:3';
+
+  @override
+  String get nightFilter => 'Warm filter';
+
+  @override
+  String get skipOutro => 'Skip outro';
+
+  @override
+  String get lastEpisode => 'Last episode';
+
+  @override
+  String nextCardStartsIn(int seconds) {
+    return 'In ${seconds}s';
+  }
+
+  @override
+  String get episodesPanelTitle => 'Episodes';
+
+  @override
+  String get jumpToEpisodeHint => 'Episode number';
+
+  @override
+  String seasonLabel(int number) {
+    return 'Season $number';
+  }
+
+  @override
+  String get allSeasons => 'All seasons';
+
+  @override
+  String get watchedStatus => 'Watched';
+
+  @override
+  String get watchingStatus => 'Watching';
+
+  @override
+  String get downloadedStatus => 'Downloaded';
+
+  @override
+  String get currentStatus => 'Current';
+
+  @override
+  String get playerNoSubtitles => 'No subtitles available';
+
+  @override
+  String get gestureDoubleTap => 'Double-tap to seek';
+
+  @override
+  String get gestureVertical => 'Volume and brightness drag';
+
+  @override
+  String get gestureBoost => 'Long-press speed boost';
+
+  @override
+  String get gesturePinch => 'Pinch to zoom';
+
+  @override
+  String get backgroundAudio => 'Continue audio in background';
+
+  @override
+  String playerEndsAt(String time) {
+    return 'Ends $time';
+  }
+
+  @override
+  String get pause => 'Pause';
 }

@@ -137,6 +137,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
         .read(watchProgressRepositoryProvider)
         .continueEpisode(item.ref);
     EpisodeRef? target = progress?.episodeRef;
+    int? targetNumber = progress?.episodeNumber;
 
     if (target == null) {
       try {
@@ -150,6 +151,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
         final List<Episode> sorted = <Episode>[...episodes]
           ..sort((Episode a, Episode b) => a.number.compareTo(b.number));
         target = sorted.first.ref;
+        targetNumber = sorted.first.number;
       } on AnimeFailure {
         if (mounted) _openDetails(item);
         return;
@@ -160,7 +162,11 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     unawaited(
       context.push(
         '/watch/${target.opaque}',
-        extra: PlayerLaunch(anime: item, episodeRef: target),
+        extra: PlayerLaunch(
+          anime: item,
+          episodeRef: target,
+          episodeNumber: targetNumber,
+        ),
       ),
     );
   }

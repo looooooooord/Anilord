@@ -13,6 +13,7 @@ import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_selection_sheet.dart';
+import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -194,7 +195,11 @@ Future<void> showCompletedDownloadSheet(
   if (action == true) {
     await context.push<void>(
       '/watch/${item.episodeRef.opaque}?offline=1',
-      extra: item,
+      extra: PlayerLaunch(
+        anime: item.anime,
+        episodeRef: item.episodeRef,
+        episodeNumber: item.episodeNumber,
+      ),
     );
     return;
   }

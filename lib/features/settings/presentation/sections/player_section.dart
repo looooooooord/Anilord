@@ -75,6 +75,46 @@ class PlayerSection extends ConsumerWidget {
           },
         ),
         SettingsRow(
+          icon: AppIcons.television,
+          title: l10n.fallbackQuality,
+          value: prefs.fallbackQuality == null
+              ? l10n.qualityAuto
+              : prefs.fallbackQuality!,
+          onTap: () async {
+            final String? choice = await showSettingsChoiceSheet<String>(
+              context,
+              title: l10n.fallbackQuality,
+              selected: prefs.fallbackQuality ?? _autoQuality,
+              options: <ChoiceOption<String>>[
+                ChoiceOption<String>(
+                  value: _autoQuality,
+                  label: l10n.qualityAuto,
+                ),
+                for (final String quality in const <String>[
+                  '1080p',
+                  '720p',
+                  '480p',
+                  '360p',
+                ])
+                  ChoiceOption<String>(value: quality, label: quality),
+              ],
+            );
+            if (choice == null) return;
+            await controller.update(
+              prefs.withFallbackQuality(
+                choice == _autoQuality ? null : choice,
+              ),
+            );
+          },
+        ),
+        SettingsSwitchRow(
+          icon: AppIcons.sparkle,
+          title: l10n.autoQualitySmart,
+          value: prefs.autoQuality,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(autoQuality: value)),
+        ),
+        SettingsRow(
           icon: AppIcons.gauge,
           title: l10n.settingsDefaultSpeed,
           value: _speedLabel(prefs.speed),
@@ -121,6 +161,34 @@ class PlayerSection extends ConsumerWidget {
               controller.update(prefs.copyWith(gestures: value)),
         ),
         SettingsSwitchRow(
+          icon: AppIcons.clockCounterClockwise,
+          title: l10n.gestureDoubleTap,
+          value: prefs.doubleTapSeek,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(doubleTapSeek: value)),
+        ),
+        SettingsSwitchRow(
+          icon: AppIcons.sun,
+          title: l10n.gestureVertical,
+          value: prefs.verticalGestures,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(verticalGestures: value)),
+        ),
+        SettingsSwitchRow(
+          icon: AppIcons.fastForward,
+          title: l10n.gestureBoost,
+          value: prefs.longPressBoost,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(longPressBoost: value)),
+        ),
+        SettingsSwitchRow(
+          icon: AppIcons.arrowsLeftRight,
+          title: l10n.gesturePinch,
+          value: prefs.pinchZoom,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(pinchZoom: value)),
+        ),
+        SettingsSwitchRow(
           icon: AppIcons.skipForward,
           title: l10n.settingsAutoPlayNext,
           value: prefs.autoPlayNext,
@@ -133,6 +201,13 @@ class PlayerSection extends ConsumerWidget {
           value: prefs.skipIntro,
           onChanged: (bool value) =>
               controller.update(prefs.copyWith(skipIntro: value)),
+        ),
+        SettingsSwitchRow(
+          icon: AppIcons.fastForward,
+          title: l10n.skipOutro,
+          value: prefs.skipOutro,
+          onChanged: (bool value) =>
+              controller.update(prefs.copyWith(skipOutro: value)),
         ),
         SettingsSwitchRow(
           icon: AppIcons.playCircle,
