@@ -125,6 +125,8 @@ class NotificationService {
             indeterminate: paused,
             maxProgress: 100,
             progress: progress.clamp(0, 100),
+            subText: paused ? null : '${progress.clamp(0, 100)}%',
+            category: AndroidNotificationCategory.progress,
             color: const Color(0xFFF50417),
             actions: _downloadActions(
               downloadId: downloadId,

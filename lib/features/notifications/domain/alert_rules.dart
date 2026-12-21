@@ -39,7 +39,7 @@ class AlertPlan {
 }
 
 /// The most individual notifications one check may raise.
-const int kMaxIndividualAlerts = 3;
+const int kMaxIndividualAlerts = 5;
 
 /// The episodes that appeared after the baseline.
 ///

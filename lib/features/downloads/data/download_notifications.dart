@@ -1,4 +1,5 @@
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/features/notifications/data/notification_ids.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,8 +28,9 @@ final ValueNotifier<DownloadNotificationIntent?> downloadNotificationIntent =
 class DownloadNotifications {
   const DownloadNotifications();
 
-  int _idOf(String downloadId) =>
-      AppNotificationTokens.progressIdBase + (downloadId.hashCode & 0x7F);
+  /// One id for the whole life of a download: progress, pause, failure and
+  /// completion all replace the same card, and a cancel reaches it too.
+  int _idOf(String downloadId) => notificationIdFor('download:$downloadId');
 
   Future<void> progress({
     required String downloadId,
@@ -106,13 +108,16 @@ class DownloadNotifications {
   }
 
   Future<void> completed({
+    required String downloadId,
     required String title,
     required String body,
     String coverUrl = '',
     String route = '/downloads',
   }) {
     return NotificationService.instance.showDownloadComplete(
-      id: AppNotificationTokens.summaryId,
+      id: downloadId.isEmpty
+          ? AppNotificationTokens.summaryId
+          : _idOf(downloadId),
       title: title,
       body: body,
       coverUrl: coverUrl,

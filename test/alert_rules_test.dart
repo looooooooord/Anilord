@@ -97,7 +97,8 @@ void main() {
     test('the rest collapse into one summary', () {
       final AlertPlan plan = planEpisodeAlerts(
         candidates: <EpisodeAlert>[
-          for (int index = 1; index <= 7; index++) alert(index),
+          for (int index = 1; index <= kMaxIndividualAlerts + 4; index++)
+            alert(index),
         ],
         notifiedKeys: const <String>{},
         libraryWorkIds: const <String>{},
@@ -106,7 +107,7 @@ void main() {
       );
       expect(plan.individual.length, kMaxIndividualAlerts);
       expect(plan.digest.length, 4);
-      expect(plan.digest.first.episodeNumber, 4);
+      expect(plan.digest.first.episodeNumber, kMaxIndividualAlerts + 1);
     });
   });
 

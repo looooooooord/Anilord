@@ -12,8 +12,11 @@ import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/features/notifications/data/notification_ids.dart';
+import 'package:anilord/features/notifications/data/notification_inbox.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/domain/alert_rules.dart';
+import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 import 'package:anilord/features/sync/data/sync_scheduler.dart';
 import 'package:anilord/features/sync/domain/sync_mode.dart';
@@ -337,28 +340,60 @@ abstract final class NotificationRunner {
 
     for (final EpisodeAlert alert in plan.individual) {
       final bool inLibrary = library.contains(alert.workId);
+      final String body = numbers.text(
+        inLibrary
+            ? '${l10n.episodeAvailableBanner(alert.episodeNumber)} • '
+                  '${l10n.notificationFromLibrary}'
+            : l10n.episodeAvailableBanner(alert.episodeNumber),
+      );
+      final String route = '/watch/${alert.episodeId}';
       await NotificationService.instance.showLibraryEpisode(
-        id: alert.key.hashCode & 0x7fffffff,
+        id: notificationIdFor('episode:${alert.key}'),
         title: alert.title,
-        body: numbers.text(
-          inLibrary
-              ? '${l10n.episodeAvailableBanner(alert.episodeNumber)} • '
-                    '${l10n.notificationFromLibrary}'
-              : l10n.episodeAvailableBanner(alert.episodeNumber),
-        ),
+        body: body,
         coverUrl: alert.coverUrl,
-        route: '/watch/${alert.episodeId}',
+        route: route,
         highPriority: inLibrary,
+      );
+      // The same episode reaches the in-app centre, so the bell is not empty
+      // when the shade card was missed.
+      await addToNotificationInbox(
+        preferences,
+        AppNotification(
+          id: 'episode:${alert.key}',
+          kind: AppNotificationKind.episode,
+          title: alert.title,
+          body: body,
+          coverUrl: alert.coverUrl,
+          route: route,
+          createdAt: DateTime.now(),
+        ),
       );
     }
     if (plan.digest.isNotEmpty) {
       await NotificationService.instance.showDigest(
         title: numbers.text(l10n.notificationsEpisodeGroup(plan.digest.length)),
         lines: <String>[
-          for (final EpisodeAlert alert in plan.digest.take(5)) alert.title,
+          for (final EpisodeAlert alert in plan.digest.take(8)) alert.title,
         ],
         route: AppRoutes.notifications,
       );
+      for (final EpisodeAlert alert in plan.digest) {
+        await addToNotificationInbox(
+          preferences,
+          AppNotification(
+            id: 'episode:${alert.key}',
+            kind: AppNotificationKind.episode,
+            title: alert.title,
+            body: numbers.text(
+              l10n.episodeAvailableBanner(alert.episodeNumber),
+            ),
+            coverUrl: alert.coverUrl,
+            route: '/watch/${alert.episodeId}',
+            createdAt: DateTime.now(),
+          ),
+        );
+      }
     }
   }
 }

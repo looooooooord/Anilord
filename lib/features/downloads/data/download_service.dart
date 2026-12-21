@@ -19,11 +19,14 @@ import 'package:anilord/features/downloads/data/media_library.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 import 'package:anilord/features/downloads/domain/download_rules.dart';
+import 'package:anilord/features/notifications/data/notification_inbox.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:disk_space_plus/disk_space_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// What happened when a download was requested.
 enum DownloadStart { started, exists, insufficientSpace, failed }
@@ -1470,17 +1473,27 @@ class HttpDownloadService implements DownloadService {
     );
     await _notifications.clear(item.id);
     final AppLocalizations l10n = _localize();
+    final String route = '/watch/${item.episodeRef.opaque}?offline=1';
     if (_prefs.notifications) {
       unawaited(
         _notifications.completed(
+          downloadId: item.id,
           title: item.anime.title,
           body: l10n.downloadCompletedNotification(item.episodeNumber),
           coverUrl: item.anime.coverUrl,
           // Tapping it opens the episode itself, from the local file.
-          route: '/watch/${item.episodeRef.opaque}?offline=1',
+          route: route,
         ),
       );
     }
+    _recordCentre(
+      id: 'download:${item.id}',
+      kind: AppNotificationKind.downloadDone,
+      title: item.anime.title,
+      body: l10n.downloadCompletedNotification(item.episodeNumber),
+      coverUrl: item.anime.coverUrl,
+      route: route,
+    );
   }
 
   /// Copies the finished file into `Movies/Anilord/<title>/` and returns its
@@ -1532,8 +1545,48 @@ class HttpDownloadService implements DownloadService {
     }
   }
 
+  /// One row for the in-app centre, so a finished or failed download is also
+  /// readable inside the app and not only in the shade.
+  void _recordCentre({
+    required String id,
+    required AppNotificationKind kind,
+    required String title,
+    required String body,
+    String coverUrl = '',
+    String route = '',
+  }) {
+    unawaited(() async {
+      try {
+        await addToNotificationInbox(
+          await SharedPreferences.getInstance(),
+          AppNotification(
+            id: id,
+            kind: kind,
+            title: title,
+            body: body,
+            coverUrl: coverUrl,
+            route: route,
+            createdAt: DateTime.now(),
+          ),
+        );
+      } on Object {
+        // The centre is an extra; the download page is authoritative.
+      }
+    }());
+  }
+
   void _notifyFailed(String body, {DownloadItem? item}) {
     final AppLocalizations l10n = _localize();
+    if (item != null) {
+      _recordCentre(
+        id: 'download:${item.id}',
+        kind: AppNotificationKind.downloadFailed,
+        title: item.anime.title,
+        body: body,
+        coverUrl: item.anime.coverUrl,
+        route: '/downloads',
+      );
+    }
     if (item != null && _prefs.notifications) {
       unawaited(
         _notifications.failed(
@@ -1549,6 +1602,7 @@ class HttpDownloadService implements DownloadService {
     }
     unawaited(
       _notifications.completed(
+        downloadId: item?.id ?? '',
         title: item?.anime.title ?? l10n.downloadsTitle,
         body: body,
         coverUrl: item?.anime.coverUrl ?? '',
