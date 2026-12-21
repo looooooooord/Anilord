@@ -564,7 +564,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionAppearance => 'Appearance & display';
 
   @override
-  String get settingsSectionContent => 'Content shown';
+  String get settingsSectionContent => 'Content';
 
   @override
   String get contentSheetHint =>

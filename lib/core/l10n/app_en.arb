@@ -257,7 +257,7 @@
   "seekBackSeconds": "Back {seconds} seconds",
   "seekForwardSeconds": "Forward {seconds} seconds",
   "settingsSectionAppearance": "Appearance & display",
-  "settingsSectionContent": "Content shown",
+  "settingsSectionContent": "Content",
   "contentSheetHint": "Sources you don't pick are fully switched off.",
   "googleCancelledToast": "Google sign-in was cancelled",
   "googleSignedIn": "Signed in",

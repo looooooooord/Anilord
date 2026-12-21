@@ -1,4 +1,3 @@
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/notifications/presentation/widgets/notification_bell.dart';
@@ -12,14 +11,13 @@ import 'package:anilord/features/settings/presentation/sections/player_section.d
 import 'package:anilord/features/settings/presentation/sections/privacy_section.dart';
 import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
 import 'package:anilord/features/settings/presentation/widgets/profile_header.dart';
-import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/watch_stats/presentation/watch_stats_quick_glance.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The settings tab: profile and stats first, then the three groups — app
-/// (appearance, notifications, privacy), watching (player, content, downloads)
-/// and more (help, about with the logo, version and reset). On a tablet the
-/// profile and stats become a left pane and the groups scroll on the right.
+/// The settings tab: profile and stats first, then one list of sections —
+/// appearance, player, downloads, content, notifications, help, privacy and
+/// about. On a tablet the profile and stats become a left pane and the
+/// sections scroll on the right.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -62,21 +60,18 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// The grouped sections in their fixed order, shared by both layouts.
-List<Widget> _sections(AppLocalizations l10n) => <Widget>[
-  // The app group comes first, then watching; each header appears once.
-  SettingsGroupHeader(title: l10n.settingsGroupApp, first: true),
-  const AppearanceSection(),
-  const NotificationsSection(),
-  const PrivacySection(),
-  SettingsGroupHeader(title: l10n.settingsGroupWatch),
-  const PlayerSection(),
-  const ContentSection(),
-  const DownloadsSection(),
-  SettingsGroupHeader(title: l10n.settingsGroupOther),
-  const HelpSection(),
-  const AboutSection(),
-  const AppFooter(),
+/// The sections in their fixed order, shared by both layouts. Each section
+/// carries its own title, so there is no second heading above it.
+const List<Widget> _sections = <Widget>[
+  AppearanceSection(),
+  PlayerSection(),
+  DownloadsSection(),
+  ContentSection(),
+  NotificationsSection(),
+  HelpSection(),
+  PrivacySection(),
+  AboutSection(),
+  AppFooter(),
 ];
 
 class _PhoneSettings extends StatelessWidget {
@@ -86,7 +81,6 @@ class _PhoneSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppLocalizations l10n = AppLocalizations.of(context);
     return ListView(
       padding: EdgeInsetsDirectional.fromSTEB(
         AppSpacing.md,
@@ -109,7 +103,7 @@ class _PhoneSettings extends StatelessWidget {
                 .withValues(alpha: 0.08),
           ),
         ),
-        ..._sections(l10n),
+        ..._sections,
       ],
     );
   }
@@ -122,7 +116,6 @@ class _TabletSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppLocalizations l10n = AppLocalizations.of(context);
     final double bottom =
         FloatingNavBar.reservedHeight(context) + AppSpacing.xl;
     return Row(
@@ -152,7 +145,7 @@ class _TabletSettings extends StatelessWidget {
               AppSpacing.xl,
               bottom,
             ),
-            children: _sections(l10n),
+            children: _sections,
           ),
         ),
       ],

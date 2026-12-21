@@ -573,7 +573,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSectionAppearance => 'الظهور والعرض';
 
   @override
-  String get settingsSectionContent => 'المحتوى المعروض';
+  String get settingsSectionContent => 'المحتوى';
 
   @override
   String get contentSheetHint => 'المصادر غير المختارة تصبح غير مفعّلة تماماً.';
@@ -607,7 +607,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'سيظهر هذا المحتوى في كل شاشات التطبيق. يمكنك إخفاؤه في أي وقت.';
 
   @override
-  String get settingsSectionPlayer => 'المشغّل';
+  String get settingsSectionPlayer => 'المشغل';
 
   @override
   String get settingsSectionDownloads => 'التنزيل والتخزين';
@@ -698,7 +698,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get continueAction => 'متابعة المشاهدة';
 
   @override
-  String get settingsSectionAbout => 'حول التطبيق';
+  String get settingsSectionAbout => 'حول';
 
   @override
   String get settingsLanguage => 'اللغة';

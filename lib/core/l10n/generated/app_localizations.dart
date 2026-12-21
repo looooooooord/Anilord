@@ -1085,7 +1085,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionContent.
   ///
   /// In ar, this message translates to:
-  /// **'المحتوى المعروض'**
+  /// **'المحتوى'**
   String get settingsSectionContent;
 
   /// No description provided for @contentSheetHint.
@@ -1151,7 +1151,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionPlayer.
   ///
   /// In ar, this message translates to:
-  /// **'المشغّل'**
+  /// **'المشغل'**
   String get settingsSectionPlayer;
 
   /// No description provided for @settingsSectionDownloads.
@@ -1277,7 +1277,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionAbout.
   ///
   /// In ar, this message translates to:
-  /// **'حول التطبيق'**
+  /// **'حول'**
   String get settingsSectionAbout;
 
   /// No description provided for @settingsLanguage.
