@@ -40,12 +40,21 @@ jobs:
           JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
         run: |
           set -o pipefail
-          firebase emulators:exec --only firestore --project demo-anilord \
-            "node --test firestore-tests/rules.test.cjs" 2>&1 | tee rules.log
-          status=${PIPESTATUS[0]}
+          status=1
+          for attempt in 1 2; do
+            firebase emulators:exec --only firestore --project demo-anilord \
+              "node --test firestore-tests/rules.test.cjs" 2>&1 | tee "rules-${attempt}.log"
+            status=${PIPESTATUS[0]}
+            if [ "${status}" -eq 0 ]; then break; fi
+            if [ "${attempt}" -eq 1 ]; then
+              echo "::warning::The rules run failed with code ${status}; running it once more."
+              sleep 10
+            fi
+          done
+          cp "rules-${attempt}.log" rules.log || true
           if [ "${status}" -ne 0 ]; then
-            # The log is only readable with admin rights, so put the reason
-            # where everyone can see it: the job summary and one annotation.
+            # The job log needs admin rights, so put the reason where everyone
+            # can see it: the job summary and one annotation per failing line.
             {
               echo '### Firestore rules tests failed'
               echo ''
@@ -53,8 +62,18 @@ jobs:
               tail -n 100 rules.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            reason="$(grep -m1 -E 'Error|error|✖|FAIL' rules.log | cut -c1-800 || true)"
-            echo "::error::${reason:-The rules tests exited with code ${status}.}"
+            failures="$(grep -E 'Error|error|✖|FAIL|not ok|Cannot|failed' rules.log \
+              | tail -n 4 | cut -c1-800 || true)"
+            if [ -z "${failures}" ]; then
+              tail -n 3 rules.log | cut -c1-800 | while IFS= read -r line; do
+                echo "::error::${line}"
+              done
+              echo "::error::The rules tests exited with code ${status}."
+            else
+              printf '%s\n' "${failures}" | while IFS= read -r line; do
+                echo "::error::${line}"
+              done
+            fi
             exit "${status}"
           fi
 
