@@ -18,6 +18,10 @@ const Duration kProgressMinInterval = Duration(seconds: 60);
 /// Statistics move at most every five minutes, plus on backgrounding.
 const Duration kStatsMinInterval = Duration(minutes: 5);
 
+/// «فوري» moves statistics soon after a change, like progress, but still
+/// batches a few seconds so one playing episode is not one write per tick.
+const Duration kStatsInstantInterval = Duration(seconds: 20);
+
 /// Tombstones are kept this long so a removal reaches every device before it
 /// is cleaned up.
 const Duration kTombstoneTtl = Duration(days: 30);

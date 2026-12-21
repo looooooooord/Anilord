@@ -548,9 +548,12 @@ class SyncService {
         if (_budgetExceeded) return;
         final DateTime now = DateTime.now();
         final DateTime? last = _lastStatsPush;
+        final Duration spacing = _mode.isInstant
+            ? kStatsInstantInterval
+            : kStatsMinInterval;
         final Duration wait = last == null
             ? Duration.zero
-            : kStatsMinInterval - now.difference(last);
+            : spacing - now.difference(last);
         _statsTimer?.cancel();
         _statsTimer = Timer(
           wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
@@ -1126,38 +1129,45 @@ class SyncService {
     final Map<String, DailyWatchStats> nextBaseline =
         <String, DailyWatchStats>{};
     final List<_DocWrite> writes = <_DocWrite>[];
-    for (final String dayKey in days) {
-      final DailyWatchStats? localDay = local[dayKey];
-      final Map<String, Object?>? remoteRaw = remoteData[dayKey];
-      final DailyWatchStats? remote = remoteRaw == null
-          ? null
-          : DailyWatchStats.fromJson(remoteRaw);
-      if (localDay == null && remote == null) continue;
-      final DailyWatchStats anchor =
-          localDay ??
-          remote ??
-          DailyWatchStats(date: DateTime.tryParse(dayKey) ?? DateTime.now());
-      final DailyWatchStats merged = mergeDailyStats(
-        local: anchor,
-        baseline: baseline[dayKey],
-        remote: remote,
-      );
-      nextBaseline[dayKey] = merged;
-      if (localDay == null ||
-          _statsSignature(localDay) != _statsSignature(merged)) {
-        await stats.importRemote(merged);
-      }
-      final String mergedSignature = _statsSignature(merged);
-      if (remoteRaw == null || _signature(remoteRaw) != mergedSignature) {
-        writes.add(
-          _DocWrite(dayKey, <String, Object?>{
-            ..._withoutUpdatedAt(merged.toJson()),
-            'schemaVersion': kSyncSchemaVersion,
-          }),
+    // The import writes back into the repository, which emits; without this
+    // flag that emit would schedule another push for the same merge.
+    _applyingRemote = true;
+    try {
+      for (final String dayKey in days) {
+        final DailyWatchStats? localDay = local[dayKey];
+        final Map<String, Object?>? remoteRaw = remoteData[dayKey];
+        final DailyWatchStats? remote = remoteRaw == null
+            ? null
+            : DailyWatchStats.fromJson(remoteRaw);
+        if (localDay == null && remote == null) continue;
+        final DailyWatchStats anchor =
+            localDay ??
+            remote ??
+            DailyWatchStats(date: DateTime.tryParse(dayKey) ?? DateTime.now());
+        final DailyWatchStats merged = mergeDailyStats(
+          local: anchor,
+          baseline: baseline[dayKey],
+          remote: remote,
         );
-      } else {
-        _sentStats[dayKey] = mergedSignature;
+        nextBaseline[dayKey] = merged;
+        if (localDay == null ||
+            _statsSignature(localDay) != _statsSignature(merged)) {
+          await stats.importRemote(merged);
+        }
+        final String mergedSignature = _statsSignature(merged);
+        if (remoteRaw == null || _signature(remoteRaw) != mergedSignature) {
+          writes.add(
+            _DocWrite(dayKey, <String, Object?>{
+              ..._withoutUpdatedAt(merged.toJson()),
+              'schemaVersion': kSyncSchemaVersion,
+            }),
+          );
+        } else {
+          _sentStats[dayKey] = mergedSignature;
+        }
       }
+    } finally {
+      _applyingRemote = false;
     }
     _sentStats.removeWhere((String id, _) => !days.contains(id));
     if (writes.isNotEmpty) {

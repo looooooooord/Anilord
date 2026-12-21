@@ -178,22 +178,45 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
   Future<void> importRemote(DailyWatchStats remote) async {
     final String key = _dayKey(remote.date);
     final DailyWatchStats? existing = _daily[key];
-    if (existing != null && existing.watchedSeconds >= remote.watchedSeconds) {
-      return;
-    }
+    // Every field matters: a day can gain an episode without gaining a
+    // second, and comparing the watched time alone dropped that episode.
+    if (existing != null && _sameDay(existing, remote)) return;
     _daily[key] = remote;
     _recomputeTotalsFromDaily();
     await _persist();
     _emit();
   }
 
+  static bool _sameDay(DailyWatchStats a, DailyWatchStats b) {
+    if (a.watchedSeconds != b.watchedSeconds || a.episodes != b.episodes) {
+      return false;
+    }
+    if (a.animeSeconds.length != b.animeSeconds.length) return false;
+    for (final MapEntry<String, AnimeWatchTime> entry
+        in a.animeSeconds.entries) {
+      if (b.animeSeconds[entry.key] != entry.value) return false;
+    }
+    if (a.genreSeconds.length != b.genreSeconds.length) return false;
+    for (final MapEntry<String, int> entry in a.genreSeconds.entries) {
+      if (b.genreSeconds[entry.key] != entry.value) return false;
+    }
+    for (int hour = 0; hour < 24; hour++) {
+      final int first = hour < a.hourSeconds.length ? a.hourSeconds[hour] : 0;
+      final int second = hour < b.hourSeconds.length ? b.hourSeconds[hour] : 0;
+      if (first != second) return false;
+    }
+    return true;
+  }
+
   void _recomputeTotalsFromDaily() {
     int totalSeconds = 0;
+    int episodes = 0;
     final Map<String, AnimeWatchTime> anime = <String, AnimeWatchTime>{};
     final Map<String, int> genres = <String, int>{};
     final List<int> hours = List<int>.filled(24, 0);
     for (final DailyWatchStats day in _daily.values) {
       totalSeconds += day.watchedSeconds;
+      episodes += day.episodes;
       for (final MapEntry<String, AnimeWatchTime> e
           in day.animeSeconds.entries) {
         final AnimeWatchTime prev =
@@ -212,6 +235,38 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
         if (h < day.hourSeconds.length) hours[h] += day.hourSeconds[h];
       }
     }
+    // Days older than the retention window are folded into the stored totals,
+    // so the fresh sum is a floor: totals never shrink after an import.
+    final Map<String, AnimeWatchTime> mergedAnime =
+        Map<String, AnimeWatchTime>.from(_totals.animeSeconds);
+    for (final MapEntry<String, AnimeWatchTime> entry in anime.entries) {
+      final AnimeWatchTime? kept = mergedAnime[entry.key];
+      if (kept == null || kept.seconds < entry.value.seconds) {
+        mergedAnime[entry.key] = entry.value;
+      }
+    }
+    final Map<String, int> mergedGenres = Map<String, int>.from(
+      _totals.genreSeconds,
+    );
+    for (final MapEntry<String, int> entry in genres.entries) {
+      final int kept = mergedGenres[entry.key] ?? 0;
+      if (kept < entry.value) mergedGenres[entry.key] = entry.value;
+    }
+    final List<int> mergedHours = List<int>.from(
+      _totals.hourSeconds.isEmpty ? _zeroHours() : _totals.hourSeconds,
+    );
+    while (mergedHours.length < 24) {
+      mergedHours.add(0);
+    }
+    for (int h = 0; h < 24; h++) {
+      if (mergedHours[h] < hours[h]) mergedHours[h] = hours[h];
+    }
+    final int mergedSeconds = totalSeconds > _totals.totalWatchedSeconds
+        ? totalSeconds
+        : _totals.totalWatchedSeconds;
+    final int mergedEpisodes = episodes > _totals.uniqueEpisodes
+        ? episodes
+        : _totals.uniqueEpisodes;
     // Streak from days with >= 5 minutes.
     final List<DateTime> qualifying =
         _daily.values
@@ -241,10 +296,11 @@ class HiveWatchStatsRepository implements WatchStatsRepository {
       if (currentStreak > longestStreak) longestStreak = currentStreak;
     }
     _totals = _totals.copyWith(
-      totalWatchedSeconds: totalSeconds,
-      animeSeconds: anime,
-      genreSeconds: genres,
-      hourSeconds: hours,
+      totalWatchedSeconds: mergedSeconds,
+      uniqueEpisodes: mergedEpisodes,
+      animeSeconds: mergedAnime,
+      genreSeconds: mergedGenres,
+      hourSeconds: mergedHours,
       currentStreak: qualifying.isEmpty ? 0 : currentStreak,
       longestStreak: longestStreak,
       lastWatchDay: lastDay,
