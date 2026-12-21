@@ -3,12 +3,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// The pixels of one shared title card: a portrait cover on top, and the
-/// English/Arabic text block underneath it, on the canvas, never over it.
+/// text block underneath it, on the canvas, never over the cover.
 class ShareCardSpec {
   const ShareCardSpec({
     required this.title,
@@ -36,12 +38,6 @@ class ShareCardSpec {
 const double _width = 720;
 const double _coverHeight = 1080;
 const double _side = 48;
-const String _font = 'IBMPlexSansArabic';
-
-const ui.Color _canvasColor = ui.Color(0xFF0B0B12);
-const ui.Color _titleColor = ui.Color(0xFFFFFFFF);
-const ui.Color _bodyColor = ui.Color(0xFFB9B9C6);
-const ui.Color _accentColor = ui.Color(0xFFE23744);
 
 /// Draws the card and writes it to a temporary PNG. Returns null when the
 /// device cannot produce one; the caller then shares text only.
@@ -54,23 +50,11 @@ Future<File?> buildShareCard(ShareCardSpec spec) async {
 
     TextPainter text(
       String value,
-      double size,
-      ui.Color color, {
-      FontWeight weight = FontWeight.w400,
+      TextStyle style, {
       int maxLines = 1,
-      double height = 1.35,
     }) {
       final TextPainter painter = TextPainter(
-        text: TextSpan(
-          text: value,
-          style: TextStyle(
-            fontFamily: _font,
-            fontSize: size,
-            fontWeight: weight,
-            color: color,
-            height: height,
-          ),
-        ),
+        text: TextSpan(text: value, style: style),
         textAlign: TextAlign.center,
         textDirection: direction,
         maxLines: maxLines,
@@ -81,29 +65,24 @@ Future<File?> buildShareCard(ShareCardSpec spec) async {
 
     final TextPainter title = text(
       spec.title,
-      52,
-      _titleColor,
-      weight: FontWeight.w700,
+      AppTextStyles.shareCardTitle,
       maxLines: 2,
-      height: 1.25,
     );
     final String synopsis = (spec.synopsis ?? '').trim();
     final TextPainter? story = synopsis.isEmpty
         ? null
-        : text(synopsis, 27, _bodyColor, maxLines: 4, height: 1.6);
+        : text(synopsis, AppTextStyles.shareCardStory, maxLines: 4);
     final TextPainter? info = spec.infoLine.trim().isEmpty
         ? null
-        : text(spec.infoLine, 29, _bodyColor, weight: FontWeight.w500);
+        : text(spec.infoLine, AppTextStyles.shareCardInfo);
     final TextPainter callToAction = text(
       spec.callToAction,
-      34,
-      _accentColor,
-      weight: FontWeight.w700,
+      AppTextStyles.shareCardAction,
     );
     final String link = (spec.link ?? '').trim();
     final TextPainter? linkPainter = link.isEmpty
         ? null
-        : text(link, 24, _bodyColor, maxLines: 1);
+        : text(link, AppTextStyles.shareCardLink);
 
     double footer = 56 + title.height;
     if (story != null) footer += 22 + story.height;
@@ -118,15 +97,15 @@ Future<File?> buildShareCard(ShareCardSpec spec) async {
     final ui.Canvas canvas = ui.Canvas(recorder);
     canvas.drawRect(
       ui.Rect.fromLTWH(0, 0, _width, totalHeight.toDouble()),
-      ui.Paint()..color = _canvasColor,
+      ui.Paint()..color = AppColors.charcoalScaffold,
     );
 
-    // The cover keeps its portrait frame; the banner is cropped to fill it.
+    // The cover keeps its portrait frame; the artwork is cropped to fill it.
     canvas.save();
     canvas.clipRect(const ui.Rect.fromLTWH(0, 0, _width, _coverHeight));
     canvas.drawRect(
       const ui.Rect.fromLTWH(0, 0, _width, _coverHeight),
-      ui.Paint()..color = const ui.Color(0xFF16161F),
+      ui.Paint()..color = AppColors.previewTop,
     );
     if (cover != null) {
       final double scale = math.max(
@@ -161,7 +140,7 @@ Future<File?> buildShareCard(ShareCardSpec spec) async {
       y += 30;
       canvas.drawRect(
         ui.Rect.fromLTWH(_side, y, _width - _side * 2, 1),
-        ui.Paint()..color = const ui.Color(0x1FFFFFFF),
+        ui.Paint()..color = AppColors.surfaceOnLight.withValues(alpha: 0.14),
       );
       y += 1 + 26;
       info.paint(canvas, ui.Offset(_side, y));
@@ -176,7 +155,10 @@ Future<File?> buildShareCard(ShareCardSpec spec) async {
     }
 
     final ui.Picture picture = recorder.endRecording();
-    final ui.Image card = await picture.toImage(_width.toInt(), totalHeight);
+    final ui.Image card = await picture.toImage(
+      _width.toInt(),
+      totalHeight,
+    );
     final ByteData? bytes = await card.toByteData(
       format: ui.ImageByteFormat.png,
     );
