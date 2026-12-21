@@ -1349,8 +1349,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
   }
 
-  /// Shares one card: the portrait cover on top and the title, story,
-  /// episodes (or «فيلم»), rating and the call to action below it.
+  /// Shares the cover as the picture, and the title, story, episodes (or
+  /// «فيلم»), rating and the call to action as the message text.
   Future<void> _share(AnimeSummary summary, AppLocalizations l10n) async {
     final AppNumbers numbers = ref.read(appNumbersProvider);
     final AnimeDetails? details = ref
@@ -1373,24 +1373,21 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       if (summary.rating != null && summary.rating! > 0)
         l10n.shareCardRating(numbers.decimal(summary.rating!)),
     ];
+    final String? synopsis = details?.synopsis?.trim();
+    final String? link = shareTitleBaseUrl.isEmpty
+        ? null
+        : '$shareTitleBaseUrl${summary.ref.opaque}';
     final String caption = numbers.text(
-      '${l10n.shareText(isolatedTitle(summary.title))}\n'
-      '${l10n.shareCardWatch}',
+      <String>[
+        isolatedTitle(summary.title),
+        if (synopsis != null && synopsis.isNotEmpty) synopsis,
+        if (info.isNotEmpty) info.join(' • '),
+        l10n.shareCardWatch,
+        ?link,
+      ].join('\n'),
     );
 
-    final File? card = await buildShareCard(
-      ShareCardSpec(
-        title: summary.title,
-        coverUrl: summary.coverUrl,
-        synopsis: details?.synopsis,
-        infoLine: numbers.text(info.join(' • ')),
-        callToAction: numbers.text(l10n.shareCardWatch),
-        link: shareTitleBaseUrl.isEmpty
-            ? null
-            : '$shareTitleBaseUrl${summary.ref.opaque}',
-        rtl: Directionality.of(context) == TextDirection.rtl,
-      ),
-    );
+    final File? card = await buildShareCard(summary.coverUrl);
 
     await SharePlus.instance.share(
       ShareParams(
