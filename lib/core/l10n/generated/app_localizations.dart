@@ -410,6 +410,18 @@ abstract class AppLocalizations {
   /// **'هذا البريد الإلكتروني مسجل بالفعل.'**
   String get authErrorEmailInUse;
 
+  /// No description provided for @authEmailInUseSignIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الإيميل مسجل بالفعل، برجاء تسجيل الدخول.'**
+  String get authEmailInUseSignIn;
+
+  /// No description provided for @emailChangeTaken.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الإيميل مرتبط بحساب آخر، اختر إيميلاً غيره.'**
+  String get emailChangeTaken;
+
   /// No description provided for @registerEmailInUseResumeTitle.
   ///
   /// In ar, this message translates to:

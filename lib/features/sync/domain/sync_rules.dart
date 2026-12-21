@@ -104,6 +104,9 @@ bool progressNeedsImport(WatchProgress local, WatchProgress remote) {
 /// configuration, the update flag, the local search history, the guest flag
 /// and the sync bookkeeping itself.
 bool isSyncedSettingKey(String key) {
+  // The recent searches are the one Explore key that travels with the
+  // account, so every device of the same account offers the same list.
+  if (key == kRecentSearchesKey) return true;
   if (key.startsWith('auth.')) return false;
   if (key.startsWith('notifications.')) return false;
   if (key.startsWith('downloads.')) return false;
@@ -126,6 +129,64 @@ bool isSyncedSettingKey(String key) {
   return true;
 }
 
+/// The recent search list, the only Explore key that is shared.
+const String kRecentSearchesKey = 'explore.recentSearches';
+
+/// The list keeps the newest ten queries, as the Explore screen does.
+const int kRecentSearchesLimit = 10;
+
+List<String> _stringList(Object? value) {
+  if (value is! List) return const <String>[];
+  return <String>[
+    for (final Object? item in value)
+      if (item != null && item.toString().trim().isNotEmpty)
+        item.toString().trim(),
+  ];
+}
+
+bool _sameSearches(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (int index = 0; index < a.length; index++) {
+    if (a[index] != b[index]) return false;
+  }
+  return true;
+}
+
+/// Joins two recent-search lists: [first] keeps its order, then every query
+/// that only [second] has, capped at [kRecentSearchesLimit] and without
+/// repeated queries.
+List<String> mergeRecentSearches(List<String> first, List<String> second) {
+  final List<String> out = <String>[];
+  for (final String raw in <String>[...first, ...second]) {
+    final String query = raw.trim();
+    if (query.isEmpty) continue;
+    if (out.any((String item) => item.toLowerCase() == query.toLowerCase())) {
+      continue;
+    }
+    out.add(query);
+    if (out.length == kRecentSearchesLimit) break;
+  }
+  return out;
+}
+
+/// The recent searches merge as a list, not as a single value: a search made
+/// on another device is added here, and a clear on this device wins.
+List<String> _mergeSearchKey({
+  required Object? local,
+  required Object? baseline,
+  required Object? remote,
+}) {
+  final List<String> localList = _stringList(local);
+  final List<String> remoteList = _stringList(remote);
+  final List<String> baselineList = _stringList(baseline);
+  // A clear is a change too: it must reach the other devices.
+  if (localList.isEmpty && baselineList.isNotEmpty) return const <String>[];
+  final bool localChanged = !_sameSearches(localList, baselineList);
+  return localChanged
+      ? mergeRecentSearches(localList, remoteList)
+      : mergeRecentSearches(remoteList, localList);
+}
+
 /// Per-setting merge: a setting the user changed on this device since the last
 /// pull wins; every other setting takes the remote value.
 Map<String, Object?> mergeSettings({
@@ -136,6 +197,14 @@ Map<String, Object?> mergeSettings({
   final Map<String, Object?> result = <String, Object?>{};
   for (final MapEntry<String, Object?> entry in remote.entries) {
     final String key = entry.key;
+    if (key == kRecentSearchesKey) {
+      result[key] = _mergeSearchKey(
+        local: local[key],
+        baseline: baseline[key],
+        remote: entry.value,
+      );
+      continue;
+    }
     final bool localChanged =
         local.containsKey(key) && baseline[key] != local[key];
     result[key] = localChanged ? local[key] : entry.value;

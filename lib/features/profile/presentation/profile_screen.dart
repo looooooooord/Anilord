@@ -17,6 +17,7 @@ import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/change_limits.dart';
+import 'package:anilord/features/auth/domain/email_mask.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
@@ -449,17 +450,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// its current address until the new one is verified.
   Future<void> _changeEmail() async {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final String? email = await AppSheets.raw<String>(
+    // The sheet sends the request itself, so a rejected address stays on the
+    // field as a red line instead of closing the sheet.
+    final bool? sent = await AppSheets.raw<bool>(
       context,
       builder: (BuildContext context) => _EmailChangeSheet(l10n: l10n),
     );
-    if (email == null || !mounted) return;
-    await _guard(() async {
-      await ref
-          .read(authControllerProvider.notifier)
-          .verifyBeforeUpdateEmail(email);
-      if (mounted) _message(l10n.emailVerificationChangeSent);
-    });
+    if (sent != true || !mounted) return;
+    _message(l10n.emailVerificationChangeSent);
   }
 
   SyncMode get _syncMode {
@@ -763,7 +761,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   SettingsRow(
                     icon: AppIcons.envelopeSimple,
                     title: l10n.emailLabel,
-                    value: user.email ?? l10n.notSet,
+                    value: user.email == null
+                        ? l10n.notSet
+                        : maskEmail(user.email!),
                     onTap: user.hasProvider('email') && !_busy
                         ? _changeEmail
                         : null,
@@ -2252,18 +2252,20 @@ class _EmailLinkSheetState extends State<_EmailLinkSheet> {
 }
 
 /// Asks for the replacement address of an email account.
-class _EmailChangeSheet extends StatefulWidget {
+class _EmailChangeSheet extends ConsumerStatefulWidget {
   const _EmailChangeSheet({required this.l10n});
 
   final AppLocalizations l10n;
 
   @override
-  State<_EmailChangeSheet> createState() => _EmailChangeSheetState();
+  ConsumerState<_EmailChangeSheet> createState() => _EmailChangeSheetState();
 }
 
-class _EmailChangeSheetState extends State<_EmailChangeSheet> {
+class _EmailChangeSheetState extends ConsumerState<_EmailChangeSheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _email = TextEditingController();
+  String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -2271,10 +2273,38 @@ class _EmailChangeSheetState extends State<_EmailChangeSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_busy) return;
     final FormState? form = _formKey.currentState;
     if (form == null || !form.validate()) return;
-    Navigator.of(context).pop(_email.text.trim());
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .verifyBeforeUpdateEmail(_email.text.trim());
+      if (mounted) Navigator.of(context).pop(true);
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = failure is AuthEmailInUseFailure
+            ? widget.l10n.emailChangeTaken
+            : authFailureMessage(
+                widget.l10n,
+                failure,
+                numbers: appNumbersOf(context),
+              );
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = widget.l10n.authErrorUnknown;
+      });
+    }
   }
 
   @override
@@ -2317,12 +2347,17 @@ class _EmailChangeSheetState extends State<_EmailChangeSheet> {
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const <String>[AutofillHints.email],
                 textInputAction: TextInputAction.done,
+                enabled: !_busy,
+                errorText: _error,
                 validator: (String? value) => validateEmail(l10n, value),
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
                 onFieldSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: AppSpacing.lg),
               FilledButton(
-                onPressed: _submit,
+                onPressed: _busy ? null : _submit,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
                   shape: const RoundedRectangleBorder(

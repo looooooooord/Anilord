@@ -118,10 +118,19 @@ void main() {
         'auth.session',
         'sync_outbox',
         'guest.syncPromptShown',
-        'explore.recentSearches',
+        'explore.randomHistory',
+        'explore.suggestionsHistory',
       ]) {
         expect(isSyncedSettingKey(key), isFalse, reason: key);
       }
+    });
+
+    test('shares the recent searches between the devices', () {
+      expect(isSyncedSettingKey('explore.recentSearches'), isTrue);
+      expect(
+        mergeRecentSearches(<String>['one', 'two'], <String>['two', 'three']),
+        <String>['one', 'two', 'three'],
+      );
     });
   });
 

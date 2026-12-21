@@ -195,6 +195,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authErrorEmailInUse => 'That email is already registered.';
 
   @override
+  String get authEmailInUseSignIn =>
+      'This email is already registered. Please sign in.';
+
+  @override
+  String get emailChangeTaken =>
+      'This email belongs to another account. Choose a different one.';
+
+  @override
   String get registerEmailInUseResumeTitle => 'An unfinished registration?';
 
   @override

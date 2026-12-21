@@ -75,6 +75,7 @@ class _ProgressiveRegisterScreenState
   bool _accountCreated = false;
 
   String _email = '';
+  String? _emailError;
   String _password = '';
   String _displayName = '';
   String _username = '';
@@ -206,6 +207,7 @@ class _ProgressiveRegisterScreenState
           return;
         }
         _email = normalizeEmailAddress(_emailCtrl.text);
+        _emailError = null;
         _goTo(_passwordStep);
       case _passwordStep:
         final String? error = validateStrongPassword(l10n, _passwordCtrl.text);
@@ -285,10 +287,15 @@ class _ProgressiveRegisterScreenState
       _goTo(_nameStep);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
+      if (failure is AuthEmailInUseFailure) {
+        // The address has an account: say so under the field, not in a toast.
+        setState(() => _emailError = l10n.authEmailInUseSignIn);
+        _goTo(_emailStep);
+        return;
+      }
       _showError(
         authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
       );
-      if (failure is AuthEmailInUseFailure) _goTo(_emailStep);
     } catch (_) {
       _showError(l10n.authErrorUnknown);
     } finally {
@@ -767,8 +774,15 @@ class _ProgressiveRegisterScreenState
           autofillHints: const <String>[AutofillHints.email],
           enabled: !_busy,
           nextFocus: _passwordFocus,
+          errorText: _emailError,
           validator: (String? value) => validateEmail(l10n, value),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) {
+            if (_emailError == null) {
+              setState(() {});
+            } else {
+              setState(() => _emailError = null);
+            }
+          },
         );
       case _passwordStep:
         return Column(

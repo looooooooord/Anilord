@@ -75,6 +75,8 @@
   "passwordRuleSymbol": "a symbol",
   "authErrorInvalidCredentials": "The email or password is incorrect.",
   "authErrorEmailInUse": "That email is already registered.",
+  "authEmailInUseSignIn": "This email is already registered. Please sign in.",
+  "emailChangeTaken": "This email belongs to another account. Choose a different one.",
   "registerEmailInUseResumeTitle": "An unfinished registration?",
   "registerEmailInUseResumeBody": "Sign in with the same address and password to pick up the remaining steps.",
   "registerResumeAction": "Sign in to finish it",

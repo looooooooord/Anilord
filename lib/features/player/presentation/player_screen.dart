@@ -2472,7 +2472,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               child: _nightFilter(_warmFilter(fitted)),
             ),
             _gestureLayer(),
-            if (preparing) _preparingView(l10n, animeTitle, episodeTitle, number),
+            if (preparing) _preparingView(),
             if (_showTitleCard && _ready && _errorKind == null)
               _titleCard(l10n, animeTitle, episodeTitle, number),
             if (_errorKind != null) _errorView(l10n, _errorKind!),
@@ -2622,12 +2622,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  Widget _preparingView(
-    AppLocalizations l10n,
-    String animeTitle,
-    String? episodeTitle,
-    int number,
-  ) {
+  /// A scrim over the poster while the stream prepares. The only spinner on
+  /// screen is the transparent one inside the center control.
+  Widget _preparingView() {
     return Positioned.fill(
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -2640,38 +2637,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ],
           ),
         ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const SizedBox(
-                width: 38,
-                height: 38,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  color: Color(0xFFE50914),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                l10n.playerLoading,
-                style: const TextStyle(color: Colors.white, fontSize: 15),
-              ),
-              if (animeTitle.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.xs),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 48),
-                  child: Text(
-                    animeTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+        child: const SizedBox.expand(),
       ),
     );
   }

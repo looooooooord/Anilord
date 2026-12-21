@@ -27,6 +27,7 @@ class AuthTextField extends StatelessWidget {
     this.prefixText,
     this.nextFocus,
     this.autofocus = false,
+    this.errorText,
     super.key,
   });
 
@@ -57,6 +58,10 @@ class AuthTextField extends StatelessWidget {
 
   /// Whether the field takes focus as soon as it opens.
   final bool autofocus;
+
+  /// A red line under the field, used when the backend rejects the value
+  /// (for example an email that already has an account).
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +95,7 @@ class AuthTextField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        errorText: errorText,
         prefixText: prefixText,
         prefixStyle: theme.textTheme.bodyLarge?.copyWith(
           color: scheme.onSurfaceVariant,

@@ -30,7 +30,7 @@ class LegalContent {
       'يوضح هذا المستند ما يخزّنه Anilord على جهازك، وما لا يخزّنه، وكيف تتحكم فيه. لا نجمع بيانات شخصية على خوادمنا، فالتطبيق يعمل بلا حساب إلزامي.',
     ]),
     const LegalSection('البيانات المحفوظة على جهازك', <String>[
-      'تحفظ قائمتك، تقدّم المشاهدة، التفضيلات، عمليات البحث الأخيرة، سجل التنزيلات وإعدادات الإشعارات محلياً فقط. لا تُرفع هذه البيانات إلى أي خدمة خارجية.',
+      'تحفظ قائمتك، تقدّم المشاهدة، التفضيلات، سجل التنزيلات وإعدادات الإشعارات محلياً فقط. لا تُرفع هذه البيانات إلى أي خدمة خارجية، إلا ما تسمح به المزامنة في حسابك.',
       'يمكنك حذفها بالكامل في أي وقت من إعدادات النظام بمسح بيانات التطبيق.',
     ]),
     const LegalSection('بيانات الحساب', <String>[
@@ -65,7 +65,7 @@ class LegalContent {
       'This document explains what Anilord stores on your device, what it never stores, and how you stay in control. Nothing is collected on our servers; the app works without an account.',
     ]),
     const LegalSection('Data kept on your device', <String>[
-      'Your library, watch progress, preferences, recent searches, download history and notification settings are stored locally only. They are never uploaded to an external service.',
+      'Your library, watch progress, preferences, download history and notification settings are stored locally only. They are never uploaded to an external service, except what account sync covers.',
       'You can erase all of it at any time by clearing the app data from the system settings.',
     ]),
     const LegalSection('Account data', <String>[
@@ -163,7 +163,7 @@ class LegalContent {
       'اضغط على أي بطاقة لفتح تفاصيل العمل، أو اضغط مطولاً لفتح قائمة الإجراءات: الإضافة للمكتبة، التنزيل، المشاركة والمزيد.',
     ]),
     const LegalSection('ابحث واستكشف', <String>[
-      'من تبويب «استكشاف» اكتب اسم العمل أو استخدم المرشحات حسب النوع والحالة والسنة. تُحفظ عمليات البحث الأخيرة على جهازك فقط.',
+      'من تبويب «استكشاف» اكتب اسم العمل أو استخدم المرشحات حسب النوع والحالة والسنة. تُحفظ عمليات البحث الأخيرة على جهازك، وتتزامن مع أجهزتك الأخرى عند تسجيل الدخول.',
     ]),
     const LegalSection('مكتبتك', <String>[
       'أضف الأعمال إلى «أُشاهده» أو «سأشاهده قريباً» أو «أكملته». من المكتبة يمكنك البحث والترتيب والتبديل بين العرض المريح والمضغوط، وتحديد عدة أعمال بالضغط المطول.',
@@ -182,7 +182,7 @@ class LegalContent {
       'Tap a card to open its details, or long-press it for the action menu: add to library, download, share and more.',
     ]),
     const LegalSection('Search and explore', <String>[
-      'In Explore, type a title or narrow the list with filters for type, status and year. Recent searches stay on your device only.',
+      'In Explore, type a title or narrow the list with filters for type, status and year. Recent searches stay on your device and sync with your other devices when you sign in.',
     ]),
     const LegalSection('Your library', <String>[
       'Save titles to Watching, Plan to watch or Completed. In the library you can search, sort, switch between comfortable and compact rows, and long-press to select several titles.',

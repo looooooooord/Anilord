@@ -75,6 +75,8 @@
   "passwordRuleSymbol": "رمز",
   "authErrorInvalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "authErrorEmailInUse": "هذا البريد الإلكتروني مسجل بالفعل.",
+  "authEmailInUseSignIn": "هذا الإيميل مسجل بالفعل، برجاء تسجيل الدخول.",
+  "emailChangeTaken": "هذا الإيميل مرتبط بحساب آخر، اختر إيميلاً غيره.",
   "registerEmailInUseResumeTitle": "لديك تسجيل غير مكتمل؟",
   "registerEmailInUseResumeBody": "سجّل دخولك بنفس البريد وكلمة المرور لتكمل الخطوات المتبقية من حسابك.",
   "registerResumeAction": "سجّل دخولك لإكماله",

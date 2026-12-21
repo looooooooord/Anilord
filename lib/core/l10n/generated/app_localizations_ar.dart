@@ -206,6 +206,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authErrorEmailInUse => 'هذا البريد الإلكتروني مسجل بالفعل.';
 
   @override
+  String get authEmailInUseSignIn =>
+      'هذا الإيميل مسجل بالفعل، برجاء تسجيل الدخول.';
+
+  @override
+  String get emailChangeTaken =>
+      'هذا الإيميل مرتبط بحساب آخر، اختر إيميلاً غيره.';
+
+  @override
   String get registerEmailInUseResumeTitle => 'لديك تسجيل غير مكتمل؟';
 
   @override
