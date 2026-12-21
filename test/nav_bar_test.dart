@@ -1,8 +1,7 @@
+import 'package:anilord/core/theme/app_icons.dart';
+import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
 
 Widget _host({
   required List<String> labels,
@@ -31,7 +30,12 @@ Widget _host({
 }
 
 void main() {
-  const List<String> labels = <String>['الأحدث', 'استكشاف', 'مكتبتي', 'الإعدادات'];
+  const List<String> labels = <String>[
+    'الأحدث',
+    'استكشاف',
+    'مكتبتي',
+    'الإعدادات',
+  ];
 
   testWidgets('a tap reports its tab and the fill icon takes over', (
     WidgetTester tester,

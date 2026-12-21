@@ -59,10 +59,7 @@ class SearchStateMachine {
   SearchState get state => _state;
 
   /// Starts a new query; every older generation is invalidated at once.
-  SearchState begin({
-    required String query,
-    required List<String> sources,
-  }) {
+  SearchState begin({required String query, required List<String> sources}) {
     _generation++;
     _bySource.clear();
     _cachedSeed = const <AnimeSummary>[];
@@ -81,10 +78,7 @@ class SearchStateMachine {
   /// are still pending. It is a partial state, never an empty state.
   SearchState? seedCached(int generation, Iterable<AnimeSummary> items) {
     if (generation != _generation || _closed) return null;
-    final List<AnimeSummary> ordered = orderSearchResults(
-      _state.query,
-      items,
-    );
+    final List<AnimeSummary> ordered = orderSearchResults(_state.query, items);
     if (ordered.isEmpty) return null;
     _cachedSeed = ordered;
     _state = SearchState(
@@ -121,8 +115,7 @@ class SearchStateMachine {
     if (generation != _generation || _closed) return null;
     final Set<String> pending = <String>{..._state.pendingSources}
       ..remove(sourceId);
-    final Set<String> failed = <String>{..._state.failedSources}
-      ..add(sourceId);
+    final Set<String> failed = <String>{..._state.failedSources}..add(sourceId);
     return _publish(pending: pending, failed: failed);
   }
 
@@ -179,10 +172,7 @@ class SearchStateMachine {
       ..._cachedSeed,
       for (final List<AnimeSummary> items in _bySource.values) ...items,
     ];
-    final List<AnimeSummary> ordered = orderSearchResults(
-      _state.query,
-      merged,
-    );
+    final List<AnimeSummary> ordered = orderSearchResults(_state.query, merged);
     final SearchPhase phase;
     if (pending.isNotEmpty) {
       phase = ordered.isEmpty ? SearchPhase.loading : SearchPhase.partial;

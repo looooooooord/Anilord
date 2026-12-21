@@ -1,14 +1,13 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:anilord/core/theme/app_icons.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_sheets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppearanceSection extends ConsumerWidget {
   const AppearanceSection({super.key});

@@ -1,19 +1,18 @@
+import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
+import 'package:anilord/features/library/data/continue_watching.dart';
+import 'package:anilord/features/library/data/library_providers.dart';
+import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:toastification/toastification.dart';
-
-import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/settings/content_preferences.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/utils/preferences.dart';
-import 'package:anilord/core/sources/models/anime_ref.dart';
-import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
-import 'package:anilord/features/library/data/continue_watching.dart';
-import 'package:anilord/features/library/data/library_providers.dart';
-import 'package:anilord/features/library/domain/watch_progress.dart';
 
 const AnimeRef _anime = AnimeRef(sourceId: 's', key: 'anime');
 
@@ -42,9 +41,8 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
           watchProgressProvider.overrideWith(
-            (Ref ref) => Stream<List<WatchProgress>>.value(<WatchProgress>[
-              _progress(),
-            ]),
+            (Ref ref) =>
+                Stream<List<WatchProgress>>.value(<WatchProgress>[_progress()]),
           ),
           visibleSourceIdsProvider.overrideWithValue(<String>{'s'}),
         ],
@@ -71,28 +69,32 @@ void main() {
       return c.read(continueWatchingProvider).value!;
     }
 
-    test('hide fades the card out first, then removes and remembers it', () async {
-      final ProviderContainer c = container();
-      expect(await shelf(c), hasLength(1));
+    test(
+      'hide fades the card out first, then removes and remembers it',
+      () async {
+        final ProviderContainer c = container();
+        expect(await shelf(c), hasLength(1));
 
-      final ContinueWatchingController controller = c.read(
-        continueWatchingProvider.notifier,
-      );
-      final Future<void> removal = controller.hide(_anime);
+        final ContinueWatchingController controller = c.read(
+          continueWatchingProvider.notifier,
+        );
+        final Future<void> removal = controller.hide(_anime);
 
-      // While the fade runs the card is still on screen, marked as leaving.
-      final List<ContinueWatchingEntry> during =
-          c.read(continueWatchingProvider).value!;
-      expect(during, hasLength(1));
-      expect(during.single.leaving, isTrue);
+        // While the fade runs the card is still on screen, marked as leaving.
+        final List<ContinueWatchingEntry> during = c
+            .read(continueWatchingProvider)
+            .value!;
+        expect(during, hasLength(1));
+        expect(during.single.leaving, isTrue);
 
-      await removal;
-      expect(c.read(continueWatchingProvider).value, isEmpty);
-      expect(
-        preferences.getStringList(StorageKeys.continueWatchingHidden),
-        <String>[_anime.opaque],
-      );
-    });
+        await removal;
+        expect(c.read(continueWatchingProvider).value, isEmpty);
+        expect(
+          preferences.getStringList(StorageKeys.continueWatchingHidden),
+          <String>[_anime.opaque],
+        );
+      },
+    );
 
     test('restore puts it back and forgets the hidden flag', () async {
       final ProviderContainer c = container();
@@ -145,7 +147,7 @@ void main() {
             child: MaterialApp(
               locale: const Locale('en'),
               supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
                 AppLocalizations.delegate,
                 ...GlobalMaterialLocalizations.delegates,
               ],
@@ -155,12 +157,12 @@ void main() {
                 onGenerateRoute: (RouteSettings settings) =>
                     MaterialPageRoute<void>(
                       settings: settings,
-                      builder: (BuildContext context) => Scaffold(
+                      builder: (BuildContext context) => const Scaffold(
                         body: SafeArea(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
-                              const Text('base page'),
+                              Text('base page'),
                               ContinueWatchingRow(),
                             ],
                           ),

@@ -1,31 +1,24 @@
 import 'dart:async';
 
-import 'package:anilord/core/theme/app_colors.dart';
-
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/utils/preferences.dart';
-import 'package:anilord/core/utils/rotation.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
-import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/widgets/anime_grid_card.dart';
-import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
@@ -34,6 +27,10 @@ import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/explore/domain/search_state.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
 import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The Explore tab: a pinned search field over suggestions from every
 /// catalogue, switching to results as soon as a query or a filter is set.

@@ -1,27 +1,21 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:anilord/core/theme/app_colors.dart';
-import 'package:anilord/core/theme/app_icons.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/preferences.dart';
-
-import 'dart:async';
-
 import 'package:anilord/core/widgets/anime_grid_card.dart';
-import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
-import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/card_actions.dart';
+import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
-import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/features/downloads/presentation/widgets/downloads_entry_button.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
@@ -30,6 +24,10 @@ import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sort_sheet.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The library tab: four shelves of saved titles, live from the local
 /// storage, each swipeable and keeping its own scroll position. Titles can be
@@ -460,11 +458,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 alpha: theme.brightness == Brightness.dark ? 0.5 : 0.6,
               ),
               isDense: true,
-              border: OutlineInputBorder(
+              border: const OutlineInputBorder(
                 borderRadius: AppRadii.pillShape,
                 borderSide: BorderSide.none,
               ),
-              enabledBorder: OutlineInputBorder(
+              enabledBorder: const OutlineInputBorder(
                 borderRadius: AppRadii.pillShape,
                 borderSide: BorderSide.none,
               ),

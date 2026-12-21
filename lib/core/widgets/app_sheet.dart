@@ -1,12 +1,10 @@
 import 'dart:ui';
 
 import 'package:anilord/core/theme/app_colors.dart';
-
-import 'package:material_ui/material_ui.dart';
-import 'package:smooth_sheets/smooth_sheets.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_button.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:smooth_sheets/smooth_sheets.dart';
 
 /// The app's floating sheet, dialog and menu surfaces.
 ///

@@ -1,19 +1,12 @@
 import 'dart:async';
 
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
@@ -29,6 +22,11 @@ import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sheet.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// The medium tap that opens every card sheet, shared so it feels identical on
 /// every surface.

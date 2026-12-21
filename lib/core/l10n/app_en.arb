@@ -33,9 +33,7 @@
   "exploreTab": "Explore",
   "libraryTab": "My Library",
   "settingsTab": "Settings",
-  "errorNetwork": "Could not reach the network. Check your connection and try again.",
   "errorNotFound": "This content is not available at the moment.",
-  "errorNoServers": "No servers are available for this episode right now.",
   "errorUnexpected": "Something went wrong. Try again.",
   "signInTitle": "Sign in",
   "registerTitle": "Create an account",
@@ -77,7 +75,6 @@
   "passwordRuleSymbol": "a symbol",
   "authErrorInvalidCredentials": "The email or password is incorrect.",
   "authErrorEmailInUse": "That email is already registered.",
-  "registerResumeTitle": "Finish your registration",
   "registerEmailInUseResumeTitle": "An unfinished registration?",
   "registerEmailInUseResumeBody": "Sign in with the same address and password to pick up the remaining steps.",
   "registerResumeAction": "Sign in to finish it",
@@ -346,12 +343,6 @@
   "settingsDensity": "List density",
   "densityComfortable": "Comfortable",
   "densityCompact": "Compact",
-  "newBadge": "New",
-  "backToTop": "Back to top",
-  "tryTheseChips": "Try",
-  "todayHeader": "Today",
-  "yesterdayHeader": "Yesterday",
-  "thisWeekHeader": "This week",
   "durationMinutesShort": "{count} m",
   "@durationMinutesShort": {
     "placeholders": {
@@ -404,7 +395,6 @@
   "settingsConcurrent": "Simultaneous downloads",
   "settingsDeleteAfterWatch": "Delete episode after watching",
   "settingsShowInGallery": "Show episodes in the device gallery",
-  "downloadGalleryDenied": "Storage access was refused, so the episode stays inside the app",
   "downloadRemoved": "The file was removed from the device",
   "settingsStorageUsed": "Storage used",
   "settingsClearCache": "Clear cache",
@@ -423,23 +413,16 @@
   "openSettingsAction": "Settings",
   "notificationNewEpisodesChannel": "New episodes",
   "notificationLibraryChannel": "My library",
-  "notificationEpisodeAvailable": "Episode {number} is now available",
-  "notificationEpisodesCount": "{count} new episodes",
   "settingsCheckUpdates": "Check for updates",
   "settingsChangelog": "Changelog",
-  "settingsLicenses": "Licenses",
   "versionLabel": "Version {version}",
   "updateAvailableTitle": "A new version is available",
   "updateDownload": "Download",
   "upToDate": "You're on the latest version",
   "updateCheckFailed": "Couldn't check for updates right now.",
   "changelogEmpty": "No notes for this release.",
-  "editProfile": "Edit profile",
-  "editProfileAction": "Save",
   "profileSaved": "Profile updated",
-  "avatarChange": "Change photo",
   "avatarPickFailed": "Couldn't pick that image.",
-  "avatarSaveFailed": "Couldn't save the image.",
   "profilePhoto": "Profile photo",
   "signOutAction": "Sign out",
   "signOutTitle": "Sign out",
@@ -552,14 +535,6 @@
   "downloadRetry": "Try again",
   "downloadOfflineReady": "Available offline",
   "downloadNotificationChannel": "Downloads",
-  "downloadCompleteBody": "Episode {number} is ready to watch offline",
-  "@downloadCompleteBody": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
   "settingsDeleteAllDownloads": "Delete all downloads",
   "profileTitle": "Profile",
   "accountInfoSection": "Account info",
@@ -614,12 +589,10 @@
   "linkAction": "Link",
   "providerLinked": "Account linked",
   "syncLabel": "Sync",
-  "syncSubtitle": "Keep your library and progress on all your devices",
   "deleteAccountAction": "Delete account",
   "deleteAccountTitle": "Delete your account?",
   "deleteAccountBody": "Your account and its data on this device will be permanently deleted.",
   "deleteAccountFieldLabel": "Type the word to confirm",
-  "deleteAccountConfirmWord": "delete",
   "deleteAccountMismatch": "The word does not match.",
   "accountDeleted": "Account deleted",
   "chooseFromGallery": "Choose from gallery",
@@ -698,22 +671,6 @@
   "notificationsYesterday": "Yesterday",
   "notificationsOlder": "Older",
   "notificationsEmpty": "No notifications yet",
-  "notificationsDownloadDone": "Episode {number} finished downloading",
-  "@notificationsDownloadDone": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "notificationsDownloadFailed": "Episode {number} could not be downloaded",
-  "@notificationsDownloadFailed": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
   "downloadPreparing": "Preparing",
   "downloadWaitingWifi": "Waiting for Wi-Fi",
   "downloadEtaMinutes": "{minutes} min left",
@@ -741,14 +698,6 @@
   },
   "downloadSelectTitle": "Choose episodes",
   "downloadSelectQuality": "Quality",
-  "downloadEstimatedSize": "~ {size}",
-  "@downloadEstimatedSize": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
   "episodeAvailableBanner": "Episode {number} is now available 🎉🎉",
   "notificationFromLibrary": "From your library",
   "@episodeAvailableBanner": {
@@ -856,7 +805,6 @@
   "diagnosticsExportFailed": "Couldn't export the log",
   "titleCopied": "Title copied",
   "permissionsTitle": "Before we start",
-  "permissionsIntro": "Each permission is asked for at its own moment, in plain words, and used only for what it says.",
   "permissionsStep": "Permission {step} of {total}",
   "@permissionsStep": {
     "placeholders": {
@@ -871,7 +819,6 @@
   "permissionsAllow": "Allow",
   "permissionsOpenSettings": "Open settings",
   "permissionsLater": "Later",
-  "permissionsGranted": "Done",
   "permissionsDenied": "Not granted — you can turn it on in the device settings",
   "permissionNotificationsTitle": "Notifications",
   "permissionNotificationsBody": "So downloads and their progress show in your device's notification shade, and new episodes reach you.",
@@ -881,7 +828,6 @@
   "permissionBackgroundBody": "So a download and the new-episode check continue while the app is in the background.",
   "permissionBatteryTitle": "Battery optimisation",
   "permissionBatteryBody": "Exempting the app stops the system from cutting a long download short.",
-  "permissionAllDone": "All set",
   "watchStatsTitle": "My Statistics",
   "watchStatsQuickLabel": "Watch time",
   "watchStatsEpisodesLabel": "Episodes",
@@ -905,8 +851,6 @@
   "watchStatsOther": "Other",
   "watchStatsTopGenre": "Top genre",
   "watchStatsMostWatched": "Most watched",
-  "watchStatsEpisodesCount": "{count, plural, =0{0 episodes} =1{1 episode} other{{count} episodes}}",
-  "watchStatsDaysCount": "{count, plural, =0{0 days} =1{1 day} other{{count} days}}",
   "emailVerificationTitle": "Verify your email",
   "emailVerificationBody": "We sent a link to {email}. Open it to verify your account, then come back.",
   "@emailVerificationBody": {
@@ -918,7 +862,6 @@
   },
   "emailVerificationSent": "Verification email sent.",
   "emailVerificationResend": "Resend verification email",
-  "emailVerificationCheck": "I've verified it",
   "reportProblemTitle": "Report a problem",
   "reportProblemHint": "Describe what went wrong…",
   "reportProblemSubmit": "Send",
@@ -1064,11 +1007,8 @@
   "syncModeInstant": "Instant (default)",
   "syncModeInstantHint": "Your changes reach the cloud at once and other devices show up live",
   "syncModeHourly": "Every hour",
-  "syncModeHourlyHint": "Changes stay local and sync every hour",
   "syncModeSixHours": "Every 6 hours",
-  "syncModeSixHoursHint": "Changes stay local and sync every 6 hours",
   "syncModeDaily": "Every day",
-  "syncModeDailyHint": "Changes stay local and sync once a day",
   "syncModeChanged": "Sync mode changed",
   "syncLastTimeTitle": "Last successful sync",
   "syncNever": "Not yet",
@@ -1089,7 +1029,6 @@
   "completionCountryTitle": "Country",
   "completionPhotoChange": "Change photo",
   "completionPhotoRemove": "Remove photo",
-  "completionErrorTitle": "Could not complete your profile",
   "completionSignOutConfirmTitle": "Sign out?",
   "completionSignOutConfirmBody": "If you sign out now your account stays incomplete. You will finish the profile when you sign in again.",
   "unlinkAction": "Unlink",
@@ -1111,5 +1050,6 @@
   "settingsResetDone": "Settings were reset",
   "helpContactTitle": "Contact us",
   "helpContactBody": "Did not find an answer? Write to us at {email}.",
-  "offlineStrip": "No internet connection — showing saved content."
+  "offlineStrip": "No internet connection — showing saved content.",
+  "newBadge": "New"
 }

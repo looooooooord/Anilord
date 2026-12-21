@@ -1,14 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/anime_repository.dart';
-import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 /// One rendition the source actually publishes, with what it will cost.
 @immutable
@@ -127,7 +126,7 @@ class DownloadProbe {
       if (!value.isEmpty) _store(key, value);
       return value;
     } finally {
-      _inflight.remove(key);
+      _inflight.remove(key)?.ignore();
     }
   }
 
@@ -149,8 +148,7 @@ class DownloadProbe {
     for (final ResolvedServer server in servers) {
       for (final ResolvedStream stream in server.streams) {
         final int height = stream.qualityRank;
-        final bool isHls =
-            stream.isHls || stream.format == VideoFormat.hls;
+        final bool isHls = stream.isHls || stream.format == VideoFormat.hls;
         if (height <= 0) {
           if (isHls && hls.length < 6) hls.add(stream);
           continue;
@@ -189,7 +187,9 @@ class DownloadProbe {
           final _HlsFacts? facts = await _hlsFacts(stream);
           if (facts == null) continue;
           duration ??= facts.duration;
-          final int height = facts.height > 0 ? facts.height : stream.qualityRank;
+          final int height = facts.height > 0
+              ? facts.height
+              : stream.qualityRank;
           if (height <= 0) continue;
           final ProbedQuality? existing = byHeight[height];
           final int? bytes = facts.bytes;
@@ -218,8 +218,9 @@ class DownloadProbe {
       ]);
     }
 
-    final List<ProbedQuality> qualities = byHeight.values.toList(growable: false)
-      ..sort((ProbedQuality a, ProbedQuality b) => b.height.compareTo(a.height));
+    final List<ProbedQuality> qualities = byHeight.values.toList(
+      growable: false,
+    )..sort((ProbedQuality a, ProbedQuality b) => b.height.compareTo(a.height));
     return DownloadEstimate(qualities: qualities, duration: duration);
   }
 

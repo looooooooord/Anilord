@@ -2,11 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
@@ -15,6 +10,10 @@ import 'package:anilord/features/sync/domain/sync_mode.dart';
 import 'package:anilord/features/sync/domain/sync_rules.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_repository.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:anilord/features/sync/domain/sync_mode.dart'
     show SyncMode, SyncModeX, SyncStatus, SyncState;
@@ -75,12 +74,14 @@ class SyncService {
   late final SyncWriteBudget _budget;
 
   /// The old single-status notifier, kept for existing callers.
-  final ValueNotifier<SyncStatus> status =
-      ValueNotifier<SyncStatus>(SyncStatus.off);
+  final ValueNotifier<SyncStatus> status = ValueNotifier<SyncStatus>(
+    SyncStatus.off,
+  );
 
   /// The complete state read by the sync section in Profile.
-  final ValueNotifier<SyncState> syncState =
-      ValueNotifier<SyncState>(const SyncState());
+  final ValueNotifier<SyncState> syncState = ValueNotifier<SyncState>(
+    const SyncState(),
+  );
 
   /// How many documents this service has actually committed.
   @visibleForTesting
@@ -101,7 +102,8 @@ class SyncService {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteLibrarySub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteProgressSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _remoteStatsSub;
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _remoteSettingsSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _remoteSettingsSub;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
   Timer? _libraryTimer;
@@ -130,8 +132,7 @@ class SyncService {
   bool get hasPendingWrites {
     final String? uid = _uid;
     if (uid == null) return false;
-    return _outboxLength(uid) > 0 ||
-        syncState.value.pendingChanges > 0;
+    return _outboxLength(uid) > 0 || syncState.value.pendingChanges > 0;
   }
 
   // --------------------------------------------------------------- attach
@@ -142,7 +143,8 @@ class SyncService {
     required bool enabled,
     SyncMode? mode,
   }) async {
-    final SyncMode resolved = mode ?? (enabled ? SyncMode.instant : SyncMode.off);
+    final SyncMode resolved =
+        mode ?? (enabled ? SyncMode.instant : SyncMode.off);
     await detach();
     _uid = uid;
     _mode = resolved;
@@ -189,12 +191,9 @@ class SyncService {
 
     if (_mode.isInstant) {
       _attachRemoteListeners(uid, generation);
-      _settingsPoll = Timer.periodic(
-        const Duration(seconds: 2),
-        (_) {
-          if (generation == _generation) unawaited(_pushSettingsNow(uid));
-        },
-      );
+      _settingsPoll = Timer.periodic(const Duration(seconds: 2), (_) {
+        if (generation == _generation) unawaited(_pushSettingsNow(uid));
+      });
     } else {
       _dueTimer = Timer.periodic(const Duration(seconds: 30), (_) {
         if (generation != _generation || !_ready) return;
@@ -305,7 +304,9 @@ class SyncService {
     _sentProgress.clear();
     _sentStats.clear();
     _settingsBaseline = <String, Object?>{};
-    final Object? libraryJson = _readJson(preferencesKey('sync.known.library', uid));
+    final Object? libraryJson = _readJson(
+      preferencesKey('sync.known.library', uid),
+    );
     if (libraryJson is Map) {
       for (final MapEntry<Object?, Object?> entry in libraryJson.entries) {
         if (entry.value is Map) {
@@ -316,8 +317,9 @@ class SyncService {
         }
       }
     }
-    final Object? progressJson =
-        _readJson(preferencesKey('sync.known.progress', uid));
+    final Object? progressJson = _readJson(
+      preferencesKey('sync.known.progress', uid),
+    );
     if (progressJson is Map) {
       for (final MapEntry<Object?, Object?> entry in progressJson.entries) {
         if (entry.value is Map) {
@@ -417,7 +419,10 @@ class SyncService {
   bool _due(String uid, SyncMode mode) {
     final Duration? interval = mode.interval;
     if (interval == null) return true;
-    return syncIntervalElapsed(lastSyncedAt: _lastSynced(uid), interval: interval);
+    return syncIntervalElapsed(
+      lastSyncedAt: _lastSynced(uid),
+      interval: interval,
+    );
   }
 
   // -------------------------------------------------------------- helpers
@@ -426,10 +431,7 @@ class SyncService {
     if (value is Map) {
       final List<String> keys =
           value.keys.map((Object? key) => key.toString()).toList()..sort();
-      return '{${<String>[
-        for (final String key in keys)
-          '${jsonEncode(key)}:${canonical(value[key])}',
-      ].join(',')}}';
+      return '{${<String>[for (final String key in keys) '${jsonEncode(key)}:${canonical(value[key])}'].join(',')}}';
     }
     if (value is List) return '[${value.map<Object?>(canonical).join(',')}]';
     return jsonEncode(value);
@@ -568,52 +570,40 @@ class SyncService {
     _remoteLibrarySub = _firestore
         .collection('users/$uid/library')
         .snapshots()
-        .listen(
-          (QuerySnapshot<Map<String, dynamic>> snap) {
-            if (generation != _generation || !_ready || !_mode.isInstant) {
-              return;
-            }
-            unawaited(_onRemoteLibrary(uid, snap, generation));
-          },
-          onError: (_) {},
-        );
+        .listen((QuerySnapshot<Map<String, dynamic>> snap) {
+          if (generation != _generation || !_ready || !_mode.isInstant) {
+            return;
+          }
+          unawaited(_onRemoteLibrary(uid, snap, generation));
+        }, onError: (_) {});
     _remoteProgressSub = _firestore
         .collection('users/$uid/progress')
         .snapshots()
-        .listen(
-          (QuerySnapshot<Map<String, dynamic>> snap) {
-            if (generation != _generation || !_ready || !_mode.isInstant) {
-              return;
-            }
-            unawaited(_onRemoteProgress(uid, snap, generation));
-          },
-          onError: (_) {},
-        );
+        .listen((QuerySnapshot<Map<String, dynamic>> snap) {
+          if (generation != _generation || !_ready || !_mode.isInstant) {
+            return;
+          }
+          unawaited(_onRemoteProgress(uid, snap, generation));
+        }, onError: (_) {});
     _remoteStatsSub = _firestore
         .collection('users/$uid/stats')
         .snapshots()
-        .listen(
-          (QuerySnapshot<Map<String, dynamic>> snap) {
-            if (generation != _generation || !_ready || !_mode.isInstant) {
-              return;
-            }
-            unawaited(_onRemoteStats(uid, snap, generation));
-          },
-          onError: (_) {},
-        );
+        .listen((QuerySnapshot<Map<String, dynamic>> snap) {
+          if (generation != _generation || !_ready || !_mode.isInstant) {
+            return;
+          }
+          unawaited(_onRemoteStats(uid, snap, generation));
+        }, onError: (_) {});
     _remoteSettingsSub = _firestore
         .collection('users/$uid/settings')
         .doc('app')
         .snapshots()
-        .listen(
-          (DocumentSnapshot<Map<String, dynamic>> snap) {
-            if (generation != _generation || !_ready || !_mode.isInstant) {
-              return;
-            }
-            unawaited(_onRemoteSettings(uid, snap, generation));
-          },
-          onError: (_) {},
-        );
+        .listen((DocumentSnapshot<Map<String, dynamic>> snap) {
+          if (generation != _generation || !_ready || !_mode.isInstant) {
+            return;
+          }
+          unawaited(_onRemoteSettings(uid, snap, generation));
+        }, onError: (_) {});
   }
 
   // ------------------------------------------------------------ main sync
@@ -734,7 +724,9 @@ class SyncService {
           await _library.remove(localEntry.animeRef);
           local.remove(id);
         }
-        if (localEntry == null || at == null || !localEntry.updatedAt.isAfter(at)) {
+        if (localEntry == null ||
+            at == null ||
+            !localEntry.updatedAt.isAfter(at)) {
           _knownLibrary.remove(id);
           _sentLibrary.remove(id);
         }
@@ -760,12 +752,10 @@ class SyncService {
         await _library.importRemote(remoteEntry);
         local[id] = remoteEntry;
         _knownLibrary[id] = remoteEntry.animeRef;
-        _sentLibrary[id] = _signature(
-          <String, Object?>{
-            ...remoteEntry.toJson(),
-            'schemaVersion': kSyncSchemaVersion,
-          },
-        );
+        _sentLibrary[id] = _signature(<String, Object?>{
+          ...remoteEntry.toJson(),
+          'schemaVersion': kSyncSchemaVersion,
+        });
       } else if (_librarySignature(localEntry) == _signature(data)) {
         _sentLibrary[id] = _librarySignature(localEntry);
       }
@@ -836,12 +826,12 @@ class SyncService {
         final Map<String, Object?> rawData = _plain(doc.data());
         final LibraryEntry? local = _library.entry(
           AnimeRef.parse(doc.id) ??
-              (_knownLibrary[doc.id] ??
-                  const AnimeRef(sourceId: '', key: '')),
+              (_knownLibrary[doc.id] ?? const AnimeRef(sourceId: '', key: '')),
         );
         final DateTime? at = _date(doc.data()['updatedAt']);
         if (isTombstone(rawData)) {
-          final AnimeRef? ref = local?.animeRef ??
+          final AnimeRef? ref =
+              local?.animeRef ??
               _knownLibrary[doc.id] ??
               (rawData['animeRef'] is Map
                   ? AnimeRef.fromJson(
@@ -898,8 +888,7 @@ class SyncService {
   Future<void> _syncProgress(String uid, int generation) async {
     final List<WatchProgress> localList = await _progress.watchAll().first;
     final Map<String, WatchProgress> local = <String, WatchProgress>{
-      for (final WatchProgress item in localList)
-        item.episodeRef.opaque: item,
+      for (final WatchProgress item in localList) item.episodeRef.opaque: item,
     };
     final QuerySnapshot<Map<String, dynamic>> remoteSnap = await _firestore
         .collection('users/$uid/progress')
@@ -925,7 +914,9 @@ class SyncService {
           await _progress.remove(localItem.episodeRef);
           local.remove(id);
         }
-        if (localItem == null || at == null || !localItem.updatedAt.isAfter(at)) {
+        if (localItem == null ||
+            at == null ||
+            !localItem.updatedAt.isAfter(at)) {
           _knownProgress.remove(id);
           _sentProgress.remove(id);
         }
@@ -1117,8 +1108,7 @@ class SyncService {
       for (final DailyWatchStats day in await stats.watchDaily().first)
         _dayKey(day.date): day,
     };
-    final Map<String, DailyWatchStats> baseline =
-        await _loadStatsBaseline(uid);
+    final Map<String, DailyWatchStats> baseline = await _loadStatsBaseline(uid);
     final QuerySnapshot<Map<String, dynamic>> remoteSnap = await _firestore
         .collection('users/$uid/stats')
         .get();
@@ -1153,7 +1143,8 @@ class SyncService {
         remote: remote,
       );
       nextBaseline[dayKey] = merged;
-      if (localDay == null || _statsSignature(localDay) != _statsSignature(merged)) {
+      if (localDay == null ||
+          _statsSignature(localDay) != _statsSignature(merged)) {
         await stats.importRemote(merged);
       }
       final String mergedSignature = _statsSignature(merged);
@@ -1197,8 +1188,9 @@ class SyncService {
         for (final DailyWatchStats day in await stats.watchDaily().first)
           _dayKey(day.date): day,
       };
-      final Map<String, DailyWatchStats> baseline =
-          await _loadStatsBaseline(uid);
+      final Map<String, DailyWatchStats> baseline = await _loadStatsBaseline(
+        uid,
+      );
       final Map<String, DailyWatchStats> nextBaseline =
           Map<String, DailyWatchStats>.from(baseline);
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
@@ -1241,7 +1233,9 @@ class SyncService {
     for (final String key in _preferences.getKeys()) {
       if (!isSyncedSettingKey(key)) continue;
       final Object? value = _preferences.get(key);
-      if (value != null) values[key] = value is List ? List<Object?>.from(value) : value;
+      if (value != null) {
+        values[key] = value is List ? List<Object?>.from(value) : value;
+      }
     }
     return values;
   }
@@ -1393,9 +1387,7 @@ class SyncService {
           _enqueue(uid, collection, write);
         }
       }
-      _setState(
-        syncState.value.copyWith(status: SyncStatus.idle),
-      );
+      _setState(syncState.value.copyWith(status: SyncStatus.idle));
       return false;
     }
     bool failed = false;
@@ -1490,8 +1482,9 @@ class SyncService {
     }
     final List<Map<String, Object?>> remaining = <Map<String, Object?>>[];
     bool failed = false;
-    final List<Map<String, Object?>> working =
-        List<Map<String, Object?>>.from(queue);
+    final List<Map<String, Object?>> working = List<Map<String, Object?>>.from(
+      queue,
+    );
     // Coalesce entries made for the same document while offline.
     final Map<String, Map<String, Object?>> latest =
         <String, Map<String, Object?>>{};
@@ -1515,7 +1508,8 @@ class SyncService {
           .add(write);
     }
     final Set<String> done = <String>{};
-    for (final MapEntry<String, List<_DocWrite>> entry in byCollection.entries) {
+    for (final MapEntry<String, List<_DocWrite>> entry
+        in byCollection.entries) {
       for (final List<_DocWrite> chunk in chunked(entry.value)) {
         try {
           final WriteBatch batch = _firestore.batch();
@@ -1610,10 +1604,10 @@ class SyncService {
         if (!progressIds.contains(id)) pending++;
       }
       if (_stats != null) {
-        final Map<String, DailyWatchStats> baseline =
-            await _loadStatsBaseline(uid);
-        for (final DailyWatchStats day
-            in await _stats.watchDaily().first) {
+        final Map<String, DailyWatchStats> baseline = await _loadStatsBaseline(
+          uid,
+        );
+        for (final DailyWatchStats day in await _stats.watchDaily().first) {
           final String key = _dayKey(day.date);
           if (_sentStats[key] != _statsSignature(day) &&
               baseline[key] == null) {

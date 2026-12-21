@@ -1,10 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/theme/app_icons.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:anilord/core/settings/data_saver.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
 
 /// Every network image in the app: a soft fade-in, a calm surface block while
 /// it loads, and the same block with a muted mark if it fails. Never a broken

@@ -1,8 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The last queries the user submitted, newest first, capped at ten.
 class RecentSearchesController extends Notifier<List<String>> {
@@ -54,5 +53,5 @@ class RecentSearchesController extends Notifier<List<String>> {
 
 final recentSearchesProvider =
     NotifierProvider<RecentSearchesController, List<String>>(
-  RecentSearchesController.new,
-);
+      RecentSearchesController.new,
+    );

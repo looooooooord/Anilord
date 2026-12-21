@@ -1,9 +1,8 @@
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:anilord/core/theme/app_icons.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The one download state mark of the app.
 ///

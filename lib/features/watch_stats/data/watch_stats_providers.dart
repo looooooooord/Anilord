@@ -1,10 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/features/watch_stats/data/hive_watch_stats_repository.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_ce/hive.dart';
 
 const String _watchStatsBoxName = 'watch_stats';
 

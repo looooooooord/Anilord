@@ -1,10 +1,8 @@
 import 'dart:ui';
 
 import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The translucent, blurred panel that slides in from the end side.
 class PlayerSidePanel extends StatelessWidget {
@@ -145,7 +143,7 @@ class PlayerPanelOption extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.all(Radius.circular(AppRadii.medium)),
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadii.medium)),
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: AppSpacing.xs,

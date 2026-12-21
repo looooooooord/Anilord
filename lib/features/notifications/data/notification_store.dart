@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:hive_ce/hive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const String _boxName = 'notifications';
 const int _maxEntries = 200;
@@ -112,7 +111,10 @@ class NotificationStore {
     final List<AppNotification> overflow = _items.length > _maxEntries
         ? _items.sublist(_maxEntries)
         : const <AppNotification>[];
-    for (final AppNotification item in <AppNotification>[...stale, ...overflow]) {
+    for (final AppNotification item in <AppNotification>[
+      ...stale,
+      ...overflow,
+    ]) {
       await _box.delete(item.id);
     }
     if (stale.isNotEmpty || overflow.isNotEmpty) _items = _read();
@@ -128,9 +130,7 @@ class NotificationStore {
       try {
         final Object? decoded = jsonDecode(entry);
         if (decoded is! Map) continue;
-        final AppNotification item = AppNotification.fromJson(
-          _asMap(decoded),
-        );
+        final AppNotification item = AppNotification.fromJson(_asMap(decoded));
         if (item.id.isEmpty) continue;
         await _box.put(item.id, item.toJson());
       } on Object {

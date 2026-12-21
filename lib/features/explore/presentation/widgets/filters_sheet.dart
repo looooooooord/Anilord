@@ -1,14 +1,13 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:anilord/core/theme/app_colors.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/constants/genre_catalog.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/enums.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Opens the filters sheet and returns the chosen filters, or null when the
 /// sheet is dismissed.

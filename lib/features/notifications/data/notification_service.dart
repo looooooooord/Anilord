@@ -2,13 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
-
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Shows the two kinds of episode notification and turns a tap into a route.
 ///

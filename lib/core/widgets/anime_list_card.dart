@@ -1,7 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:anilord/core/theme/app_icons.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
@@ -11,6 +7,7 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/support/title_normalization.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_density.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/relative_time.dart';
@@ -20,6 +17,8 @@ import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum AnimeCardVariant { episode, anime }
 

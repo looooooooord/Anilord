@@ -44,9 +44,7 @@ AnimeFailure animeFailureFrom(Object error) {
       DioExceptionType.receiveTimeout ||
       DioExceptionType.transformTimeout ||
       DioExceptionType.connectionError => const NetworkFailure(),
-      DioExceptionType.badResponse => _fromStatus(
-        error.response?.statusCode,
-      ),
+      DioExceptionType.badResponse => _fromStatus(error.response?.statusCode),
       DioExceptionType.cancel => const UnexpectedFailure(),
       DioExceptionType.badCertificate ||
       DioExceptionType.unknown => const NetworkFailure(),

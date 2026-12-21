@@ -1,8 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:toastification/toastification.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/data_saver.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -17,6 +12,10 @@ import 'package:anilord/core/widgets/app_button.dart';
 import 'package:anilord/core/widgets/app_offline_strip.dart';
 import 'package:anilord/core/widgets/app_text_field.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:toastification/toastification.dart';
 
 double _contrast(Color a, Color b) {
   final double la = a.computeLuminance();

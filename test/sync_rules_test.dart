@@ -1,8 +1,7 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/sync/domain/sync_rules.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 WatchProgress _progress({
   required int positionMs,
@@ -11,11 +10,7 @@ WatchProgress _progress({
 }) {
   return WatchProgress(
     animeRef: const AnimeRef(sourceId: 'test', key: 'a1'),
-    episodeRef: const EpisodeRef(
-      sourceId: 'test',
-      animeKey: 'a1',
-      key: 'e1',
-    ),
+    episodeRef: const EpisodeRef(sourceId: 'test', animeKey: 'a1', key: 'e1'),
     episodeNumber: 1,
     positionMs: positionMs,
     durationMs: 1440000,
@@ -57,10 +52,9 @@ void main() {
 
   group('tombstones', () {
     test('removed ids are exactly the previously synced ids now gone', () {
-      expect(
-        removedIds(<String>{'a', 'b', 'c'}, <String>{'a', 'c'}),
-        <String>['b'],
-      );
+      expect(removedIds(<String>{'a', 'b', 'c'}, <String>{'a', 'c'}), <String>[
+        'b',
+      ]);
     });
 
     test('a tombstone is recognisable and expires after the ttl', () {
@@ -69,11 +63,17 @@ void main() {
       expect(isTombstone(marker), isTrue);
       expect(marker['schemaVersion'], kSyncSchemaVersion);
       expect(
-        tombstoneExpired(at, now: at.add(kTombstoneTtl - const Duration(days: 1))),
+        tombstoneExpired(
+          at,
+          now: at.add(kTombstoneTtl - const Duration(days: 1)),
+        ),
         isFalse,
       );
       expect(
-        tombstoneExpired(at, now: at.add(kTombstoneTtl + const Duration(days: 1))),
+        tombstoneExpired(
+          at,
+          now: at.add(kTombstoneTtl + const Duration(days: 1)),
+        ),
         isTrue,
       );
     });

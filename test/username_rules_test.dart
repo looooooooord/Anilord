@@ -26,7 +26,10 @@ void main() {
     test('invalid chars', () {
       expect(isValidUsernameFormat('ab-c'), isFalse);
       expect(isValidUsernameFormat('ab c'), isFalse);
-      expect(isValidUsernameFormat('Abc'), isFalse); // uppercase not allowed in normalized
+      expect(
+        isValidUsernameFormat('Abc'),
+        isFalse,
+      ); // uppercase not allowed in normalized
     });
   });
 
@@ -45,10 +48,19 @@ void main() {
     test('empty', () => expect(usernameInvalidReason(''), 'empty'));
     test('too short', () => expect(usernameInvalidReason('ab'), 'tooShort'));
     test('too long', () => expect(usernameInvalidReason('a' * 21), 'tooLong'));
-    test('must start with letter', () => expect(usernameInvalidReason('1abc'), 'mustStartWithLetter'));
-    test('invalid chars', () => expect(usernameInvalidReason('ab-c'), 'invalidChars'));
+    test(
+      'must start with letter',
+      () => expect(usernameInvalidReason('1abc'), 'mustStartWithLetter'),
+    );
+    test(
+      'invalid chars',
+      () => expect(usernameInvalidReason('ab-c'), 'invalidChars'),
+    );
     test('reserved', () => expect(usernameInvalidReason('admin'), 'reserved'));
-    test('valid -> null', () => expect(usernameInvalidReason('valid_name'), isNull));
+    test(
+      'valid -> null',
+      () => expect(usernameInvalidReason('valid_name'), isNull),
+    );
   });
 
   group('suggestUsernames', () {

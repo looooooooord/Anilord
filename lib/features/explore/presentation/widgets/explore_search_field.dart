@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:anilord/core/theme/app_icons.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The Explore tab's search field: a filled pill with the magnifier, a clear
 /// action while text exists, and the filter action carrying its count.

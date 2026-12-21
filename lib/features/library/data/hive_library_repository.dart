@@ -1,12 +1,11 @@
 import 'dart:async';
 
-import 'package:hive_ce/hive.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
+import 'package:hive_ce/hive.dart';
 
 Map<String, Object?> _asMap(Object? value) => value is Map
     ? value.map<String, Object?>(
@@ -101,10 +100,7 @@ class HiveLibraryRepository implements LibraryRepository {
   void _listen() {
     _watch?.cancel();
     if (_closed) return;
-    _watch = _box.watch().listen(
-      (BoxEvent _) => _emit(),
-      onDone: _listen,
-    );
+    _watch = _box.watch().listen((BoxEvent _) => _emit(), onDone: _listen);
   }
 
   void _emit() {

@@ -1,6 +1,5 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:flutter/foundation.dart';
 
 DateTime? _parseWatchDate(Object? value) {
   if (value is String) return DateTime.tryParse(value);
@@ -126,8 +125,7 @@ class DailyWatchStats {
   static DailyWatchStats fromJson(Map<String, Object?> json) {
     final List<int> hours = <int>[
       for (int i = 0; i < 24; i++)
-        ((json['hourSeconds'] as List?)?.elementAtOrNull(i) as num?)
-                ?.toInt() ??
+        ((json['hourSeconds'] as List?)?.elementAtOrNull(i) as num?)?.toInt() ??
             0,
     ];
     final Map<String, AnimeWatchTime> anime = <String, AnimeWatchTime>{};
@@ -255,8 +253,7 @@ class WatchStatsTotals {
     }
     final List<int> hours = <int>[
       for (int i = 0; i < 24; i++)
-        ((json['hourSeconds'] as List?)?.elementAtOrNull(i) as num?)
-                ?.toInt() ??
+        ((json['hourSeconds'] as List?)?.elementAtOrNull(i) as num?)?.toInt() ??
             0,
     ];
     return WatchStatsTotals(

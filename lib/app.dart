@@ -1,20 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:toastification/toastification.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
-import 'package:anilord/core/sources/config/source_config_provider.dart';
-import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/session/session_scope.dart';
-import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/adult_content.dart';
+import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/sources/config/source_config_provider.dart';
+import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
@@ -25,22 +20,26 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_offline_strip.dart';
 import 'package:anilord/core/widgets/app_scroll_behavior.dart';
 import 'package:anilord/core/widgets/system_ui_frame.dart';
-import 'package:anilord/features/downloads/data/download_notifications.dart';
-import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/downloads/data/download_notifications.dart';
+import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
-import 'package:anilord/features/sync/data/sync_providers.dart';
-import 'package:anilord/features/sync/data/sync_scheduler.dart';
-import 'package:anilord/features/sync/domain/sync_mode.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
 import 'package:anilord/features/library/data/continue_watching.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
-import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
-import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
+import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
+import 'package:anilord/features/sync/data/sync_providers.dart';
+import 'package:anilord/features/sync/data/sync_scheduler.dart';
+import 'package:anilord/features/sync/domain/sync_mode.dart';
+import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:toastification/toastification.dart';
 
 class AnilordApp extends ConsumerStatefulWidget {
   const AnilordApp({super.key});
@@ -236,7 +235,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         themeAnimationCurve: AppCurves.standard,
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],

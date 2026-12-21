@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:anilord/core/theme/app_colors.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The main action: a full-width pill in brand red, with a small inline
 /// spinner while it waits.

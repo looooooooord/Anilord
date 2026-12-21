@@ -1,7 +1,6 @@
+import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:anilord/core/widgets/app_title_text.dart';
 
 void main() {
   group('direction', () {
@@ -29,14 +28,8 @@ void main() {
     });
 
     test('a mixed title stays RTL while it carries Arabic', () {
-      expect(
-        AppTitleText.directionOf('ون بيس One Piece'),
-        TextDirection.rtl,
-      );
-      expect(
-        AppTitleText.directionOf('One Piece ون بيس'),
-        TextDirection.rtl,
-      );
+      expect(AppTitleText.directionOf('ون بيس One Piece'), TextDirection.rtl);
+      expect(AppTitleText.directionOf('One Piece ون بيس'), TextDirection.rtl);
       expect(
         AppTitleText.directionOf('Attack on Titan الموسم الرابع'),
         TextDirection.ltr,
@@ -63,8 +56,9 @@ void main() {
       expect(AppTitleText.isolate('ون بيس 1000'), '\u2068ون بيس 1000\u2069');
     });
 
-    testWidgets('the widget aligns to its dominant start and keeps the text',
-        (WidgetTester tester) async {
+    testWidgets('the widget aligns to its dominant start and keeps the text', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Directionality(

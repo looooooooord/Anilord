@@ -29,10 +29,10 @@ const int kDailyWriteBudget = 4000;
 /// A removal marker: kept instead of hard-deleting, so another device cannot
 /// bring the entry back.
 Map<String, Object?> tombstone(DateTime at) => <String, Object?>{
-      'deleted': true,
-      'updatedAt': at.toIso8601String(),
-      'schemaVersion': kSyncSchemaVersion,
-    };
+  'deleted': true,
+  'updatedAt': at.toIso8601String(),
+  'schemaVersion': kSyncSchemaVersion,
+};
 
 /// Whether a remote document marks a removal.
 bool isTombstone(Map<String, Object?> data) => data['deleted'] == true;
@@ -64,8 +64,9 @@ List<String> removedIds(Set<String> previouslySynced, Set<String> current) {
 /// Progress keeps the furthest position and OR-merges «watched», so a device
 /// that stopped earlier never rewinds another one.
 WatchProgress mergeProgress(WatchProgress local, WatchProgress remote) {
-  final WatchProgress newer =
-      remote.updatedAt.isAfter(local.updatedAt) ? remote : local;
+  final WatchProgress newer = remote.updatedAt.isAfter(local.updatedAt)
+      ? remote
+      : local;
   final WatchProgress older = identical(newer, remote) ? local : remote;
   final int position = local.positionMs > remote.positionMs
       ? local.positionMs
@@ -83,8 +84,7 @@ WatchProgress mergeProgress(WatchProgress local, WatchProgress remote) {
         : older.animeTitle,
     coverUrl: newer.coverUrl.isNotEmpty ? newer.coverUrl : older.coverUrl,
     nextEpisodeRef: newer.nextEpisodeRef ?? older.nextEpisodeRef,
-    nextEpisodeNumber:
-        newer.nextEpisodeNumber ?? older.nextEpisodeNumber,
+    nextEpisodeNumber: newer.nextEpisodeNumber ?? older.nextEpisodeNumber,
   );
 }
 
@@ -161,7 +161,9 @@ DailyWatchStats addDailyStats(DailyWatchStats a, DailyWatchStats b) {
       anime[entry.key] = entry.value;
     } else {
       anime[entry.key] = previous.copyWith(
-        title: entry.value.title.isNotEmpty ? entry.value.title : previous.title,
+        title: entry.value.title.isNotEmpty
+            ? entry.value.title
+            : previous.title,
         coverUrl: entry.value.coverUrl.isNotEmpty
             ? entry.value.coverUrl
             : previous.coverUrl,
@@ -198,7 +200,8 @@ DailyWatchStats statsDelta(DailyWatchStats local, DailyWatchStats? baseline) {
   if (baseline == null) return local;
   int nonNegative(int value) => value < 0 ? 0 : value;
   final Map<String, AnimeWatchTime> anime = <String, AnimeWatchTime>{};
-  for (final MapEntry<String, AnimeWatchTime> entry in local.animeSeconds.entries) {
+  for (final MapEntry<String, AnimeWatchTime> entry
+      in local.animeSeconds.entries) {
     final int previous = baseline.animeSeconds[entry.key]?.seconds ?? 0;
     final int seconds = nonNegative(entry.value.seconds - previous);
     if (seconds > 0) {
@@ -222,9 +225,7 @@ DailyWatchStats statsDelta(DailyWatchStats local, DailyWatchStats? baseline) {
   }
   return DailyWatchStats(
     date: local.date,
-    watchedSeconds: nonNegative(
-      local.watchedSeconds - baseline.watchedSeconds,
-    ),
+    watchedSeconds: nonNegative(local.watchedSeconds - baseline.watchedSeconds),
     episodes: nonNegative(local.episodes - baseline.episodes),
     animeSeconds: anime,
     genreSeconds: genres,

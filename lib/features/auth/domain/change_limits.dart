@@ -33,11 +33,7 @@ DateTime? nextDisplayNameChangeAt(DateTime? lastChangedAt, {DateTime? now}) =>
     );
 
 DateTime? nextUsernameChangeAt(DateTime? lastChangedAt, {DateTime? now}) =>
-    changeAllowedAt(
-      lastChangedAt,
-      cooldown: kUsernameCooldownLimit,
-      now: now,
-    );
+    changeAllowedAt(lastChangedAt, cooldown: kUsernameCooldownLimit, now: now);
 
 /// How much time is left until [nextAllowedAt], never negative.
 Duration remainingChangeDelay(DateTime nextAllowedAt, DateTime now) {

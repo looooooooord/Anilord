@@ -1,10 +1,9 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// How the catalogues and the library lay their titles out.
 enum AnimeCardLayout { list, grid }

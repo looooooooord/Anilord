@@ -1,6 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/utils/rotation.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final List<String> pool = <String>[
@@ -52,6 +51,9 @@ void main() {
     expect(ordered.length, pool.length);
     expect(ordered.toSet(), pool.toSet());
     expect(ordered.skip(pool.length - recent.length).toSet(), recent.toSet());
-    expect(ordered.take(pool.length - recent.length).toSet(), isNot(contains('title-0')));
+    expect(
+      ordered.take(pool.length - recent.length).toSet(),
+      isNot(contains('title-0')),
+    );
   });
 }

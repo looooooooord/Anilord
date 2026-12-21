@@ -1,11 +1,10 @@
-import 'package:flutter/services.dart';
-import 'package:anilord/core/theme/app_icons.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/presentation/username_rules.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How far back a birth date may reach.
 const int kOldestAge = 100;

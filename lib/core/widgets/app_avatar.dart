@@ -1,11 +1,8 @@
 import 'dart:convert';
-
-import 'package:anilord/core/theme/app_colors.dart';
-
-import 'package:anilord/core/theme/app_icons.dart';
-
 import 'dart:io';
 
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The person's picture in a circle, ringed in a neutral hairline.

@@ -1,7 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -9,6 +5,9 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuthController extends AuthController {
   _FakeAuthController(this.user);

@@ -9,7 +9,11 @@ import 'package:material_ui/material_ui.dart';
 /// the player, is forced back to portrait with the normal system chrome. This
 /// is the safety net behind the player's own `dispose` restore.
 class OrientationGuard extends ConsumerStatefulWidget {
-  const OrientationGuard({required this.router, required this.child, super.key});
+  const OrientationGuard({
+    required this.router,
+    required this.child,
+    super.key,
+  });
 
   final GoRouter router;
   final Widget child;
@@ -19,8 +23,9 @@ class OrientationGuard extends ConsumerStatefulWidget {
 }
 
 class _OrientationGuardState extends ConsumerState<OrientationGuard> {
-  late final AppLifecycleListener _lifecycle =
-      AppLifecycleListener(onResume: _sync);
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onResume: _sync,
+  );
 
   @override
   void initState() {

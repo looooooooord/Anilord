@@ -1,24 +1,23 @@
 import 'dart:convert';
 import 'dart:ui';
 
-import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:workmanager/workmanager.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
+import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
-import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 import 'package:anilord/features/sync/data/sync_scheduler.dart';
 import 'package:anilord/features/sync/domain/sync_mode.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
 
 const String _checkTask = 'anilord_episode_check';
 const String _flushTask = 'anilord_episode_flush';
@@ -160,9 +159,7 @@ abstract final class NotificationRunner {
   /// The remote catalogue configuration the app last accepted, so a domain
   /// change applies to the background check too.
   static SourceConfig _sourceConfig(SharedPreferences preferences) =>
-      SourceConfig.tryParse(
-        preferences.getString(StorageKeys.sourceConfig),
-      ) ??
+      SourceConfig.tryParse(preferences.getString(StorageKeys.sourceConfig)) ??
       SourceConfig.bundled;
 
   static AppLocalizations _localizations(SharedPreferences preferences) {
@@ -343,5 +340,4 @@ abstract final class NotificationRunner {
       if (shown.length >= 4) break;
     }
   }
-
 }

@@ -1,7 +1,6 @@
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:anilord/core/theme/app_tokens.dart';
 
 /// Keeps all four tab branches mounted, so each keeps its state and scroll
 /// position, and switches between them with one short crossfade plus an

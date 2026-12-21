@@ -1,20 +1,17 @@
 import 'dart:async';
 
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_colors.dart';
-
 import 'package:anilord/core/theme/app_icons.dart';
-
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/card_actions_sheet.dart';
+import 'package:anilord/core/widgets/section_header.dart';
+import 'package:anilord/features/library/data/continue_watching.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
-import 'package:anilord/core/widgets/card_actions_sheet.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
-import 'package:anilord/core/widgets/section_header.dart';
-import 'package:anilord/features/library/data/continue_watching.dart';
 
 /// The horizontal «تابع المشاهدة» shelf between the hero and the newest
 /// episodes. It renders nothing while there is nothing to resume.

@@ -65,7 +65,6 @@ String? validatePassword(AppLocalizations l10n, String? value) {
   return null;
 }
 
-
 String? validateDisplayName(AppLocalizations l10n, String? value) {
   final String text = value?.trim() ?? '';
   if (text.isEmpty) return l10n.authDisplayNameRequired;

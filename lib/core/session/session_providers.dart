@@ -1,8 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The scope of the running session.
 ///

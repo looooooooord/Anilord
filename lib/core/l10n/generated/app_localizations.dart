@@ -158,23 +158,11 @@ abstract class AppLocalizations {
   /// **'الإعدادات'**
   String get settingsTab;
 
-  /// No description provided for @errorNetwork.
-  ///
-  /// In ar, this message translates to:
-  /// **'تعذر الاتصال بالشبكة. تحقق من اتصالك وحاول مجددًا.'**
-  String get errorNetwork;
-
   /// No description provided for @errorNotFound.
   ///
   /// In ar, this message translates to:
   /// **'هذا المحتوى غير متوفر حاليًا.'**
   String get errorNotFound;
-
-  /// No description provided for @errorNoServers.
-  ///
-  /// In ar, this message translates to:
-  /// **'لا تتوفر سيرفرات لهذه الحلقة حاليًا.'**
-  String get errorNoServers;
 
   /// No description provided for @errorUnexpected.
   ///
@@ -421,12 +409,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'هذا البريد الإلكتروني مسجل بالفعل.'**
   String get authErrorEmailInUse;
-
-  /// No description provided for @registerResumeTitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'أكمل تسجيلك'**
-  String get registerResumeTitle;
 
   /// No description provided for @registerEmailInUseResumeTitle.
   ///
@@ -1430,42 +1412,6 @@ abstract class AppLocalizations {
   /// **'مضغوط'**
   String get densityCompact;
 
-  /// No description provided for @newBadge.
-  ///
-  /// In ar, this message translates to:
-  /// **'جديد'**
-  String get newBadge;
-
-  /// No description provided for @backToTop.
-  ///
-  /// In ar, this message translates to:
-  /// **'إلى الأعلى'**
-  String get backToTop;
-
-  /// No description provided for @tryTheseChips.
-  ///
-  /// In ar, this message translates to:
-  /// **'جرّب'**
-  String get tryTheseChips;
-
-  /// No description provided for @todayHeader.
-  ///
-  /// In ar, this message translates to:
-  /// **'اليوم'**
-  String get todayHeader;
-
-  /// No description provided for @yesterdayHeader.
-  ///
-  /// In ar, this message translates to:
-  /// **'أمس'**
-  String get yesterdayHeader;
-
-  /// No description provided for @thisWeekHeader.
-  ///
-  /// In ar, this message translates to:
-  /// **'هذا الأسبوع'**
-  String get thisWeekHeader;
-
   /// No description provided for @durationMinutesShort.
   ///
   /// In ar, this message translates to:
@@ -1634,12 +1580,6 @@ abstract class AppLocalizations {
   /// **'إظهار الحلقات في معرض الجهاز'**
   String get settingsShowInGallery;
 
-  /// No description provided for @downloadGalleryDenied.
-  ///
-  /// In ar, this message translates to:
-  /// **'تم رفض الوصول إلى التخزين، لذا تبقى الحلقة داخل التطبيق'**
-  String get downloadGalleryDenied;
-
   /// No description provided for @downloadRemoved.
   ///
   /// In ar, this message translates to:
@@ -1748,18 +1688,6 @@ abstract class AppLocalizations {
   /// **'أعمال مكتبتي'**
   String get notificationLibraryChannel;
 
-  /// No description provided for @notificationEpisodeAvailable.
-  ///
-  /// In ar, this message translates to:
-  /// **'الحلقة {number} متاحة الآن'**
-  String notificationEpisodeAvailable(int number);
-
-  /// No description provided for @notificationEpisodesCount.
-  ///
-  /// In ar, this message translates to:
-  /// **'{count} حلقات جديدة'**
-  String notificationEpisodesCount(int count);
-
   /// No description provided for @settingsCheckUpdates.
   ///
   /// In ar, this message translates to:
@@ -1771,12 +1699,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'سجل التغييرات'**
   String get settingsChangelog;
-
-  /// No description provided for @settingsLicenses.
-  ///
-  /// In ar, this message translates to:
-  /// **'التراخيص'**
-  String get settingsLicenses;
 
   /// No description provided for @versionLabel.
   ///
@@ -1814,41 +1736,17 @@ abstract class AppLocalizations {
   /// **'لا توجد ملاحظات لهذا الإصدار.'**
   String get changelogEmpty;
 
-  /// No description provided for @editProfile.
-  ///
-  /// In ar, this message translates to:
-  /// **'تعديل الملف الشخصي'**
-  String get editProfile;
-
-  /// No description provided for @editProfileAction.
-  ///
-  /// In ar, this message translates to:
-  /// **'حفظ'**
-  String get editProfileAction;
-
   /// No description provided for @profileSaved.
   ///
   /// In ar, this message translates to:
   /// **'تم تحديث الملف الشخصي'**
   String get profileSaved;
 
-  /// No description provided for @avatarChange.
-  ///
-  /// In ar, this message translates to:
-  /// **'تغيير الصورة'**
-  String get avatarChange;
-
   /// No description provided for @avatarPickFailed.
   ///
   /// In ar, this message translates to:
   /// **'تعذر اختيار الصورة.'**
   String get avatarPickFailed;
-
-  /// No description provided for @avatarSaveFailed.
-  ///
-  /// In ar, this message translates to:
-  /// **'تعذر حفظ الصورة.'**
-  String get avatarSaveFailed;
 
   /// No description provided for @profilePhoto.
   ///
@@ -2138,12 +2036,6 @@ abstract class AppLocalizations {
   /// **'التنزيلات'**
   String get downloadNotificationChannel;
 
-  /// No description provided for @downloadCompleteBody.
-  ///
-  /// In ar, this message translates to:
-  /// **'الحلقة {number} جاهزة للمشاهدة دون إنترنت'**
-  String downloadCompleteBody(int number);
-
   /// No description provided for @settingsDeleteAllDownloads.
   ///
   /// In ar, this message translates to:
@@ -2426,12 +2318,6 @@ abstract class AppLocalizations {
   /// **'المزامنة'**
   String get syncLabel;
 
-  /// No description provided for @syncSubtitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'احتفظ بمكتبتك وتقدّمك على كل أجهزتك'**
-  String get syncSubtitle;
-
   /// No description provided for @deleteAccountAction.
   ///
   /// In ar, this message translates to:
@@ -2455,12 +2341,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'اكتب الكلمة للتأكيد'**
   String get deleteAccountFieldLabel;
-
-  /// No description provided for @deleteAccountConfirmWord.
-  ///
-  /// In ar, this message translates to:
-  /// **'حذف'**
-  String get deleteAccountConfirmWord;
 
   /// No description provided for @deleteAccountMismatch.
   ///
@@ -2744,18 +2624,6 @@ abstract class AppLocalizations {
   /// **'لا إشعارات بعد'**
   String get notificationsEmpty;
 
-  /// No description provided for @notificationsDownloadDone.
-  ///
-  /// In ar, this message translates to:
-  /// **'تم تنزيل الحلقة {number}'**
-  String notificationsDownloadDone(int number);
-
-  /// No description provided for @notificationsDownloadFailed.
-  ///
-  /// In ar, this message translates to:
-  /// **'تعذّر تنزيل الحلقة {number}'**
-  String notificationsDownloadFailed(int number);
-
   /// No description provided for @downloadPreparing.
   ///
   /// In ar, this message translates to:
@@ -2833,12 +2701,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الجودة'**
   String get downloadSelectQuality;
-
-  /// No description provided for @downloadEstimatedSize.
-  ///
-  /// In ar, this message translates to:
-  /// **'~ {size}'**
-  String downloadEstimatedSize(String size);
 
   /// No description provided for @episodeAvailableBanner.
   ///
@@ -3122,12 +2984,6 @@ abstract class AppLocalizations {
   /// **'قبل أن نبدأ'**
   String get permissionsTitle;
 
-  /// No description provided for @permissionsIntro.
-  ///
-  /// In ar, this message translates to:
-  /// **'كل صلاحية تُطلب في وقتها، بشرح واضح، ولا تُستخدم إلا لما هو مذكور.'**
-  String get permissionsIntro;
-
   /// No description provided for @permissionsStep.
   ///
   /// In ar, this message translates to:
@@ -3151,12 +3007,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'لاحقاً'**
   String get permissionsLater;
-
-  /// No description provided for @permissionsGranted.
-  ///
-  /// In ar, this message translates to:
-  /// **'تم'**
-  String get permissionsGranted;
 
   /// No description provided for @permissionsDenied.
   ///
@@ -3211,12 +3061,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.'**
   String get permissionBatteryBody;
-
-  /// No description provided for @permissionAllDone.
-  ///
-  /// In ar, this message translates to:
-  /// **'كل شيء جاهز'**
-  String get permissionAllDone;
 
   /// No description provided for @watchStatsTitle.
   ///
@@ -3356,18 +3200,6 @@ abstract class AppLocalizations {
   /// **'الأكثر مشاهدة'**
   String get watchStatsMostWatched;
 
-  /// No description provided for @watchStatsEpisodesCount.
-  ///
-  /// In ar, this message translates to:
-  /// **'{count, plural, =0{0 حلقة} =1{حلقة واحدة} =2{حلقتان} few{{count} حلقات} many{{count} حلقة} other{{count} حلقات}}'**
-  String watchStatsEpisodesCount(num count);
-
-  /// No description provided for @watchStatsDaysCount.
-  ///
-  /// In ar, this message translates to:
-  /// **'{count, plural, =0{0 يوم} =1{يوم واحد} =2{يومان} few{{count} أيام} many{{count} يوماً} other{{count} يوم}}'**
-  String watchStatsDaysCount(num count);
-
   /// No description provided for @emailVerificationTitle.
   ///
   /// In ar, this message translates to:
@@ -3391,12 +3223,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إعادة إرسال بريد التحقق'**
   String get emailVerificationResend;
-
-  /// No description provided for @emailVerificationCheck.
-  ///
-  /// In ar, this message translates to:
-  /// **'لقد تحققت'**
-  String get emailVerificationCheck;
 
   /// No description provided for @reportProblemTitle.
   ///
@@ -3914,35 +3740,17 @@ abstract class AppLocalizations {
   /// **'كل ساعة'**
   String get syncModeHourly;
 
-  /// No description provided for @syncModeHourlyHint.
-  ///
-  /// In ar, this message translates to:
-  /// **'تُحفظ التغييرات محلياً وتُزامن كل ساعة'**
-  String get syncModeHourlyHint;
-
   /// No description provided for @syncModeSixHours.
   ///
   /// In ar, this message translates to:
   /// **'كل ٦ ساعات'**
   String get syncModeSixHours;
 
-  /// No description provided for @syncModeSixHoursHint.
-  ///
-  /// In ar, this message translates to:
-  /// **'تُحفظ التغييرات محلياً وتُزامن كل ٦ ساعات'**
-  String get syncModeSixHoursHint;
-
   /// No description provided for @syncModeDaily.
   ///
   /// In ar, this message translates to:
   /// **'كل يوم'**
   String get syncModeDaily;
-
-  /// No description provided for @syncModeDailyHint.
-  ///
-  /// In ar, this message translates to:
-  /// **'تُحفظ التغييرات محلياً وتُزامن مرة كل يوم'**
-  String get syncModeDailyHint;
 
   /// No description provided for @syncModeChanged.
   ///
@@ -4063,12 +3871,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إزالة الصورة'**
   String get completionPhotoRemove;
-
-  /// No description provided for @completionErrorTitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'تعذّر إكمال الملف الشخصي'**
-  String get completionErrorTitle;
 
   /// No description provided for @completionSignOutConfirmTitle.
   ///
@@ -4201,6 +4003,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'لا يوجد اتصال بالإنترنت — نعرض المحتوى المحفوظ.'**
   String get offlineStrip;
+
+  /// No description provided for @newBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'جديد'**
+  String get newBadge;
 }
 
 class _AppLocalizationsDelegate

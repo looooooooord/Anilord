@@ -64,13 +64,19 @@ enum AnimeType {
     if (raw == null) return AnimeType.unknown;
     final value = raw.toLowerCase().trim();
     if (value.isEmpty) return AnimeType.unknown;
-    if (value.contains('فيلم') || value.contains('movie') || value.contains('film')) {
+    if (value.contains('فيلم') ||
+        value.contains('movie') ||
+        value.contains('film')) {
       return AnimeType.movie;
     }
-    if (value.contains('ova') || value.contains('أوفا') || value.contains('اوفا')) {
+    if (value.contains('ova') ||
+        value.contains('أوفا') ||
+        value.contains('اوفا')) {
       return AnimeType.ova;
     }
-    if (value.contains('ona') || value.contains('أونا') || value.contains('اونا')) {
+    if (value.contains('ona') ||
+        value.contains('أونا') ||
+        value.contains('اونا')) {
       return AnimeType.ona;
     }
     if (value.contains('special') ||

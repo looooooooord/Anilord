@@ -1,6 +1,5 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A small, start-aligned section title with a brand-red accent bar.
 class SectionHeader extends StatelessWidget {

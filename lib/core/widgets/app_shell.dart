@@ -1,9 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_icons.dart';
@@ -15,6 +11,9 @@ import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/permission_sheet.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/core/widgets/tab_scroll_controllers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The navigation shell: the active tab fills the screen while the Minimal
 /// Dock hovers at the bottom. The dock hides on scroll down, returns on

@@ -1,13 +1,11 @@
 import 'dart:async';
 
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/system/app_permissions.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The permission walk: one floating card per permission, in order, each one
 /// asked for only when its card is on screen. Anything already granted is
@@ -21,7 +19,7 @@ class PermissionSheet extends StatefulWidget {
   /// once per session and never blocks the app.
   static Future<void> showIfNeeded(BuildContext context) async {
     if (_shownThisSession) return;
-    final AppPermissions permissions = const AppPermissions();
+    const AppPermissions permissions = AppPermissions();
     final List<PermissionStep> pending = <PermissionStep>[];
     for (final PermissionStep step in kPermissionSteps) {
       if (!await permissions.isGranted(step.permission)) pending.add(step);

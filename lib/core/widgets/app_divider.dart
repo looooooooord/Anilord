@@ -1,6 +1,5 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One hairline divider for lists, settings rows and sheets. It is thin,
 /// low-contrast and indented by the same amount everywhere.

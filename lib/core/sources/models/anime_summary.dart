@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/enums.dart';
+import 'package:flutter/foundation.dart';
 
 /// A title as shown in every list of the app.
 @immutable

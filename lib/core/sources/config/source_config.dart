@@ -11,7 +11,8 @@ const String kSourceConfigUrl =
     'https://raw.githubusercontent.com/lo-oord/Anilord/main/config/sources.json';
 
 /// The release page the update sheet opens.
-const String kReleasesUrl = 'https://github.com/lo-oord/Anilord/releases/latest';
+const String kReleasesUrl =
+    'https://github.com/lo-oord/Anilord/releases/latest';
 
 final RegExp _https = RegExp(r'^https://[^\s]+$');
 final RegExp _semver = RegExp(r'^\d+\.\d+\.\d+$');
@@ -46,9 +47,10 @@ class SourceOverride {
 
     final String? baseUrl = text(raw['baseUrl']);
     final List<String> mirrors = <String>[
-      for (final Object? mirror in raw['mirrors'] is List
-          ? raw['mirrors'] as List<Object?>
-          : const <Object?>[])
+      for (final Object? mirror
+          in raw['mirrors'] is List
+              ? raw['mirrors'] as List<Object?>
+              : const <Object?>[])
         if (text(mirror) != null) text(mirror)!,
     ].take(6).toList(growable: false);
 
@@ -56,9 +58,12 @@ class SourceOverride {
     final Object? rawHeaders = raw['headers'];
     if (rawHeaders is Map) {
       for (final MapEntry<Object?, Object?> entry in rawHeaders.entries) {
-        final String? name = entry.key is String ? (entry.key as String).trim() : null;
-        final String? value =
-            entry.value is String ? (entry.value as String).trim() : null;
+        final String? name = entry.key is String
+            ? (entry.key as String).trim()
+            : null;
+        final String? value = entry.value is String
+            ? (entry.value as String).trim()
+            : null;
         if (name == null || value == null) continue;
         if (name.isEmpty || name.length > 64) continue;
         if (RegExp(r'[\r\n]').hasMatch(value) || value.length > 512) continue;
@@ -67,7 +72,8 @@ class SourceOverride {
       }
     }
 
-    final String? userAgent = raw['userAgent'] is String &&
+    final String? userAgent =
+        raw['userAgent'] is String &&
             (raw['userAgent'] as String).trim().isNotEmpty &&
             (raw['userAgent'] as String).length <= 256
         ? (raw['userAgent'] as String).trim()

@@ -1,10 +1,9 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The three appearances Anilord supports. The true black canvas is a separate
 /// switch that only applies on top of the dark palette.

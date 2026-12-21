@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -10,6 +8,7 @@ import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Three posters per row, each a 2:3 cover with its status and rating over it
 /// and a two-line title below.

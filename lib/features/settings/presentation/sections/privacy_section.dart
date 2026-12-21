@@ -1,12 +1,11 @@
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// «الخصوصية والأمان»: the legal pages and the problem report form live in
 /// their own group instead of hiding at the bottom of About.

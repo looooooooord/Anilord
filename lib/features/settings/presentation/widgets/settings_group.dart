@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:anilord/core/theme/app_icons.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
+
 
 /// A muted group heading that separates the three settings areas: watching,
 /// app, and more. Section cards below it keep their own smaller titles.

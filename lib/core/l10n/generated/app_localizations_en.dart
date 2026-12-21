@@ -66,15 +66,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTab => 'Settings';
 
   @override
-  String get errorNetwork =>
-      'Could not reach the network. Check your connection and try again.';
-
-  @override
   String get errorNotFound => 'This content is not available at the moment.';
-
-  @override
-  String get errorNoServers =>
-      'No servers are available for this episode right now.';
 
   @override
   String get errorUnexpected => 'Something went wrong. Try again.';
@@ -201,9 +193,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authErrorEmailInUse => 'That email is already registered.';
-
-  @override
-  String get registerResumeTitle => 'Finish your registration';
 
   @override
   String get registerEmailInUseResumeTitle => 'An unfinished registration?';
@@ -762,24 +751,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get densityCompact => 'Compact';
 
   @override
-  String get newBadge => 'New';
-
-  @override
-  String get backToTop => 'Back to top';
-
-  @override
-  String get tryTheseChips => 'Try';
-
-  @override
-  String get todayHeader => 'Today';
-
-  @override
-  String get yesterdayHeader => 'Yesterday';
-
-  @override
-  String get thisWeekHeader => 'This week';
-
-  @override
   String durationMinutesShort(int count) {
     return '$count m';
   }
@@ -874,10 +845,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsShowInGallery => 'Show episodes in the device gallery';
 
   @override
-  String get downloadGalleryDenied =>
-      'Storage access was refused, so the episode stays inside the app';
-
-  @override
   String get downloadRemoved => 'The file was removed from the device';
 
   @override
@@ -940,23 +907,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationLibraryChannel => 'My library';
 
   @override
-  String notificationEpisodeAvailable(int number) {
-    return 'Episode $number is now available';
-  }
-
-  @override
-  String notificationEpisodesCount(int count) {
-    return '$count new episodes';
-  }
-
-  @override
   String get settingsCheckUpdates => 'Check for updates';
 
   @override
   String get settingsChangelog => 'Changelog';
-
-  @override
-  String get settingsLicenses => 'Licenses';
 
   @override
   String versionLabel(String version) {
@@ -981,22 +935,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get changelogEmpty => 'No notes for this release.';
 
   @override
-  String get editProfile => 'Edit profile';
-
-  @override
-  String get editProfileAction => 'Save';
-
-  @override
   String get profileSaved => 'Profile updated';
 
   @override
-  String get avatarChange => 'Change photo';
-
-  @override
   String get avatarPickFailed => 'Couldn\'t pick that image.';
-
-  @override
-  String get avatarSaveFailed => 'Couldn\'t save the image.';
 
   @override
   String get profilePhoto => 'Profile photo';
@@ -1160,11 +1102,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadNotificationChannel => 'Downloads';
 
   @override
-  String downloadCompleteBody(int number) {
-    return 'Episode $number is ready to watch offline';
-  }
-
-  @override
   String get settingsDeleteAllDownloads => 'Delete all downloads';
 
   @override
@@ -1318,10 +1255,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncLabel => 'Sync';
 
   @override
-  String get syncSubtitle =>
-      'Keep your library and progress on all your devices';
-
-  @override
   String get deleteAccountAction => 'Delete account';
 
   @override
@@ -1333,9 +1266,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountFieldLabel => 'Type the word to confirm';
-
-  @override
-  String get deleteAccountConfirmWord => 'delete';
 
   @override
   String get deleteAccountMismatch => 'The word does not match.';
@@ -1492,16 +1422,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationsEmpty => 'No notifications yet';
 
   @override
-  String notificationsDownloadDone(int number) {
-    return 'Episode $number finished downloading';
-  }
-
-  @override
-  String notificationsDownloadFailed(int number) {
-    return 'Episode $number could not be downloaded';
-  }
-
-  @override
   String get downloadPreparing => 'Preparing';
 
   @override
@@ -1543,11 +1463,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadSelectQuality => 'Quality';
-
-  @override
-  String downloadEstimatedSize(String size) {
-    return '~ $size';
-  }
 
   @override
   String episodeAvailableBanner(int number) {
@@ -1727,10 +1642,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get permissionsTitle => 'Before we start';
 
   @override
-  String get permissionsIntro =>
-      'Each permission is asked for at its own moment, in plain words, and used only for what it says.';
-
-  @override
   String permissionsStep(int step, int total) {
     return 'Permission $step of $total';
   }
@@ -1743,9 +1654,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get permissionsLater => 'Later';
-
-  @override
-  String get permissionsGranted => 'Done';
 
   @override
   String get permissionsDenied =>
@@ -1778,9 +1686,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionBatteryBody =>
       'Exempting the app stops the system from cutting a long download short.';
-
-  @override
-  String get permissionAllDone => 'All set';
 
   @override
   String get watchStatsTitle => 'My Statistics';
@@ -1854,30 +1759,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchStatsMostWatched => 'Most watched';
 
   @override
-  String watchStatsEpisodesCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count episodes',
-      one: '1 episode',
-      zero: '0 episodes',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String watchStatsDaysCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count days',
-      one: '1 day',
-      zero: '0 days',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get emailVerificationTitle => 'Verify your email';
 
   @override
@@ -1890,9 +1771,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emailVerificationResend => 'Resend verification email';
-
-  @override
-  String get emailVerificationCheck => 'I\'ve verified it';
 
   @override
   String get reportProblemTitle => 'Report a problem';
@@ -2186,20 +2064,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncModeHourly => 'Every hour';
 
   @override
-  String get syncModeHourlyHint => 'Changes stay local and sync every hour';
-
-  @override
   String get syncModeSixHours => 'Every 6 hours';
 
   @override
-  String get syncModeSixHoursHint =>
-      'Changes stay local and sync every 6 hours';
-
-  @override
   String get syncModeDaily => 'Every day';
-
-  @override
-  String get syncModeDailyHint => 'Changes stay local and sync once a day';
 
   @override
   String get syncModeChanged => 'Sync mode changed';
@@ -2267,9 +2135,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get completionPhotoRemove => 'Remove photo';
-
-  @override
-  String get completionErrorTitle => 'Could not complete your profile';
 
   @override
   String get completionSignOutConfirmTitle => 'Sign out?';
@@ -2344,4 +2209,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineStrip => 'No internet connection — showing saved content.';
+
+  @override
+  String get newBadge => 'New';
 }

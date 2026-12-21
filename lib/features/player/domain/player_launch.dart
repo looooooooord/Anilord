@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:flutter/foundation.dart';
 
 /// What a card passes into the player, so the first frame already knows the
 /// title and the poster without waiting for a request.

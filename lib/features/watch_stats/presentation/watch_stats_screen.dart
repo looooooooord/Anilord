@@ -1,22 +1,19 @@
 import 'dart:math' as math;
 
-import 'package:anilord/core/theme/app_colors.dart';
-
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:anilord/features/watch_stats/domain/watch_stats_models.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum _Period { week, month, all }
 
@@ -245,11 +242,13 @@ class _StatsData {
     }
 
     // activity bars
-    List<double> bars = <double>[];
-    List<String> labels = <String>[];
+    final List<double> bars = <double>[];
+    final List<String> labels = <String>[];
     bool isHours = false;
     if (period == _Period.week) {
-      int ds = isArabic ? (now.weekday - 6 + 7) % 7 : (now.weekday - 1) % 7;
+      final int ds = isArabic
+          ? (now.weekday - 6 + 7) % 7
+          : (now.weekday - 1) % 7;
       final DateTime ws = today.subtract(Duration(days: ds));
       for (int i = 0; i < 7; i++) {
         final DateTime day = ws.add(Duration(days: i));

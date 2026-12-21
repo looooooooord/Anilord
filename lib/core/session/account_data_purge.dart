@@ -1,8 +1,7 @@
+import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:flutter/painting.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:anilord/core/constants/storage_keys.dart';
 
 /// Removes everything one account left on the device.
 ///

@@ -1,15 +1,13 @@
 import 'dart:io';
 
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
-
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// The hidden diagnostics panel: the version number opens it after seven taps.
 Future<void> showDiagnosticsSheet(BuildContext context) {

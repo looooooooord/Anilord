@@ -1,7 +1,6 @@
+import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:anilord/core/widgets/balanced_text.dart';
 
 TextPainter _painter(String text, TextStyle style) => TextPainter(
   text: TextSpan(text: text, style: style),
@@ -48,8 +47,7 @@ void main() {
     expect(width, lessThanOrEqualTo(320));
     expect(width, greaterThan(100));
 
-    final TextPainter original = _painter(title, style)
-      ..layout(maxWidth: 320);
+    final TextPainter original = _painter(title, style)..layout(maxWidth: 320);
     final TextPainter balanced = TextPainter(
       text: const TextSpan(text: title, style: style),
       maxLines: 2,
@@ -79,7 +77,10 @@ void main() {
       expect(lines.length, 2, reason: title);
       for (final String line in lines) {
         expect(
-          line.split(RegExp(r'\s+')).where((String word) => word.isNotEmpty).length,
+          line
+              .split(RegExp(r'\s+'))
+              .where((String word) => word.isNotEmpty)
+              .length,
           greaterThanOrEqualTo(2),
           reason: '«$line» must not be a lonely word',
         );

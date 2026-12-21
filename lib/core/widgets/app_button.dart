@@ -1,9 +1,8 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The visual weight of a button. One primary button per screen area; every
 /// other action is secondary, text or destructive.
@@ -89,7 +88,7 @@ class AppButton extends StatelessWidget {
     final EdgeInsetsGeometry padding = EdgeInsetsDirectional.symmetric(
       horizontal: compact ? AppSpacing.md : AppSpacing.lg,
     );
-    final OutlinedBorder shape = const RoundedRectangleBorder(
+    const OutlinedBorder shape = RoundedRectangleBorder(
       borderRadius: AppRadii.pillShape,
     );
     final TextStyle? textStyle = theme.textTheme.labelLarge;
@@ -101,7 +100,7 @@ class AppButton extends StatelessWidget {
         style: ButtonStyle(
           minimumSize: WidgetStatePropertyAll<Size>(Size(0, height)),
           padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(padding),
-          shape: WidgetStatePropertyAll<OutlinedBorder>(shape),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(shape),
           textStyle: WidgetStatePropertyAll<TextStyle?>(textStyle),
           backgroundColor: WidgetStateProperty.resolveWith<Color?>(
             (Set<WidgetState> states) => states.contains(WidgetState.disabled)
@@ -123,7 +122,7 @@ class AppButton extends StatelessWidget {
         style: ButtonStyle(
           minimumSize: WidgetStatePropertyAll<Size>(Size(0, height)),
           padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(padding),
-          shape: WidgetStatePropertyAll<OutlinedBorder>(shape),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(shape),
           textStyle: WidgetStatePropertyAll<TextStyle?>(textStyle),
           foregroundColor: WidgetStateProperty.resolveWith<Color?>(
             (Set<WidgetState> states) => states.contains(WidgetState.disabled)
@@ -149,7 +148,7 @@ class AppButton extends StatelessWidget {
         style: ButtonStyle(
           minimumSize: WidgetStatePropertyAll<Size>(Size(0, height)),
           padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(padding),
-          shape: WidgetStatePropertyAll<OutlinedBorder>(shape),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(shape),
           textStyle: WidgetStatePropertyAll<TextStyle?>(textStyle),
           foregroundColor: WidgetStateProperty.resolveWith<Color?>(
             (Set<WidgetState> states) => states.contains(WidgetState.disabled)
@@ -166,7 +165,7 @@ class AppButton extends StatelessWidget {
         style: ButtonStyle(
           minimumSize: WidgetStatePropertyAll<Size>(Size(0, height)),
           padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(padding),
-          shape: WidgetStatePropertyAll<OutlinedBorder>(shape),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(shape),
           textStyle: WidgetStatePropertyAll<TextStyle?>(textStyle),
           backgroundColor: WidgetStateProperty.resolveWith<Color?>(
             (Set<WidgetState> states) => states.contains(WidgetState.disabled)

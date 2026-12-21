@@ -1,6 +1,5 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:anilord/core/sources/models/anime_summary.dart';
+import 'package:flutter/foundation.dart';
 
 /// Everything the details screen shows about one title.
 @immutable
@@ -61,7 +60,8 @@ class AnimeDetails {
 
   static AnimeDetails fromJson(Map<String, Object?> json) => AnimeDetails(
     summary: AnimeSummary.fromJson(
-      (json['summary'] as Map? ?? const <String, Object?>{}).cast<String, Object?>(),
+      (json['summary'] as Map? ?? const <String, Object?>{})
+          .cast<String, Object?>(),
     ),
     synopsis: json['synopsis'] as String?,
     studio: json['studio'] as String?,
@@ -72,8 +72,7 @@ class AnimeDetails {
     totalEpisodes: (json['totalEpisodes'] as num?)?.toInt(),
     related: <AnimeSummary>[
       for (final item in (json['related'] as List? ?? const <Object?>[]))
-        if (item is Map)
-          AnimeSummary.fromJson(item.cast<String, Object?>()),
+        if (item is Map) AnimeSummary.fromJson(item.cast<String, Object?>()),
     ],
   );
 

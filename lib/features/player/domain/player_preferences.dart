@@ -1,10 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Every setting the player reads, edited from the player's own panel and from
 /// the settings screen.
@@ -181,5 +180,4 @@ bool shouldOfferSkipIntro({
   required bool isMovie,
   required bool used,
   required Duration position,
-}) =>
-    enabled && !isMovie && !used && position < skipIntroWindow;
+}) => enabled && !isMovie && !used && position < skipIntroWindow;

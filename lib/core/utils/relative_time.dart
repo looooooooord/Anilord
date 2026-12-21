@@ -1,8 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One localized, grammatically correct «time ago» label.
 ///
@@ -35,7 +34,6 @@ String relativeReleaseTime(
 /// label on screen stays true without its own timer.
 final minuteTickProvider = StreamProvider.autoDispose<DateTime>((ref) async* {
   yield DateTime.now();
-  yield* Stream<void>.periodic(
-    const Duration(minutes: 1),
-  ).map((void _) => DateTime.now());
+  yield* Stream<void>.periodic(const Duration(minutes: 1))
+      .map((void _) => DateTime.now());
 });

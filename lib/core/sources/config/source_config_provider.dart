@@ -1,15 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// How long an accepted remote configuration is trusted before a resume
 /// triggers a background refresh.
@@ -37,8 +36,9 @@ class SourceConfigController extends Notifier<SourceConfig> {
   }
 
   SourceConfig? _cached() {
-    final String? raw =
-        ref.read(sharedPreferencesProvider).getString(StorageKeys.sourceConfig);
+    final String? raw = ref
+        .read(sharedPreferencesProvider)
+        .getString(StorageKeys.sourceConfig);
     return SourceConfig.tryParse(raw);
   }
 
@@ -92,10 +92,9 @@ class SourceConfigController extends Notifier<SourceConfig> {
 
   /// Called when the app returns to the foreground.
   void refreshIfStale() {
-    final int? stamp =
-        ref
-            .read(sharedPreferencesProvider)
-            .getInt(StorageKeys.sourceConfigFetchedAt);
+    final int? stamp = ref
+        .read(sharedPreferencesProvider)
+        .getInt(StorageKeys.sourceConfigFetchedAt);
     if (stamp == null) {
       unawaited(refresh());
       return;
@@ -116,5 +115,5 @@ class SourceConfigController extends Notifier<SourceConfig> {
 
 final sourceConfigProvider =
     NotifierProvider<SourceConfigController, SourceConfig>(
-  SourceConfigController.new,
-);
+      SourceConfigController.new,
+    );

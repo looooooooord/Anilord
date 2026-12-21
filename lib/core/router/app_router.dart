@@ -1,9 +1,3 @@
-import 'package:animations/animations.dart';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_shell.dart';
 import 'package:anilord/core/widgets/route_error_screen.dart';
@@ -12,8 +6,8 @@ import 'package:anilord/core/widgets/tab_scroll_controllers.dart';
 import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
-import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
 import 'package:anilord/features/auth/presentation/email_verification_screen.dart';
+import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
 import 'package:anilord/features/auth/presentation/profile_completion_host.dart';
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
@@ -27,9 +21,13 @@ import 'package:anilord/features/player/presentation/player_screen.dart';
 import 'package:anilord/features/profile/presentation/profile_screen.dart';
 import 'package:anilord/features/settings/presentation/legal_screens.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
-import 'package:anilord/features/watch_stats/presentation/watch_stats_screen.dart';
 import 'package:anilord/features/setup/presentation/setup_screen.dart';
 import 'package:anilord/features/splash/presentation/splash_screen.dart';
+import 'package:anilord/features/watch_stats/presentation/watch_stats_screen.dart';
+import 'package:animations/animations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The system «reduce animations» setting: a route that would move is simply
 /// shown, with the same calm surface and no travel.

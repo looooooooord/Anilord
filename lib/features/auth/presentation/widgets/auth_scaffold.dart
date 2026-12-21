@@ -1,11 +1,9 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The frame shared by every auth screen: the active background, one very soft
 /// brand glow in the top corner, safe insets and a scrollable, centered column

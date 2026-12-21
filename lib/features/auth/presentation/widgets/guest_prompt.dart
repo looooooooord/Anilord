@@ -1,13 +1,12 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Returns true when the current session is a real (signed-in) account.
 bool isGuestSession(WidgetRef ref) {
@@ -35,9 +34,7 @@ Future<bool> showGuestAccountPrompt(BuildContext context, WidgetRef ref) async {
         },
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
-          shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.pillShape,
-          ),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         ),
         child: Text(l10n.signInAction),
       ),
@@ -49,9 +46,7 @@ Future<bool> showGuestAccountPrompt(BuildContext context, WidgetRef ref) async {
         },
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
-          shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.pillShape,
-          ),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillShape),
         ),
         child: Text(l10n.registerAction),
       ),

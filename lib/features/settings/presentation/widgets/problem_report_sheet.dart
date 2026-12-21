@@ -1,14 +1,13 @@
 import 'dart:io';
 
+import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/features/auth/presentation/auth_controller.dart';
 
 /// Collects a short problem description and stores it in Firestore.
 class ProblemReportSheet extends ConsumerStatefulWidget {
@@ -175,7 +174,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
                 fillColor: scheme.surfaceContainerHighest.withValues(
                   alpha: theme.brightness == Brightness.dark ? 0.5 : 0.55,
                 ),
-                border: OutlineInputBorder(
+                border: const OutlineInputBorder(
                   borderRadius: AppRadii.largeShape,
                   borderSide: BorderSide.none,
                 ),

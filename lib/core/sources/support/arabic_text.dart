@@ -112,18 +112,19 @@ List<T> groupTitlesBySeason<T>(
       result.add(group.first);
       continue;
     }
-    final indexed = <({int index, int season, T item})>[
-      for (var i = 0; i < group.length; i++)
-        (
-          index: i,
-          season: seasonNumberFromTitle(titleOf(group[i])) ?? i + 1,
-          item: group[i],
-        ),
-    ]..sort((a, b) {
-        final bySeason = a.season.compareTo(b.season);
-        if (bySeason != 0) return bySeason;
-        return a.index.compareTo(b.index);
-      });
+    final indexed =
+        <({int index, int season, T item})>[
+          for (var i = 0; i < group.length; i++)
+            (
+              index: i,
+              season: seasonNumberFromTitle(titleOf(group[i])) ?? i + 1,
+              item: group[i],
+            ),
+        ]..sort((a, b) {
+          final bySeason = a.season.compareTo(b.season);
+          if (bySeason != 0) return bySeason;
+          return a.index.compareTo(b.index);
+        });
     result.addAll(indexed.map((entry) => entry.item));
   }
   return result;

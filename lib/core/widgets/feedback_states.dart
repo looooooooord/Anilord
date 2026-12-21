@@ -1,8 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:anilord/core/theme/app_icons.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_button.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A first-page failure: one mark, one short line, one way back.
 class AppErrorState extends StatelessWidget {

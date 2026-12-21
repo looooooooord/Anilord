@@ -1,43 +1,40 @@
 import 'dart:async';
 
-import 'package:anilord/core/theme/app_colors.dart';
-
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/constants/countries.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
-import 'package:anilord/core/widgets/app_avatar.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/utils/preferences.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:anilord/core/widgets/app_avatar.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/change_limits.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
-import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/auth_failure_text.dart';
-import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_validators.dart';
+import 'package:anilord/features/auth/presentation/username_rules.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
 import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
+import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
+import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
+import 'package:anilord/features/profile/presentation/reauth_password_sheet.dart';
+import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
 import 'package:anilord/features/sync/data/sync_scheduler.dart';
 import 'package:anilord/features/sync/data/sync_service.dart';
-import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
-import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
-import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -2007,11 +2004,11 @@ class _DeleteDialogState extends State<_DeleteDialog> {
               fillColor: scheme.surfaceContainerHighest.withValues(
                 alpha: theme.brightness == Brightness.dark ? 0.5 : 0.55,
               ),
-              border: OutlineInputBorder(
+              border: const OutlineInputBorder(
                 borderRadius: AppRadii.largeShape,
                 borderSide: BorderSide.none,
               ),
-              enabledBorder: OutlineInputBorder(
+              enabledBorder: const OutlineInputBorder(
                 borderRadius: AppRadii.largeShape,
                 borderSide: BorderSide.none,
               ),

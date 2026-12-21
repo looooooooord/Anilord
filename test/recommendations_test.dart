@@ -1,11 +1,10 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/support/recommendations.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 AnimeSummary _anime(
   String title, {
@@ -59,17 +58,14 @@ void main() {
       subject: subject,
       candidates: pool,
     );
-    expect(
-      result.map((AnimeSummary item) => item.title).toList(),
-      <String>[
-        'Naruto Season 1',
-        'Naruto Season 2',
-        'Naruto Season 3',
-        'Naruto the Movie',
-        'Naruto OVA',
-        'Naruto: The Lost Tale',
-      ],
-    );
+    expect(result.map((AnimeSummary item) => item.title).toList(), <String>[
+      'Naruto Season 1',
+      'Naruto Season 2',
+      'Naruto Season 3',
+      'Naruto the Movie',
+      'Naruto OVA',
+      'Naruto: The Lost Tale',
+    ]);
   });
 
   test('source relation data wins over a different title', () {
@@ -89,12 +85,7 @@ void main() {
     final List<AnimeSummary> result = rankOtherSourceVersions(
       subject: subject,
       candidates: <AnimeSummary>[
-        _anime(
-          'Naruto',
-          source: 'cartoon-sp',
-          dubbed: true,
-          key: 'alt-1',
-        ),
+        _anime('Naruto', source: 'cartoon-sp', dubbed: true, key: 'alt-1'),
         _anime('Naruto Season 2', source: 'cartoon-sp', dubbed: true),
         _anime(
           'Naruto Madagascar Adventures',
@@ -108,10 +99,7 @@ void main() {
 
   test('similar works fill only under six and keep the threshold', () {
     final AnimeDetails noFranchise = AnimeDetails(
-      summary: _anime(
-        'Unique Work',
-        genres: <String>['Action', 'Adventure'],
-      ),
+      summary: _anime('Unique Work', genres: <String>['Action', 'Adventure']),
     );
     final List<AnimeSummary> pool = <AnimeSummary>[
       _anime('Action One', genres: <String>['Action', 'Adventure']),
@@ -157,7 +145,11 @@ void main() {
         _anime('Space Drama', genres: <String>['Sci-Fi']),
       ],
       otherSourceCandidates: <AnimeSummary>[
-        _anime('Another Show', source: 'cartoon-sp', genres: <String>['Comedy']),
+        _anime(
+          'Another Show',
+          source: 'cartoon-sp',
+          genres: <String>['Comedy'],
+        ),
       ],
     );
     expect(groups.merged, isEmpty);
@@ -166,20 +158,13 @@ void main() {
   test('the content gate hides adult candidates and self is excluded', () {
     const ContentGate closed = ContentGate(hidesAdult: true);
     final AnimeDetails adultSubject = AnimeDetails(
-      summary: _anime(
-        'Naruto',
-        genres: <String>['Action'],
-      ),
+      summary: _anime('Naruto', genres: <String>['Action']),
     );
     final List<AnimeSummary> result = rankSameSourceFranchise(
       subject: adultSubject,
       candidates: <AnimeSummary>[
         subjectAnime,
-        _anime(
-          'Naruto Season 2',
-          genres: <String>['Ecchi'],
-          key: 'adult',
-        ),
+        _anime('Naruto Season 2', genres: <String>['Ecchi'], key: 'adult'),
         _anime('Naruto Season 3', key: 'clean'),
       ],
       gate: closed,

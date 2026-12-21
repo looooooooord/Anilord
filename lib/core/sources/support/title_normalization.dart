@@ -81,7 +81,7 @@ String _asciiDigits(String value) {
 /// Folds Arabic letters, case, diacritics and digits, and turns punctuation
 /// into spaces. The result has single spaces and no leading/trailing spaces.
 String foldTitle(String input) {
-  String value = _asciiDigits(normalizeArabicText(input))
+  final String value = _asciiDigits(normalizeArabicText(input))
       .replaceAll(_diacritics, '')
       .replaceAll('ـ', ' ');
   final StringBuffer out = StringBuffer();
@@ -145,7 +145,9 @@ int? _ordinalValue(String raw) {
   return _ordinals[cleaned] ?? _roman[cleaned];
 }
 
-final RegExp _romanToken = RegExp(r'\b(xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)\b');
+final RegExp _romanToken = RegExp(
+  r'\b(xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)\b',
+);
 
 int? _firstMarkerNumber(String raw, {required RegExp pattern}) {
   for (final RegExpMatch match in pattern.allMatches(raw)) {
@@ -193,7 +195,8 @@ TitleInfo parseTitle(String raw) {
   if (RegExp(r'(?:^|\s)(?:the\s+)?(?:movie|film|فيلم|الفيلم)(?=\s|$)')
       .hasMatch(folded)) {
     typeHint = AnimeType.movie;
-  } else if (RegExp(r'(?:^|\s)(?:ova|oav|اوفا|أوفا)(?=\s|$)').hasMatch(folded)) {
+  } else if (RegExp(r'(?:^|\s)(?:ova|oav|اوفا|أوفا)(?=\s|$)')
+      .hasMatch(folded)) {
     typeHint = AnimeType.ova;
   } else if (RegExp(r'(?:^|\s)(?:ona|اونا|أونا)(?=\s|$)').hasMatch(folded)) {
     typeHint = AnimeType.ona;
@@ -229,12 +232,14 @@ TitleInfo parseTitle(String raw) {
       .trim();
 
   // Strip a leftover roman numeral only when it is the last token.
-  stripped = stripped.replaceFirst(
-    RegExp(r'\s*\b(xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)\b\s*$'),
-    '',
-  ).trim();
+  stripped = stripped
+      .replaceFirst(
+        RegExp(r'\s*\b(xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)\b\s*$'),
+        '',
+      )
+      .trim();
 
-  String queryTitle = original
+  final String queryTitle = original
       .replaceAll(
         RegExp(
           r'\b(?:season|part)\s*[:#-]?\s*(?:the\s+)?(?:[0-9]{1,2}|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)\b',
@@ -351,10 +356,7 @@ bool isDubbedTitle(String title) => parseTitle(title).dub;
 /// Effective type from source data plus title markers. Source data wins when
 /// it is a concrete type, except that an explicit movie/OVA/special word in
 /// the title overrides a generic "TV" label.
-AnimeType detectAnimeType({
-  AnimeType? sourceType,
-  required String title,
-}) {
+AnimeType detectAnimeType({AnimeType? sourceType, required String title}) {
   final AnimeType? hint = parseTitle(title).typeHint;
   final AnimeType raw = sourceType ?? AnimeType.unknown;
   if (hint != null) {

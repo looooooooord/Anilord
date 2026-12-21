@@ -3,9 +3,6 @@ library;
 
 import 'dart:io';
 
-import 'package:dio/dio.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/extractors/video_extractors.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -20,6 +17,8 @@ import 'package:anilord/core/sources/sources/cartoon_source.dart';
 import 'package:anilord/core/sources/sources/catalogue_source.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// Live measurement of every catalogue, used by the manual sources-check
 /// workflow and by hand:

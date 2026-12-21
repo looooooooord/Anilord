@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The vertical rhythm of a list row: only the three measurements the row
 /// uses change, so switching density never moves anything else.

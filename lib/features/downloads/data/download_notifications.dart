@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What a notification button asks the downloader to do.
 enum DownloadNotificationAction { pause, resume, cancel }

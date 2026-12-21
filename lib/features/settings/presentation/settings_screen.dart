@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
@@ -16,6 +14,7 @@ import 'package:anilord/features/settings/presentation/widgets/app_footer.dart';
 import 'package:anilord/features/settings/presentation/widgets/profile_header.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/watch_stats/presentation/watch_stats_quick_glance.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The settings tab: profile and stats first, then the three groups — watching
 /// (player, content, downloads), app (appearance, notifications, privacy) and

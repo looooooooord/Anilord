@@ -10,10 +10,7 @@ library;
 ///
 /// Deriving the seed from the clock means the set survives restarts without a
 /// stored value, and every device of the same window sees a stable order.
-int timeBucketSeed(
-  DateTime now, {
-  Duration bucket = const Duration(hours: 2),
-}) {
+int timeBucketSeed(DateTime now, {Duration bucket = const Duration(hours: 2)}) {
   final int size = bucket.inMilliseconds;
   if (size <= 0) return now.millisecondsSinceEpoch;
   return now.millisecondsSinceEpoch ~/ size;

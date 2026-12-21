@@ -76,14 +76,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsTab => 'الإعدادات';
 
   @override
-  String get errorNetwork =>
-      'تعذر الاتصال بالشبكة. تحقق من اتصالك وحاول مجددًا.';
-
-  @override
   String get errorNotFound => 'هذا المحتوى غير متوفر حاليًا.';
-
-  @override
-  String get errorNoServers => 'لا تتوفر سيرفرات لهذه الحلقة حاليًا.';
 
   @override
   String get errorUnexpected => 'حدث خطأ غير متوقع. حاول مجددًا.';
@@ -211,9 +204,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authErrorEmailInUse => 'هذا البريد الإلكتروني مسجل بالفعل.';
-
-  @override
-  String get registerResumeTitle => 'أكمل تسجيلك';
 
   @override
   String get registerEmailInUseResumeTitle => 'لديك تسجيل غير مكتمل؟';
@@ -777,24 +767,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get densityCompact => 'مضغوط';
 
   @override
-  String get newBadge => 'جديد';
-
-  @override
-  String get backToTop => 'إلى الأعلى';
-
-  @override
-  String get tryTheseChips => 'جرّب';
-
-  @override
-  String get todayHeader => 'اليوم';
-
-  @override
-  String get yesterdayHeader => 'أمس';
-
-  @override
-  String get thisWeekHeader => 'هذا الأسبوع';
-
-  @override
   String durationMinutesShort(int count) {
     return '$count د';
   }
@@ -889,10 +861,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsShowInGallery => 'إظهار الحلقات في معرض الجهاز';
 
   @override
-  String get downloadGalleryDenied =>
-      'تم رفض الوصول إلى التخزين، لذا تبقى الحلقة داخل التطبيق';
-
-  @override
   String get downloadRemoved => 'تم حذف الملف من الجهاز';
 
   @override
@@ -954,23 +922,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationLibraryChannel => 'أعمال مكتبتي';
 
   @override
-  String notificationEpisodeAvailable(int number) {
-    return 'الحلقة $number متاحة الآن';
-  }
-
-  @override
-  String notificationEpisodesCount(int count) {
-    return '$count حلقات جديدة';
-  }
-
-  @override
   String get settingsCheckUpdates => 'التحقق من التحديثات';
 
   @override
   String get settingsChangelog => 'سجل التغييرات';
-
-  @override
-  String get settingsLicenses => 'التراخيص';
 
   @override
   String versionLabel(String version) {
@@ -995,22 +950,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get changelogEmpty => 'لا توجد ملاحظات لهذا الإصدار.';
 
   @override
-  String get editProfile => 'تعديل الملف الشخصي';
-
-  @override
-  String get editProfileAction => 'حفظ';
-
-  @override
   String get profileSaved => 'تم تحديث الملف الشخصي';
 
   @override
-  String get avatarChange => 'تغيير الصورة';
-
-  @override
   String get avatarPickFailed => 'تعذر اختيار الصورة.';
-
-  @override
-  String get avatarSaveFailed => 'تعذر حفظ الصورة.';
 
   @override
   String get profilePhoto => 'الصورة الشخصية';
@@ -1174,11 +1117,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get downloadNotificationChannel => 'التنزيلات';
 
   @override
-  String downloadCompleteBody(int number) {
-    return 'الحلقة $number جاهزة للمشاهدة دون إنترنت';
-  }
-
-  @override
   String get settingsDeleteAllDownloads => 'حذف كل التنزيلات';
 
   @override
@@ -1334,9 +1272,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncLabel => 'المزامنة';
 
   @override
-  String get syncSubtitle => 'احتفظ بمكتبتك وتقدّمك على كل أجهزتك';
-
-  @override
   String get deleteAccountAction => 'حذف الحساب';
 
   @override
@@ -1348,9 +1283,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteAccountFieldLabel => 'اكتب الكلمة للتأكيد';
-
-  @override
-  String get deleteAccountConfirmWord => 'حذف';
 
   @override
   String get deleteAccountMismatch => 'الكلمة غير مطابقة.';
@@ -1506,16 +1438,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationsEmpty => 'لا إشعارات بعد';
 
   @override
-  String notificationsDownloadDone(int number) {
-    return 'تم تنزيل الحلقة $number';
-  }
-
-  @override
-  String notificationsDownloadFailed(int number) {
-    return 'تعذّر تنزيل الحلقة $number';
-  }
-
-  @override
   String get downloadPreparing => 'جارٍ التحضير';
 
   @override
@@ -1557,11 +1479,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get downloadSelectQuality => 'الجودة';
-
-  @override
-  String downloadEstimatedSize(String size) {
-    return '~ $size';
-  }
 
   @override
   String episodeAvailableBanner(int number) {
@@ -1747,10 +1664,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get permissionsTitle => 'قبل أن نبدأ';
 
   @override
-  String get permissionsIntro =>
-      'كل صلاحية تُطلب في وقتها، بشرح واضح، ولا تُستخدم إلا لما هو مذكور.';
-
-  @override
   String permissionsStep(int step, int total) {
     return 'الصلاحية $step من $total';
   }
@@ -1763,9 +1676,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get permissionsLater => 'لاحقاً';
-
-  @override
-  String get permissionsGranted => 'تم';
 
   @override
   String get permissionsDenied =>
@@ -1798,9 +1708,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionBatteryBody =>
       'استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.';
-
-  @override
-  String get permissionAllDone => 'كل شيء جاهز';
 
   @override
   String get watchStatsTitle => 'إحصائياتي';
@@ -1874,36 +1781,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get watchStatsMostWatched => 'الأكثر مشاهدة';
 
   @override
-  String watchStatsEpisodesCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count حلقات',
-      many: '$count حلقة',
-      few: '$count حلقات',
-      two: 'حلقتان',
-      one: 'حلقة واحدة',
-      zero: '0 حلقة',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String watchStatsDaysCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count يوم',
-      many: '$count يوماً',
-      few: '$count أيام',
-      two: 'يومان',
-      one: 'يوم واحد',
-      zero: '0 يوم',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get emailVerificationTitle => 'تحقق من بريدك';
 
   @override
@@ -1916,9 +1793,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get emailVerificationResend => 'إعادة إرسال بريد التحقق';
-
-  @override
-  String get emailVerificationCheck => 'لقد تحققت';
 
   @override
   String get reportProblemTitle => 'الإبلاغ عن مشكلة';
@@ -2207,20 +2081,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncModeHourly => 'كل ساعة';
 
   @override
-  String get syncModeHourlyHint => 'تُحفظ التغييرات محلياً وتُزامن كل ساعة';
-
-  @override
   String get syncModeSixHours => 'كل ٦ ساعات';
 
   @override
-  String get syncModeSixHoursHint =>
-      'تُحفظ التغييرات محلياً وتُزامن كل ٦ ساعات';
-
-  @override
   String get syncModeDaily => 'كل يوم';
-
-  @override
-  String get syncModeDailyHint => 'تُحفظ التغييرات محلياً وتُزامن مرة كل يوم';
 
   @override
   String get syncModeChanged => 'تم تغيير وضع المزامنة';
@@ -2287,9 +2151,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get completionPhotoRemove => 'إزالة الصورة';
-
-  @override
-  String get completionErrorTitle => 'تعذّر إكمال الملف الشخصي';
 
   @override
   String get completionSignOutConfirmTitle => 'تسجيل الخروج؟';
@@ -2364,4 +2225,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get offlineStrip => 'لا يوجد اتصال بالإنترنت — نعرض المحتوى المحفوظ.';
+
+  @override
+  String get newBadge => 'جديد';
 }

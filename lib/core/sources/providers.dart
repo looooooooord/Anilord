@@ -1,26 +1,25 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
+import 'package:anilord/core/settings/adult_content.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
-import 'package:anilord/core/settings/adult_content.dart';
-import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/extractors/video_extractors.dart';
-import 'package:anilord/core/sources/latest_enricher.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
+import 'package:anilord/core/sources/latest_enricher.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
 import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/sources/cartoon_source.dart';
 import 'package:anilord/core/sources/sources/catalogue_source.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
 import 'package:anilord/core/sources/support/source_http.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Builds the aggregated repository from [config]: a disabled source is not
 /// constructed at all, and a source with a base URL and mirrors is built
@@ -106,10 +105,7 @@ class LatestFeedController extends AsyncNotifier<PagedResult<LatestEpisode>> {
       final PagedResult<LatestEpisode> result = await ref
           .read(animeRepositoryProvider)
           .latestEpisodes();
-      DiagnosticsLog.instance.event(
-        'latest',
-        'loaded=${result.items.length}',
-      );
+      DiagnosticsLog.instance.event('latest', 'loaded=${result.items.length}');
       return result;
     } finally {
       span.stop();

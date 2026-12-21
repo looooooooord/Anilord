@@ -1,16 +1,14 @@
 import 'dart:async';
 
-import 'package:anilord/core/theme/app_icons.dart';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 import 'package:anilord/features/notifications/data/notification_settings_shortcut.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NotificationsSection extends ConsumerWidget {
   const NotificationsSection({super.key});

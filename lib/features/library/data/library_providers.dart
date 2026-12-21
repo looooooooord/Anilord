@@ -1,6 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_ce/hive.dart';
-
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/features/library/data/hive_library_repository.dart';
@@ -8,6 +5,8 @@ import 'package:anilord/features/library/data/hive_watch_progress_repository.dar
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_ce/hive.dart';
 
 const String _libraryBoxName = 'library_entries';
 const String _progressBoxName = 'watch_progress';
@@ -42,22 +41,25 @@ final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
 /// returns the moment the +18 setting is enabled again.
 final libraryEntriesProvider = StreamProvider<List<LibraryEntry>>((ref) {
   final ContentGate gate = ref.watch(contentGateProvider);
-  return ref.watch(libraryRepositoryProvider).watchAll().map(
-    (List<LibraryEntry> entries) => List<LibraryEntry>.unmodifiable(
-      <LibraryEntry>[
-        for (final LibraryEntry entry in entries)
-          if (!gate.hidesSummary(entry.snapshot)) entry,
-      ],
-    ),
-  );
+  return ref
+      .watch(libraryRepositoryProvider)
+      .watchAll()
+      .map(
+        (List<LibraryEntry> entries) =>
+            List<LibraryEntry>.unmodifiable(<LibraryEntry>[
+              for (final LibraryEntry entry in entries)
+                if (!gate.hidesSummary(entry.snapshot)) entry,
+            ]),
+      );
 });
 
 final watchProgressRepositoryProvider = Provider<WatchProgressRepository>((
   ref,
 ) {
   ref.watch(sessionScopeProvider);
-  final HiveWatchProgressRepository repository =
-      HiveWatchProgressRepository(Hive.box<dynamic>(_progressBoxName));
+  final HiveWatchProgressRepository repository = HiveWatchProgressRepository(
+    Hive.box<dynamic>(_progressBoxName),
+  );
   ref.onDispose(repository.dispose);
   return repository;
 });

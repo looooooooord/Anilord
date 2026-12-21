@@ -1,9 +1,8 @@
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/support/search_ordering.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 AnimeSummary _anime(
   String title, {
@@ -45,13 +44,34 @@ void main() {
         .map((AnimeSummary item) => item.title)
         .toList();
     expect(titles.first, 'Naruto Season 1');
-    expect(titles.indexOf('Naruto Season 1'), lessThan(titles.indexOf('Naruto Season 2')));
-    expect(titles.indexOf('Naruto Season 2'), lessThan(titles.indexOf('Naruto Season 3')));
-    expect(titles.indexOf('Naruto Season 3'), lessThan(titles.indexOf('Naruto the Movie')));
-    expect(titles.indexOf('Naruto the Movie'), lessThan(titles.indexOf('Naruto OVA')));
-    expect(titles.indexOf('Naruto OVA'), lessThan(titles.indexOf('Naruto Special')));
-    expect(titles.indexOf('Naruto Special'), lessThan(titles.indexOf('Naruto مدبلج')));
-    expect(titles.indexOf('Naruto مدبلج'), lessThan(titles.indexOf('Naruto Next')));
+    expect(
+      titles.indexOf('Naruto Season 1'),
+      lessThan(titles.indexOf('Naruto Season 2')),
+    );
+    expect(
+      titles.indexOf('Naruto Season 2'),
+      lessThan(titles.indexOf('Naruto Season 3')),
+    );
+    expect(
+      titles.indexOf('Naruto Season 3'),
+      lessThan(titles.indexOf('Naruto the Movie')),
+    );
+    expect(
+      titles.indexOf('Naruto the Movie'),
+      lessThan(titles.indexOf('Naruto OVA')),
+    );
+    expect(
+      titles.indexOf('Naruto OVA'),
+      lessThan(titles.indexOf('Naruto Special')),
+    );
+    expect(
+      titles.indexOf('Naruto Special'),
+      lessThan(titles.indexOf('Naruto مدبلج')),
+    );
+    expect(
+      titles.indexOf('Naruto مدبلج'),
+      lessThan(titles.indexOf('Naruto Next')),
+    );
     expect(titles.last, 'Bleach');
   });
 
@@ -76,7 +96,10 @@ void main() {
       <AnimeSummary>[unrelated, typo, arabic],
     );
     expect(ordered.last.title, 'Cooking Show');
-    expect(ordered.map((AnimeSummary item) => item.title).take(2), containsAll(<String>['ناروتو', 'Narutu']));
+    expect(
+      ordered.map((AnimeSummary item) => item.title).take(2),
+      containsAll(<String>['ناروتو', 'Narutu']),
+    );
   });
 
   test('duplicates are removed', () {

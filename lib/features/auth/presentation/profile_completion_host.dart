@@ -1,15 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/profile_completion_sheet.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The completion route: exactly one floating step-by-step sheet. Repeated auth
 /// listener callbacks or rebuilds can never stack a second sheet.
@@ -91,9 +90,7 @@ class _ProfileCompletionHostState extends ConsumerState<ProfileCompletionHost> {
     return Scaffold(
       // A real surface behind the floating sheet, never a black page.
       backgroundColor: scheme.surface,
-      body: SizedBox.expand(
-        child: ColoredBox(color: scheme.surface),
-      ),
+      body: SizedBox.expand(child: ColoredBox(color: scheme.surface)),
     );
   }
 }
