@@ -13,6 +13,7 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/notifications/domain/alert_rules.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
 import 'package:anilord/features/sync/data/sync_scheduler.dart';
 import 'package:anilord/features/sync/domain/sync_mode.dart';
@@ -307,44 +308,57 @@ abstract final class NotificationRunner {
       }
     }
 
-    final List<LatestEpisode> targets = <LatestEpisode>[
-      if (settings.libraryAlerts) ...libraryItems,
-      if (settings.newEpisodes) ...otherItems,
-    ];
-    if (targets.isEmpty) return;
-
     final AppLocalizations l10n = _localizations(preferences);
     final AppNumbers numbers = AppNumbers.fromPreferences(preferences);
 
-    if (targets.length > 3) {
+    // Library titles first, then the rest; at most three individual cards and
+    // one grouped summary for everything beyond them.
+    final List<EpisodeAlert> candidates = <EpisodeAlert>[
+      for (final LatestEpisode item in <LatestEpisode>[
+        ...libraryItems,
+        ...otherItems,
+      ])
+        EpisodeAlert(
+          workId: item.animeRef.opaque,
+          episodeId: item.episodeRef.opaque,
+          title: item.animeTitle,
+          episodeNumber: item.episodeNumber,
+          coverUrl: item.coverUrl,
+        ),
+    ];
+    final AlertPlan plan = planEpisodeAlerts(
+      candidates: candidates,
+      notifiedKeys: const <String>{},
+      libraryWorkIds: library,
+      newEpisodes: settings.newEpisodes,
+      libraryAlerts: settings.libraryAlerts,
+    );
+    if (plan.isEmpty) return;
+
+    for (final EpisodeAlert alert in plan.individual) {
+      final bool inLibrary = library.contains(alert.workId);
+      await NotificationService.instance.showLibraryEpisode(
+        id: alert.key.hashCode & 0x7fffffff,
+        title: alert.title,
+        body: numbers.text(
+          inLibrary
+              ? '${l10n.episodeAvailableBanner(alert.episodeNumber)} • '
+                    '${l10n.notificationFromLibrary}'
+              : l10n.episodeAvailableBanner(alert.episodeNumber),
+        ),
+        coverUrl: alert.coverUrl,
+        route: '/watch/${alert.episodeId}',
+        highPriority: inLibrary,
+      );
+    }
+    if (plan.digest.isNotEmpty) {
       await NotificationService.instance.showDigest(
-        title: numbers.text(l10n.notificationsEpisodeGroup(targets.length)),
+        title: numbers.text(l10n.notificationsEpisodeGroup(plan.digest.length)),
         lines: <String>[
-          for (final LatestEpisode item in targets.take(5)) item.animeTitle,
+          for (final EpisodeAlert alert in plan.digest.take(5)) alert.title,
         ],
         route: AppRoutes.notifications,
       );
-      return;
-    }
-
-    final Set<String> shown = <String>{};
-    for (final LatestEpisode item in targets) {
-      if (!shown.add(item.episodeRef.opaque)) continue;
-      final bool inLibrary = library.contains(item.animeRef.opaque);
-      await NotificationService.instance.showLibraryEpisode(
-        id: item.episodeRef.opaque.hashCode & 0x7fffffff,
-        title: item.animeTitle,
-        body: numbers.text(
-          inLibrary
-              ? '${l10n.episodeAvailableBanner(item.episodeNumber)} • '
-                    '${l10n.notificationFromLibrary}'
-              : l10n.episodeAvailableBanner(item.episodeNumber),
-        ),
-        coverUrl: item.coverUrl,
-        route: '/watch/${item.episodeRef.opaque}',
-        highPriority: inLibrary,
-      );
-      if (shown.length >= 4) break;
     }
   }
 }

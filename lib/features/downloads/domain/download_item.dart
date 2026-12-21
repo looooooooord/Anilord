@@ -15,6 +15,66 @@ enum DownloadStatus {
   cancelled,
 }
 
+/// Why a download stopped. The interface turns this into a short sentence in
+/// the app language, so no technical message is ever shown.
+enum DownloadFailureReason {
+  noSpace,
+  linkExpired,
+  serverError,
+  blocked,
+  noLinks,
+  fileWrite,
+  removed,
+  offline,
+  unknown;
+
+  /// A precise, calm sentence in the app language.
+  String message({required bool arabic}) {
+    switch (this) {
+      case DownloadFailureReason.noSpace:
+        return arabic
+            ? 'لا توجد مساحة كافية في الجهاز'
+            : 'Not enough free space';
+      case DownloadFailureReason.linkExpired:
+        return arabic
+            ? 'انتهت صلاحية الرابط، أعد المحاولة'
+            : 'The link expired, try again';
+      case DownloadFailureReason.serverError:
+        return arabic ? 'خطأ من السيرفر' : 'The server returned an error';
+      case DownloadFailureReason.blocked:
+        return arabic
+            ? 'السيرفر رفض الطلب'
+            : 'The server refused the request';
+      case DownloadFailureReason.noLinks:
+        return arabic
+            ? 'لا توجد روابط متاحة لهذه الحلقة'
+            : 'No links are available for this episode';
+      case DownloadFailureReason.fileWrite:
+        return arabic
+            ? 'تعذر حفظ الملف في الجهاز'
+            : 'The file could not be saved';
+      case DownloadFailureReason.removed:
+        return arabic
+            ? 'الملف حُذف من الجهاز'
+            : 'The file was removed from the device';
+      case DownloadFailureReason.offline:
+        return arabic
+            ? 'لا يوجد اتصال بالإنترنت'
+            : 'There is no internet connection';
+      case DownloadFailureReason.unknown:
+        return arabic ? 'تعذر إكمال التنزيل' : 'The download did not finish';
+    }
+  }
+
+  static DownloadFailureReason? fromName(String? name) {
+    if (name == null || name.isEmpty) return null;
+    for (final DownloadFailureReason reason in values) {
+      if (reason.name == name) return reason;
+    }
+    return null;
+  }
+}
+
 extension DownloadStatusX on DownloadStatus {
   bool get isActive =>
       this == DownloadStatus.queued ||
@@ -49,6 +109,7 @@ class DownloadItem {
     this.sharedUri,
     this.createdAt,
     this.failure,
+    this.failureReason,
   });
 
   /// A stable, neutral handle for the files of this episode.
@@ -87,6 +148,10 @@ class DownloadItem {
   /// A neutral failure label, never a technical message.
   final String? failure;
 
+  /// The typed cause behind [failure], so the interface and the notification
+  /// say exactly what went wrong.
+  final DownloadFailureReason? failureReason;
+
   bool get isCompleted => status == DownloadStatus.completed;
 
   DownloadItem copyWith({
@@ -102,6 +167,7 @@ class DownloadItem {
     String? sharedUri,
     DateTime? createdAt,
     String? failure,
+    DownloadFailureReason? failureReason,
     bool clearFailure = false,
   }) {
     return DownloadItem(
@@ -122,6 +188,9 @@ class DownloadItem {
       sharedUri: sharedUri ?? this.sharedUri,
       createdAt: createdAt ?? this.createdAt,
       failure: clearFailure ? null : (failure ?? this.failure),
+      failureReason: clearFailure
+          ? null
+          : (failureReason ?? this.failureReason),
     );
   }
 
@@ -142,6 +211,7 @@ class DownloadItem {
     'sharedUri': sharedUri,
     'createdAt': createdAt?.toIso8601String(),
     'failure': failure,
+    'failureReason': failureReason?.name,
   };
 
   static DownloadItem fromJson(Map<String, Object?> json) {
@@ -177,6 +247,9 @@ class DownloadItem {
       sharedUri: json['sharedUri'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       failure: json['failure'] as String?,
+      failureReason: DownloadFailureReason.fromName(
+        json['failureReason'] as String?,
+      ),
     );
   }
 }

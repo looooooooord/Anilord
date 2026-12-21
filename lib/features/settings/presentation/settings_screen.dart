@@ -16,9 +16,9 @@ import 'package:anilord/features/settings/presentation/widgets/settings_group.da
 import 'package:anilord/features/watch_stats/presentation/watch_stats_quick_glance.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The settings tab: profile and stats first, then the three groups — watching
-/// (player, content, downloads), app (appearance, notifications, privacy) and
-/// more (help, about with the logo, version and reset). On a tablet the
+/// The settings tab: profile and stats first, then the three groups — app
+/// (appearance, notifications, privacy), watching (player, content, downloads)
+/// and more (help, about with the logo, version and reset). On a tablet the
 /// profile and stats become a left pane and the groups scroll on the right.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -64,14 +64,15 @@ class SettingsScreen extends StatelessWidget {
 
 /// The grouped sections in their fixed order, shared by both layouts.
 List<Widget> _sections(AppLocalizations l10n) => <Widget>[
-  SettingsGroupHeader(title: l10n.settingsGroupWatch, first: true),
-  const PlayerSection(),
-  const ContentSection(),
-  const DownloadsSection(),
-  SettingsGroupHeader(title: l10n.settingsGroupApp),
+  // The app group comes first, then watching; each header appears once.
+  SettingsGroupHeader(title: l10n.settingsGroupApp, first: true),
   const AppearanceSection(),
   const NotificationsSection(),
   const PrivacySection(),
+  SettingsGroupHeader(title: l10n.settingsGroupWatch),
+  const PlayerSection(),
+  const ContentSection(),
+  const DownloadsSection(),
   SettingsGroupHeader(title: l10n.settingsGroupOther),
   const HelpSection(),
   const AboutSection(),

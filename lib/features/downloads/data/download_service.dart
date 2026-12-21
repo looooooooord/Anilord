@@ -18,6 +18,7 @@ import 'package:anilord/features/downloads/data/hls_playlist.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
+import 'package:anilord/features/downloads/domain/download_rules.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
@@ -203,6 +204,7 @@ class HttpDownloadService implements DownloadService {
               status: DownloadStatus.failed,
               speed: 0,
               failure: _localize().downloadRemoved,
+              failureReason: DownloadFailureReason.removed,
             ),
           );
           continue;
@@ -528,6 +530,37 @@ class HttpDownloadService implements DownloadService {
     return null;
   }
 
+  /// The one place a task changes state. A move the table forbids is refused
+  /// and logged instead of corrupting the queue.
+  bool _transition(
+    String id,
+    DownloadStatus to, {
+    String? failure,
+    DownloadFailureReason? reason,
+    int? speed,
+  }) {
+    final DownloadItem? item = _find(id);
+    if (item == null) return false;
+    if (!canTransition(item.status, to)) {
+      DiagnosticsLog.instance.event(
+        'download',
+        'refused ${item.status.name}->${to.name} $id',
+      );
+      return false;
+    }
+    _mutate(
+      id,
+      (DownloadItem value) => value.copyWith(
+        status: to,
+        speed: speed ?? value.speed,
+        failure: failure,
+        failureReason: reason,
+        clearFailure: failure == null,
+      ),
+    );
+    return true;
+  }
+
   void _mutate(String id, DownloadItem Function(DownloadItem) change) {
     final List<DownloadItem> next = <DownloadItem>[
       for (final DownloadItem item in items)
@@ -563,21 +596,17 @@ class HttpDownloadService implements DownloadService {
           }
           return;
         }
-        final int active = items
-            .where(
-              (DownloadItem item) => item.status == DownloadStatus.downloading,
-            )
-            .length;
-        if (active >= prefs.concurrentDownloads.clamp(1, 3)) return;
-        DownloadItem? next;
-        for (final DownloadItem item in items) {
-          if (item.status == DownloadStatus.queued) {
-            next = item;
-            break;
-          }
-        }
+        // Strictly in queue order — the oldest request first, so episode 1
+        // starts before episode 2 — and never past the concurrency limit.
+        final List<String> startable = nextStartableIds(
+          items,
+          limit: prefs.concurrentDownloads.clamp(1, 3),
+        );
+        if (startable.isEmpty) return;
+        final DownloadItem? next = _find(startable.first);
         if (next == null) return;
-        await _store.put(next.copyWith(status: DownloadStatus.downloading));
+        if (!_transition(next.id, DownloadStatus.downloading)) return;
+        await _store.put(_find(next.id) ?? next);
         unawaited(_run(next.id));
       }
     } finally {
@@ -613,30 +642,31 @@ class HttpDownloadService implements DownloadService {
           attempt++;
           if (token.isCancelled) throw _Cancelled();
           if (attempt >= _maxAttempts) rethrow;
-          await Future<void>.delayed(Duration(seconds: 2 * attempt));
+          await Future<void>.delayed(retryDelay(attempt));
           if (token.isCancelled) throw _Cancelled();
         }
       }
     } on _Cancelled {
       // The pause or cancel path already stored the new state.
     } on _Unsupported {
-      await _store.put(
-        item.copyWith(
-          status: DownloadStatus.failed,
-          speed: 0,
-          failure: _localize().downloadUnavailable,
-        ),
+      _transition(
+        id,
+        DownloadStatus.failed,
+        speed: 0,
+        failure: _localize().downloadUnavailable,
+        reason: DownloadFailureReason.noLinks,
       );
       _notifyFailed(_localize().downloadFailed, item: item);
     } on Object catch (error, stack) {
       DiagnosticsLog.instance.error('download', error, stack);
-      if (_find(id)?.status == DownloadStatus.downloading) {
-        await _store.put(
-          item.copyWith(
-            status: DownloadStatus.failed,
-            speed: 0,
-            failure: _localize().downloadFailed,
-          ),
+      if (_find(id)?.status == DownloadStatus.downloading ||
+          _find(id)?.status == DownloadStatus.preparing) {
+        _transition(
+          id,
+          DownloadStatus.failed,
+          speed: 0,
+          failure: _localize().downloadFailed,
+          reason: DownloadFailureReason.serverError,
         );
         _notifyFailed(_localize().downloadFailed, item: item);
       }
@@ -1020,12 +1050,32 @@ class HttpDownloadService implements DownloadService {
 
     final Directory folder = _store.folderFor(item.id);
     await folder.create(recursive: true);
-    // A resumed HLS download starts from a clean folder.
-    await for (final FileSystemEntity entity in folder.list()) {
+
+    // A resumed folder is continued only when it holds the same segment list;
+    // a different rendition starts clean instead of mixing two episodes.
+    final String signature = hlsPlaylistSignature(
+      media.segments,
+      media.initSegment,
+    );
+    final File stamp = File('${folder.path}/segments.sig');
+    String? recorded;
+    try {
+      if (await stamp.exists()) recorded = await stamp.readAsString();
+    } on Object {
+      recorded = null;
+    }
+    if (recorded == null || recorded.trim() != signature) {
+      await for (final FileSystemEntity entity in folder.list()) {
+        try {
+          await entity.delete(recursive: true);
+        } on Object {
+          // A file held by the previous attempt is replaced later.
+        }
+      }
       try {
-        await entity.delete(recursive: true);
+        await stamp.writeAsString(signature, flush: true);
       } on Object {
-        // Ignore a file held by the previous attempt.
+        // Without the stamp the next start simply begins from the top.
       }
     }
 
@@ -1033,24 +1083,20 @@ class HttpDownloadService implements DownloadService {
     for (int index = 0; index < media.keys.length; index++) {
       if (token.isCancelled) throw _Cancelled();
       final String name = 'key_$index.bin';
-      await _file(
-        media.keys[index].uri,
-        File('${folder.path}/$name'),
-        stream.headers,
-        token,
-      );
+      final File keyFile = File('${folder.path}/$name');
       keyFiles.add(name);
+      // A key already on disk is reused; the segments point at it by name.
+      if (await keyFile.exists() && await keyFile.length() > 0) continue;
+      await _file(media.keys[index].uri, keyFile, stream.headers, token);
     }
 
     String? initFile;
     if (media.initSegment != null) {
       initFile = 'init.mp4';
-      await _file(
-        media.initSegment!,
-        File('${folder.path}/$initFile'),
-        stream.headers,
-        token,
-      );
+      final File init = File('${folder.path}/$initFile');
+      if (!(await init.exists() && await init.length() > 0)) {
+        await _file(media.initSegment!, init, stream.headers, token);
+      }
     }
 
     final int count = media.segments.length;
@@ -1062,12 +1108,29 @@ class HttpDownloadService implements DownloadService {
     final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
     int next = 0;
 
+    // Segments that survived the interruption are kept: the run resumes at the
+    // first missing one instead of fetching the episode from zero again.
+    for (int index = 0; index < count; index++) {
+      final File part = File('${folder.path}/${hlsSegmentName(index)}');
+      try {
+        if (!await part.exists()) continue;
+        final int size = await part.length();
+        if (size <= 0) continue;
+        names[index] = hlsSegmentName(index);
+        completed++;
+        bytes += size;
+      } on Object {
+        continue;
+      }
+    }
+
     Future<void> worker() async {
       while (true) {
         final int slot = next++;
         if (slot >= count) return;
         if (token.isCancelled) throw _Cancelled();
-        final String name = 'seg_${slot.toString().padLeft(5, '0')}.ts';
+        if (names[slot].isNotEmpty) continue;
+        final String name = hlsSegmentName(slot);
         final int size = await _file(
           media.segments[slot],
           File('${folder.path}/$name'),
