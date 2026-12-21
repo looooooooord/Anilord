@@ -35,6 +35,17 @@ jobs:
         working-directory: firestore-tests
         run: npm ci
 
+      # The emulator jar is downloaded on first use, and that download failed
+      # in some runs. Keep it in the cache and fetch it here, before the run.
+      - name: Cache the Firestore emulator
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firestore-emulator-v14-${{ runner.os }}
+
+      - name: Download the Firestore emulator
+        run: firebase setup:emulators:firestore
+
       - name: Run the rules tests against the emulator
         env:
           JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
