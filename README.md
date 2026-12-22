@@ -140,9 +140,9 @@ Schema:
 ```json
 {
   "version": 2,
-  "minAppVersion": "1.0.0",
-  "latestAppVersion": "1.0.2",
-  "releaseUrl": "https://github.com/lo-oord/Anilord/releases/latest",
+  "minAppVersion": "0.1.0",
+  "latestAppVersion": "0.1.0",
+  "releaseUrl": "https://github.com/looooooooord/Anilord/releases/latest",
   "sources": {
     "catalogue":   { "enabled": true, "headers": {} },
     "cartoon-sp":  { "enabled": true, "baseUrl": "https://cartoony.net",

@@ -8,11 +8,11 @@ import 'package:flutter/foundation.dart';
 /// and point this constant at its public URL. The app reads it at start-up and
 /// at most twice a day, so domains can move without shipping a new APK.
 const String kSourceConfigUrl =
-    'https://raw.githubusercontent.com/lo-oord/Anilord/main/config/sources.json';
+    'https://raw.githubusercontent.com/looooooooord/Anilord/main/config/sources.json';
 
 /// The release page the update sheet opens.
 const String kReleasesUrl =
-    'https://github.com/lo-oord/Anilord/releases/latest';
+    'https://github.com/looooooooord/Anilord/releases/latest';
 
 final RegExp _https = RegExp(r'^https://[^\s]+$');
 final RegExp _semver = RegExp(r'^\d+\.\d+\.\d+$');

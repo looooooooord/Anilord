@@ -50,7 +50,7 @@ class AppUpdateService {
   static final AppUpdateService instance = AppUpdateService._();
 
   /// The repository that publishes the releases.
-  static const String owner = 'lo-oord';
+  static const String owner = 'looooooooord';
   static const String repository = 'Anilord';
 
   final Dio _dio = Dio(
