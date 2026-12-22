@@ -2,7 +2,7 @@ name: Build Anilord APKs
 
 on:
   push:
-    branches: [main]
+    branches: [main, v0.2.0]
     tags: ['v*']
   workflow_dispatch:
 
@@ -332,7 +332,7 @@ jobs:
   release:
     name: Publish GitHub release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/v0.2.0'
     runs-on: ubuntu-latest
     permissions:
       contents: write
