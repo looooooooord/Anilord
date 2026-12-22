@@ -668,6 +668,36 @@
   "updateNowAction": "Update",
   "updateLaterAction": "Later",
   "newVersionTitle": "New version available",
+  "updateSheetTitle": "A new update is ready",
+  "updateSheetSubtitle": "A newer version of Anilord is ready to download.",
+  "updateCurrentVersion": "Current version",
+  "updateNewVersion": "New version",
+  "updateSizeLabel": "Update size",
+  "updateHighlightsTitle": "What is new",
+  "updateHighlightsFallback": "Speed and stability fixes.",
+  "updateDownloadingLabel": "Downloading",
+  "updateDownloadPercent": "{percent}%",
+  "@updateDownloadPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateDownloadFailed": "The update could not download. Check your connection and try again.",
+  "updateInstallNow": "Install update",
+  "updateReadyToInstall": "Download finished. Complete the install in the system window.",
+  "updateOpenPage": "Open the release page",
+  "updateNotificationTitle": "A new update is ready",
+  "updateNotificationBody": "Anilord {version} is available now. Tap to download and install.",
+  "@updateNotificationBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNotificationChannel": "App updates",
   "playerFailedTitle": "This episode could not start",
   "playerFailedBody": "Try again, or pick another server from the details page.",
   "routeFailedTitle": "This page is not available",

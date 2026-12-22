@@ -31,6 +31,7 @@ import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
 import 'package:anilord/features/notifications/data/library_alert_index.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
+import 'package:anilord/features/notifications/data/notification_worker.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 import 'package:anilord/features/sync/data/sync_providers.dart';
 import 'package:anilord/features/sync/data/sync_scheduler.dart';
@@ -58,6 +59,11 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       ref.read(sourceConfigProvider.notifier).refreshIfStale();
       // Coming back to the app pulls what the other devices wrote meanwhile.
       unawaited(ref.read(syncServiceProvider).syncNow());
+      // A launch that lasted for hours still gets the newest episodes, instead
+      // of waiting for the next periodic background check.
+      unawaited(
+        NotificationRunner.checkNow(ref.read(sharedPreferencesProvider)),
+      );
     },
     onPause: () {
       unawaited(ref.read(syncServiceProvider).flushProgress());

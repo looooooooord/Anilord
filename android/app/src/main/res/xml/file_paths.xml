@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folders the update sheet may hand to the system installer. -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="updates_cache" path="updates/" />
+    <files-path name="updates_files" path="updates/" />
+</paths>

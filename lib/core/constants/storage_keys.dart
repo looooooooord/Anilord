@@ -47,6 +47,9 @@ abstract final class StorageKeys {
 
   static const String updateDismissedVersion = 'app.updateDismissed';
 
+  /// The version the update notice was already shown and announced for.
+  static const String updateNotifiedVersion = 'app.updateNotified';
+
   static const String dataSaverMode = 'settings.dataSaverMode';
   static const String randomHistory = 'explore.randomHistory';
 

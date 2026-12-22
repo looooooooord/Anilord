@@ -1393,6 +1393,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newVersionTitle => 'New version available';
 
   @override
+  String get updateSheetTitle => 'A new update is ready';
+
+  @override
+  String get updateSheetSubtitle =>
+      'A newer version of Anilord is ready to download.';
+
+  @override
+  String get updateCurrentVersion => 'Current version';
+
+  @override
+  String get updateNewVersion => 'New version';
+
+  @override
+  String get updateSizeLabel => 'Update size';
+
+  @override
+  String get updateHighlightsTitle => 'What is new';
+
+  @override
+  String get updateHighlightsFallback => 'Speed and stability fixes.';
+
+  @override
+  String get updateDownloadingLabel => 'Downloading';
+
+  @override
+  String updateDownloadPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get updateDownloadFailed =>
+      'The update could not download. Check your connection and try again.';
+
+  @override
+  String get updateInstallNow => 'Install update';
+
+  @override
+  String get updateReadyToInstall =>
+      'Download finished. Complete the install in the system window.';
+
+  @override
+  String get updateOpenPage => 'Open the release page';
+
+  @override
+  String get updateNotificationTitle => 'A new update is ready';
+
+  @override
+  String updateNotificationBody(String version) {
+    return 'Anilord $version is available now. Tap to download and install.';
+  }
+
+  @override
+  String get updateNotificationChannel => 'App updates';
+
+  @override
   String get playerFailedTitle => 'This episode could not start';
 
   @override

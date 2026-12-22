@@ -88,6 +88,7 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "batteryStatus" -> result.success(ignoringBatteryOptimizations())
+                    "installApk" -> installApk(call.argument<String>("path"), result)
                     "requestIgnoreBattery" -> {
                         val asked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             try {
@@ -367,6 +368,36 @@ class MainActivity : FlutterActivity() {
             windowManager.defaultDisplay.rotation
         } catch (error: Throwable) {
             0
+        }
+    }
+
+    /// Hands a downloaded update to the system installer. False means the
+    /// installer refused it, so the caller falls back to the release page.
+    private fun installApk(path: String?, result: MethodChannel.Result) {
+        if (path == null) {
+            result.success(false)
+            return
+        }
+        val file = File(path)
+        if (!file.exists()) {
+            result.success(false)
+            return
+        }
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this,
+                "$packageName.updates",
+                file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            result.success(true)
+        } catch (error: Throwable) {
+            result.success(false)
         }
     }
 

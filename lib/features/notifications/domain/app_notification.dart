@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// What an entry in the notifications centre is about.
-enum AppNotificationKind { episode, downloadDone, downloadFailed }
+enum AppNotificationKind { episode, appUpdate, downloadDone, downloadFailed }
 
 /// One row of the in-app notifications centre.
 @immutable
@@ -30,7 +30,9 @@ class AppNotification {
   final DateTime createdAt;
   final bool read;
 
-  bool get isDownload => kind != AppNotificationKind.episode;
+  bool get isDownload =>
+      kind == AppNotificationKind.downloadDone ||
+      kind == AppNotificationKind.downloadFailed;
 
   AppNotification copyWith({bool? read}) => AppNotification(
     id: id,

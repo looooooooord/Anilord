@@ -717,6 +717,36 @@
   "updateNowAction": "تحديث",
   "updateLaterAction": "لاحقاً",
   "newVersionTitle": "إصدار جديد متاح",
+  "updateSheetTitle": "تحديث جديد متاح",
+  "updateSheetSubtitle": "نسخة أحدث من أنيلورد جاهزة للتنزيل.",
+  "updateCurrentVersion": "النسخة الحالية",
+  "updateNewVersion": "النسخة الجديدة",
+  "updateSizeLabel": "حجم التحديث",
+  "updateHighlightsTitle": "الجديد في هذا الإصدار",
+  "updateHighlightsFallback": "إصلاحات وتحسينات في السرعة والاستقرار.",
+  "updateDownloadingLabel": "جارٍ التنزيل",
+  "updateDownloadPercent": "{percent}%",
+  "@updateDownloadPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateDownloadFailed": "تعذّر تنزيل التحديث. تحقق من اتصالك ثم أعد المحاولة.",
+  "updateInstallNow": "تثبيت التحديث",
+  "updateReadyToInstall": "اكتمل التنزيل. أكمل التثبيت من نافذة النظام.",
+  "updateOpenPage": "فتح صفحة الإصدار",
+  "updateNotificationTitle": "تحديث جديد متاح",
+  "updateNotificationBody": "أنيلورد {version} متاح الآن. اضغط لتنزيله وتثبيته.",
+  "@updateNotificationBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNotificationChannel": "تحديثات التطبيق",
   "playerFailedTitle": "تعذّر تشغيل هذه الحلقة",
   "playerFailedBody": "أعد المحاولة، أو اختر خادماً آخر من صفحة التفاصيل.",
   "routeFailedTitle": "هذه الصفحة غير متاحة",

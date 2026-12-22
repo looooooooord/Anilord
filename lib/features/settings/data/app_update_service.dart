@@ -3,10 +3,11 @@ import 'dart:ffi';
 import 'package:dio/dio.dart';
 
 class AppAsset {
-  const AppAsset({required this.name, required this.url});
+  const AppAsset({required this.name, required this.url, this.size = 0});
 
   final String name;
   final String url;
+  final int size;
 }
 
 /// One published release of Anilord, as read from the repository.
@@ -20,6 +21,32 @@ class AppRelease {
   final String version;
   final String notes;
   final List<AppAsset> assets;
+
+  /// The short lines of the release notes: the first few that fit one card.
+  List<String> get highlights {
+    final List<String> lines = <String>[];
+    for (final String raw in notes.split(RegExp(r'\r?\n'))) {
+      final String line = raw
+          .replaceFirst(RegExp(r'^\s*[-*•#]+\s*'), '')
+          .replaceAll(RegExp(r'[*_`]'), '')
+          .trim();
+      if (line.isEmpty || line.length > 120) continue;
+      if (lines.contains(line)) continue;
+      lines.add(line);
+      if (lines.length == 4) break;
+    }
+    return lines;
+  }
+
+  /// The APK published for this device, if the release has one.
+  AppAsset? apkAsset() {
+    final String? url = AppUpdateService.apkUrl(this);
+    if (url == null) return null;
+    for (final AppAsset asset in assets) {
+      if (asset.url == url) return asset;
+    }
+    return null;
+  }
 
   static AppRelease? fromJson(Map<String, dynamic> json) {
     final String tag = json['tag_name']?.toString() ?? '';
@@ -36,6 +63,7 @@ class AppRelease {
             AppAsset(
               name: asset['name']?.toString() ?? '',
               url: asset['browser_download_url']?.toString() ?? '',
+              size: (asset['size'] as num?)?.toInt() ?? 0,
             ),
       ],
     );

@@ -1410,6 +1410,61 @@ class AppLocalizationsAr extends AppLocalizations {
   String get newVersionTitle => 'إصدار جديد متاح';
 
   @override
+  String get updateSheetTitle => 'تحديث جديد متاح';
+
+  @override
+  String get updateSheetSubtitle => 'نسخة أحدث من أنيلورد جاهزة للتنزيل.';
+
+  @override
+  String get updateCurrentVersion => 'النسخة الحالية';
+
+  @override
+  String get updateNewVersion => 'النسخة الجديدة';
+
+  @override
+  String get updateSizeLabel => 'حجم التحديث';
+
+  @override
+  String get updateHighlightsTitle => 'الجديد في هذا الإصدار';
+
+  @override
+  String get updateHighlightsFallback =>
+      'إصلاحات وتحسينات في السرعة والاستقرار.';
+
+  @override
+  String get updateDownloadingLabel => 'جارٍ التنزيل';
+
+  @override
+  String updateDownloadPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get updateDownloadFailed =>
+      'تعذّر تنزيل التحديث. تحقق من اتصالك ثم أعد المحاولة.';
+
+  @override
+  String get updateInstallNow => 'تثبيت التحديث';
+
+  @override
+  String get updateReadyToInstall =>
+      'اكتمل التنزيل. أكمل التثبيت من نافذة النظام.';
+
+  @override
+  String get updateOpenPage => 'فتح صفحة الإصدار';
+
+  @override
+  String get updateNotificationTitle => 'تحديث جديد متاح';
+
+  @override
+  String updateNotificationBody(String version) {
+    return 'أنيلورد $version متاح الآن. اضغط لتنزيله وتثبيته.';
+  }
+
+  @override
+  String get updateNotificationChannel => 'تحديثات التطبيق';
+
+  @override
   String get playerFailedTitle => 'تعذّر تشغيل هذه الحلقة';
 
   @override

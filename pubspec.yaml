@@ -1,7 +1,7 @@
 name: anilord
 description: "Anilord — a premium Arabic anime streaming app."
 publish_to: 'none'
-version: 0.2.0+11
+version: 0.3.0+12
 
 environment:
   sdk: ^3.14.0

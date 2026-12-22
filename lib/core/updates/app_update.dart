@@ -2,23 +2,30 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
+import 'package:anilord/core/updates/app_update_sheet.dart';
 import 'package:anilord/core/utils/preferences.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/features/notifications/data/notification_inbox.dart';
+import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/notifications/domain/app_notification.dart';
+import 'package:anilord/features/settings/data/app_update_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// What the interface needs to prompt for an update, if anything.
 class AppUpdate {
   const AppUpdate({
     required this.version,
+    required this.currentVersion,
     required this.mandatory,
     required this.url,
   });
 
   final String version;
+
+  /// The version the device runs now, shown next to [version].
+  final String currentVersion;
   final bool mandatory;
   final String url;
 }
@@ -53,6 +60,7 @@ final appUpdateProvider = FutureProvider<AppUpdate?>((ref) async {
   if (minimum != null && compareVersions(current, minimum) < 0) {
     return AppUpdate(
       version: latest,
+      currentVersion: current,
       mandatory: true,
       url: config.releaseUrl ?? kReleasesUrl,
     );
@@ -65,14 +73,18 @@ final appUpdateProvider = FutureProvider<AppUpdate?>((ref) async {
   }
   return AppUpdate(
     version: latest,
+    currentVersion: current,
     mandatory: false,
     url: config.releaseUrl ?? kReleasesUrl,
   );
 });
 
-/// Watches the update requirement and presents one clean sheet. A mandatory
-/// update cannot be dismissed; the regular one can be postponed once per
-/// version.
+/// Watches the update requirement and presents one clean card at app start.
+///
+/// The card shows the logo, both versions, the size, the short highlights and
+/// a download bar with a real percentage. It is shown once per version, and
+/// the shade gets one notification about it, also once per version. A
+/// mandatory update cannot be dismissed.
 class AppUpdateGate extends ConsumerStatefulWidget {
   const AppUpdateGate({required this.child, super.key});
 
@@ -88,40 +100,76 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
   Future<void> _present(AppUpdate update) async {
     if (_showing || !mounted) return;
     _showing = true;
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final String dialogTitle = update.mandatory
-        ? l10n.updateRequiredTitle
-        : l10n.newVersionTitle;
-    final String dialogBody = update.mandatory
-        ? l10n.updateRequiredBody(update.version)
-        : l10n.updateAvailableBody(update.version);
-    final bool? install = await AppSheets.dialog<bool>(
+    final AppRelease? release = await AppUpdateService.instance
+        .releaseForVersion(update.version);
+    if (!mounted) {
+      _showing = false;
+      return;
+    }
+    await _announce(update);
+    if (!mounted) {
+      _showing = false;
+      return;
+    }
+    final AppUpdateOutcome outcome = await AppUpdateSheet.show(
       context,
-      title: dialogTitle,
-      message: dialogBody,
-      dismissible: !update.mandatory,
-      secondaryLabel: update.mandatory ? null : l10n.updateLaterAction,
-      secondaryValue: false,
-      primaryLabel: l10n.updateNowAction,
-      primaryValue: true,
+      update: update,
+      release: release,
     );
     _showing = false;
     if (!mounted) return;
-    if (install == true) {
-      final Uri? uri = Uri.tryParse(update.url);
-      if (uri != null) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-      // A mandatory update stays on screen until the user updates.
-      if (update.mandatory && mounted) await _present(update);
+
+    if (update.mandatory) {
+      // A mandatory update stays on screen until the installer was opened.
+      if (outcome != AppUpdateOutcome.installed) await _present(update);
       return;
     }
-    if (!update.mandatory) {
+    if (outcome == AppUpdateOutcome.later ||
+        outcome == AppUpdateOutcome.dismissed) {
       await ref
           .read(sharedPreferencesProvider)
           .setString(StorageKeys.updateDismissedVersion, update.version);
       ref.invalidate(appUpdateProvider);
     }
+  }
+
+  /// One notification in the shade and one row in the in-app centre, for a
+  /// version that was not announced before.
+  Future<void> _announce(AppUpdate update) async {
+    if (!mounted) return;
+    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
+    if (prefs.getString(StorageKeys.updateNotifiedVersion) == update.version) {
+      return;
+    }
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    await prefs.setString(StorageKeys.updateNotifiedVersion, update.version);
+
+    final String title = l10n.updateNotificationTitle;
+    final String body = l10n.updateNotificationBody(update.version);
+
+    if (!NotificationService.instance.isReady) {
+      try {
+        await NotificationService.instance.initialize(
+          episodesChannelName: l10n.notificationNewEpisodesChannel,
+          libraryChannelName: l10n.notificationLibraryChannel,
+          downloadsChannelName: l10n.downloadNotificationChannel,
+          updatesChannelName: l10n.updateNotificationChannel,
+        );
+      } on Object {
+        // The card on screen still tells the user.
+      }
+    }
+    await NotificationService.instance.showAppUpdate(title: title, body: body);
+    await addToNotificationInbox(
+      prefs,
+      AppNotification(
+        id: 'app-update:${update.version}',
+        kind: AppNotificationKind.appUpdate,
+        title: title,
+        body: body,
+        createdAt: DateTime.now(),
+      ),
+    );
   }
 
   @override

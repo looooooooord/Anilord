@@ -195,9 +195,19 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
       episodesChannelName: l10n.notificationNewEpisodesChannel,
       libraryChannelName: l10n.notificationLibraryChannel,
       downloadsChannelName: l10n.downloadNotificationChannel,
+      updatesChannelName: l10n.updateNotificationChannel,
+    );
+    final NotificationPreferences alerts = NotificationPreferences.load(
+      preferences,
     );
     await NotificationScheduler.initialize();
-    await NotificationScheduler.sync(NotificationPreferences.load(preferences));
+    await NotificationScheduler.sync(alerts);
+    // Both alerts are on by default, so no switch ever asked for the Android
+    // 13+ permission. Ask once here; the system shows its dialog only once.
+    if (alerts.anyEnabled &&
+        !await NotificationService.instance.areEnabled()) {
+      await NotificationService.instance.requestPermission();
+    }
     await NotificationRunner.flushIfDue(preferences);
     // The library index is written by the app once its entries load, which
     // happens after this point; read the box directly so the first check

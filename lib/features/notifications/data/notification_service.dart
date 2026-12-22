@@ -22,6 +22,10 @@ class NotificationService {
   static const String episodesChannelId = 'new_episodes';
   static const String libraryChannelId = 'library_updates';
   static const String downloadsChannelId = 'downloads';
+  static const String updatesChannelId = 'app_updates';
+
+  /// The id of the single update card, so a newer version replaces the older.
+  static const int updateNotificationId = 9002;
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -29,6 +33,7 @@ class NotificationService {
   String _episodesChannelName = '';
   String _libraryChannelName = '';
   String _downloadsChannelName = '';
+  String _updatesChannelName = '';
   bool _ready = false;
   Future<bool>? _permission;
 
@@ -38,10 +43,14 @@ class NotificationService {
     required String episodesChannelName,
     required String libraryChannelName,
     String downloadsChannelName = '',
+    String updatesChannelName = '',
   }) async {
     _episodesChannelName = episodesChannelName;
     _libraryChannelName = libraryChannelName;
     _downloadsChannelName = downloadsChannelName;
+    _updatesChannelName = updatesChannelName.isEmpty
+        ? episodesChannelName
+        : updatesChannelName;
 
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -76,7 +85,43 @@ class NotificationService {
         showBadge: false,
       ),
     );
+    await android?.createNotificationChannel(
+      AndroidNotificationChannel(
+        updatesChannelId,
+        _updatesChannelName,
+        importance: Importance.defaultImportance,
+      ),
+    );
     _ready = true;
+  }
+
+  /// One card that tells the user a newer build is published.
+  Future<void> showAppUpdate({
+    required String title,
+    required String body,
+    String route = '',
+  }) async {
+    if (!await _ensureReady()) return;
+    try {
+      await _plugin.show(
+        id: updateNotificationId,
+        title: title,
+        body: body,
+        payload: jsonEncode(<String, String>{'r': route}),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            updatesChannelId,
+            _updatesChannelName,
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            autoCancel: true,
+            color: const Color(0xFFF50417),
+          ),
+        ),
+      );
+    } on Object {
+      // The update sheet still tells the user.
+    }
   }
 
   /// The ongoing progress of one episode.

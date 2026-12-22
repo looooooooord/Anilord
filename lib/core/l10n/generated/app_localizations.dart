@@ -2564,6 +2564,102 @@ abstract class AppLocalizations {
   /// **'إصدار جديد متاح'**
   String get newVersionTitle;
 
+  /// No description provided for @updateSheetTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث جديد متاح'**
+  String get updateSheetTitle;
+
+  /// No description provided for @updateSheetSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخة أحدث من أنيلورد جاهزة للتنزيل.'**
+  String get updateSheetSubtitle;
+
+  /// No description provided for @updateCurrentVersion.
+  ///
+  /// In ar, this message translates to:
+  /// **'النسخة الحالية'**
+  String get updateCurrentVersion;
+
+  /// No description provided for @updateNewVersion.
+  ///
+  /// In ar, this message translates to:
+  /// **'النسخة الجديدة'**
+  String get updateNewVersion;
+
+  /// No description provided for @updateSizeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجم التحديث'**
+  String get updateSizeLabel;
+
+  /// No description provided for @updateHighlightsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجديد في هذا الإصدار'**
+  String get updateHighlightsTitle;
+
+  /// No description provided for @updateHighlightsFallback.
+  ///
+  /// In ar, this message translates to:
+  /// **'إصلاحات وتحسينات في السرعة والاستقرار.'**
+  String get updateHighlightsFallback;
+
+  /// No description provided for @updateDownloadingLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التنزيل'**
+  String get updateDownloadingLabel;
+
+  /// No description provided for @updateDownloadPercent.
+  ///
+  /// In ar, this message translates to:
+  /// **'{percent}%'**
+  String updateDownloadPercent(int percent);
+
+  /// No description provided for @updateDownloadFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنزيل التحديث. تحقق من اتصالك ثم أعد المحاولة.'**
+  String get updateDownloadFailed;
+
+  /// No description provided for @updateInstallNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تثبيت التحديث'**
+  String get updateInstallNow;
+
+  /// No description provided for @updateReadyToInstall.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتمل التنزيل. أكمل التثبيت من نافذة النظام.'**
+  String get updateReadyToInstall;
+
+  /// No description provided for @updateOpenPage.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح صفحة الإصدار'**
+  String get updateOpenPage;
+
+  /// No description provided for @updateNotificationTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديث جديد متاح'**
+  String get updateNotificationTitle;
+
+  /// No description provided for @updateNotificationBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنيلورد {version} متاح الآن. اضغط لتنزيله وتثبيته.'**
+  String updateNotificationBody(String version);
+
+  /// No description provided for @updateNotificationChannel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديثات التطبيق'**
+  String get updateNotificationChannel;
+
   /// No description provided for @playerFailedTitle.
   ///
   /// In ar, this message translates to:
