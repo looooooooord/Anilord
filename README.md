@@ -39,6 +39,24 @@ Anilord تطبيق مشاهدة عربي مبني على Flutter. صُمّم ل�
 
 ---
 
+## لقطات من التطبيق
+
+<div align="center">
+
+| الرئيسية | استكشف |
+| :---: | :---: |
+| <img src="docs/screenshots/home.jpg" alt="الشاشة الرئيسية" width="300" /> | <img src="docs/screenshots/explore.jpg" alt="شاشة استكشف" width="300" /> |
+| أحدث الحلقات والأعمال المقترحة في مكان واحد | بحث وتصفية وتصنيفات بلمسة واحدة |
+
+| مكتبتي | الإعدادات |
+| :---: | :---: |
+| <img src="docs/screenshots/library.jpg" alt="شاشة مكتبتي" width="300" /> | <img src="docs/screenshots/settings.jpg" alt="شاشة الإعدادات" width="300" /> |
+| قوائم الانتظار والمكتمل والمشاهدة قريباً | مظهر سوداء كامل وأحجام خطوط تناسبك |
+
+</div>
+
+---
+
 ## التنزيل والتثبيت
 
 1. افتح صفحة الإصدارات: [أحدث إصدار](https://github.com/looooooooord/Anilord/releases/latest).
