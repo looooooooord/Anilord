@@ -450,7 +450,13 @@ class _ProgressiveRegisterScreenState
       case AccountState.verifiedProfileIncomplete:
         context.go(AppRoutes.complete);
       case AccountState.guest:
-        context.go(AppRoutes.latest);
+        // A guest opened this screen on purpose: go back to the page it came
+        // from instead of dropping them on the first tab.
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go(AppRoutes.latest);
+        }
       case AccountState.signedOut:
         context.go(AppRoutes.signIn);
     }

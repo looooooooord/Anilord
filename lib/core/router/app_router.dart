@@ -98,8 +98,14 @@ String? sessionRedirect({
       if (path == AppRoutes.setup) return null;
       return onAuth ? null : AppRoutes.signIn;
     case AccountState.guest:
-      // A guest may open the auth screens to turn the session into an
-      // account, keeping the library and the progress on the device.
+      // A guest may open sign-in, register or recovery to turn the session
+      // into a real account, keeping the library and the progress already on
+      // the device. The other auth screens stay closed.
+      if (path == AppRoutes.signIn ||
+          path == AppRoutes.register ||
+          path == AppRoutes.forgotPassword) {
+        return null;
+      }
       return onAuth ? AppRoutes.latest : null;
     case AccountState.authenticatedUnverified:
       // An incomplete account must finish the profile before verification.
@@ -256,7 +262,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/watch/:episode',
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(
+            _playerTransition(
               state,
               PlayerScreen(
                 opaque: state.pathParameters['episode'],
@@ -324,6 +330,46 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// The player covers the page in black at once and fades its picture in over
+/// 170 ms, so starting an episode never shows a grey veil or a slow crossfade
+/// over the details page.
+Page<void> _playerTransition(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 170),
+      reverseTransitionDuration: const Duration(milliseconds: 140),
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) {
+            if (_reduceMotion(context)) return child;
+            final Animation<double> cover = CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0, 0.55, curve: Curves.easeOut),
+              reverseCurve: const Interval(0.45, 1, curve: Curves.easeIn),
+            );
+            final Animation<double> picture = CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.3, 1, curve: Curves.easeOutCubic),
+              reverseCurve: const Interval(0, 0.7, curve: Curves.easeInCubic),
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                FadeTransition(
+                  opacity: cover,
+                  child: const ColoredBox(color: Colors.black),
+                ),
+                FadeTransition(opacity: picture, child: child),
+              ],
+            );
+          },
+    );
 
 /// The splash hands over to the first tab with a plain 400ms crossfade.
 Page<void> _entranceTransition(GoRouterState state, Widget child) =>

@@ -105,10 +105,28 @@ void main() {
         ),
         isNull,
       );
+      // A guest may open sign-in or register to turn the session into an
+      // account; only the other auth screens send them back inside.
       expect(
         sessionRedirect(
           accountState: AccountState.guest,
           path: AppRoutes.signIn,
+          profileComplete: true,
+        ),
+        isNull,
+      );
+      expect(
+        sessionRedirect(
+          accountState: AccountState.guest,
+          path: AppRoutes.register,
+          profileComplete: true,
+        ),
+        isNull,
+      );
+      expect(
+        sessionRedirect(
+          accountState: AccountState.guest,
+          path: AppRoutes.complete,
           profileComplete: true,
         ),
         AppRoutes.latest,

@@ -134,6 +134,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await prefs.setBool('guest.syncPromptShown', true);
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
+    // Taken before the dialog opens: its own context is gone after the pop.
+    final GoRouter router = GoRouter.of(context);
     await showDialog<void>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
@@ -147,7 +149,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           FilledButton(
             onPressed: () {
               Navigator.of(context).pop();
-              context.push(AppRoutes.register);
+              router.push(AppRoutes.register);
             },
             child: Text(l10n.registerAction),
           ),

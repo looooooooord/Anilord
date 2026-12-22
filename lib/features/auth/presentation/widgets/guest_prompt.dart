@@ -21,6 +21,9 @@ Future<bool> showGuestAccountPrompt(BuildContext context, WidgetRef ref) async {
   final AppLocalizations l10n = AppLocalizations.of(context);
   final ThemeData theme = Theme.of(context);
   final ColorScheme scheme = theme.colorScheme;
+  // The sheet is gone once its button is pressed, so the router is taken
+  // before it opens; using the sheet's context after the pop throws.
+  final GoRouter router = GoRouter.of(context);
   await AppSheets.show<void>(
     context,
     title: l10n.guestSyncPromptTitle,
@@ -30,7 +33,7 @@ Future<bool> showGuestAccountPrompt(BuildContext context, WidgetRef ref) async {
       FilledButton(
         onPressed: () {
           Navigator.of(context).pop();
-          context.go(AppRoutes.signIn);
+          router.go(AppRoutes.signIn);
         },
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
@@ -42,7 +45,7 @@ Future<bool> showGuestAccountPrompt(BuildContext context, WidgetRef ref) async {
       OutlinedButton(
         onPressed: () {
           Navigator.of(context).pop();
-          context.go(AppRoutes.register);
+          router.go(AppRoutes.register);
         },
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
