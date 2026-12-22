@@ -840,10 +840,14 @@ class AnimeRepository {
   Future<List<VideoServer>> servers(EpisodeRef ref) async {
     final source = _sourceOf(ref.sourceId);
     if (source == null) throw const NotFoundFailure();
+    // Playback is waiting on this call, so it gets a shorter deadline and one
+    // retry instead of the full feed budget.
     final servers = await _attemptOrThrow(
       source,
       () => source.getServers(ref),
       'servers',
+      timeout: const Duration(seconds: 8),
+      attempts: 2,
     );
     if (servers.isEmpty) throw const NoServersFailure();
     return [...servers]..sort(_compareServers);
@@ -901,6 +905,7 @@ class AnimeRepository {
     String step, {
     RequestPriority priority = RequestPriority.visible,
     Duration? timeout,
+    int? attempts,
   }) async {
     try {
       return await _network.run<T>(
@@ -908,6 +913,7 @@ class AnimeRepository {
         operation: step,
         priority: priority,
         timeout: timeout ?? this.timeout,
+        attempts: attempts,
         run: () => timedSource(source.id, step, call),
       );
     } on Object catch (error) {

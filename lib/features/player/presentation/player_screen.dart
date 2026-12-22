@@ -624,7 +624,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           !_ready &&
           _errorKind == null &&
           _openAt != null &&
-          now.difference(_openAt!).inSeconds > 14 &&
+          now.difference(_openAt!).inSeconds > 10 &&
           (_playing || !_hasStartedPlayback) &&
           !_failoverBusy) {
         unawaited(_failover());
@@ -659,6 +659,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _openAt = null;
     });
 
+    // The mirrors start resolving now, while the download check runs, so the
+    // first frame does not wait for that check.
+    final repository = ref.read(animeRepositoryProvider);
+    final Future<List<ResolvedServer>> resolving = repository.resolvedServers(
+      _episodeRef,
+    );
+    // Keep the error for the await below even when the download plays first.
+    unawaited(resolving.then<void>((_) {}, onError: (Object _) {}));
+
     // A finished download always plays first, with no network at all.
     try {
       final DownloadItem? offline = await ref.read(
@@ -689,10 +698,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted) return;
 
     try {
-      final repository = ref.read(animeRepositoryProvider);
-      final List<ResolvedServer> resolved = await repository.resolvedServers(
-        _episodeRef,
-      );
+      final List<ResolvedServer> resolved = await resolving;
       if (!mounted) return;
       List<VideoServer> servers = <VideoServer>[
         for (final ResolvedServer server in resolved) server.toVideoServer(),

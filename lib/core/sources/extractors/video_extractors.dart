@@ -154,9 +154,21 @@ class VideoExtraction {
     }
   }
 
-  /// Wraps a plain link with the headers its host requires.
-  VideoStream direct(String url, {String? quality}) =>
-      _stream(url, quality: quality, headers: <String, String>{'Referer': url});
+  /// Wraps a plain link with the headers its host requires. The referer is
+  /// the link's own site, so a host check passes.
+  VideoStream direct(String url, {String? quality}) {
+    final Uri? uri = Uri.tryParse(url);
+    final String origin = uri == null || uri.host.isEmpty
+        ? ''
+        : '${uri.scheme}://${uri.host}/';
+    return _stream(
+      url,
+      quality: quality,
+      headers: origin.isEmpty
+          ? const <String, String>{}
+          : <String, String>{'Referer': origin},
+    );
+  }
 
   Future<String> _mediaFirePage(String url) async {
     final response = await _dio.get<String>(

@@ -39,6 +39,9 @@ class CatalogueSource implements AnimeSource {
   static const int _pageSize = 30;
   static const int _featuredPageSize = 24;
 
+  /// How many mirrors are read at the same time.
+  static const int _resolveBatch = 4;
+
   final SearchIndexClient _index;
   final FirestoreClient _firestore;
   final VideoExtraction _extraction;
@@ -382,12 +385,22 @@ class CatalogueSource implements AnimeSource {
       return _qualityRank(b.quality).compareTo(_qualityRank(a.quality));
     });
 
+    // Every published mirror is read at the same time, in small batches so a
+    // long list never floods the hosts. Reading them one by one made the
+    // server list and the first frame arrive late.
     final servers = <VideoServer>[];
-    for (final entry in entries) {
-      final flavor = _classify(entry);
-      final streams = await _resolve(flavor, entry);
-      if (streams.isEmpty) continue;
-      servers.add(VideoServer(streams: streams));
+    for (int start = 0; start < entries.length; start += _resolveBatch) {
+      final int end = (start + _resolveBatch).clamp(0, entries.length);
+      final List<List<VideoStream>> batch = await Future.wait(<
+        Future<List<VideoStream>>
+      >[
+        for (final entry in entries.sublist(start, end))
+          _resolveSafely(_classify(entry), entry),
+      ]);
+      for (final streams in batch) {
+        if (streams.isEmpty) continue;
+        servers.add(VideoServer(streams: streams));
+      }
     }
     if (servers.isEmpty) throw const NoServersFailure();
     return servers;
@@ -647,7 +660,32 @@ class CatalogueSource implements AnimeSource {
     );
   }
 
-  Future<List<VideoStream>> _resolve(_Flavor flavor, _ServerEntry entry) async {
+  /// The referer and origin one link expects: its own site.
+  static Map<String, String> _headersFor(String url) {
+    final Uri? uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return const <String, String>{};
+    final String origin = '${uri.scheme}://${uri.host}';
+    return <String, String>{'Referer': '$origin/', 'Origin': origin};
+  }
+
+  /// Reads one mirror, and reports a broken one as an empty answer so the
+  /// rest of the batch still lands.
+  Future<List<VideoStream>> _resolveSafely(
+    _Flavor flavor,
+    _ServerEntry entry,
+  ) async {
+    try {
+      return await _resolve(flavor, entry);
+    } on Object catch (error) {
+      _log('server-link', error);
+      return const <VideoStream>[];
+    }
+  }
+
+  Future<List<VideoStream>> _resolve(
+    _Flavor flavor,
+    _ServerEntry entry,
+  ) async {
     final quality = entry.quality;
     switch (flavor) {
       case _Flavor.pixelDrain:
@@ -667,13 +705,13 @@ class CatalogueSource implements AnimeSource {
       case _Flavor.direct:
         final target = entry.link.isNotEmpty ? entry.link : entry.directLink;
         if (target == null || target.isEmpty) return const [];
+        // Headers are built from the link's own host. A foreign referer made
+        // hosts reject the rendition, so the episode never started.
+        final Map<String, String> headers = _headersFor(target);
         if (target.contains('.m3u8')) {
           final variants = await _extraction.hlsLadder(
             target,
-            headers: <String, String>{
-              'Referer': 'https://cartoony.net/',
-              'Origin': 'https://cartoony.net',
-            },
+            headers: headers,
             quality: quality,
           );
           if (variants.isNotEmpty) return variants;

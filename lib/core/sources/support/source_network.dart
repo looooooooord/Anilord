@@ -175,6 +175,7 @@ class SourceNetwork {
     String? cancelTag,
     RequestPriority priority = RequestPriority.visible,
     Duration timeout = const Duration(seconds: 10),
+    int? attempts,
   }) {
     if (cancelTag != null && _cancelled.contains(cancelTag)) {
       return Future<T>.error(const UnexpectedFailure());
@@ -190,6 +191,7 @@ class SourceNetwork {
       sourceId: sourceId,
       priority: priority,
       timeout: timeout,
+      attempts: attempts,
       run: run,
       cancelTag: cancelTag,
     );
@@ -214,12 +216,13 @@ class SourceNetwork {
     required Duration timeout,
     required Future<T> Function() run,
     String? cancelTag,
+    int? attempts,
   }) async {
     final SourcePolicy policy = policyFor(sourceId);
     final _SourceGate gate = _gateOf(sourceId);
-    final int attempts = policy.maxAttempts < 1 ? 1 : policy.maxAttempts;
+    final int tries = (attempts ?? policy.maxAttempts).clamp(1, 5);
     Object? lastError;
-    for (int attempt = 0; attempt < attempts; attempt++) {
+    for (int attempt = 0; attempt < tries; attempt++) {
       if (cancelTag != null && _cancelled.contains(cancelTag)) {
         throw const UnexpectedFailure();
       }
@@ -249,7 +252,7 @@ class SourceNetwork {
         } else {
           gate.resetSuccess();
         }
-        if (attempt + 1 >= attempts || !transient) rethrow;
+        if (attempt + 1 >= tries || !transient) rethrow;
         final int jitterMs = (policy.retryBaseDelay.inMilliseconds * jitter())
             .round();
         await _delay(

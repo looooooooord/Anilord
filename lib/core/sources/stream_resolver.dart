@@ -101,10 +101,14 @@ class StreamResolver {
   final Dio _dio;
 
   static const Duration _cacheTtl = Duration(minutes: 4);
-  static const Duration _probeTimeout = Duration(seconds: 4);
-  static const int _streamsPerServer = 6;
-  static const int _serversLimit = 8;
+  static const Duration _probeTimeout = Duration(seconds: 3);
+  static const int _streamsPerServer = 4;
+  static const int _serversLimit = 6;
   static const int _cacheLimit = 24;
+
+  /// After the first mirror answers, the others get this short window to
+  /// answer too. Without it the player waits for the slowest mirror.
+  static const Duration _firstAnswerGrace = Duration(milliseconds: 700);
 
   final Map<String, _CachedServers> _cache = <String, _CachedServers>{};
   final Map<String, Future<List<ResolvedServer>>> _inflight =
@@ -126,14 +130,11 @@ class StreamResolver {
       if (pending != null) return pending;
     }
 
-    final Future<List<ResolvedServer>> work = _build(ref);
+    // The builder answers as soon as one mirror is verified and keeps probing
+    // the rest; it caches the early answer and the complete one itself.
+    final Future<List<ResolvedServer>> work = _build(ref, key);
     _inflight[key] = work;
-    return work.whenComplete(() => _inflight.remove(key)).then((
-      List<ResolvedServer> servers,
-    ) {
-      if (servers.isNotEmpty) _store(key, servers);
-      return servers;
-    });
+    return work.whenComplete(() => _inflight.remove(key));
   }
 
   /// Drops every cached answer, used when the sources change.
@@ -142,7 +143,7 @@ class StreamResolver {
     _inflight.clear();
   }
 
-  Future<List<ResolvedServer>> _build(EpisodeRef ref) async {
+  Future<List<ResolvedServer>> _build(EpisodeRef ref, String key) async {
     List<VideoServer> servers;
     try {
       servers = await _load(ref);
@@ -151,16 +152,63 @@ class StreamResolver {
       return const <ResolvedServer>[];
     }
 
-    final Iterable<VideoServer> limited = servers
+    final List<VideoServer> limited = servers
         .where((VideoServer server) => !server.isEmpty)
-        .take(_serversLimit);
-    final List<ResolvedServer> resolved = await Future.wait(
-      limited.map(_resolveServer),
+        .take(_serversLimit)
+        .toList(growable: false);
+    if (limited.isEmpty) return const <ResolvedServer>[];
+
+    final List<ResolvedServer?> slots = List<ResolvedServer?>.filled(
+      limited.length,
+      null,
     );
-    return <ResolvedServer>[
-      for (final ResolvedServer server in resolved)
-        if (!server.isEmpty) server,
+    final Completer<List<ResolvedServer>> answer =
+        Completer<List<ResolvedServer>>();
+    int remaining = limited.length;
+    Timer? grace;
+
+    List<ResolvedServer> ready() => <ResolvedServer>[
+      for (final ResolvedServer? server in slots)
+        if (server != null && !server.isEmpty) server,
     ];
+
+    void settle() {
+      if (answer.isCompleted) return;
+      final List<ResolvedServer> now = ready();
+      if (now.isEmpty) return;
+      grace ??= Timer(_firstAnswerGrace, () {
+        if (answer.isCompleted) return;
+        final List<ResolvedServer> early = ready();
+        if (early.isNotEmpty) {
+          _store(key, early);
+          answer.complete(early);
+        }
+      });
+    }
+
+    for (int index = 0; index < limited.length; index++) {
+      final int slot = index;
+      unawaited(
+        _resolveServer(limited[index])
+            .then((ResolvedServer server) => slots[slot] = server)
+            .catchError((Object error) {
+              _log('server', error);
+              return const ResolvedServer(streams: <ResolvedStream>[]);
+            })
+            .whenComplete(() {
+              remaining--;
+              if (remaining > 0) {
+                settle();
+                return;
+              }
+              grace?.cancel();
+              final List<ResolvedServer> full = ready();
+              if (full.isNotEmpty) _store(key, full);
+              if (!answer.isCompleted) answer.complete(full);
+            }),
+      );
+    }
+    return answer.future;
   }
 
   Future<ResolvedServer> _resolveServer(VideoServer server) async {
@@ -184,6 +232,9 @@ class StreamResolver {
   /// length and range support. Returns null when the host answers with a page,
   /// an error, or nothing at all.
   Future<ResolvedStream?> _probe(VideoStream stream) async {
+    // A playlist rarely answers HEAD, so it is asked with a one-byte range
+    // only; a plain file is asked with HEAD first and the range second. Two
+    // timeouts in a row are what made servers feel slow to appear.
     if (stream.url.isEmpty) return null;
     final Uri uri = Uri.tryParse(stream.url) ?? Uri();
     if (!uri.hasScheme || (uri.scheme != 'http' && uri.scheme != 'https')) {
@@ -199,9 +250,12 @@ class StreamResolver {
             'application/dash+xml,application/octet-stream,*/*',
     };
 
-    final Response<void>? head = await _head(stream.url, headers);
-    if (head != null && _isMedia(head, stream.url)) {
-      return _describe(head, stream);
+    final bool playlist = _looksLikePlaylist(stream.url);
+    if (!playlist) {
+      final Response<void>? head = await _head(stream.url, headers);
+      if (head != null && _isMedia(head, stream.url)) {
+        return _describe(head, stream);
+      }
     }
 
     final Response<void>? ranged = await _ranged(stream.url, headers);
@@ -209,6 +263,11 @@ class StreamResolver {
       return _describe(ranged, stream);
     }
     return null;
+  }
+
+  static bool _looksLikePlaylist(String url) {
+    final String lower = url.toLowerCase();
+    return lower.contains('.m3u8') || lower.contains('.mpd');
   }
 
   Future<Response<void>?> _head(String url, Map<String, String> headers) async {
