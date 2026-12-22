@@ -4,10 +4,21 @@ import 'dart:io';
 
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
+import 'package:anilord/features/notifications/domain/notification_report.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+
+/// Replaces the platform plugin in tests; matches `plugin.show` parameters.
+typedef NotificationShowOverride =
+    Future<void> Function({
+      required int id,
+      String? title,
+      String? body,
+      String? payload,
+      required NotificationDetails notificationDetails,
+    });
 
 /// Shows the two kinds of episode notification and turns a tap into a route.
 ///
@@ -36,8 +47,25 @@ class NotificationService {
   String _updatesChannelName = '';
   bool _ready = false;
   Future<bool>? _permission;
+  NotificationShowOverride? _showOverride;
+  Future<String?> Function(String url)? _coverOverride;
+  bool? _enabledOverride;
 
   bool get isReady => _ready;
+
+  /// Test seam: replaces the platform plugin, the permission and the cover
+  /// downloader. Calling it without arguments clears every override.
+  void debugConfigure({
+    bool? ready,
+    bool? enabled,
+    Future<String?> Function(String url)? cover,
+    NotificationShowOverride? show,
+  }) {
+    if (ready != null) _ready = ready;
+    _enabledOverride = enabled;
+    _coverOverride = cover;
+    _showOverride = show;
+  }
 
   Future<void> initialize({
     required String episodesChannelName,
@@ -93,6 +121,7 @@ class NotificationService {
       ),
     );
     _ready = true;
+    DiagnosticsLog.instance.event('notify', 'service ready');
   }
 
   /// One card that tells the user a newer build is published.
@@ -356,6 +385,8 @@ class NotificationService {
   /// Whether the system will actually show a notification right now: the
   /// permission, the channel and the app's own switch all have to agree.
   Future<bool> areEnabled() async {
+    final bool? override = _enabledOverride;
+    if (override != null) return override;
     try {
       final AndroidFlutterLocalNotificationsPlugin? android = _plugin
           .resolvePlatformSpecificImplementation<
@@ -368,19 +399,81 @@ class NotificationService {
     }
   }
 
+  /// The channels the system knows right now, with their importance and
+  /// whether the user turned them off. Missing channels are reported later by
+  /// the diagnostics page.
+  Future<List<NotificationChannelStatus>> channelStatuses() async {
+    final List<NotificationChannelStatus> result =
+        <NotificationChannelStatus>[];
+    try {
+      final AndroidFlutterLocalNotificationsPlugin? android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      final List<AndroidNotificationChannel> channels =
+          await android?.getNotificationChannels() ??
+          const <AndroidNotificationChannel>[];
+      for (final AndroidNotificationChannel channel in channels) {
+        if (!_knownChannels.contains(channel.id)) continue;
+        result.add(
+          NotificationChannelStatus(
+            id: channel.id,
+            name: channel.name,
+            importance: channel.importance.name,
+            blocked: channel.importance == Importance.none,
+            exists: true,
+          ),
+        );
+      }
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
+    }
+    return result;
+  }
+
+  static const Set<String> _knownChannels = <String>{
+    episodesChannelId,
+    libraryChannelId,
+    downloadsChannelId,
+    updatesChannelId,
+  };
+
   /// A notification is dropped only when the system itself refuses it.
   ///
-  /// The switch is re-read instead of being remembered: a user who turns the
-  /// permission on in the system settings gets the very next card, without a
-  /// restart. Android silently refuses a second runtime request, so asking
-  /// again never opens a dialog the user has already answered.
+  /// The permission is re-read instead of being remembered: a user who turns
+  /// it on in the system settings gets the very next card, without a restart.
+  /// Android silently refuses a second runtime request, so asking again never
+  /// opens a dialog the user has already answered.
   Future<bool> _ensureReady() async {
-    if (_ready) return true;
-    if (await areEnabled()) {
-      _ready = true;
-      return true;
+    if (!_ready) return false;
+    return areEnabled();
+  }
+
+  Future<void> _show({
+    required int id,
+    String? title,
+    String? body,
+    String? payload,
+    required NotificationDetails notificationDetails,
+  }) async {
+    final NotificationShowOverride? override = _showOverride;
+    if (override != null) {
+      await override(
+        id: id,
+        title: title,
+        body: body,
+        payload: payload,
+        notificationDetails: notificationDetails,
+      );
+      return;
     }
-    return false;
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      payload: payload,
+      notificationDetails: notificationDetails,
+    );
   }
 
   /// Asks for the Android 13+ permission. Older devices answer yes.
@@ -435,22 +528,28 @@ class NotificationService {
     }
   }
 
-  /// An episode of a title in «أُشاهده» or «سأشاهده قريباً», with its cover.
-  Future<void> showLibraryEpisode({
+  /// One episode card. A library title gets the louder channel, the big cover
+  /// and the «شاهد الآن» action; the others get the regular episode channel.
+  /// Returns true only when the system accepted the card.
+  Future<bool> showLibraryEpisode({
     required int id,
     required String title,
     required String body,
     required String coverUrl,
     required String route,
     bool highPriority = true,
+    String watchLabel = '',
   }) async {
-    if (!await _ensureReady()) return;
+    if (!await _ensureReady()) {
+      DiagnosticsLog.instance.event('notify', 'episode dropped: not allowed');
+      return false;
+    }
     final String? cover = await _coverFile(coverUrl);
     final AndroidBitmap<Object>? bitmap = cover == null
         ? null
         : FilePathAndroidBitmap(cover);
     try {
-      await _plugin.show(
+      await _show(
         id: id,
         title: title,
         body: body,
@@ -473,24 +572,36 @@ class NotificationService {
                     showBigPictureWhenCollapsed: true,
                   ),
             largeIcon: bitmap,
+            actions: highPriority && watchLabel.isNotEmpty
+                ? <AndroidNotificationAction>[
+                    AndroidNotificationAction(
+                      'watch',
+                      watchLabel,
+                      showsUserInterface: true,
+                      cancelNotification: true,
+                    ),
+                  ]
+                : null,
             color: const Color(0xFFF50417),
           ),
         ),
       );
-    } on Object {
-      // A missing image never blocks the notification itself.
+      return true;
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
+      return false;
     }
   }
 
-  /// The grouped summary of everything not in the library.
-  Future<void> showDigest({
+  /// The grouped summary of everything beyond the per-check cap.
+  Future<bool> showDigest({
     required String title,
     required List<String> lines,
     required String route,
   }) async {
-    if (!await _ensureReady()) return;
+    if (!await _ensureReady()) return false;
     try {
-      await _plugin.show(
+      await _show(
         id: 9001,
         title: title,
         body: lines.isEmpty ? null : lines.join(' • '),
@@ -507,8 +618,10 @@ class NotificationService {
           ),
         ),
       );
-    } on Object {
-      // Nothing to retry; the next check delivers the later episodes.
+      return true;
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
+      return false;
     }
   }
 
@@ -560,17 +673,37 @@ class NotificationService {
   }
 
   /// Downloads the cover once into the cache, for the expanded notification.
+  /// A slow or broken image gives up quickly and never blocks the card.
   Future<String?> _coverFile(String url) async {
     if (url.isEmpty) return null;
-    HttpClient? client;
+    final Future<String?> Function(String url)? override = _coverOverride;
+    if (override != null) {
+      try {
+        return await override(url);
+      } on Object {
+        return null;
+      }
+    }
     try {
-      final Directory directory = await getTemporaryDirectory();
-      final File file = File(
-        '${directory.path}/anilord_notify_${url.hashCode}.img',
+      return await _downloadCover(url).timeout(
+        const Duration(seconds: 8),
+        onTimeout: () => null,
       );
-      if (await file.exists() && await file.length() > 0) return file.path;
+    } on Object {
+      return null;
+    }
+  }
 
-      client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  Future<String?> _downloadCover(String url) async {
+    final Directory directory = await getTemporaryDirectory();
+    final File file = File(
+      '${directory.path}/anilord_notify_${url.hashCode}.img',
+    );
+    if (await file.exists() && await file.length() > 0) return file.path;
+
+    final HttpClient client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 6);
+    try {
       final HttpClientRequest request = await client.getUrl(Uri.parse(url));
       final HttpClientResponse response = await request.close();
       if (response.statusCode != HttpStatus.ok) return null;
@@ -581,10 +714,8 @@ class NotificationService {
       if (bytes.isEmpty) return null;
       await file.writeAsBytes(bytes, flush: true);
       return file.path;
-    } on Object {
-      return null;
     } finally {
-      client?.close(force: true);
+      client.close(force: true);
     }
   }
 }

@@ -28,6 +28,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 AnimeRepository buildAnimeRepository({
   SourceConfig config = SourceConfig.bundled,
   ContentGate Function()? gate,
+  void Function(String sourceId, bool ok, int items)? onFeedSource,
 }) {
   final extraction = VideoExtraction(SourceHttp.mediaClient());
   final firestore = FirestoreClient(SourceHttp.jsonClient());
@@ -65,6 +66,7 @@ AnimeRepository buildAnimeRepository({
   return AnimeRepository(
     sources: List<AnimeSource>.unmodifiable(sources),
     gate: gate,
+    onFeedSource: onFeedSource,
   );
 }
 

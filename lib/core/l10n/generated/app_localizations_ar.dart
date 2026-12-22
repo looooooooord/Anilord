@@ -1557,6 +1557,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get movieAvailableBanner => 'فيلم متوفر الآن 🎉🎉';
+
+  @override
   String get notificationFromLibrary => 'من مكتبتك';
 
   @override

@@ -22,6 +22,24 @@ class EpisodeAlert {
   /// The stable key that stops the same episode from notifying twice, even
   /// after a restart, a source flap or a cleared cache.
   String get key => '$workId|$episodeId';
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'workId': workId,
+    'episodeId': episodeId,
+    'title': title,
+    'episodeNumber': episodeNumber,
+    'coverUrl': coverUrl,
+    'isMovie': isMovie,
+  };
+
+  static EpisodeAlert fromJson(Map<String, Object?> json) => EpisodeAlert(
+    workId: json['workId']?.toString() ?? '',
+    episodeId: json['episodeId']?.toString() ?? '',
+    title: json['title']?.toString() ?? '',
+    episodeNumber: (json['episodeNumber'] as num?)?.toInt() ?? 0,
+    coverUrl: json['coverUrl']?.toString() ?? '',
+    isMovie: json['isMovie'] == true,
+  );
 }
 
 /// What one check is allowed to show.
@@ -39,7 +57,7 @@ class AlertPlan {
 }
 
 /// The most individual notifications one check may raise.
-const int kMaxIndividualAlerts = 5;
+const int kMaxIndividualAlerts = 3;
 
 /// The episodes that appeared after the baseline.
 ///

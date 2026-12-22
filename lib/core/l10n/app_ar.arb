@@ -789,6 +789,7 @@
   "downloadSelectTitle": "اختيار الحلقات",
   "downloadSelectQuality": "الجودة",
   "episodeAvailableBanner": "الحلقة {number} متوفرة الآن 🎉🎉",
+  "movieAvailableBanner": "فيلم متوفر الآن 🎉🎉",
   "notificationFromLibrary": "من مكتبتك",
   "@episodeAvailableBanner": {
     "placeholders": {

@@ -18,6 +18,11 @@ Future<void> addToNotificationInbox(
   int limit = kNotificationInboxLimit,
 }) async {
   if (notification.id.isEmpty) return;
+  try {
+    await preferences.reload();
+  } on Object {
+    // Keep the cached copy when the platform cannot reload.
+  }
   final List<String> current =
       preferences.getStringList(StorageKeys.notificationInbox) ??
       const <String>[];

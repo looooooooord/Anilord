@@ -2828,6 +2828,12 @@ abstract class AppLocalizations {
   /// **'الحلقة {number} متوفرة الآن 🎉🎉'**
   String episodeAvailableBanner(int number);
 
+  /// No description provided for @movieAvailableBanner.
+  ///
+  /// In ar, this message translates to:
+  /// **'فيلم متوفر الآن 🎉🎉'**
+  String get movieAvailableBanner;
+
   /// No description provided for @notificationFromLibrary.
   ///
   /// In ar, this message translates to:

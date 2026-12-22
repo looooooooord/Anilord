@@ -32,6 +32,7 @@ class AnimeRepository {
     SourceNetwork? network,
     this.timeout = const Duration(seconds: 10),
     ContentGate Function()? gate,
+    this.onFeedSource,
   }) : _sources = List<AnimeSource>.unmodifiable(sources),
        _gateOf = gate ?? (() => ContentGate.open),
        _contentCache = cache ?? ContentCache(),
@@ -42,6 +43,10 @@ class AnimeRepository {
   final ContentCache _contentCache;
   final SourceNetwork _network;
   final Duration timeout;
+
+  /// Reports one catalogue's first-page feed answer for diagnostics. The id
+  /// stays inside the app and is never shown to the user.
+  final void Function(String sourceId, bool ok, int items)? onFeedSource;
 
   /// Cache namespace/key scope: enabled sources plus the +18 gate state, so a
   /// disabled source or a hidden work can never be served from a stale key.
@@ -127,18 +132,29 @@ class AnimeRepository {
   /// The catalogues behind this repository.
   List<AnimeSource> get sources => _sources;
 
-  Future<PagedResult<LatestEpisode>> latestEpisodes() async {
-    final PagedResult<LatestEpisode>? cached = await cachedLatest();
-    if (cached != null && cached.items.isNotEmpty) {
-      final CacheRecord<List<LatestEpisode>>? fresh = await _readLatestCache();
-      if (fresh != null &&
-          fresh.isFresh(ContentCacheKind.latest, DateTime.now())) {
-        return cached;
+  Future<PagedResult<LatestEpisode>> latestEpisodes({
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh) {
+      final PagedResult<LatestEpisode>? cached = await cachedLatest();
+      if (cached != null && cached.items.isNotEmpty) {
+        final CacheRecord<List<LatestEpisode>>? fresh = await
+            _readLatestCache();
+        if (fresh != null &&
+            fresh.isFresh(ContentCacheKind.latest, DateTime.now())) {
+          return cached;
+        }
       }
     }
     final PagedResult<LatestEpisode> result = await _latest.load(next: false);
-    if (result.items.isNotEmpty) unawaited(_writeLatestCache(result));
-    return result;
+    if (result.items.isNotEmpty) {
+      unawaited(_writeLatestCache(result));
+      return result;
+    }
+    // A failed live request still leaves the last usable page, so a temporary
+    // outage is not reported as an empty feed.
+    final PagedResult<LatestEpisode>? fallback = await cachedLatest();
+    return fallback ?? result;
   }
 
   Future<void> _writeLatestCache(PagedResult<LatestEpisode> snapshot) =>
@@ -1060,6 +1076,13 @@ class _Feed<T extends Object> {
       dedupeKey: '$feedKey|$page',
       priority: page == 0 ? RequestPriority.visible : RequestPriority.prefetch,
     );
+    if (page == 0) {
+      _repository.onFeedSource?.call(
+        sourceId,
+        result != null,
+        result?.items.length ?? 0,
+      );
+    }
     if (result == null) {
       // A catalogue that failed keeps its previous items, and no further
       // page is requested from it.

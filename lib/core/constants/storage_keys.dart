@@ -33,6 +33,9 @@ abstract final class StorageKeys {
   static const String notificationPreferences = 'notifications.preferences';
   static const String notificationSeenEpisodes = 'notifications.seenEpisodes';
   static const String notificationPrimed = 'notifications.primed';
+  static const String notificationLastRun = 'notifications.lastRun';
+  static const String notificationDiagnostics = 'notifications.diagnostics';
+  static const String notificationSchedule = 'notifications.schedule';
   static const String notificationQueue = 'notifications.queue';
   static const String notificationInbox = 'notifications.inbox';
   static const String libraryAlertIndex = 'notifications.libraryIndex';

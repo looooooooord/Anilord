@@ -190,6 +190,8 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
     language == 'en' ? const Locale('en') : const Locale('ar'),
   );
 
+  // Each step is guarded on its own: a missing plugin, channel or icon must
+  // never stop scheduling, the permission request or the tap handler.
   try {
     await NotificationService.instance.initialize(
       episodesChannelName: l10n.notificationNewEpisodesChannel,
@@ -197,6 +199,11 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
       downloadsChannelName: l10n.downloadNotificationChannel,
       updatesChannelName: l10n.updateNotificationChannel,
     );
+  } on Object catch (error) {
+    DiagnosticsLog.instance.error('notify', error);
+  }
+
+  try {
     final NotificationPreferences alerts = NotificationPreferences.load(
       preferences,
     );
@@ -209,33 +216,40 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
       await NotificationService.instance.requestPermission();
     }
     await NotificationRunner.flushIfDue(preferences);
-    // The library index is written by the app once its entries load, which
-    // happens after this point; read the box directly so the first check
-    // already knows which titles are in «أُشاهده» / «سأشاهده قريباً».
-    try {
-      if (Hive.isBoxOpen('library_entries')) {
-        final Box<dynamic> libraryBox = Hive.box<dynamic>('library_entries');
-        final List<LibraryEntry> entries = <LibraryEntry>[
-          for (final Object? value in libraryBox.values)
-            if (value is Map)
-              LibraryEntry.fromJson(
-                value.map<String, Object?>(
-                  (Object? key, Object? value) =>
-                      MapEntry<String, Object?>(key.toString(), value),
-                ),
+  } on Object catch (error) {
+    DiagnosticsLog.instance.error('notify', error);
+  }
+
+  // The library index is written by the app once its entries load, which
+  // happens after this point; read the box directly so the first check
+  // already knows which titles are in «مكتبتي».
+  try {
+    if (Hive.isBoxOpen('library_entries')) {
+      final Box<dynamic> libraryBox = Hive.box<dynamic>('library_entries');
+      final List<LibraryEntry> entries = <LibraryEntry>[
+        for (final Object? value in libraryBox.values)
+          if (value is Map)
+            LibraryEntry.fromJson(
+              value.map<String, Object?>(
+                (Object? key, Object? value) =>
+                    MapEntry<String, Object?>(key.toString(), value),
               ),
-        ];
-        await updateLibraryAlertIndex(preferences, entries);
-      }
-    } on Object {
-      // The index is refreshed again when the library loads.
+            ),
+      ];
+      await updateLibraryAlertIndex(preferences, entries);
     }
-    // The newest episodes reach the shade as the app opens; waiting for the
-    // periodic check would leave a fresh launch silent.
-    unawaited(NotificationRunner.checkNow(preferences));
+  } on Object catch (error) {
+    // The index is refreshed again when the library loads.
+    DiagnosticsLog.instance.error('notify', error);
+  }
+
+  // The newest episodes reach the shade as the app opens; waiting for the
+  // periodic check would leave a fresh launch silent.
+  unawaited(NotificationRunner.checkNow(preferences));
+  try {
     await NotificationService.instance.consumeLaunch();
-  } on Object {
-    // Notifications are an extra; the app itself always starts.
+  } on Object catch (error) {
+    DiagnosticsLog.instance.error('notify', error);
   }
 }
 

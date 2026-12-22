@@ -740,6 +740,7 @@
   "downloadSelectTitle": "Choose episodes",
   "downloadSelectQuality": "Quality",
   "episodeAvailableBanner": "Episode {number} is now available 🎉🎉",
+  "movieAvailableBanner": "New movie available now 🎉🎉",
   "notificationFromLibrary": "From your library",
   "@episodeAvailableBanner": {
     "placeholders": {

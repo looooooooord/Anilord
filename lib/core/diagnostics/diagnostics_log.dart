@@ -32,7 +32,7 @@ class DiagnosticsLog {
 
   /// Opens the file, trims an old oversized log and starts watching the first
   /// minute of frames. Any failure leaves the app untouched.
-  Future<void> initialize({Directory? directory}) async {
+  Future<void> initialize({Directory? directory, bool watchFrames = true}) async {
     if (_started) return;
     _started = true;
     try {
@@ -44,7 +44,8 @@ class DiagnosticsLog {
       if (!await base.exists()) await base.create(recursive: true);
       _file = File('${base.path}/anilord.log');
       await _trim();
-      _attachFrames();
+      // The background isolate has no frame loop; it only appends events.
+      if (watchFrames) _attachFrames();
       event('app', 'start');
     } on Object {
       _file = null;

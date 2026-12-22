@@ -122,6 +122,11 @@ class NotificationStore {
 
   /// Folds in what the background check recorded while the app was away.
   Future<void> mergeInbox() async {
+    try {
+      await _preferences.reload();
+    } on Object {
+      // Keep the cached copy when the platform cannot reload.
+    }
     final List<String> raw =
         _preferences.getStringList(StorageKeys.notificationInbox) ??
         const <String>[];

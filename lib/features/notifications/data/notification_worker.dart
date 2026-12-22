@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -14,10 +15,15 @@ import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/notifications/data/notification_ids.dart';
 import 'package:anilord/features/notifications/data/notification_inbox.dart';
+import 'package:anilord/features/notifications/data/notification_run_store.dart';
 import 'package:anilord/features/notifications/data/notification_service.dart';
+import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/domain/alert_rules.dart';
+import 'package:anilord/features/notifications/domain/alert_text.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
+import 'package:anilord/features/notifications/domain/notification_check.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
+import 'package:anilord/features/notifications/domain/notification_report.dart';
 import 'package:anilord/features/sync/data/sync_scheduler.dart';
 import 'package:anilord/features/sync/domain/sync_mode.dart';
 import 'package:flutter/widgets.dart';
@@ -27,6 +33,13 @@ import 'package:workmanager/workmanager.dart';
 const String _checkTask = 'anilord_episode_check';
 const String _flushTask = 'anilord_episode_flush';
 
+/// How often the periodic check runs. Android's minimum for periodic work is
+/// fifteen minutes; twenty keeps the feed fresh without draining the battery.
+const Duration kNotificationCheckInterval = Duration(minutes: 20);
+
+/// The most queued episodes held while quiet hours are on.
+const int kMaxQueuedAlerts = 60;
+
 /// The entry point workmanager calls in its own isolate.
 @pragma('vm:entry-point')
 void notificationCallbackDispatcher() {
@@ -34,29 +47,111 @@ void notificationCallbackDispatcher() {
     try {
       WidgetsFlutterBinding.ensureInitialized();
       DartPluginRegistrant.ensureInitialized();
+      // The background isolate has no frame loop, so the log only appends.
+      await DiagnosticsLog.instance.initialize(watchFrames: false);
+      DiagnosticsLog.instance.event('notify', 'task=$task');
       if (task == SyncModeX.taskName) {
         await SyncBackgroundRunner.run();
         return true;
       }
       await NotificationRunner.run(flushOnly: task == _flushTask);
-    } on Object {
-      // A failed check simply runs again on the next period.
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+    } finally {
+      await DiagnosticsLog.instance.flush();
     }
     return true;
   });
 }
 
+/// The background-work plugin behind [NotificationScheduler]. Tests swap it
+/// for a fake to check the registration calls without touching WorkManager.
+abstract interface class NotificationTaskBackend {
+  Future<void> initialize(Function callback);
+
+  Future<void> registerPeriodic({
+    required String uniqueName,
+    required String taskName,
+    required Duration frequency,
+    required bool requiresBatteryNotLow,
+    required bool update,
+  });
+
+  Future<void> cancel(String uniqueName);
+
+  Future<void> registerOneOff({
+    required String uniqueName,
+    required String taskName,
+    required Duration initialDelay,
+  });
+}
+
+final class _WorkmanagerBackend implements NotificationTaskBackend {
+  const _WorkmanagerBackend();
+
+  @override
+  Future<void> initialize(Function callback) => Workmanager().initialize(callback);
+
+  @override
+  Future<void> registerPeriodic({
+    required String uniqueName,
+    required String taskName,
+    required Duration frequency,
+    required bool requiresBatteryNotLow,
+    required bool update,
+  }) => Workmanager().registerPeriodicTask(
+    uniqueName,
+    taskName,
+    frequency: frequency,
+    constraints: Constraints(
+      networkType: NetworkType.connected,
+      requiresBatteryNotLow: requiresBatteryNotLow,
+    ),
+    existingWorkPolicy: update
+        ? ExistingPeriodicWorkPolicy.update
+        : ExistingPeriodicWorkPolicy.keep,
+  );
+
+  @override
+  Future<void> cancel(String uniqueName) =>
+      Workmanager().cancelByUniqueName(uniqueName);
+
+  @override
+  Future<void> registerOneOff({
+    required String uniqueName,
+    required String taskName,
+    required Duration initialDelay,
+  }) => Workmanager().registerOneOffTask(
+    uniqueName,
+    taskName,
+    initialDelay: initialDelay,
+    constraints: Constraints(networkType: NetworkType.connected),
+    existingWorkPolicy: ExistingWorkPolicy.replace,
+  );
+}
+
 /// Registers and cancels the periodic check as the switches change.
+///
+/// The unique name plus the update policy make repeated calls idempotent: one
+/// task exists, its next run time is preserved, and app starts never reset it.
 abstract final class NotificationScheduler {
+  static NotificationTaskBackend backend = const _WorkmanagerBackend();
   static bool _initialized = false;
+
+  /// Test seam: swaps the background-work plugin and brings the state back to
+  /// the very first launch, so registration can be checked without a device.
+  static void debugReset({NotificationTaskBackend? replace}) {
+    backend = replace ?? const _WorkmanagerBackend();
+    _initialized = false;
+  }
 
   static Future<void> initialize() async {
     if (_initialized) return;
     try {
-      await Workmanager().initialize(notificationCallbackDispatcher);
+      await backend.initialize(notificationCallbackDispatcher);
       _initialized = true;
-    } on Object {
-      // Without workmanager the app still runs; alerts resume next launch.
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
     }
   }
 
@@ -65,23 +160,39 @@ abstract final class NotificationScheduler {
     await initialize();
     if (!_initialized) return;
     try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
       if (preferences.anyEnabled) {
-        await Workmanager().registerPeriodicTask(
-          _checkTask,
-          _checkTask,
-          frequency: const Duration(minutes: 20),
-          constraints: Constraints(
-            networkType: NetworkType.connected,
-            requiresBatteryNotLow: true,
+        await backend.registerPeriodic(
+          uniqueName: _checkTask,
+          taskName: _checkTask,
+          frequency: kNotificationCheckInterval,
+          requiresBatteryNotLow: true,
+          update: true,
+        );
+        await NotificationScheduleStore(prefs).save(
+          NotificationScheduleState(
+            registered: true,
+            intervalMinutes: kNotificationCheckInterval.inMinutes,
+            registeredAt: DateTime.now(),
           ),
-          existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+        );
+        DiagnosticsLog.instance.event(
+          'notify',
+          'scheduled every ${kNotificationCheckInterval.inMinutes}m',
         );
       } else {
-        await Workmanager().cancelByUniqueName(_checkTask);
-        await Workmanager().cancelByUniqueName(_flushTask);
+        await backend.cancel(_checkTask);
+        await backend.cancel(_flushTask);
+        await NotificationScheduleStore(prefs).save(
+          NotificationScheduleState(
+            registered: false,
+            intervalMinutes: kNotificationCheckInterval.inMinutes,
+          ),
+        );
+        DiagnosticsLog.instance.event('notify', 'scheduling cancelled');
       }
-    } on Object {
-      // The switch stays where the user put it; scheduling retries on launch.
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
     }
   }
 
@@ -90,70 +201,91 @@ abstract final class NotificationScheduler {
     await initialize();
     if (!_initialized) return;
     try {
-      await Workmanager().registerOneOffTask(
-        _flushTask,
-        _flushTask,
+      await backend.registerOneOff(
+        uniqueName: _flushTask,
+        taskName: _flushTask,
         initialDelay: delay,
-        constraints: Constraints(networkType: NetworkType.connected),
-        existingWorkPolicy: ExistingWorkPolicy.replace,
       );
-    } on Object {
-      // The queue is also flushed on the next regular check or app launch.
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
     }
   }
 }
 
 /// The check itself: one page of the latest feed, compared against the
-/// episode handles already seen.
+/// episodes already announced.
 abstract final class NotificationRunner {
+  static bool _running = false;
+
+  /// The periodic task and the quiet-hours flush.
   static Future<void> run({required bool flushOnly}) async {
-    final SharedPreferences preferences = await SharedPreferences.getInstance();
-    final NotificationPreferences settings = NotificationPreferences.load(
-      preferences,
-    );
-    if (!settings.anyEnabled) return;
-
-    await _ensureService(preferences);
-
-    if (flushOnly) {
+    if (_running) return;
+    _running = true;
+    try {
+      final SharedPreferences preferences = await SharedPreferences.getInstance();
+      await _reload(preferences);
+      final NotificationPreferences settings = NotificationPreferences.load(
+        preferences,
+      );
+      if (!settings.anyEnabled) return;
+      await _ensureService(preferences);
+      if (flushOnly) {
+        await _flushIfDue(preferences, settings);
+        return;
+      }
       await _flushIfDue(preferences, settings);
-      return;
+      await _check(preferences, settings, trigger: 'background');
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+    } finally {
+      _running = false;
     }
-
-    await _flushIfDue(preferences, settings);
-    await _check(preferences, settings);
   }
 
   /// The check that runs when the app opens, so the newest episodes are in the
   /// shade without waiting for the next periodic wake-up. It reads the same
   /// «seen» list as the periodic check, so an episode is announced once.
   static Future<void> checkNow(SharedPreferences preferences) async {
-    final NotificationPreferences settings = NotificationPreferences.load(
-      preferences,
-    );
-    if (!settings.anyEnabled) return;
-    await _ensureService(preferences);
-    // The app is in front here, so this is the right moment to ask for the
-    // Android 13+ permission when it was never granted.
+    if (_running) return;
+    _running = true;
     try {
-      if (!await NotificationService.instance.areEnabled()) {
-        await NotificationService.instance.requestPermission();
+      await _reload(preferences);
+      final NotificationPreferences settings = NotificationPreferences.load(
+        preferences,
+      );
+      if (!settings.anyEnabled) return;
+      await _ensureService(preferences);
+      // The app is in front here, so this is the right moment to ask for the
+      // Android 13+ permission when it was never granted.
+      try {
+        if (!await NotificationService.instance.areEnabled()) {
+          await NotificationService.instance.requestPermission();
+        }
+      } on Object catch (error) {
+        DiagnosticsLog.instance.error('notify', error);
       }
-    } on Object {
-      // Without the permission the cards stay off; the check still records.
+      await _flushIfDue(preferences, settings);
+      await _check(preferences, settings, trigger: 'app');
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+    } finally {
+      _running = false;
     }
-    await _flushIfDue(preferences, settings);
-    await _check(preferences, settings);
   }
 
   /// Delivers anything queued by the quiet hours, if they are over.
   static Future<void> flushIfDue(SharedPreferences preferences) async {
-    final NotificationPreferences settings = NotificationPreferences.load(
-      preferences,
-    );
-    if (!settings.anyEnabled) return;
-    await _ensureService(preferences);
-    await _flushIfDue(preferences, settings);
+    try {
+      await _reload(preferences);
+      final NotificationPreferences settings = NotificationPreferences.load(
+        preferences,
+      );
+      if (!settings.anyEnabled) return;
+      await _ensureService(preferences);
+      await _flushIfDue(preferences, settings);
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
+    }
   }
 
   static Future<void> _ensureService(SharedPreferences preferences) async {
@@ -165,8 +297,9 @@ abstract final class NotificationRunner {
         libraryChannelName: l10n.notificationLibraryChannel,
         downloadsChannelName: l10n.downloadNotificationChannel,
       );
-    } on Object {
-      // Notifications stay off for this run.
+    } on Object catch (error) {
+      // Notifications stay off for this run; the diagnostics log says why.
+      DiagnosticsLog.instance.error('notify', error);
     }
   }
 
@@ -185,8 +318,15 @@ abstract final class NotificationRunner {
 
   static Future<void> _check(
     SharedPreferences preferences,
-    NotificationPreferences settings,
-  ) async {
+    NotificationPreferences settings, {
+    required String trigger,
+  }) async {
+    final DateTime now = DateTime.now();
+    final NotificationSeenStore seenStore = NotificationSeenStore(preferences);
+    final NotificationDiagnosticsStore diagnostics = NotificationDiagnosticsStore(
+      preferences,
+    );
+    final NotificationSeen seen = await seenStore.load();
     final ContentGate gate = ContentGate(
       hidesAdult: !(preferences.getBool(StorageKeys.adultContent) ?? false),
     );
@@ -196,76 +336,238 @@ abstract final class NotificationRunner {
         preferences.getString(StorageKeys.contentKinds),
       ),
     );
+    final int disabledByContentType = config.sources.values
+        .where((SourceOverride source) => !source.enabled)
+        .length;
+
+    // The shared gate handles politeness limits, the circuit breaker and
+    // per-source isolation; the observer only remembers each answer for the
+    // diagnostics page, labelled «مصدر 1/2/3».
+    final Map<String, ({bool ok, int items})> observed =
+        <String, ({bool ok, int items})>{};
     final AnimeRepository repository = buildAnimeRepository(
       config: config,
       gate: () => gate,
+      onFeedSource: (String sourceId, bool ok, int items) {
+        observed[sourceId] = (ok: ok, items: items);
+      },
     );
+    final List<SourceRunStatus> statuses = <SourceRunStatus>[];
+    var sourceIndex = 0;
+    for (final source in repository.sources) {
+      sourceIndex++;
+      final ({bool ok, int items})? hit = observed[source.id];
+      statuses.add(
+        SourceRunStatus(
+          label: 'مصدر $sourceIndex',
+          ok: hit?.ok ?? false,
+          items: hit?.items ?? 0,
+        ),
+      );
+    }
+
     final PagedResult<LatestEpisode> feed;
     try {
-      feed = await repository.latestEpisodes();
-    } on Object {
-      return;
-    }
-    final List<LatestEpisode> items = feed.items;
-    if (items.isEmpty) return;
-
-    final bool primed =
-        preferences.getBool(StorageKeys.notificationPrimed) ?? false;
-    final Set<String> seen = <String>{
-      ...?preferences.getStringList(StorageKeys.notificationSeenEpisodes),
-    };
-    final List<LatestEpisode> fresh = <LatestEpisode>[
-      for (final LatestEpisode item in items)
-        if (!seen.contains(item.episodeRef.opaque)) item,
-    ];
-
-    final List<String> nextSeen = <String>{
-      ...seen,
-      for (final LatestEpisode item in items) item.episodeRef.opaque,
-    }.toList();
-    // Keep the history bounded; the feed only ever shows the newest episodes.
-    final List<String> trimmed = nextSeen.length > 600
-        ? nextSeen.sublist(nextSeen.length - 600)
-        : nextSeen;
-    await preferences.setStringList(
-      StorageKeys.notificationSeenEpisodes,
-      trimmed,
-    );
-
-    // The very first run only records the current state.
-    if (!primed) {
-      await preferences.setBool(StorageKeys.notificationPrimed, true);
-      return;
-    }
-    if (fresh.isEmpty) return;
-
-    if (settings.isQuietAt(DateTime.now())) {
-      await _queue(preferences, fresh);
-      await NotificationScheduler.scheduleFlush(
-        settings.quietRemaining(DateTime.now()),
+      // The background check asks the live feed rather than a cached page that
+      // may only be minutes old, so a new episode is never missed.
+      feed = await repository.latestEpisodes(forceRefresh: true);
+    } on Object catch (error, stack) {
+      DiagnosticsLog.instance.error('notify', error, stack);
+      await _recordRun(
+        diagnostics,
+        trigger: trigger,
+        result: 'error',
+        errorType: error.runtimeType.toString(),
+        sources: statuses,
+        counts: NotificationRunCounts(filteredContentType: disabledByContentType),
+        now: now,
       );
       return;
     }
 
-    await _deliver(preferences, settings, fresh);
+    final List<LatestEpisode> items = feed.items;
+    final FreshEpisodes selection = selectFreshEpisodes(
+      items: items,
+      seen: seen.keys,
+      primed: seen.primed,
+      lastRunAt: seen.lastRunAt,
+      now: now,
+      gate: gate,
+      // The app has no incognito mode; the filter stays available for it.
+      incognito: false,
+    );
+
+    // The very first run, and the first run after a long gap, only records the
+    // current feed as the baseline, so installing never floods the user.
+    if (selection.isBaseline) {
+      await seenStore.save(
+        NotificationSeen(
+          primed: true,
+          keys: <String>{...seen.keys, ...?selection.baselineKeys},
+          lastRunAt: now,
+        ),
+      );
+      await _recordRun(
+        diagnostics,
+        trigger: trigger,
+        result: 'baseline',
+        sources: statuses,
+        counts: NotificationRunCounts(
+          itemsFound: items.length,
+          filteredContentType: disabledByContentType,
+          filteredBelowBaseline: selection.skippedAsBaseline,
+        ),
+        now: now,
+      );
+      await _syncStore();
+      return;
+    }
+
+    if (selection.fresh.isEmpty) {
+      await seenStore.save(
+        NotificationSeen(primed: true, keys: seen.keys, lastRunAt: now),
+      );
+      await _recordRun(
+        diagnostics,
+        trigger: trigger,
+        result: 'empty',
+        sources: statuses,
+        counts: NotificationRunCounts(
+          itemsFound: items.length,
+          filteredContentType: disabledByContentType,
+          filteredAdult: selection.filteredAdult,
+          filteredIncognito: selection.filteredIncognito,
+          filteredAlreadyNotified: selection.filteredAlreadyNotified,
+        ),
+        now: now,
+      );
+      await _syncStore();
+      return;
+    }
+
+    if (settings.isQuietAt(now)) {
+      final int queued = await _queue(preferences, selection.fresh, seen.keys);
+      await NotificationScheduler.scheduleFlush(
+        settings.quietRemaining(now),
+      );
+      await seenStore.save(
+        NotificationSeen(primed: true, keys: seen.keys, lastRunAt: now),
+      );
+      await _recordRun(
+        diagnostics,
+        trigger: trigger,
+        result: 'queued',
+        sources: statuses,
+        counts: NotificationRunCounts(
+          itemsFound: items.length,
+          itemsNew: queued,
+          filteredContentType: disabledByContentType,
+          filteredAdult: selection.filteredAdult,
+          filteredIncognito: selection.filteredIncognito,
+          filteredAlreadyNotified: selection.filteredAlreadyNotified,
+        ),
+        now: now,
+      );
+      return;
+    }
+
+    final Set<String> delivered = await _deliver(
+      preferences,
+      settings,
+      selection.fresh,
+    );
+    // Keys enter the seen list only after the system accepted the card, so a
+    // blocked permission or a failed post retries on the next check.
+    await seenStore.save(
+      NotificationSeen(
+        primed: true,
+        keys: <String>{...seen.keys, ...delivered},
+        lastRunAt: now,
+      ),
+    );
+    await _recordRun(
+      diagnostics,
+      trigger: trigger,
+      result: delivered.isEmpty ? 'empty' : 'success',
+      sources: statuses,
+      counts: NotificationRunCounts(
+        itemsFound: items.length,
+        itemsNew: selection.fresh.length,
+        filteredContentType: disabledByContentType,
+        filteredAdult: selection.filteredAdult,
+        filteredIncognito: selection.filteredIncognito,
+        filteredAlreadyNotified: selection.filteredAlreadyNotified,
+        notificationsPosted: delivered.length,
+      ),
+      now: now,
+    );
+    await _syncStore();
   }
 
-  static Future<void> _queue(
+  static Future<NotificationDiagnosticsState> _recordRun(
+    NotificationDiagnosticsStore store, {
+    required String trigger,
+    required String result,
+    String errorType = '',
+    required List<SourceRunStatus> sources,
+    required NotificationRunCounts counts,
+    required DateTime now,
+  }) async {
+    final NotificationDiagnosticsState previous = store.load();
+    final NotificationDiagnosticsState next = NotificationDiagnosticsState(
+      runs: previous.runs + 1,
+      lastRunAt: now,
+      lastResult: result,
+      lastErrorType: errorType,
+      lastTrigger: trigger,
+      lastRun: counts,
+      sources: sources,
+    );
+    await store.save(next);
+    DiagnosticsLog.instance.event(
+      'notify',
+      'run trigger=$trigger result=$result runs=${next.runs} '
+          'sources=${sources.length} items=${counts.itemsFound} '
+          'new=${counts.itemsNew} adult=${counts.filteredAdult} '
+          'incognito=${counts.filteredIncognito} '
+          'dup=${counts.filteredAlreadyNotified} '
+          'baseline=${counts.filteredBelowBaseline} '
+          'posted=${counts.notificationsPosted}'
+          '${errorType.isEmpty ? '' : ' error=$errorType'}',
+    );
+    return next;
+  }
+
+  static Future<int> _queue(
     SharedPreferences preferences,
-    List<LatestEpisode> items,
+    List<EpisodeAlert> alerts,
+    Set<String> seenKeys,
   ) async {
-    final List<Map<String, Object?>> queued = <Map<String, Object?>>[
-      ..._readQueue(preferences),
-      for (final LatestEpisode item in items)
-        <String, Object?>{'item': item.toJson()},
-    ];
-    final List<Map<String, Object?>> bounded = queued.length > 60
-        ? queued.sublist(queued.length - 60)
-        : queued;
+    final List<EpisodeAlert> queued = _alertsFromQueue(
+      _readQueue(preferences),
+    );
+    final Set<String> queuedKeys = <String>{
+      for (final EpisodeAlert alert in queued) alert.episodeId,
+    };
+    final List<EpisodeAlert> merged = <EpisodeAlert>[...queued];
+    var added = 0;
+    for (final EpisodeAlert alert in alerts) {
+      if (seenKeys.contains(alert.episodeId)) continue;
+      if (!queuedKeys.add(alert.episodeId)) continue;
+      merged.add(alert);
+      added++;
+    }
+    final List<EpisodeAlert> bounded = merged.length > kMaxQueuedAlerts
+        ? merged.sublist(merged.length - kMaxQueuedAlerts)
+        : merged;
     await preferences.setString(
       StorageKeys.notificationQueue,
-      jsonEncode(bounded),
+      jsonEncode(<Map<String, Object?>>[
+        for (final EpisodeAlert alert in bounded)
+          <String, Object?>{'alert': alert.toJson()},
+      ]),
     );
+    return added;
   }
 
   static List<Map<String, Object?>> _readQueue(SharedPreferences preferences) {
@@ -283,6 +585,40 @@ abstract final class NotificationRunner {
     }
   }
 
+  /// Reads the current queue shape and the older shape written before the
+  /// queue stored alerts directly, so an upgrade keeps queued episodes.
+  static List<EpisodeAlert> _alertsFromQueue(
+    List<Map<String, Object?>> entries,
+  ) {
+    final List<EpisodeAlert> alerts = <EpisodeAlert>[];
+    for (final Map<String, Object?> entry in entries) {
+      final Object? alert = entry['alert'];
+      if (alert is Map) {
+        alerts.add(
+          EpisodeAlert.fromJson(alert.cast<String, Object?>()),
+        );
+        continue;
+      }
+      final Object? item = entry['item'];
+      if (item is Map) {
+        final LatestEpisode episode = LatestEpisode.fromJson(
+          item.cast<String, Object?>(),
+        );
+        alerts.add(
+          EpisodeAlert(
+            workId: episode.animeRef.opaque,
+            episodeId: episode.episodeRef.opaque,
+            title: episode.animeTitle,
+            episodeNumber: episode.episodeNumber,
+            coverUrl: episode.coverUrl,
+            isMovie: episode.isMovie,
+          ),
+        );
+      }
+    }
+    return alerts;
+  }
+
   static Future<void> _flushIfDue(
     SharedPreferences preferences,
     NotificationPreferences settings,
@@ -290,80 +626,84 @@ abstract final class NotificationRunner {
     if (preferences.getString(StorageKeys.notificationQueue) == null) return;
     if (settings.isQuietAt(DateTime.now())) return;
 
-    final List<LatestEpisode> queued = <LatestEpisode>[
-      for (final Map<String, Object?> entry in _readQueue(preferences))
-        if (entry['item'] is Map)
-          LatestEpisode.fromJson(
-            (entry['item']! as Map).cast<String, Object?>(),
-          ),
-    ];
+    final List<EpisodeAlert> queued = _alertsFromQueue(
+      _readQueue(preferences),
+    );
     await preferences.remove(StorageKeys.notificationQueue);
     if (queued.isEmpty) return;
-    await _deliver(preferences, settings, queued);
+    final NotificationSeenStore seenStore = NotificationSeenStore(preferences);
+    final NotificationSeen seen = await seenStore.load();
+    final List<EpisodeAlert> fresh = <EpisodeAlert>[
+      for (final EpisodeAlert alert in queued)
+        if (!seen.keys.contains(alert.episodeId)) alert,
+    ];
+    if (fresh.isEmpty) return;
+    final Set<String> delivered = await _deliver(preferences, settings, fresh);
+    if (delivered.isNotEmpty) {
+      await seenStore.save(
+        NotificationSeen(
+          primed: true,
+          keys: <String>{...seen.keys, ...delivered},
+          lastRunAt: DateTime.now(),
+        ),
+      );
+    }
+    DiagnosticsLog.instance.event(
+      'notify',
+      'flush queued=${queued.length} posted=${delivered.length}',
+    );
+    await _syncStore();
   }
 
-  static Future<void> _deliver(
+  /// Posts one check's alerts and returns the ids the system accepted.
+  static Future<Set<String>> _deliver(
     SharedPreferences preferences,
     NotificationPreferences settings,
-    List<LatestEpisode> items,
+    List<EpisodeAlert> candidates,
   ) async {
     final Set<String> library = <String>{
       ...?preferences.getStringList(StorageKeys.libraryAlertIndex),
     };
-    final List<LatestEpisode> libraryItems = <LatestEpisode>[];
-    final List<LatestEpisode> otherItems = <LatestEpisode>[];
-    for (final LatestEpisode item in items) {
-      if (library.contains(item.animeRef.opaque)) {
-        libraryItems.add(item);
-      } else {
-        otherItems.add(item);
-      }
-    }
-
-    final AppLocalizations l10n = _localizations(preferences);
-    final AppNumbers numbers = AppNumbers.fromPreferences(preferences);
-
-    // Library titles first, then the rest; at most three individual cards and
-    // one grouped summary for everything beyond them.
-    final List<EpisodeAlert> candidates = <EpisodeAlert>[
-      for (final LatestEpisode item in <LatestEpisode>[
-        ...libraryItems,
-        ...otherItems,
-      ])
-        EpisodeAlert(
-          workId: item.animeRef.opaque,
-          episodeId: item.episodeRef.opaque,
-          title: item.animeTitle,
-          episodeNumber: item.episodeNumber,
-          coverUrl: item.coverUrl,
-        ),
+    // Library titles come first, then the rest; at most three individual
+    // cards and one grouped summary for everything beyond them.
+    final List<EpisodeAlert> ordered = <EpisodeAlert>[
+      for (final EpisodeAlert alert in candidates)
+        if (library.contains(alert.workId)) alert,
+      for (final EpisodeAlert alert in candidates)
+        if (!library.contains(alert.workId)) alert,
     ];
     final AlertPlan plan = planEpisodeAlerts(
-      candidates: candidates,
+      candidates: ordered,
       notifiedKeys: const <String>{},
       libraryWorkIds: library,
       newEpisodes: settings.newEpisodes,
       libraryAlerts: settings.libraryAlerts,
     );
-    if (plan.isEmpty) return;
+    if (plan.isEmpty) return const <String>{};
+
+    final AppLocalizations l10n = _localizations(preferences);
+    final AppNumbers numbers = AppNumbers.fromPreferences(preferences);
+    final Set<String> delivered = <String>{};
 
     for (final EpisodeAlert alert in plan.individual) {
       final bool inLibrary = library.contains(alert.workId);
-      final String body = numbers.text(
-        inLibrary
-            ? '${l10n.episodeAvailableBanner(alert.episodeNumber)} • '
-                  '${l10n.notificationFromLibrary}'
-            : l10n.episodeAvailableBanner(alert.episodeNumber),
+      final String body = episodeAlertBody(
+        alert: alert,
+        l10n: l10n,
+        numbers: numbers,
       );
       final String route = '/watch/${alert.episodeId}';
-      await NotificationService.instance.showLibraryEpisode(
+      final bool posted = await NotificationService.instance.showLibraryEpisode(
         id: notificationIdFor('episode:${alert.key}'),
         title: alert.title,
         body: body,
         coverUrl: alert.coverUrl,
         route: route,
         highPriority: inLibrary,
+        watchLabel: inLibrary ? l10n.watchNow : '',
       );
+      if (!posted) continue;
+      delivered.add(alert.episodeId);
       // The same episode reaches the in-app centre, so the bell is not empty
       // when the shade card was missed.
       await addToNotificationInbox(
@@ -379,30 +719,59 @@ abstract final class NotificationRunner {
         ),
       );
     }
+
     if (plan.digest.isNotEmpty) {
-      await NotificationService.instance.showDigest(
-        title: numbers.text(l10n.notificationsEpisodeGroup(plan.digest.length)),
+      final bool posted = await NotificationService.instance.showDigest(
+        title: numbers.text(
+          l10n.notificationsEpisodeGroup(plan.digest.length),
+        ),
         lines: <String>[
           for (final EpisodeAlert alert in plan.digest.take(8)) alert.title,
         ],
         route: AppRoutes.notifications,
       );
-      for (final EpisodeAlert alert in plan.digest) {
-        await addToNotificationInbox(
-          preferences,
-          AppNotification(
-            id: 'episode:${alert.key}',
-            kind: AppNotificationKind.episode,
-            title: alert.title,
-            body: numbers.text(
-              l10n.episodeAvailableBanner(alert.episodeNumber),
+      if (posted) {
+        for (final EpisodeAlert alert in plan.digest) {
+          delivered.add(alert.episodeId);
+          await addToNotificationInbox(
+            preferences,
+            AppNotification(
+              id: 'episode:${alert.key}',
+              kind: AppNotificationKind.episode,
+              title: alert.title,
+              body: episodeAlertBody(
+                alert: alert,
+                l10n: l10n,
+                numbers: numbers,
+              ),
+              coverUrl: alert.coverUrl,
+              route: '/watch/${alert.episodeId}',
+              createdAt: DateTime.now(),
             ),
-            coverUrl: alert.coverUrl,
-            route: '/watch/${alert.episodeId}',
-            createdAt: DateTime.now(),
-          ),
-        );
+          );
+        }
       }
+    }
+    return delivered;
+  }
+
+  /// The foreground store only sees the inbox rows after a merge, so the bell
+  /// updates as soon as an in-app check posts something.
+  static Future<void> _syncStore() async {
+    final NotificationStore? store = NotificationStore.instance;
+    if (store == null) return;
+    try {
+      await store.mergeInbox();
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
+    }
+  }
+
+  static Future<void> _reload(SharedPreferences preferences) async {
+    try {
+      await preferences.reload();
+    } on Object {
+      // Keep the cached copy when the platform cannot reload.
     }
   }
 }
