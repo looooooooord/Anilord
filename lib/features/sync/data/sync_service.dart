@@ -1128,6 +1128,8 @@ class SyncService {
     };
     final Map<String, DailyWatchStats> nextBaseline =
         <String, DailyWatchStats>{};
+    final Map<String, DailyWatchStats> pendingMerged =
+        <String, DailyWatchStats>{};
     final List<_DocWrite> writes = <_DocWrite>[];
     // The import writes back into the repository, which emits; without this
     // flag that emit would schedule another push for the same merge.
@@ -1140,12 +1142,19 @@ class SyncService {
             ? null
             : DailyWatchStats.fromJson(remoteRaw);
         if (localDay == null && remote == null) continue;
-        final DailyWatchStats anchor =
+        final DateTime date =
+            localDay?.date ??
+            remote?.date ??
+            DateTime.tryParse(dayKey) ??
+            DateTime.now();
+        // A device with no local record of this day has no delta to add. The
+        // remote copy is used as it is; using the remote copy as the local
+        // side would add the whole day a second time on every new device.
+        final DailyWatchStats localForMerge =
             localDay ??
-            remote ??
-            DailyWatchStats(date: DateTime.tryParse(dayKey) ?? DateTime.now());
+            DailyWatchStats(date: date, hourSeconds: List<int>.filled(24, 0));
         final DailyWatchStats merged = mergeDailyStats(
-          local: anchor,
+          local: localForMerge,
           baseline: baseline[dayKey],
           remote: remote,
         );
@@ -1162,6 +1171,7 @@ class SyncService {
               'schemaVersion': kSyncSchemaVersion,
             }),
           );
+          pendingMerged[dayKey] = merged;
         } else {
           _sentStats[dayKey] = mergedSignature;
         }
@@ -1172,10 +1182,26 @@ class SyncService {
     _sentStats.removeWhere((String id, _) => !days.contains(id));
     if (writes.isNotEmpty) {
       final bool sent = await _writeAll(uid, 'stats', writes);
-      if (sent) {
-        for (final _DocWrite write in writes) {
-          final DailyWatchStats? merged = nextBaseline[write.id];
-          if (merged != null) _sentStats[write.id] = _statsSignature(merged);
+      for (final _DocWrite write in writes) {
+        final DailyWatchStats? merged = pendingMerged[write.id];
+        if (merged == null) continue;
+        if (sent) {
+          nextBaseline[write.id] = merged;
+          _sentStats[write.id] = _statsSignature(merged);
+        } else {
+          // Local now holds remote + delta while the cloud still holds the old
+          // remote value, so the old remote copy is the baseline to retry from.
+          final Map<String, Object?>? remoteRaw = remoteData[write.id];
+          final DailyWatchStats? remote = remoteRaw == null
+              ? null
+              : DailyWatchStats.fromJson(remoteRaw);
+          nextBaseline[write.id] =
+              remote ??
+              DailyWatchStats(
+                date: DateTime.tryParse(write.id) ?? DateTime.now(),
+                hourSeconds: List<int>.filled(24, 0),
+              );
+          _sentStats.remove(write.id);
         }
       }
     }
@@ -1203,29 +1229,75 @@ class SyncService {
       );
       final Map<String, DailyWatchStats> nextBaseline =
           Map<String, DailyWatchStats>.from(baseline);
+      final Map<String, Map<String, Object?>> remoteRawByKey =
+          <String, Map<String, Object?>>{};
+      final Map<String, DailyWatchStats> mergedDays =
+          <String, DailyWatchStats>{};
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) {
         try {
           final Map<String, Object?> raw = _plain(doc.data());
           if (raw['deleted'] == true) continue;
           final DailyWatchStats remote = DailyWatchStats.fromJson(raw);
           final String key = _dayKey(remote.date);
-          final DailyWatchStats anchor = local[key] ?? remote;
+          remoteRawByKey[key] = raw;
+          // No local record means no local delta; import the remote day as is.
+          final DailyWatchStats localForMerge =
+              local[key] ??
+              DailyWatchStats(
+                date: remote.date,
+                hourSeconds: List<int>.filled(24, 0),
+              );
           final DailyWatchStats merged = mergeDailyStats(
-            local: anchor,
+            local: localForMerge,
             baseline: baseline[key],
             remote: remote,
           );
-          nextBaseline[key] = merged;
+          final String mergedSignature = _statsSignature(merged);
           if (local[key] == null ||
-              _statsSignature(local[key]!) != _statsSignature(merged)) {
+              _statsSignature(local[key]!) != mergedSignature) {
             await stats.importRemote(merged);
             local[key] = merged;
           }
-          if (_signature(raw) == _statsSignature(merged)) {
-            _sentStats[key] = _statsSignature(merged);
+          if (_signature(raw) == mergedSignature) {
+            _sentStats[key] = mergedSignature;
+            nextBaseline[key] = merged;
+          } else {
+            mergedDays[key] = merged;
           }
         } catch (_) {
           // Skip a malformed day.
+        }
+      }
+      // A local-only delta found during this pull is pushed with the pull, so
+      // the merged day is not lost until the next manual sync.
+      if (mergedDays.isNotEmpty) {
+        final List<_DocWrite> writes = <_DocWrite>[
+          for (final MapEntry<String, DailyWatchStats> entry
+              in mergedDays.entries)
+            _DocWrite(entry.key, <String, Object?>{
+              ..._withoutUpdatedAt(entry.value.toJson()),
+              'schemaVersion': kSyncSchemaVersion,
+            }),
+        ];
+        final bool sent = await _writeAll(uid, 'stats', writes);
+        for (final MapEntry<String, DailyWatchStats> entry
+            in mergedDays.entries) {
+          if (sent) {
+            nextBaseline[entry.key] = entry.value;
+            _sentStats[entry.key] = _statsSignature(entry.value);
+          } else {
+            final Map<String, Object?>? raw = remoteRawByKey[entry.key];
+            final DailyWatchStats? remote = raw == null
+                ? null
+                : DailyWatchStats.fromJson(raw);
+            nextBaseline[entry.key] =
+                remote ??
+                DailyWatchStats(
+                  date: entry.value.date,
+                  hourSeconds: List<int>.filled(24, 0),
+                );
+            _sentStats.remove(entry.key);
+          }
         }
       }
       await _persistStatsBaseline(uid, nextBaseline);
@@ -1296,8 +1368,8 @@ class SyncService {
         }),
       ];
       final bool sent = await _writeAll(uid, 'settings', writes);
-      _settingsBaseline = merged;
-      _persistSettingsBaseline();
+      // The baseline only moves after the write reached the cloud; if it
+      // failed the merged values are retried instead of being reverted.
       if (!sent) return;
     }
     _settingsBaseline = merged;
@@ -1313,6 +1385,12 @@ class SyncService {
     for (final MapEntry<String, Object?> entry in merged.entries) {
       if (canonical(local[entry.key]) == canonical(entry.value)) continue;
       await _writePreference(entry.key, entry.value);
+      changed = true;
+    }
+    // Keys removed on another device leave this device too.
+    for (final String key in local.keys) {
+      if (merged.containsKey(key)) continue;
+      await _preferences.remove(key);
       changed = true;
     }
     if (changed) _onSettingsApplied?.call();
@@ -1331,11 +1409,21 @@ class SyncService {
     _applyingRemote = true;
     try {
       final Map<String, Object?> local = _localSettings();
-      final Map<String, Object?> merged = mergeSettings(
-        local: local,
-        baseline: _settingsBaseline,
-        remote: remote,
-      );
+      final Map<String, Object?> merged;
+      if (_settingsBaseline.isEmpty) {
+        // First pull on this device: the account's settings win shared keys.
+        merged = <String, Object?>{
+          ...remote,
+          for (final MapEntry<String, Object?> entry in local.entries)
+            if (!remote.containsKey(entry.key)) entry.key: entry.value,
+        };
+      } else {
+        merged = mergeSettings(
+          local: local,
+          baseline: _settingsBaseline,
+          remote: remote,
+        );
+      }
       await _applySettingsToPreferences(local: local, merged: merged);
       _settingsBaseline = merged;
       _persistSettingsBaseline();
@@ -1675,16 +1763,15 @@ class SyncService {
   }
 
   /// Immediate progress push (pause, episode change, exit, background).
+  ///
+  /// It runs in every active mode, not only in «فوري», so a scheduled device
+  /// still saves the last episode when the app leaves the foreground.
   Future<void> flushProgress() async {
     final String? uid = _uid;
-    if (uid == null || !_ready) return;
+    if (uid == null || !_ready || _mode.isOff) return;
     _progressTimer?.cancel();
     try {
-      if (_mode.isInstant) {
-        await _syncOnce(uid, _generation);
-      } else if (_due(uid, _mode)) {
-        await _syncOnce(uid, _generation);
-      }
+      await _syncOnce(uid, _generation);
     } catch (_) {}
     await flushOutbox();
   }
@@ -1692,14 +1779,10 @@ class SyncService {
   /// Immediate statistics push (background).
   Future<void> flushStats() async {
     final String? uid = _uid;
-    if (uid == null || !_ready) return;
+    if (uid == null || !_ready || _mode.isOff) return;
     _statsTimer?.cancel();
     try {
-      if (_mode.isInstant) {
-        await _syncOnce(uid, _generation);
-      } else if (_due(uid, _mode)) {
-        await _syncOnce(uid, _generation);
-      }
+      await _syncOnce(uid, _generation);
     } catch (_) {}
   }
 }
