@@ -117,6 +117,10 @@ bool isSyncedSettingKey(String key) {
   if (key == 'settings.dataSaverMode') return false;
   if (key.startsWith('sources.')) return false;
   if (key == 'app.updateDismissed') return false;
+  // The first-run setup belongs to this installation, not to the account.
+  if (key == 'settings.setupDone') return false;
+  // The session scope and the account's password record stay on the device.
+  if (key.startsWith('session.')) return false;
   // The last tab is a device-level preference, not a shared setting.
   if (key == 'appearance.lastTab') return false;
   if (key == 'appearance.lastTabRestored') return false;
@@ -186,9 +190,10 @@ List<String> _mergeSearchKey({
   // A clear is a change too: it must reach the other devices.
   if (localList.isEmpty && baselineList.isNotEmpty) return const <String>[];
   final bool localChanged = !_sameSearches(localList, baselineList);
-  return localChanged
-      ? mergeRecentSearches(localList, remoteList)
-      : mergeRecentSearches(remoteList, localList);
+  // Without a local change the remote list is taken as it is, so a clear on
+  // another device also clears this one instead of being merged back.
+  if (!localChanged) return remoteList;
+  return mergeRecentSearches(localList, remoteList);
 }
 
 /// Per-setting merge: a setting the user changed on this device since the last
@@ -209,13 +214,21 @@ Map<String, Object?> mergeSettings({
       );
       continue;
     }
+    // A key this device removed since the baseline stays removed.
+    if (!local.containsKey(key) && baseline.containsKey(key)) continue;
     final bool localChanged =
         local.containsKey(key) && baseline[key] != local[key];
     result[key] = localChanged ? local[key] : entry.value;
   }
-  // A key that only exists locally is kept; a merge never drops it.
+  // A key that only exists locally is kept; a merge never drops it. A key the
+  // remote removed stays removed unless this device changed it locally.
   for (final MapEntry<String, Object?> entry in local.entries) {
-    if (!remote.containsKey(entry.key)) result[entry.key] = entry.value;
+    if (remote.containsKey(entry.key)) continue;
+    final bool hadBaseline = baseline.containsKey(entry.key);
+    final bool localChanged =
+        hadBaseline && baseline[entry.key] != entry.value;
+    if (hadBaseline && !localChanged) continue;
+    result[entry.key] = entry.value;
   }
   return result;
 }
@@ -325,7 +338,14 @@ Map<String, Object?> changedSettings({
 }) {
   final Map<String, Object?> changed = <String, Object?>{};
   for (final MapEntry<String, Object?> entry in local.entries) {
-    if (baseline[entry.key] != entry.value) changed[entry.key] = entry.value;
+    if (!baseline.containsKey(entry.key) ||
+        baseline[entry.key] != entry.value) {
+      changed[entry.key] = entry.value;
+    }
+  }
+  // A removed key is a change too; null marks the removal.
+  for (final String key in baseline.keys) {
+    if (!local.containsKey(key)) changed[key] = null;
   }
   return changed;
 }

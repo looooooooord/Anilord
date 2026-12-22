@@ -58,7 +58,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     onResume: () {
       ref.read(sourceConfigProvider.notifier).refreshIfStale();
       // Coming back to the app pulls what the other devices wrote meanwhile.
-      unawaited(ref.read(syncServiceProvider).syncNow());
+      _syncOnResume();
       // A launch that lasted for hours still gets the newest episodes, instead
       // of waiting for the next periodic background check.
       unawaited(
@@ -66,14 +66,34 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       );
     },
     onPause: () {
-      unawaited(ref.read(syncServiceProvider).flushProgress());
-      unawaited(ref.read(syncServiceProvider).flushStats());
+      if (_hasAccount()) {
+        unawaited(ref.read(syncServiceProvider).flushProgress());
+        unawaited(ref.read(syncServiceProvider).flushStats());
+      }
     },
     onInactive: () {
-      unawaited(ref.read(syncServiceProvider).flushProgress());
-      unawaited(ref.read(syncServiceProvider).flushStats());
+      if (_hasAccount()) {
+        unawaited(ref.read(syncServiceProvider).flushProgress());
+        unawaited(ref.read(syncServiceProvider).flushStats());
+      }
     },
   );
+
+  bool _hasAccount() {
+    final AppUser? user = ref.read(authControllerProvider).asData?.value;
+    return user != null && !user.isGuest && user.emailVerified;
+  }
+
+  /// Pulls on resume only for a verified account whose sync is not off.
+  void _syncOnResume() {
+    final AppUser? user = ref.read(authControllerProvider).asData?.value;
+    if (user == null || user.isGuest || !user.emailVerified) return;
+    final SyncMode mode = SyncModeX.fromName(
+      ref.read(sharedPreferencesProvider).getString(SyncModeX.preferenceKey),
+    );
+    if (mode.isOff) return;
+    unawaited(ref.read(syncServiceProvider).syncNow());
+  }
 
   @override
   void initState() {

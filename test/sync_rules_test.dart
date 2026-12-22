@@ -101,7 +101,6 @@ void main() {
         'appearance.locale',
         'library.sort',
         'player.preferences',
-        'settings.setupDone',
       ]) {
         expect(isSyncedSettingKey(key), isTrue, reason: key);
       }
@@ -111,6 +110,8 @@ void main() {
       for (final String key in <String>[
         'notifications.preferences',
         'notifications.inbox',
+        'settings.setupDone',
+        'session.scope',
         'downloads.preferences',
         'settings.dataSaverMode',
         'sources.config',
@@ -154,6 +155,21 @@ void main() {
       expect(merged['appearance.themeMode'], 'light');
       expect(merged['library.sort'], 'added');
       expect(merged['appearance.textScale'], 1.2);
+    });
+
+    test('a clear on another device wins when this device did not change', () {
+      final Map<String, Object?> merged = mergeSettings(
+        local: <String, Object?>{
+          'explore.recentSearches': <String>['one', 'two'],
+        },
+        baseline: <String, Object?>{
+          'explore.recentSearches': <String>['one', 'two'],
+        },
+        remote: <String, Object?>{
+          'explore.recentSearches': <String>[],
+        },
+      );
+      expect(merged['explore.recentSearches'], isEmpty);
     });
 
     test('only changed keys are pushed', () {

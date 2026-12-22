@@ -43,6 +43,23 @@ abstract final class SyncScheduler {
 
 /// Runs one scheduled sync in the Workmanager isolate.
 abstract final class SyncBackgroundRunner {
+  /// The auth state is restored from disk asynchronously in a cold isolate,
+  /// so `currentUser` can still be null right after start-up. Wait briefly
+  /// for the restored account instead of skipping the scheduled sync.
+  static Future<User?> _currentUser() async {
+    final FirebaseAuth auth = FirebaseAuth.instance;
+    final User? current = auth.currentUser;
+    if (current != null) return current;
+    try {
+      return await auth
+          .authStateChanges()
+          .firstWhere((User? user) => user != null)
+          .timeout(const Duration(seconds: 5), onTimeout: () => null);
+    } on Object {
+      return null;
+    }
+  }
+
   static Future<void> run() async {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
@@ -56,7 +73,7 @@ abstract final class SyncBackgroundRunner {
       preferences.getString(SyncModeX.preferenceKey),
     );
     if (!mode.isScheduled) return;
-    final User? user = FirebaseAuth.instance.currentUser;
+    final User? user = await _currentUser();
     if (user == null || !user.emailVerified) return;
 
     final String? lastRaw = preferences.getString(
