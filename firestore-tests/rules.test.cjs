@@ -56,6 +56,14 @@ const bobDb = () => bob().firestore();
 const born = (years) =>
   Timestamp.fromDate(new Date(Date.now() - years * YEAR_MS));
 
+/**
+ * A timestamp that came from the client clock, never from the server. It is a
+ * minute in the past on purpose: a client value taken at "now" can match the
+ * emulator's request.time to the millisecond, the rule then accepts it, and
+ * the test fails with "Expected request to fail, but it succeeded."
+ */
+const clientTime = () => Timestamp.fromMillis(Date.now() - 60 * 1000);
+
 /** The exact minimal document registration/Google writes. */
 function minimalProfile(overrides = {}) {
   return {
@@ -239,8 +247,8 @@ describe('users/{uid} profile document', () => {
       createMinimal(
         aliceDb(),
         minimalProfile({
-          createdAt: Timestamp.fromDate(new Date()),
-          updatedAt: Timestamp.fromDate(new Date()),
+          createdAt: clientTime(),
+          updatedAt: clientTime(),
         }),
       ),
     );
@@ -257,7 +265,7 @@ describe('users/{uid} profile document', () => {
     await assertFails(
       updateDoc(doc(aliceDb(), 'users/alice'), {
         displayName: 'Client clock',
-        updatedAt: Timestamp.fromDate(new Date()),
+        updatedAt: clientTime(),
       }),
     );
   });
@@ -600,7 +608,7 @@ describe('sync collections schema', () => {
     await assertFails(setDoc(path('bad3'), libraryEntry({ section: 'hidden' })));
     // Client clock.
     await assertFails(
-      setDoc(path('bad4'), libraryEntry({ updatedAt: Timestamp.fromDate(new Date()) })),
+      setDoc(path('bad4'), libraryEntry({ updatedAt: clientTime() })),
     );
     // Oversized title.
     await assertFails(
@@ -630,7 +638,7 @@ describe('sync collections schema', () => {
     await assertFails(setDoc(path('bad2'), progressDoc({ isWatched: 'yes' })));
     await assertFails(setDoc(path('bad3'), progressDoc({ extra: 1 })));
     await assertFails(
-      setDoc(path('bad4'), progressDoc({ updatedAt: Timestamp.fromDate(new Date()) })),
+      setDoc(path('bad4'), progressDoc({ updatedAt: clientTime() })),
     );
     await assertFails(setDoc(path('bad5'), progressTombstone({ episodeRef: {} })));
   });
@@ -645,7 +653,7 @@ describe('sync collections schema', () => {
     await assertFails(setDoc(stats('2026-12-22'), statsDoc({ episodes: -1 })));
     await assertFails(setDoc(stats('2026-12-23'), statsDoc({ deleted: true })));
     await assertFails(
-      setDoc(stats('2026-12-24'), statsDoc({ updatedAt: Timestamp.fromDate(new Date()) })),
+      setDoc(stats('2026-12-24'), statsDoc({ updatedAt: clientTime() })),
     );
 
     const settings = doc(db, 'users/alice/settings/app');
@@ -678,7 +686,7 @@ describe('avatar and clock documents', () => {
     );
     await assertFails(
       setDoc(doc(db, 'users/alice/meta/clock'), {
-        updatedAt: Timestamp.fromDate(new Date()),
+        updatedAt: clientTime(),
       }),
     );
     await assertFails(
