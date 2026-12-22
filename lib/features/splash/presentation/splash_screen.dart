@@ -47,9 +47,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     if (!mounted) return;
 
     final Future<void> ready = Future.wait<void>(<Future<void>>[
+      // A slow or unanswered account check must never hold the splash: the
+      // chosen screen falls back to the stored session.
       ref
           .read(authControllerProvider.future)
-          .then<void>((_) {}, onError: (Object _) {}),
+          .then<void>((_) {}, onError: (Object _) {})
+          .timeout(const Duration(seconds: 5), onTimeout: () {}),
       openLibraryStorage(),
     ]);
     await Future.wait<void>(<Future<void>>[
@@ -115,6 +118,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               'assets/branding/splash_mark.png',
               width: SplashScreen.markSize,
               height: SplashScreen.markSize,
+              // Decoded at the drawn size instead of the 1024 px source.
+              cacheWidth: (SplashScreen.markSize * 3).round(),
               filterQuality: FilterQuality.high,
             ),
           ),

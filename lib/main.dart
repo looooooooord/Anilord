@@ -111,9 +111,16 @@ Future<void> main() async {
     Hive.initFlutter,
     timeout: const Duration(seconds: 3),
   );
-  await startup.step('downloadStorage', openDownloadStorage);
-  await startup.step('libraryStorage', openLibraryStorage);
-  await startup.step('watchStatsStorage', openWatchStatsStorage);
+  // Three independent boxes: opening them one after another made the first
+  // frame wait for each disk round trip in turn.
+  await startup.step(
+    'storage',
+    () => Future.wait<void>(<Future<void>>[
+      openDownloadStorage(),
+      openLibraryStorage(),
+      openWatchStatsStorage(),
+    ]),
+  );
 
   if (preferences == null) {
     // No preference store at all: paint the fallback rather than crashing.
@@ -152,8 +159,11 @@ Future<void> _afterFirstFrame(
 /// Decodes the splash mark before the first frame, so the hand-off from the
 /// native splash never shows an empty frame.
 Future<void> _warmBottomLayer() async {
-  const ImageProvider<Object> mark = AssetImage(
-    'assets/branding/splash_mark.png',
+  // The source is 1024 px for a 158 px mark: decode only what is drawn.
+  const ImageProvider<Object> mark = ResizeImage(
+    AssetImage('assets/branding/splash_mark.png'),
+    width: 480,
+    allowUpscaling: false,
   );
   final ImageStream stream = mark.resolve(ImageConfiguration.empty);
   final Completer<void> ready = Completer<void>();

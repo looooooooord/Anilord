@@ -55,6 +55,10 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   bool _touching = false;
   bool _visible = true;
 
+  /// Poster width in physical pixels, so the neighbour is decoded at exactly
+  /// the size the visible poster uses and the cached copy is reused.
+  int _posterPixels = 0;
+
   bool get _autoplay => widget.items.length > 1 && !_touching && _visible;
 
   @override
@@ -119,6 +123,9 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   void _precache() {
     final int count = widget.items.length;
     if (count < 2) return;
+    // A plain provider would decode the original poster size, which is never
+    // the key the poster itself asks for; the resize keeps the two identical.
+    final int pixels = _posterPixels;
     for (final int offset in <int>[-1, 1]) {
       final AnimeSummary neighbour =
           widget.items[(_index + offset + count) % count];
@@ -126,7 +133,15 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
           ? neighbour.coverUrl
           : (neighbour.bannerUrl ?? '');
       if (url.isEmpty) continue;
-      unawaited(precacheImage(CachedNetworkImageProvider(url), context));
+      final ImageProvider<Object> provider = CachedNetworkImageProvider(url);
+      unawaited(
+        precacheImage(
+          pixels > 0
+              ? ResizeImage(provider, width: pixels, allowUpscaling: false)
+              : provider,
+          context,
+        ),
+      );
     }
   }
 
@@ -194,6 +209,8 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     posterHeight = posterHeight.clamp(170.0, 430.0);
     final double posterWidth = posterHeight * 2 / 3;
     final double viewport = (posterWidth / screen.width).clamp(0.4, 0.72);
+    final double ratio = MediaQuery.devicePixelRatioOf(context);
+    _posterPixels = (posterWidth * ratio).round();
 
     final AnimeSummary item = widget.items[_index];
     final LibraryEntry? entry = _entryOf(item);
@@ -221,6 +238,9 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                   radius: 0,
                   fadeIn: false,
                   alignment: Alignment.topCenter,
+                  // The picture is blurred, so a screen-wide decode looks the
+                  // same and costs a fraction of the original poster.
+                  cacheWidth: (screen.width * ratio).round(),
                 ),
               ),
             ),
