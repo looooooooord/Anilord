@@ -16,11 +16,15 @@ class AppRelease {
     required this.version,
     required this.notes,
     required this.assets,
+    this.pageUrl = '',
   });
 
   final String version;
   final String notes;
   final List<AppAsset> assets;
+
+  /// The release page on the repository.
+  final String pageUrl;
 
   /// The short lines of the release notes: the first few that fit one card.
   List<String> get highlights {
@@ -57,6 +61,7 @@ class AppRelease {
     return AppRelease(
       version: version,
       notes: json['body']?.toString() ?? '',
+      pageUrl: json['html_url']?.toString() ?? '',
       assets: <AppAsset>[
         for (final Object? asset in rawAssets)
           if (asset is Map)

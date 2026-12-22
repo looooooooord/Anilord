@@ -1,7 +1,7 @@
 {
-  "version": 6,
+  "version": 7,
   "minAppVersion": "0.1.0",
-  "latestAppVersion": "0.4.0",
+  "latestAppVersion": "0.5.0",
   "releaseUrl": "https://github.com/looooooooord/Anilord/releases/latest",
   "sources": {
     "catalogue": {
@@ -11,14 +11,18 @@
     "cartoon-sp": {
       "enabled": true,
       "baseUrl": "https://cartoony.net",
-      "mirrors": ["https://carateen.tv"],
+      "mirrors": [
+        "https://carateen.tv"
+      ],
       "headers": {},
       "userAgent": ""
     },
     "cartoon-tg": {
       "enabled": true,
       "baseUrl": "https://cartoony.net",
-      "mirrors": ["https://carateen.tv"],
+      "mirrors": [
+        "https://carateen.tv"
+      ],
       "headers": {}
     }
   }

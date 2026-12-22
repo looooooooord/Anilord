@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/router/app_navigator.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/updates/app_update.dart';
@@ -36,13 +37,18 @@ class AppUpdateSheet extends StatefulWidget {
   /// the notes.
   final AppRelease? release;
 
-  static Future<AppUpdateOutcome> show(
-    BuildContext context, {
+  /// Shows the card over the whole app.
+  ///
+  /// The navigator's overlay is always below the navigator itself, so the card
+  /// is pushed even when the caller sits above the navigator.
+  static Future<AppUpdateOutcome> show({
     required AppUpdate update,
     AppRelease? release,
   }) async {
+    final BuildContext? host = appNavigatorKey.currentState?.overlay?.context;
+    if (host == null) return AppUpdateOutcome.dismissed;
     final AppUpdateOutcome? outcome = await AppSheets.centered<AppUpdateOutcome>(
-      context,
+      host,
       dismissible: !update.mandatory,
       builder: (BuildContext context) =>
           AppUpdateSheet(update: update, release: release),

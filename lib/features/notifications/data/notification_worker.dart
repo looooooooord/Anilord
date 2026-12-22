@@ -133,6 +133,15 @@ abstract final class NotificationRunner {
     );
     if (!settings.anyEnabled) return;
     await _ensureService(preferences);
+    // The app is in front here, so this is the right moment to ask for the
+    // Android 13+ permission when it was never granted.
+    try {
+      if (!await NotificationService.instance.areEnabled()) {
+        await NotificationService.instance.requestPermission();
+      }
+    } on Object {
+      // Without the permission the cards stay off; the check still records.
+    }
     await _flushIfDue(preferences, settings);
     await _check(preferences, settings);
   }

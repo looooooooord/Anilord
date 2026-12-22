@@ -1,3 +1,4 @@
+import 'package:anilord/core/router/app_navigator.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_shell.dart';
 import 'package:anilord/core/widgets/route_error_screen.dart';
@@ -144,6 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 
   return GoRouter(
+    navigatorKey: appNavigatorKey,
     initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
     errorBuilder: (BuildContext context, GoRouterState state) =>

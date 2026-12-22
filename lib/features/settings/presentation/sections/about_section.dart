@@ -2,9 +2,12 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
+import 'package:anilord/core/updates/app_update.dart';
+import 'package:anilord/core/updates/app_update_sheet.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
@@ -15,7 +18,6 @@ import 'package:anilord/features/settings/presentation/widgets/settings_group.da
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 final appInfoProvider = FutureProvider<PackageInfo>(
   (ref) => PackageInfo.fromPlatform(),
@@ -50,7 +52,15 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
       return;
     }
     if (AppUpdateService.isNewer(release.version, _version)) {
-      await _showRelease(l10n, release, downloadable: true);
+      await AppUpdateSheet.show(
+        update: AppUpdate(
+          version: release.version,
+          currentVersion: _version,
+          mandatory: false,
+          url: release.pageUrl.isEmpty ? kReleasesUrl : release.pageUrl,
+        ),
+        release: release,
+      );
     } else {
       _message(l10n.upToDate);
     }
@@ -65,22 +75,18 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
       _message(l10n.changelogEmpty);
       return;
     }
-    await _showRelease(l10n, release, downloadable: false);
+    await _showRelease(l10n, release);
   }
 
   Future<void> _showRelease(
     AppLocalizations l10n,
-    AppRelease release, {
-    required bool downloadable,
-  }) {
+    AppRelease release,
+  ) {
     return AppSheets.raw<void>(
       context,
       builder: (BuildContext context) => _ReleaseSheet(
         release: release,
-        downloadable: downloadable,
-        title: downloadable
-            ? l10n.updateAvailableTitle(release.version)
-            : l10n.settingsChangelog,
+        title: l10n.settingsChangelog,
       ),
     );
   }
@@ -167,21 +173,10 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
 }
 
 class _ReleaseSheet extends StatelessWidget {
-  const _ReleaseSheet({
-    required this.release,
-    required this.downloadable,
-    required this.title,
-  });
+  const _ReleaseSheet({required this.release, required this.title});
 
   final AppRelease release;
-  final bool downloadable;
   final String title;
-
-  Future<void> _download() async {
-    final String? url = AppUpdateService.apkUrl(release);
-    if (url == null) return;
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,20 +227,6 @@ class _ReleaseSheet extends StatelessWidget {
                 ),
               ),
             ),
-            if (downloadable) ...<Widget>[
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: _download,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadii.pillShape,
-                  ),
-                  textStyle: theme.textTheme.labelLarge,
-                ),
-                child: Text(l10n.updateDownload),
-              ),
-            ],
           ],
         ),
       ),

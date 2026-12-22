@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/router/app_navigator.dart';
 import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/updates/app_update_sheet.dart';
@@ -47,11 +50,40 @@ int compareVersions(String a, String b) {
   return 0;
 }
 
-/// Resolves the configuration's version fields against the installed build.
+/// The published release version, kept for a few minutes so the start-up and
+/// the manual check do not both call the repository.
+String? _publishedVersion;
+DateTime? _publishedAt;
+
+Future<String?> _latestPublishedVersion() async {
+  final DateTime now = DateTime.now();
+  final DateTime? at = _publishedAt;
+  if (at != null && now.difference(at) < const Duration(minutes: 10)) {
+    return _publishedVersion;
+  }
+  final AppRelease? release = await AppUpdateService.instance
+      .latestRelease()
+      .timeout(const Duration(seconds: 8), onTimeout: () => null);
+  _publishedAt = now;
+  _publishedVersion = release?.version;
+  return _publishedVersion;
+}
+
+/// Resolves the configuration's version fields and the published release
+/// against the installed build.
+///
+/// The published release wins when it is later than the configuration, so a
+/// build that is out stays announced even before the configuration catches up.
 final appUpdateProvider = FutureProvider<AppUpdate?>((ref) async {
   final SourceConfig config = ref.watch(sourceConfigProvider);
-  final String? latest = config.latestAppVersion;
-  if (latest == null) return null;
+
+  String? target = config.latestAppVersion;
+  final String? published = await _latestPublishedVersion();
+  if (published != null &&
+      (target == null || compareVersions(published, target) > 0)) {
+    target = published;
+  }
+  if (target == null) return null;
 
   final PackageInfo info = await PackageInfo.fromPlatform();
   final String current = info.version.isEmpty ? '0.0.0' : info.version;
@@ -59,20 +91,20 @@ final appUpdateProvider = FutureProvider<AppUpdate?>((ref) async {
   final String? minimum = config.minAppVersion;
   if (minimum != null && compareVersions(current, minimum) < 0) {
     return AppUpdate(
-      version: latest,
+      version: target,
       currentVersion: current,
       mandatory: true,
       url: config.releaseUrl ?? kReleasesUrl,
     );
   }
-  if (compareVersions(current, latest) >= 0) return null;
+  if (compareVersions(current, target) >= 0) return null;
 
   final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
-  if (prefs.getString(StorageKeys.updateDismissedVersion) == latest) {
+  if (prefs.getString(StorageKeys.updateDismissedVersion) == target) {
     return null;
   }
   return AppUpdate(
-    version: latest,
+    version: target,
     currentVersion: current,
     mandatory: false,
     url: config.releaseUrl ?? kReleasesUrl,
@@ -97,31 +129,42 @@ class AppUpdateGate extends ConsumerStatefulWidget {
 class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
   bool _showing = false;
 
+  /// The popup is pushed from the navigator's overlay: the gate itself sits
+  /// above the navigator, where no popup can be pushed.
+  Future<BuildContext?> _waitForHost() async {
+    for (int attempt = 0; attempt < 40; attempt++) {
+      final BuildContext? overlay = appNavigatorKey.currentState?.overlay?.context;
+      if (overlay != null) return overlay;
+      if (!mounted) return null;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return null;
+  }
+
   Future<void> _present(AppUpdate update) async {
     if (_showing || !mounted) return;
     _showing = true;
-    final AppRelease? release = await AppUpdateService.instance
-        .releaseForVersion(update.version);
-    if (!mounted) {
+    // Read now: the dialog needs the strings after several awaits.
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    AppUpdateOutcome? outcome;
+    try {
+      final AppRelease? release = await AppUpdateService.instance
+          .releaseForVersion(update.version);
+      if (!mounted) return;
+      await _announce(update, l10n);
+      if (!mounted) return;
+      if (await _waitForHost() == null || !mounted) return;
+      outcome = await AppUpdateSheet.show(update: update, release: release);
+    } on Object {
+      // A missing navigator or a failed lookup simply tries again later.
+    } finally {
       _showing = false;
-      return;
     }
-    await _announce(update);
-    if (!mounted) {
-      _showing = false;
-      return;
-    }
-    final AppUpdateOutcome outcome = await AppUpdateSheet.show(
-      context,
-      update: update,
-      release: release,
-    );
-    _showing = false;
-    if (!mounted) return;
+    if (!mounted || outcome == null) return;
 
     if (update.mandatory) {
       // A mandatory update stays on screen until the installer was opened.
-      if (outcome != AppUpdateOutcome.installed) await _present(update);
+      if (outcome != AppUpdateOutcome.installed) unawaited(_present(update));
       return;
     }
     if (outcome == AppUpdateOutcome.later ||
@@ -135,13 +178,11 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
 
   /// One notification in the shade and one row in the in-app centre, for a
   /// version that was not announced before.
-  Future<void> _announce(AppUpdate update) async {
-    if (!mounted) return;
+  Future<void> _announce(AppUpdate update, AppLocalizations l10n) async {
     final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
     if (prefs.getString(StorageKeys.updateNotifiedVersion) == update.version) {
       return;
     }
-    final AppLocalizations l10n = AppLocalizations.of(context);
     await prefs.setString(StorageKeys.updateNotifiedVersion, update.version);
 
     final String title = l10n.updateNotificationTitle;
