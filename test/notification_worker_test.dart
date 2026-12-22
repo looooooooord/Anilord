@@ -23,6 +23,7 @@ import 'package:anilord/features/notifications/domain/alert_rules.dart';
 import 'package:anilord/features/notifications/domain/alert_text.dart';
 import 'package:anilord/features/notifications/domain/notification_check.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
+import 'package:anilord/features/notifications/domain/notification_report.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -240,7 +241,7 @@ void main() {
     });
 
     test('notified keys are remembered across a restart', () {
-      final EpisodeAlert alert = EpisodeAlert(
+      const EpisodeAlert alert = EpisodeAlert(
         workId: 'w1',
         episodeId: 'e1',
         title: 'T',

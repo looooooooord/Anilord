@@ -282,8 +282,7 @@ String buildNotificationReportText({
     ..writeln('التشغيل المتوقع: ${stamp(next)}');
   final NotificationRunCounts? run = state.lastRun;
   if (run != null) {
-    out
-      ..writeln('المصادر المفحوصة: ${state.sources.length}');
+    out.writeln('المصادر المفحوصة: ${state.sources.length}');
     for (final SourceRunStatus source in state.sources) {
       out.writeln(
         '  ${source.label}: ${source.ok ? 'نجح' : 'فشل'} — ${source.items} عنصر',
