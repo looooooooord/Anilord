@@ -206,3 +206,18 @@ final serverScoreBookProvider =
     NotifierProvider<ServerScoreController, ServerScoreBook>(
       ServerScoreController.new,
     );
+
+/// Coarse quality label for a server, derived from local score data only.
+enum ServerQuality { good, medium, weak, unavailable, unmeasured }
+
+ServerQuality serverQualityFor(ServerScore score, {bool recentFailure = false}) {
+  if (recentFailure) return ServerQuality.unavailable;
+  if (!score.measured) return ServerQuality.unmeasured;
+  if (score.successRate >= 0.8 && score.averageStartMs <= 1500) {
+    return ServerQuality.good;
+  }
+  if (score.successRate >= 0.5 && score.averageStartMs <= 3000) {
+    return ServerQuality.medium;
+  }
+  return ServerQuality.weak;
+}

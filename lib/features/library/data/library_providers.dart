@@ -1,8 +1,10 @@
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/settings/adult_content.dart';
+import 'package:anilord/features/library/data/hive_library_list_repository.dart';
 import 'package:anilord/features/library/data/hive_library_repository.dart';
 import 'package:anilord/features/library/data/hive_watch_progress_repository.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
+import 'package:anilord/features/library/domain/library_list.dart';
 import 'package:anilord/features/library/domain/library_repository.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:hive_ce/hive.dart';
 
 const String _libraryBoxName = 'library_entries';
 const String _progressBoxName = 'watch_progress';
+const String _libraryListsBoxName = 'library_lists';
 
 /// Opens the library boxes once; called while the splash finishes. A
 /// storage failure never blocks the rest of the app.
@@ -20,6 +23,9 @@ Future<void> openLibraryStorage() async {
     }
     if (!Hive.isBoxOpen(_progressBoxName)) {
       await Hive.openBox<dynamic>(_progressBoxName);
+    }
+    if (!Hive.isBoxOpen(_libraryListsBoxName)) {
+      await Hive.openBox<dynamic>(_libraryListsBoxName);
     }
   } on Object {
     // The library reports the failure through its own states.
@@ -66,4 +72,18 @@ final watchProgressRepositoryProvider = Provider<WatchProgressRepository>((
 
 final watchProgressProvider = StreamProvider<List<WatchProgress>>((ref) {
   return ref.watch(watchProgressRepositoryProvider).watchAll();
+});
+
+final libraryListRepositoryProvider = Provider<HiveLibraryListRepository>((ref) {
+  ref.watch(sessionScopeProvider);
+  final HiveLibraryListRepository repository = HiveLibraryListRepository(
+    Hive.box<dynamic>(_libraryListsBoxName),
+  );
+  ref.onDispose(repository.dispose);
+  return repository;
+});
+
+final libraryListsProvider = StreamProvider<List<LibraryList>>((ref) {
+  ref.watch(contentGateProvider);
+  return ref.watch(libraryListRepositoryProvider).watchAll();
 });

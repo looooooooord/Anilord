@@ -1140,5 +1140,20 @@
   "gesturePinch": "Pinch to zoom",
   "backgroundAudio": "Continue audio in background",
   "playerEndsAt": "Ends {time}",
-  "pause": "Pause"
+  "pause": "Pause",
+  "voiceSearch": "Voice search",
+  "voicePermissionDenied": "Microphone permission denied. Open settings to enable it.",
+  "voiceOpenSettings": "Open settings",
+  "voiceNoSpeechService": "Speech recognition is not available on this device.",
+  "voiceNoInternet": "Speech recognition needs an internet connection.",
+  "voiceRecognitionError": "Speech recognition failed. Try again.",
+  "voiceBusy": "The recognition engine is busy. Try later.",
+  "voiceNoSpeechDetected": "No speech detected. Try again.",
+  "serverQualityGood": "Good",
+  "serverQualityMedium": "Fair",
+  "serverQualityWeak": "Weak",
+  "serverQualityUnavailable": "Unavailable",
+  "serverQualityUnmeasured": "Unmeasured",
+  "serverManualSelection": "Manual selection",
+  "serversAutoSorted": "Sorted automatically"
 }

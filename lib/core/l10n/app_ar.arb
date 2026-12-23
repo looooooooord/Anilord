@@ -1231,5 +1231,20 @@
       }
     }
   },
-  "pause": "إيقاف مؤقت"
+  "pause": "إيقاف مؤقت",
+  "voiceSearch": "بحث صوتي",
+  "voicePermissionDenied": "لم يتم منح إذن الميكروفون. افتح الإعدادات لتمكينه.",
+  "voiceOpenSettings": "فتح الإعدادات",
+  "voiceNoSpeechService": "التعرّف على الصوت غير متاح على هذا الجهاز.",
+  "voiceNoInternet": "يلزم اتصال بالإنترنت لخدمة التعرّف على الصوت.",
+  "voiceRecognitionError": "تعذّر التعرّف على الصوت. حاول مرة أخرى.",
+  "voiceBusy": "محرك التعرّف مشغول. حاول لاحقاً.",
+  "voiceNoSpeechDetected": "لم يتم اكتشاف أي كلام. حاول مرة أخرى.",
+  "serverQualityGood": "جيد",
+  "serverQualityMedium": "متوسط",
+  "serverQualityWeak": "ضعيف",
+  "serverQualityUnavailable": "غير متاح",
+  "serverQualityUnmeasured": "غير مُقاس",
+  "serverManualSelection": "اختيار يدوي",
+  "serversAutoSorted": "مرتّب تلقائياً"
 }

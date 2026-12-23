@@ -120,6 +120,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   List<String> _serverKeys = const <String>[];
   List<_Candidate> _candidates = const <_Candidate>[];
   final Set<int> _failedServers = <int>{};
+  bool _manualServerSelection = false;
   bool _refreshedStreams = false;
   int _candidate = 0;
   int _serverIndex = 0;
@@ -716,6 +717,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
       _servers = _rankServers(servers);
       _failedServers.clear();
+      _manualServerSelection = false;
       _candidate = 0;
       final List<VideoStream> ordered = _ordered(_servers.first);
       final int index = _pickInitialStream(ordered);
@@ -1816,6 +1818,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _chooseServer(int index) async {
+    _manualServerSelection = true;
     if (index < 0 || index >= _servers.length) return;
     if (index == _serverIndex && _errorKind == null) return;
     final Duration keep = _position;
@@ -1932,6 +1935,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _sheet.value = PlayerSheetSnapshot(
       serverCount: _servers.length,
       serverIndex: _serverIndex,
+      serverQualities: <ServerQuality>[
+        for (int i = 0; i < _servers.length; i++)
+          serverQualityFor(
+            ref.read(serverScoreBookProvider).scoreFor(
+              i < _serverKeys.length ? _serverKeys[i] : '',
+            ),
+            recentFailure: _failedServers.contains(i),
+          ),
+      ],
+      serverManual: _manualServerSelection,
       qualityHeights: realQualityHeights(ordered),
       selectedHeight: _currentStream?.qualityRank ?? 0,
       autoQuality: prefs.autoQuality,

@@ -1,5 +1,6 @@
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/voice_search_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Explore tab's search field: a filled pill with the magnifier, a clear
@@ -69,6 +70,10 @@ class ExploreSearchField extends StatelessWidget {
               suffixIcon: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  VoiceSearchButton(
+                    controller: controller,
+                    onText: onChanged,
+                  ),
                   if (hasText)
                     IconButton(
                       onPressed: onClear,

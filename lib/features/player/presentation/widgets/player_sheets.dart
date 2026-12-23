@@ -14,6 +14,7 @@ import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/player/domain/playback_rules.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
+import 'package:anilord/features/player/domain/server_scores.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,8 @@ class PlayerSheetSnapshot {
   const PlayerSheetSnapshot({
     required this.serverCount,
     required this.serverIndex,
+    this.serverQualities = const <ServerQuality>[],
+    this.serverManual = false,
     required this.qualityHeights,
     required this.selectedHeight,
     required this.autoQuality,
@@ -45,6 +48,8 @@ class PlayerSheetSnapshot {
 
   final int serverCount;
   final int serverIndex;
+  final List<ServerQuality> serverQualities;
+  final bool serverManual;
   final List<int> qualityHeights;
   final int selectedHeight;
   final bool autoQuality;
@@ -140,16 +145,43 @@ Future<void> showPlayerSettingsSheet(
               _SettingsSection(
                 title: l10n.settingsSectionServer,
                 children: <Widget>[
+                  if (s.serverManual)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        bottom: AppSpacing.xs,
+                      ),
+                      child: Text(
+                        l10n.serverManualSelection,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  if (!s.serverManual && s.serverCount > 1)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        bottom: AppSpacing.xs,
+                      ),
+                      child: Text(
+                        l10n.serversAutoSorted,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   Wrap(
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xs,
                     children: <Widget>[
                       for (int index = 0; index < s.serverCount; index++)
-                        _ChoiceChip(
+                        _ServerQualityRow(
                           label: appNumbersOf(context).text(
                             l10n.serverLabel(index + 1),
                           ),
                           selected: index == s.serverIndex,
+                          quality: index < s.serverQualities.length
+                              ? s.serverQualities[index]
+                              : ServerQuality.unmeasured,
                           onTap: () => actions.onSelectServer(index),
                         ),
                     ],
@@ -932,6 +964,89 @@ class _StatusPill extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ServerQualityRow extends StatelessWidget {
+  const _ServerQualityRow({
+    required this.label,
+    required this.selected,
+    required this.quality,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final ServerQuality quality;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color color = switch (quality) {
+      ServerQuality.good => Colors.green,
+      ServerQuality.medium => Colors.amber,
+      ServerQuality.weak => scheme.error,
+      ServerQuality.unavailable => scheme.onSurfaceVariant.withValues(alpha: 0.4),
+      ServerQuality.unmeasured => scheme.outline,
+    };
+    final String text = switch (quality) {
+      ServerQuality.good => l10n.serverQualityGood,
+      ServerQuality.medium => l10n.serverQualityMedium,
+      ServerQuality.weak => l10n.serverQualityWeak,
+      ServerQuality.unavailable => l10n.serverQualityUnavailable,
+      ServerQuality.unmeasured => l10n.serverQualityUnmeasured,
+    };
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadii.pillShape,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? scheme.primary
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+          borderRadius: AppRadii.pillShape,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: selected ? scheme.onPrimary : scheme.onSurface,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xxs),
+            SizedBox(
+              width: 36,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(AppIcons.circle, size: 10, color: color),
+                  const SizedBox(width: 2),
+                  Flexible(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(color: color),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

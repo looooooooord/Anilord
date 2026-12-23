@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/search/search_vocabulary.dart';
+import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/anime_source.dart';
@@ -9,6 +11,7 @@ import 'package:anilord/core/sources/models/anime_filters.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
+import 'package:anilord/core/sources/support/title_normalization.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
@@ -45,6 +48,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     with SingleTickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+
+  late SearchVocabulary _vocab;
+  String? _didYouMean;
+  int? _didYouMeanGeneration;
 
   Timer? _debounce;
   bool _prefetching = false;
@@ -85,6 +92,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       },
       fetchPage: _fetchSuggestions,
     );
+    final String profile = ref.read(contentGateProvider).hidesAdult ? 'safe' : 'adult';
+    _vocab = SearchVocabulary(ref.read(sharedPreferencesProvider), profile);
+    _vocab.load();
     _recentSuggestions = <String>{
       ...?ref
           .read(sharedPreferencesProvider)
@@ -262,6 +272,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     _apply('');
   }
 
+  void _runDidYouMean(String title) {
+    _searchController.text = title;
+    _searchController.selection = TextSelection.collapsed(offset: title.length);
+    _onSubmitted(title);
+  }
+
   void _apply(String raw) {
     if (!mounted) return;
 
@@ -298,6 +314,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       for (final AnimeSource source in repository.sources) source.id,
     ];
     final SearchState initial = _search.begin(query: query, sources: sources);
+    _didYouMean = _vocab.suggest(query);
+    _didYouMeanGeneration = initial.generation;
     _searchKey = key;
     final List<AnimeSummary>? cached = repository.cachedSearch(query, filters);
     if (cached != null && cached.isNotEmpty) {
@@ -318,6 +336,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
               _search.sourceFailed(generation, event.sourceId);
             } else {
               _search.sourceResult(generation, event.sourceId, event.items);
+              _vocab.addTitles(event.items.map((AnimeSummary a) => a.title));
+              if (event.items.isNotEmpty) {
+                final double top = titleSimilarity(
+                  query,
+                  event.items.first.title,
+                );
+                if (top >= 0.92) _didYouMean = null;
+              }
             }
             setState(() {});
           },
@@ -799,6 +825,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         case SearchPhase.partial:
           return const CardsSkeleton();
         case SearchPhase.empty:
+          if (_didYouMean != null &&
+              _didYouMeanGeneration == state.generation) {
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                TextButton(
+                  onPressed: () => _runDidYouMean(_didYouMean!),
+                  child: Text('هل تقصد: $_didYouMean؟'),
+                ),
+              ],
+            );
+          }
           return AppEmptyState(
             icon: AppIcons.magnifyingGlass,
             message: l10n.emptySearch,
@@ -816,6 +854,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     }
     return Column(
       children: [
+        if (_didYouMean != null &&
+            _didYouMeanGeneration == state.generation)
+          Padding(
+            padding: const EdgeInsetsDirectional.all(AppSpacing.sm),
+            child: TextButton(
+              onPressed: () => _runDidYouMean(_didYouMean!),
+              child: Text('هل تقصد: $_didYouMean؟'),
+            ),
+          ),
         Expanded(child: builder(state.items)),
         if (state.isPending) const LinearProgressIndicator(minHeight: 2),
       ],
