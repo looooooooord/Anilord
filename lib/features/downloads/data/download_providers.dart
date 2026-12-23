@@ -7,6 +7,7 @@ import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/features/downloads/data/download_background.dart';
 import 'package:anilord/features/downloads/data/download_probe.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
@@ -81,12 +82,17 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
   ) {
     repository = next;
   });
-  final DownloadService service = HttpDownloadService(
+  final DownloadBackground background = DownloadBackground();
+  final HttpDownloadService service = HttpDownloadService(
     store: store,
     repository: () => repository,
     preferences: () => ref.read(downloadPreferencesProvider),
     localize: () => lookupAppLocalizations(ref.read(localeControllerProvider)),
+    background: background,
   );
+  background.bindWake(() async {
+    await service.restore();
+  });
   await service.begin();
   ref.listen<DownloadPreferences>(downloadPreferencesProvider, (
     DownloadPreferences? previous,

@@ -11,6 +11,7 @@ import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_error_fallback.dart';
+import 'package:anilord/features/downloads/data/download_background.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
@@ -128,12 +129,16 @@ Future<void> main() async {
     return;
   }
   final SharedPreferences ready = preferences;
+  final ProviderContainer container = ProviderContainer(
+    overrides: [sharedPreferencesProvider.overrideWithValue(ready)],
+  );
   runApp(
-    ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(ready)],
+    UncontrolledProviderScope(
+      container: container,
       child: const AnilordApp(),
     ),
   );
+  unawaited(_startHeadlessDownloads(container));
 
   // Nothing below is needed for the first frame. Every step is guarded, so a
   // missing notification plugin, media engine or cache never breaks the app.
@@ -141,6 +146,23 @@ Future<void> main() async {
     startup.firstFrame();
     unawaited(_afterFirstFrame(ready, startup));
   });
+}
+
+/// Warms the downloader when the foreground service started this process
+/// without an activity, and registers the wake callback for a service restart.
+Future<void> _startHeadlessDownloads(ProviderContainer container) async {
+  try {
+    final DownloadBackground background = DownloadBackground();
+    background.bindWake(() async {
+      await container.read(downloadServiceProvider.future);
+    });
+    final bool wake = await background.consumeWake();
+    if (wake) {
+      await container.read(downloadServiceProvider.future);
+    }
+  } on Object {
+    // A missing service (tests, another platform) is harmless.
+  }
 }
 
 /// Deferred start-up work, run once the first frame is on screen.

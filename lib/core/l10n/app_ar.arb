@@ -517,6 +517,8 @@
   "downloadQueued": "في الانتظار",
   "downloadPaused": "متوقف",
   "downloadFailed": "تعذّر إكمال التنزيل",
+  "downloadCorrupt": "الملف تالف",
+  "downloadRedownload": "إعادة التنزيل",
   "downloadUnavailable": "هذا العمل غير متاح للتنزيل حالياً",
   "downloadStorageFull": "لا توجد مساحة كافية لبدء التنزيل",
   "downloadPausedOffWifi": "أُوقف التنزيل مؤقتاً حتى تعود إلى شبكة Wi-Fi",

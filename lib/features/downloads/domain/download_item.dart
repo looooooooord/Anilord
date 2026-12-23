@@ -25,6 +25,7 @@ enum DownloadFailureReason {
   noLinks,
   fileWrite,
   removed,
+  corrupt,
   offline,
   unknown;
 
@@ -57,6 +58,8 @@ enum DownloadFailureReason {
         return arabic
             ? 'الملف حُذف من الجهاز'
             : 'The file was removed from the device';
+      case DownloadFailureReason.corrupt:
+        return arabic ? 'الملف تالف' : 'The file is damaged';
       case DownloadFailureReason.offline:
         return arabic
             ? 'لا يوجد اتصال بالإنترنت'
@@ -72,6 +75,52 @@ enum DownloadFailureReason {
       if (reason.name == name) return reason;
     }
     return null;
+  }
+}
+
+/// One byte range of a split MP4 transfer. Each range owns a separate temporary
+/// file, so [done] is the number of bytes already written to that file and can
+/// be resumed at the exact byte.
+@immutable
+class DownloadRange {
+  const DownloadRange({
+    required this.start,
+    required this.end,
+    this.done = 0,
+  });
+
+  /// First byte of the range, inclusive.
+  final int start;
+
+  /// Last byte of the range, inclusive.
+  final int end;
+
+  /// Bytes already stored for this range.
+  final int done;
+
+  int get length => end - start + 1;
+
+  bool get isComplete => done >= length;
+
+  DownloadRange copyWith({int? done}) =>
+      DownloadRange(start: start, end: end, done: done ?? this.done);
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'start': start,
+    'end': end,
+    'done': done,
+  };
+
+  static DownloadRange? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final int? start = (raw['start'] as num?)?.toInt();
+    final int? end = (raw['end'] as num?)?.toInt();
+    if (start == null || end == null || end < start) return null;
+    final int done = ((raw['done'] as num?)?.toInt() ?? 0).clamp(
+      0,
+      end - start + 1,
+    );
+    return DownloadRange(start: start, end: end, done: done);
   }
 }
 
@@ -110,6 +159,13 @@ class DownloadItem {
     this.createdAt,
     this.failure,
     this.failureReason,
+    this.ranges = const <DownloadRange>[],
+    this.serverTag,
+    this.completedSegments = const <int>[],
+    this.segmentCount,
+    this.segmentBytes,
+    this.playlistSignature,
+    this.payloadComplete = false,
   });
 
   /// A stable, neutral handle for the files of this episode.
@@ -152,6 +208,30 @@ class DownloadItem {
   /// say exactly what went wrong.
   final DownloadFailureReason? failureReason;
 
+  /// Per-range progress of a split transfer. Empty when not split.
+  final List<DownloadRange> ranges;
+
+  /// A stable, opaque hash of the server that supplied the current transfer.
+  /// It never leaves the device and lets a fresh resolve prefer that server.
+  final String? serverTag;
+
+  /// Completed HLS segment indices, persisted so a resume keeps only verified
+  /// segments.
+  final List<int> completedSegments;
+
+  /// Number of segments in the playlist of the current HLS transfer.
+  final int? segmentCount;
+
+  /// Sum of the verified segment sizes written so far.
+  final int? segmentBytes;
+
+  /// Signature of the media playlist the segment files belong to.
+  final String? playlistSignature;
+
+  /// True only after a transfer ended cleanly and its bytes were verified.
+  /// File length alone is never used as proof of completion.
+  final bool payloadComplete;
+
   bool get isCompleted => status == DownloadStatus.completed;
 
   DownloadItem copyWith({
@@ -164,11 +244,26 @@ class DownloadItem {
     int? totalBytes,
     int? speed,
     String? localPath,
+    bool clearLocalPath = false,
     String? sharedUri,
+    bool clearSharedUri = false,
     DateTime? createdAt,
     String? failure,
     DownloadFailureReason? failureReason,
     bool clearFailure = false,
+    List<DownloadRange>? ranges,
+    bool clearRanges = false,
+    String? serverTag,
+    bool clearServerTag = false,
+    List<int>? completedSegments,
+    bool clearSegments = false,
+    int? segmentCount,
+    bool clearSegmentCount = false,
+    int? segmentBytes,
+    bool clearSegmentBytes = false,
+    String? playlistSignature,
+    bool clearPlaylistSignature = false,
+    bool? payloadComplete,
   }) {
     return DownloadItem(
       id: id,
@@ -184,13 +279,28 @@ class DownloadItem {
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       totalBytes: totalBytes ?? this.totalBytes,
       speed: speed ?? this.speed,
-      localPath: localPath ?? this.localPath,
-      sharedUri: sharedUri ?? this.sharedUri,
+      localPath: clearLocalPath ? null : (localPath ?? this.localPath),
+      sharedUri: clearSharedUri ? null : (sharedUri ?? this.sharedUri),
       createdAt: createdAt ?? this.createdAt,
       failure: clearFailure ? null : (failure ?? this.failure),
       failureReason: clearFailure
           ? null
           : (failureReason ?? this.failureReason),
+      ranges: clearRanges ? const <DownloadRange>[] : (ranges ?? this.ranges),
+      serverTag: clearServerTag ? null : (serverTag ?? this.serverTag),
+      completedSegments: clearSegments
+          ? const <int>[]
+          : (completedSegments ?? this.completedSegments),
+      segmentCount: clearSegmentCount
+          ? null
+          : (segmentCount ?? this.segmentCount),
+      segmentBytes: clearSegmentBytes
+          ? null
+          : (segmentBytes ?? this.segmentBytes),
+      playlistSignature: clearPlaylistSignature
+          ? null
+          : (playlistSignature ?? this.playlistSignature),
+      payloadComplete: payloadComplete ?? this.payloadComplete,
     );
   }
 
@@ -212,6 +322,15 @@ class DownloadItem {
     'createdAt': createdAt?.toIso8601String(),
     'failure': failure,
     'failureReason': failureReason?.name,
+    'ranges': <Map<String, Object?>>[
+      for (final DownloadRange range in ranges) range.toJson(),
+    ],
+    'serverTag': serverTag,
+    'completedSegments': completedSegments,
+    'segmentCount': segmentCount,
+    'segmentBytes': segmentBytes,
+    'playlistSignature': playlistSignature,
+    'payloadComplete': payloadComplete,
   };
 
   static DownloadItem fromJson(Map<String, Object?> json) {
@@ -220,6 +339,8 @@ class DownloadItem {
         ? EpisodeRef.fromJson(rawEpisode.cast<String, Object?>())
         : const EpisodeRef(sourceId: '', animeKey: '', key: '');
     final Object? rawAnime = json['anime'];
+    final Object? rawRanges = json['ranges'];
+    final Object? rawSegments = json['completedSegments'];
     return DownloadItem(
       id: json['id'] as String? ?? downloadIdFor(episodeRef),
       anime: rawAnime is Map
@@ -250,6 +371,22 @@ class DownloadItem {
       failureReason: DownloadFailureReason.fromName(
         json['failureReason'] as String?,
       ),
+      ranges: <DownloadRange>[
+        if (rawRanges is List)
+          for (final Object? raw in rawRanges)
+            if (DownloadRange.fromJson(raw) case final DownloadRange range)
+              range,
+      ],
+      serverTag: json['serverTag'] as String?,
+      completedSegments: <int>[
+        if (rawSegments is List)
+          for (final Object? raw in rawSegments)
+            if (raw is num) raw.toInt(),
+      ],
+      segmentCount: (json['segmentCount'] as num?)?.toInt(),
+      segmentBytes: (json['segmentBytes'] as num?)?.toInt(),
+      playlistSignature: json['playlistSignature'] as String?,
+      payloadComplete: json['payloadComplete'] as bool? ?? false,
     );
   }
 }

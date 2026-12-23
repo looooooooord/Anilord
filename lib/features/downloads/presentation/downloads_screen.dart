@@ -514,6 +514,8 @@ class _ActiveRow extends ConsumerWidget {
     final double ratio = MediaQuery.devicePixelRatioOf(context);
     final bool running = item.status == DownloadStatus.downloading;
     final bool failed = item.status == DownloadStatus.failed;
+    final bool corrupt =
+        failed && item.failureReason == DownloadFailureReason.corrupt;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +567,10 @@ class _ActiveRow extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 failed
-                    ? (item.failure ?? l10n.downloadFailed)
+                    ? (item.failure ??
+                          (corrupt
+                              ? l10n.downloadCorrupt
+                              : l10n.downloadFailed))
                     : _statusLine(context, l10n, running),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -577,21 +582,40 @@ class _ActiveRow extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.xs),
-        IconButton(
-          tooltip: running ? l10n.downloadPause : l10n.downloadResume,
-          visualDensity: VisualDensity.compact,
-          onPressed: () async {
-            final DownloadService service = await ref.read(
-              downloadServiceProvider.future,
-            );
-            if (running) {
-              await service.pause(item.id);
-            } else {
+        if (corrupt)
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+            ),
+            onPressed: () async {
+              final DownloadService service = await ref.read(
+                downloadServiceProvider.future,
+              );
               await service.resume(item.id);
-            }
-          },
-          icon: Icon(running ? AppIcons.pause : AppIcons.play, size: 19),
-        ),
+            },
+            child: Text(l10n.downloadRedownload),
+          )
+        else
+          IconButton(
+            tooltip: running
+                ? l10n.downloadPause
+                : failed
+                    ? l10n.downloadRetry
+                    : l10n.downloadResume,
+            visualDensity: VisualDensity.compact,
+            onPressed: () async {
+              final DownloadService service = await ref.read(
+                downloadServiceProvider.future,
+              );
+              if (running) {
+                await service.pause(item.id);
+              } else {
+                await service.resume(item.id);
+              }
+            },
+            icon: Icon(running ? AppIcons.pause : AppIcons.play, size: 19),
+          ),
         IconButton(
           tooltip: l10n.downloadCancel,
           visualDensity: VisualDensity.compact,

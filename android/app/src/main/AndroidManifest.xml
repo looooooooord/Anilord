@@ -94,6 +94,22 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Hosts the cached engine and keeps downloads alive after swipe-away. -->
+        <service
+            android:name=".DownloadForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false"/>
+        <!-- Restores active/queued downloads after a device reboot. -->
+        <receiver
+            android:name=".DownloadBootReceiver"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
         <!-- Required by image_cropper (UCrop) for the square avatar crop. -->
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"

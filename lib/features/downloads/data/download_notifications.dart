@@ -4,7 +4,7 @@ import 'package:anilord/features/notifications/data/notification_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What a notification button asks the downloader to do.
-enum DownloadNotificationAction { pause, resume, cancel }
+enum DownloadNotificationAction { pause, resume, cancel, retry }
 
 /// One button press, carried from the notification to the running service.
 @immutable

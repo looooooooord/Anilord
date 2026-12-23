@@ -183,6 +183,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
           case DownloadNotificationAction.pause:
             await service.pause(intent.downloadId);
           case DownloadNotificationAction.resume:
+          case DownloadNotificationAction.retry:
             await service.resume(intent.downloadId);
           case DownloadNotificationAction.cancel:
             await service.cancel(intent.downloadId);

@@ -468,6 +468,8 @@
   "downloadQueued": "Queued",
   "downloadPaused": "Paused",
   "downloadFailed": "The download could not finish",
+  "downloadCorrupt": "The file is damaged",
+  "downloadRedownload": "Download again",
   "downloadUnavailable": "This title cannot be downloaded right now",
   "downloadStorageFull": "There is not enough space to start the download",
   "downloadPausedOffWifi": "Downloads paused until Wi-Fi returns",

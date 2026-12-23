@@ -1934,6 +1934,18 @@ abstract class AppLocalizations {
   /// **'تعذّر إكمال التنزيل'**
   String get downloadFailed;
 
+  /// No description provided for @downloadCorrupt.
+  ///
+  /// In ar, this message translates to:
+  /// **'الملف تالف'**
+  String get downloadCorrupt;
+
+  /// No description provided for @downloadRedownload.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة التنزيل'**
+  String get downloadRedownload;
+
   /// No description provided for @downloadUnavailable.
   ///
   /// In ar, this message translates to:

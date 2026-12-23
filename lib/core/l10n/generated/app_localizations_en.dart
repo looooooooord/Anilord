@@ -1041,6 +1041,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadFailed => 'The download could not finish';
 
   @override
+  String get downloadCorrupt => 'The file is damaged';
+
+  @override
+  String get downloadRedownload => 'Download again';
+
+  @override
   String get downloadUnavailable => 'This title cannot be downloaded right now';
 
   @override

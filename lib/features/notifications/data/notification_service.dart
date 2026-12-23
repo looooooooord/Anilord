@@ -6,9 +6,83 @@ import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/notifications/domain/notification_report.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Shared-preferences key that carries a notification action handled in the
+/// background isolate until the app is awake to apply it.
+const String pendingDownloadActionKey = 'downloads.pending_action.v1';
+
+/// Reads a download action id (`pause:<id>`, `resume:<id>`, `retry:<id>`,
+/// `cancel:<id>`). Returns null for every other notification action/tap.
+DownloadNotificationIntent? parseDownloadAction(String? actionId) {
+  if (actionId == null || !actionId.contains(':')) return null;
+  final int split = actionId.indexOf(':');
+  final String verb = actionId.substring(0, split);
+  final String downloadId = actionId.substring(split + 1);
+  if (downloadId.isEmpty) return null;
+  final DownloadNotificationAction? action = switch (verb) {
+    'pause' => DownloadNotificationAction.pause,
+    'resume' => DownloadNotificationAction.resume,
+    'retry' => DownloadNotificationAction.retry,
+    'cancel' => DownloadNotificationAction.cancel,
+    _ => null,
+  };
+  if (action == null) return null;
+  return DownloadNotificationIntent(action: action, downloadId: downloadId);
+}
+
+/// Entry point invoked by flutter_local_notifications in the background
+/// isolate when a notification action is pressed while the app process is
+/// dead. It records the intent so the next launch applies it to the right
+/// download task, even before the first frame is built.
+@pragma('vm:entry-point')
+Future<void> notificationTapBackground(NotificationResponse response) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final DownloadNotificationIntent? intent = parseDownloadAction(
+    response.actionId,
+  );
+  if (intent == null) return;
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      pendingDownloadActionKey,
+      jsonEncode(<String, String>{
+        'action': intent.action.name,
+        'id': intent.downloadId,
+      }),
+    );
+  } on Object {
+    // The launch-details action id is still handled when the app opens.
+  }
+}
+
+/// Applies and clears an action left by the background isolate.
+Future<DownloadNotificationIntent?> consumePendingDownloadAction() async {
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? raw = prefs.getString(pendingDownloadActionKey);
+    if (raw == null || raw.isEmpty) return null;
+    await prefs.remove(pendingDownloadActionKey);
+    final Object? decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    final String actionName = decoded['action']?.toString() ?? '';
+    final String id = decoded['id']?.toString() ?? '';
+    if (id.isEmpty) return null;
+    for (final DownloadNotificationAction action
+        in DownloadNotificationAction.values) {
+      if (action.name == actionName) {
+        return DownloadNotificationIntent(action: action, downloadId: id);
+      }
+    }
+  } on Object {
+    // Malformed pending action is ignored.
+  }
+  return null;
+}
 
 /// Replaces the platform plugin in tests; matches `plugin.show` parameters.
 typedef NotificationShowOverride =
@@ -50,6 +124,7 @@ class NotificationService {
   NotificationShowOverride? _showOverride;
   Future<String?> Function(String url)? _coverOverride;
   bool? _enabledOverride;
+  Future<NotificationAppLaunchDetails?> Function()? _launchOverride;
 
   bool get isReady => _ready;
 
@@ -60,11 +135,13 @@ class NotificationService {
     bool? enabled,
     Future<String?> Function(String url)? cover,
     NotificationShowOverride? show,
+    Future<NotificationAppLaunchDetails?> Function()? launch,
   }) {
     if (ready != null) _ready = ready;
     _enabledOverride = enabled;
     _coverOverride = cover;
     _showOverride = show;
+    _launchOverride = launch;
   }
 
   Future<void> initialize({
@@ -85,6 +162,7 @@ class NotificationService {
         android: AndroidInitializationSettings(smallIcon),
       ),
       onDidReceiveNotificationResponse: _handleResponse,
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
     );
 
     final AndroidFlutterLocalNotificationsPlugin? android = _plugin
@@ -518,14 +596,30 @@ class NotificationService {
   /// Reads the notification that launched the app, if any.
   Future<void> consumeLaunch() async {
     try {
-      final NotificationAppLaunchDetails? details = await _plugin
-          .getNotificationAppLaunchDetails();
+      final Future<NotificationAppLaunchDetails?> Function()? override =
+          _launchOverride;
+      final NotificationAppLaunchDetails? details = override != null
+          ? await override()
+          : await _plugin.getNotificationAppLaunchDetails();
       if (details != null && details.didNotificationLaunchApp) {
-        _handlePayload(details.notificationResponse?.payload);
+        final NotificationResponse? response = details.notificationResponse;
+        if (response != null) {
+          final DownloadNotificationIntent? action = parseDownloadAction(
+            response.actionId,
+          );
+          if (action != null) {
+            downloadNotificationIntent.value = action;
+          } else {
+            _handlePayload(response.payload);
+          }
+        }
       }
     } on Object {
       // A missing launch detail simply means the app was opened by the user.
     }
+    final DownloadNotificationIntent? pending =
+        await consumePendingDownloadAction();
+    if (pending != null) downloadNotificationIntent.value = pending;
   }
 
   /// One episode card. A library title gets the louder channel, the big cover
@@ -637,24 +731,12 @@ class NotificationService {
   /// downloader, which owns the task. Actions ask for the interface, so the
   /// app is running (or comes back) when the handler runs.
   void _handleResponse(NotificationResponse response) {
-    final String? actionId = response.actionId;
-    if (actionId != null && actionId.contains(':')) {
-      final int split = actionId.indexOf(':');
-      final String verb = actionId.substring(0, split);
-      final String downloadId = actionId.substring(split + 1);
-      final DownloadNotificationAction? action = switch (verb) {
-        'pause' => DownloadNotificationAction.pause,
-        'resume' || 'retry' => DownloadNotificationAction.resume,
-        'cancel' => DownloadNotificationAction.cancel,
-        _ => null,
-      };
-      if (action != null && downloadId.isNotEmpty) {
-        downloadNotificationIntent.value = DownloadNotificationIntent(
-          action: action,
-          downloadId: downloadId,
-        );
-        return;
-      }
+    final DownloadNotificationIntent? intent = parseDownloadAction(
+      response.actionId,
+    );
+    if (intent != null) {
+      downloadNotificationIntent.value = intent;
+      return;
     }
     _handlePayload(response.payload);
   }

@@ -1,5 +1,8 @@
 # Keep the plugin registrants Flutter generates for every platform channel.
 -keep class io.flutter.plugins.GeneratedPluginRegistrant { *; }
+-keep class com.anilord.app.AnilordApplication { *; }
+-keep class com.anilord.app.DownloadForegroundService { *; }
+-keep class com.anilord.app.DownloadBootReceiver { *; }
 -keep class io.flutter.plugin.** { *; }
 
 # media_kit / libmpv reaches its native callbacks reflectively.

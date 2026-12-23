@@ -63,6 +63,11 @@ class MainActivity : FlutterActivity() {
 
     private var permissionResult: MethodChannel.Result? = null
 
+    /// Reuses the application-owned engine so downloads survive the activity
+    /// being destroyed or the task being swiped away.
+    override fun provideFlutterEngine(context: Context): FlutterEngine? =
+        AnilordApplication.engine(context)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, settingsChannel)

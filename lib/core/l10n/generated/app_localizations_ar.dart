@@ -1056,6 +1056,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get downloadFailed => 'تعذّر إكمال التنزيل';
 
   @override
+  String get downloadCorrupt => 'الملف تالف';
+
+  @override
+  String get downloadRedownload => 'إعادة التنزيل';
+
+  @override
   String get downloadUnavailable => 'هذا العمل غير متاح للتنزيل حالياً';
 
   @override
