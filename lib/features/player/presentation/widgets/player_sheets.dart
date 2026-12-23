@@ -411,7 +411,7 @@ class _SettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
+      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
