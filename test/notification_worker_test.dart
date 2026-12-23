@@ -66,6 +66,9 @@ class _FakeSource implements AnimeSource {
   FilterCapabilities get filterCapabilities => const FilterCapabilities.none();
 
   @override
+  bool isRealCover(String? url) => url != null && url.trim().isNotEmpty;
+
+  @override
   Future<PagedResult<LatestEpisode>> getLatestEpisodes(int page) async {
     if (fail) throw const NotFoundFailure();
     return PagedResult<LatestEpisode>(items: items, hasNextPage: false);
