@@ -14,6 +14,7 @@ import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
@@ -543,8 +544,11 @@ class _Poster extends StatelessWidget {
           ),
           child: Hero(
             tag: 'hero-poster:${item.ref.opaque}',
-            child: AppNetworkImage(
-              url: item.coverUrl,
+            child: EpisodeCover(
+              episodeUrl: item.coverUrl,
+              wideUrl: item.bannerUrl,
+              sourceId: item.ref.sourceId,
+              animeKey: item.ref.key,
               width: width,
               height: height,
               radius: _posterRadius,

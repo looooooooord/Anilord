@@ -2433,4 +2433,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pause => 'Pause';
+
+  @override
+  String get voiceSearch => 'Voice search';
+
+  @override
+  String get voicePermissionDenied =>
+      'Microphone permission denied. Open settings to enable it.';
+
+  @override
+  String get voiceOpenSettings => 'Open settings';
+
+  @override
+  String get voiceNoSpeechService =>
+      'Speech recognition is not available on this device.';
+
+  @override
+  String get voiceNoInternet =>
+      'Speech recognition needs an internet connection.';
+
+  @override
+  String get voiceRecognitionError => 'Speech recognition failed. Try again.';
+
+  @override
+  String get voiceBusy => 'The recognition engine is busy. Try later.';
+
+  @override
+  String get voiceNoSpeechDetected => 'No speech detected. Try again.';
+
+  @override
+  String get serverQualityGood => 'Good';
+
+  @override
+  String get serverQualityMedium => 'Fair';
+
+  @override
+  String get serverQualityWeak => 'Weak';
+
+  @override
+  String get serverQualityUnavailable => 'Unavailable';
+
+  @override
+  String get serverQualityUnmeasured => 'Unmeasured';
+
+  @override
+  String get serverManualSelection => 'Manual selection';
+
+  @override
+  String get serversAutoSorted => 'Sorted automatically';
 }

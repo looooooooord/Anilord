@@ -6,12 +6,11 @@ import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/utils/relative_time.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,8 +56,10 @@ class _EpisodeActions extends ConsumerWidget {
             children: <Widget>[
               Hero(
                 tag: 'anime-cover:${item.episodeRef.opaque}',
-                child: AppNetworkImage(
-                  url: item.coverUrl,
+                child: EpisodeCover(
+                  episodeUrl: item.coverUrl,
+                  sourceId: item.animeRef.sourceId,
+                  animeKey: item.animeRef.key,
                   width: 84,
                   height: 126,
                   radius: AppRadii.large,
@@ -203,7 +204,7 @@ class _EpisodeActions extends ConsumerWidget {
             ],
           ),
         ],
-      ).animate().fadeIn(duration: 180.ms).slideY(begin: 0.03, end: 0),
+      ),
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_button.dart';
+import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/permission_sheet.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
@@ -16,8 +17,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The navigation shell: the active tab fills the screen while the Minimal
-/// Dock hovers at the bottom. The dock hides on scroll down, returns on
-/// scroll up, and a back-to-top control appears after deep scrolling.
+/// Dock floats above it as a pure overlay. The dock hides on scroll down,
+/// returns on scroll up, and a back-to-top control appears after deep scrolling.
+///
+/// The shell keeps no reserved strip at the bottom: when the dock hides it is
+/// removed from paint and every page's scroll padding collapses to the system
+/// safe-area inset, so content scrolls to the screen edge behind the
+/// transparent navigation bar.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({required this.navigationShell, super.key});
 
@@ -27,17 +33,32 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
+class _AppShellState extends ConsumerState<AppShell>
+    with SingleTickerProviderStateMixin {
   List<ScrollController> get _scrollControllers =>
       ref.read(tabScrollControllersProvider);
 
+  late final AnimationController _dockController;
   bool _dockHidden = false;
+  bool _selecting = false;
+  bool _keyboardOpen = false;
   bool _showBackToTop = false;
   double _scrollAccum = 0;
 
   @override
   void initState() {
     super.initState();
+    _dockController = AnimationController(
+      vsync: this,
+      duration: AppDurations.normal,
+      value: 1,
+    );
+    ref.listenManual<int>(selectionModeProvider, (int? previous, int next) {
+      final bool selecting = next > 0;
+      if (selecting == _selecting) return;
+      _selecting = selecting;
+      _syncDock();
+    });
     // The walk waits for the tabs to settle, so it opens above the app rather
     // than over the splash.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -50,8 +71,51 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The dock never sits over the keyboard, and its absence leaves no strip.
+    final bool keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (keyboard != _keyboardOpen) {
+      _keyboardOpen = keyboard;
+      _syncDock();
+    }
+  }
+
+  @override
+  void dispose() {
+    _dockController.dispose();
+    super.dispose();
+  }
+
   ScrollController get _activeController =>
       _scrollControllers[widget.navigationShell.currentIndex];
+
+  bool get _shouldHideDock => _dockHidden || _selecting || _keyboardOpen;
+
+  void _syncDock() {
+    if (!mounted) return;
+    final Duration duration = motionDuration(context, AppDurations.normal);
+    final double target = _shouldHideDock ? 0 : 1;
+    if (_dockController.value == target) return;
+    if (duration == Duration.zero) {
+      _dockController.value = target;
+      return;
+    }
+    unawaited(
+      _dockController.animateTo(
+        target,
+        duration: duration,
+        curve: AppCurves.standard,
+      ),
+    );
+  }
+
+  void _setDockHidden(bool hidden) {
+    if (hidden == _dockHidden) return;
+    _dockHidden = hidden;
+    _syncDock();
+  }
 
   /// Vertical scroll drives the dock: down hides it, up brings it back. Near
   /// the top it always stays visible.
@@ -83,6 +147,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           _dockHidden = hidden;
           _showBackToTop = showTop;
         });
+        _setDockHidden(hidden);
       }
     } else if (notification is ScrollEndNotification) {
       _scrollAccum = 0;
@@ -118,6 +183,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       _showBackToTop = false;
       _scrollAccum = 0;
     });
+    _syncDock();
     shell.goBranch(index);
   }
 
@@ -126,76 +192,93 @@ class _AppShellState extends ConsumerState<AppShell> {
     final StatefulNavigationShell navigationShell = widget.navigationShell;
     final int selection = ref.watch(selectionModeProvider);
     final bool selecting = selection > 0;
-    final bool hidden = selecting || _dockHidden;
+    final bool hidden = selecting || _dockHidden || _keyboardOpen;
     final bool reduceMotion =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final double safeBottom = MediaQuery.viewPaddingOf(context).bottom;
 
-    return Scaffold(
-      extendBody: true,
-      body: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          NotificationListener<ScrollNotification>(
-            onNotification: _onScroll,
-            child: navigationShell,
-          ),
-          Align(
-            alignment: AlignmentDirectional.bottomCenter,
-            // A selection owns the bottom of the screen: the dock slides away
-            // and stops taking taps until the selection ends.
-            child: IgnorePointer(
-              ignoring: hidden,
-              child: AnimatedSlide(
-                offset: hidden
-                    ? const Offset(0, AppMotion.navDockHideOffset)
-                    : Offset.zero,
-                duration: reduceMotion ? Duration.zero : AppDurations.normal,
-                curve: AppCurves.standard,
-                child: AnimatedOpacity(
-                  opacity: hidden ? 0 : 1,
-                  duration: reduceMotion ? Duration.zero : AppDurations.fast,
-                  child: FloatingNavBar(
-                    navigationShell: navigationShell,
-                    onSelected: _selectTab,
+    return DockInsetScope(
+      visibility: _dockController,
+      safeBottom: safeBottom,
+      child: Scaffold(
+        extendBody: true,
+        body: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: navigationShell,
+            ),
+            Align(
+              alignment: AlignmentDirectional.bottomCenter,
+              child: IgnorePointer(
+                ignoring: hidden,
+                child: AnimatedBuilder(
+                  animation: _dockController,
+                  builder: (BuildContext context, Widget? child) {
+                    final double value = _dockController.value;
+                    if (value <= 0.001) return const SizedBox.shrink();
+                    return FractionalTranslation(
+                      translation: Offset(
+                        0,
+                        (1 - value) * AppMotion.navDockHideOffset,
+                      ),
+                      child: Opacity(
+                        opacity: value.clamp(0.0, 1.0),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: RepaintBoundary(
+                    child: FloatingNavBar(
+                      navigationShell: navigationShell,
+                      onSelected: _selectTab,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          // Back to top: only after deep scrolling, tucked above the dock.
-          Align(
-            alignment: AlignmentDirectional.bottomEnd,
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(
-                end: AppSpacing.md,
-                bottom: FloatingNavBar.reservedHeight(context) + AppSpacing.xs,
-              ),
-              child: IgnorePointer(
-                ignoring: selecting || !_showBackToTop,
-                child: AnimatedScale(
-                  scale: _showBackToTop && !selecting ? 1 : 0.8,
-                  duration: reduceMotion ? Duration.zero : AppDurations.fast,
-                  curve: AppCurves.standard,
-                  child: AnimatedOpacity(
-                    opacity: _showBackToTop && !selecting ? 1 : 0,
+            // Back to top: only after deep scrolling, tucked above the dock.
+            Align(
+              alignment: AlignmentDirectional.bottomEnd,
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  end: AppSpacing.md,
+                  bottom:
+                      FloatingNavBar.reservedHeight(context) + AppSpacing.xs,
+                ),
+                child: IgnorePointer(
+                  ignoring: selecting || !_showBackToTop,
+                  child: AnimatedScale(
+                    scale: _showBackToTop && !selecting ? 1 : 0.8,
                     duration: reduceMotion ? Duration.zero : AppDurations.fast,
-                    child: Material(
-                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                      elevation: 0,
-                      shape: const CircleBorder(),
-                      clipBehavior: Clip.antiAlias,
-                      child: AppIconButton(
-                        icon: AppIcons.arrowUp,
-                        tooltip: AppLocalizations.of(context).backToTopTooltip,
-                        onPressed: _scrollToTop,
+                    curve: AppCurves.standard,
+                    child: AnimatedOpacity(
+                      opacity: _showBackToTop && !selecting ? 1 : 0,
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : AppDurations.fast,
+                      child: Material(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHigh,
+                        elevation: 0,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: AppIconButton(
+                          icon: AppIcons.arrowUp,
+                          tooltip: AppLocalizations.of(context)
+                              .backToTopTooltip,
+                          onPressed: _scrollToTop,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

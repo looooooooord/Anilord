@@ -70,6 +70,7 @@ class _ProgressiveRegisterScreenState
   static const int _countryStep = 7;
 
   int _step = 0;
+  int _stepDirection = 1;
   bool _busy = false;
   bool _obscure = true;
   bool _googleMode = false;
@@ -192,8 +193,37 @@ class _ProgressiveRegisterScreenState
   }
 
   void _goTo(int step) {
+    if (step == _step) return;
+    _stepDirection = step > _step ? 1 : -1;
     setState(() => _step = step);
     _scrollToActive();
+    // Focus moves only after the step transition ends, so the keyboard stays
+    // put while the new field fades and slides in.
+    final int target = step;
+    Future<void>.delayed(AppDurations.normal, () {
+      if (!mounted || _step != target) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _step != target) return;
+        _focusForStep(target)?.requestFocus();
+      });
+    });
+  }
+
+  FocusNode? _focusForStep(int step) {
+    switch (step) {
+      case _emailStep:
+        return _emailFocus;
+      case _passwordStep:
+        return _passwordFocus;
+      case _confirmStep:
+        return _confirmFocus;
+      case _nameStep:
+        return _nameFocus;
+      case _usernameStep:
+        return _usernameFocus;
+      default:
+        return null;
+    }
   }
 
   Future<void> _advance() async {
@@ -539,23 +569,37 @@ class _ProgressiveRegisterScreenState
       ..._completedRows(theme, scheme, l10n),
       KeyedSubtree(
         key: _activeKey,
-        child: AnimatedSwitcher(
+        child: AnimatedSize(
           duration: AppDurations.normal,
-          switchInCurve: AppCurves.standard,
-          switchOutCurve: AppCurves.standard,
-          transitionBuilder: (Widget child, Animation<double> animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: SizeTransition(
-                sizeFactor: animation,
-                alignment: AlignmentDirectional.topCenter,
-                child: child,
-              ),
-            );
-          },
-          child: KeyedSubtree(
-            key: ValueKey<int>(_step),
-            child: _activeStep(theme, scheme, l10n),
+          curve: AppCurves.standard,
+          alignment: AlignmentDirectional.topCenter,
+          child: AnimatedSwitcher(
+            duration: AppDurations.normal,
+            switchInCurve: AppCurves.standard,
+            switchOutCurve: AppCurves.standard,
+            layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
+              alignment: AlignmentDirectional.topCenter,
+              children: <Widget>[...previous, ?current],
+            ),
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              final bool rtl = Directionality.of(context) == TextDirection.rtl;
+              final double dx =
+                  _stepDirection * (rtl ? -1 : 1) * AppMotion.tabShift;
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: Offset(dx / 160, 0),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              );
+            },
+            child: KeyedSubtree(
+              key: ValueKey<int>(_step),
+              child: _activeStep(theme, scheme, l10n),
+            ),
           ),
         ),
       ),

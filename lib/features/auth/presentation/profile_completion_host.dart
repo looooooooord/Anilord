@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
@@ -89,7 +90,7 @@ class _ProfileCompletionHostState extends ConsumerState<ProfileCompletionHost> {
     });
     return Scaffold(
       // A real surface behind the floating sheet, never a black page.
-      backgroundColor: scheme.surface,
+      backgroundColor: AppColors.transparent,
       body: SizedBox.expand(child: ColoredBox(color: scheme.surface)),
     );
   }

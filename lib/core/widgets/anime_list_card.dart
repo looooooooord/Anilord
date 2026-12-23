@@ -12,9 +12,9 @@ import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/relative_time.dart';
 import 'package:anilord/core/widgets/anime_type_badge.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,9 +75,7 @@ class AnimeListCard extends ConsumerStatefulWidget {
          title: anime.title,
          genres: anime.genres,
          rating: anime.rating,
-         coverUrl: anime.coverUrl.isEmpty
-             ? (anime.bannerUrl ?? '')
-             : anime.coverUrl,
+         coverUrl: anime.coverUrl,
          badge: AnimeCardBadge.status(anime.status),
          anime: anime,
          heroTag: anime.ref.opaque,
@@ -234,8 +232,14 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
   }
 
   Widget _cover(BuildContext context, double ratio, DensityTokens density) {
-    final Widget image = AppNetworkImage(
-      url: widget.coverUrl,
+    final AnimeSummary? anime = widget.anime;
+    final bool isEpisode = widget.variant == AnimeCardVariant.episode;
+    final Widget image = EpisodeCover(
+      episodeUrl: isEpisode ? widget.coverUrl : null,
+      wideUrl: anime?.bannerUrl,
+      posterUrl: anime?.coverUrl ?? widget.coverUrl,
+      sourceId: anime?.ref.sourceId,
+      animeKey: anime?.ref.key,
       width: density.coverWidth,
       height: density.coverHeight,
       radius: AppRadii.medium,

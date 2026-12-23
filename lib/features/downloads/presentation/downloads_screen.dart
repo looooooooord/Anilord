@@ -9,10 +9,10 @@ import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
@@ -485,11 +485,11 @@ class _ActiveList extends ConsumerWidget {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsetsDirectional.fromSTEB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpacing.md,
         0,
         AppSpacing.md,
-        AppSpacing.xl,
+        MediaQuery.viewPaddingOf(context).bottom + AppSpacing.xl,
       ),
       itemCount: items.length,
       separatorBuilder: (BuildContext context, int index) =>
@@ -523,8 +523,11 @@ class _ActiveRow extends ConsumerWidget {
           child: SizedBox(
             width: 46,
             height: 66,
-            child: AppNetworkImage(
-              url: item.anime.coverUrl,
+            child: EpisodeCover(
+              wideUrl: item.anime.bannerUrl,
+              posterUrl: item.anime.coverUrl,
+              sourceId: item.anime.ref.sourceId,
+              animeKey: item.anime.ref.key,
               radius: 0,
               cacheWidth: (46 * ratio).round(),
               cacheHeight: (66 * ratio).round(),
@@ -660,11 +663,11 @@ class _CompletedList extends ConsumerWidget {
     final List<String> keys = groups.keys.toList(growable: false);
 
     return ListView.builder(
-      padding: const EdgeInsetsDirectional.fromSTEB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpacing.md,
         0,
         AppSpacing.md,
-        AppSpacing.xl,
+        MediaQuery.viewPaddingOf(context).bottom + AppSpacing.xl,
       ),
       itemCount: keys.length,
       itemBuilder: (BuildContext context, int index) {
@@ -770,8 +773,11 @@ class _Group extends ConsumerWidget {
                 child: SizedBox(
                   width: 38,
                   height: 54,
-                  child: AppNetworkImage(
-                    url: anime.coverUrl,
+                  child: EpisodeCover(
+                    wideUrl: anime.bannerUrl,
+                    posterUrl: anime.coverUrl,
+                    sourceId: anime.ref.sourceId,
+                    animeKey: anime.ref.key,
                     radius: 0,
                     cacheWidth: (38 * ratio).round(),
                     cacheHeight: (54 * ratio).round(),

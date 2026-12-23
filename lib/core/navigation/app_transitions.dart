@@ -1,0 +1,170 @@
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:animations/animations.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// One transition system for the whole app.
+///
+/// Every route uses the same short, soft motion so the content changes on a
+/// stable stage instead of the whole screen being swapped:
+///  * standard pages: a fade-through with a small shared-axis slide;
+///  * auth steps inside the persistent auth stage: the same small shared-axis
+///    slide with a transparent fill, so the stage never moves;
+///  * the player: a quick black cover that fades the picture in.
+///
+/// Reverse navigation and the predictive back gesture play the same animation
+/// backwards. Reduced motion shows the page directly.
+abstract final class AppPageTransitions {
+  static const Duration standard = AppDurations.normal;
+  static const Duration player = Duration(milliseconds: 170);
+  static const Duration playerReverse = Duration(milliseconds: 140);
+
+  static bool _reduceMotion(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  /// Logs the transition duration in the hidden diagnostics log. Only the
+  /// route kind and the duration are written, never a title or a URL.
+  static void logTransition(String kind, Duration duration) {
+    DiagnosticsLog.instance.event(
+      'nav',
+      'transition=$kind ms=${duration.inMilliseconds}',
+    );
+  }
+
+  /// The standard content transition shared by details, settings sub-pages,
+  /// profile, downloads, notifications, statistics and legal pages.
+  static Page<void> page({
+    required GoRouterState state,
+    required Widget child,
+    String kind = 'standard',
+  }) {
+    logTransition(kind, standard);
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: standard,
+      reverseTransitionDuration: standard,
+      child: child,
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) {
+            if (_reduceMotion(context)) return child;
+            return FadeThroughTransition(
+              animation: animation,
+              secondaryAnimation: secondaryAnimation,
+              fillColor: Colors.transparent,
+              child: child,
+            );
+          },
+    );
+  }
+
+  /// A step inside the persistent auth stage: a short shared-axis move with
+  /// no paint of its own, so the background and header stay still.
+  static Page<void> authStep({
+    required GoRouterState state,
+    required Widget child,
+  }) {
+    logTransition('auth', standard);
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: standard,
+      reverseTransitionDuration: standard,
+      child: child,
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) {
+            if (_reduceMotion(context)) return child;
+            return SharedAxisTransition(
+              animation: animation,
+              secondaryAnimation: secondaryAnimation,
+              transitionType: SharedAxisTransitionType.horizontal,
+              fillColor: Colors.transparent,
+              child: child,
+            );
+          },
+    );
+  }
+
+  /// The player covers the screen in black at once, then fades its picture in.
+  static Page<void> playerPage({
+    required GoRouterState state,
+    required Widget child,
+  }) {
+    logTransition('player', player);
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: player,
+      reverseTransitionDuration: playerReverse,
+      child: child,
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) {
+            if (_reduceMotion(context)) return child;
+            final Animation<double> cover = CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0, 0.55, curve: Curves.easeOut),
+              reverseCurve: const Interval(0.45, 1, curve: Curves.easeIn),
+            );
+            final Animation<double> picture = CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.3, 1, curve: Curves.easeOutCubic),
+              reverseCurve: const Interval(0, 0.7, curve: Curves.easeInCubic),
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                FadeTransition(
+                  opacity: cover,
+                  child: const ColoredBox(color: Colors.black),
+                ),
+                FadeTransition(opacity: picture, child: child),
+              ],
+            );
+          },
+    );
+  }
+
+  /// The splash hand-off: the same standard motion so the first screen appears
+  /// with the app's one transition language.
+  static Page<void> entrance({
+    required GoRouterState state,
+    required Widget child,
+  }) {
+    logTransition('entrance', standard);
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: standard,
+      reverseTransitionDuration: standard,
+      child: child,
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) {
+            if (_reduceMotion(context)) return child;
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: AppCurves.standard,
+              ),
+              child: child,
+            );
+          },
+    );
+  }
+}

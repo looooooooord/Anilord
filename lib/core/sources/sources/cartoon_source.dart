@@ -15,6 +15,7 @@ import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/sources/cartoon_crypto.dart';
 import 'package:anilord/core/sources/support/arabic_text.dart';
+import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
 import 'package:anilord/core/sources/support/search_match.dart';
@@ -93,6 +94,13 @@ class CartoonSource implements AnimeSource {
 
   @override
   FilterCapabilities get filterCapabilities => const FilterCapabilities.none();
+
+  @override
+  bool isRealCover(String? url) {
+    final String clean = url?.trim() ?? '';
+    if (clean.isEmpty) return false;
+    return !CoverPlaceholderDetector.instance.isKnownBad(clean, sourceId: id);
+  }
 
   String _encodeId(int showId) => '${catalogue.prefix}:$showId';
 

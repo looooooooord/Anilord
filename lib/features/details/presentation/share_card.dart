@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
@@ -7,21 +8,42 @@ import 'package:path_provider/path_provider.dart';
 /// Saves the cover alone as the shared picture. Returns null when the cover
 /// cannot be read; the caller then shares the message text only.
 ///
-/// The title, story, episodes and rating travel in the message text, so the
-/// picture stays a clean cover.
-Future<File?> buildShareCard(String coverUrl) async {
+/// The fallback chain matches every other episode/work cover: the given cover,
+/// then the wide artwork, then the poster. Known placeholders are skipped. The
+/// title, story, episodes and rating travel in the message text, so the picture
+/// stays a clean cover.
+Future<File?> buildShareCard(
+  String? coverUrl, {
+  String? wideUrl,
+  String? posterUrl,
+  String? sourceId,
+  String? animeKey,
+}) async {
+  final CoverPlaceholderDetector detector = CoverPlaceholderDetector.instance;
+  final List<String> candidates = <String>[];
+  for (final String? raw in <String?>[coverUrl, wideUrl, posterUrl]) {
+    final String clean = raw?.trim() ?? '';
+    if (clean.isEmpty || candidates.contains(clean)) continue;
+    if (detector.isKnownBad(clean, sourceId: sourceId, animeKey: animeKey)) {
+      continue;
+    }
+    candidates.add(clean);
+  }
   try {
-    final List<int>? data = await _loadCoverBytes(coverUrl);
-    if (data == null) return null;
-    final String extension = _extensionOf(data);
-    if (extension.isEmpty) return null;
-    final Directory directory = await getTemporaryDirectory();
-    final File file = File(
-      '${directory.path}/share-${DateTime.now().millisecondsSinceEpoch}'
-      '.$extension',
-    );
-    await file.writeAsBytes(data, flush: true);
-    return file;
+    for (final String url in candidates) {
+      final List<int>? data = await _loadCoverBytes(url);
+      if (data == null) continue;
+      final String extension = _extensionOf(data);
+      if (extension.isEmpty) continue;
+      final Directory directory = await getTemporaryDirectory();
+      final File file = File(
+        '${directory.path}/share-${DateTime.now().millisecondsSinceEpoch}'
+        '.$extension',
+      );
+      await file.writeAsBytes(data, flush: true);
+      return file;
+    }
+    return null;
   } catch (_) {
     return null;
   }

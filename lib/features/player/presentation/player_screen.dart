@@ -16,9 +16,9 @@ import 'package:anilord/core/sources/support/source_http.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
@@ -215,8 +215,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   AnimeRef get _animeRef => _episodeRef.anime;
   PlayerPreferences get _prefs => ref.read(playerPreferencesProvider);
   AnimeSummary? get _summary => _launch?.anime ?? _loadedSummary;
-  bool get _isMovie =>
-      (_summary?.type ?? AnimeType.unknown) == AnimeType.movie;
+  bool get _isMovie => (_summary?.type ?? AnimeType.unknown) == AnimeType.movie;
 
   Episode? get _currentEpisode {
     for (final Episode episode in _episodes) {
@@ -803,9 +802,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   List<_Candidate> _buildCandidates(int server, int stream) {
     final List<_Candidate> result = <_Candidate>[];
     final List<VideoStream> ordered = _ordered(_servers[server]);
-    for (int index = stream.clamp(0, ordered.isEmpty ? 0 : ordered.length - 1);
-        index < ordered.length;
-        index++) {
+    for (
+      int index = stream.clamp(0, ordered.isEmpty ? 0 : ordered.length - 1);
+      index < ordered.length;
+      index++
+    ) {
       result.add(_Candidate(server, index));
     }
     for (int next = 0; next < _servers.length; next++) {
@@ -843,10 +844,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     bool fresh = false,
   }) async {
     if (_candidates.isEmpty) return false;
-    final _Candidate candidate = _candidates[_candidate.clamp(
-      0,
-      _candidates.length - 1,
-    )];
+    final _Candidate candidate =
+        _candidates[_candidate.clamp(0, _candidates.length - 1)];
     final List<VideoStream> ordered = _ordered(_servers[candidate.server]);
     if (ordered.isEmpty) return false;
     final int index = candidate.stream.clamp(0, ordered.length - 1);
@@ -943,7 +942,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final Duration keep = _position > const Duration(seconds: 1)
             ? _position
             : Duration.zero;
-        if (!_offline && _servers.isNotEmpty && _serverIndex < _serverKeys.length) {
+        if (!_offline &&
+            _servers.isNotEmpty &&
+            _serverIndex < _serverKeys.length) {
           unawaited(
             ref
                 .read(serverScoreBookProvider.notifier)
@@ -1023,7 +1024,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             );
           });
-          _candidates = _buildCandidates(0, _candidates.isEmpty ? 0 : _candidates.first.stream);
+          _candidates = _buildCandidates(
+            0,
+            _candidates.isEmpty ? 0 : _candidates.first.stream,
+          );
           _candidate = 0;
           final bool opened = await _openCandidate(
             keep: keep > Duration.zero ? keep : null,
@@ -1127,11 +1131,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _set(() {
       _position = value;
     });
-    if ((value - _lastAdvancePosition).abs() > const Duration(milliseconds: 300)) {
+    if ((value - _lastAdvancePosition).abs() >
+        const Duration(milliseconds: 300)) {
       _lastAdvancePosition = value;
       _lastAdvanceAt = DateTime.now();
     }
-    if (!_ready && (value > const Duration(milliseconds: 200) || _playing) && _errorKind == null) {
+    if (!_ready &&
+        (value > const Duration(milliseconds: 200) || _playing) &&
+        _errorKind == null) {
       // A playing stream with a real position is the first frame.
       if (value > Duration.zero) _markReady();
     }
@@ -1149,9 +1156,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _openAttempted = false;
     final int elapsed = _openStopwatch?.elapsedMilliseconds ?? 0;
     _lastStartMs = elapsed;
-    if (!_offline &&
-        _servers.isNotEmpty &&
-        _serverIndex < _serverKeys.length) {
+    if (!_offline && _servers.isNotEmpty && _serverIndex < _serverKeys.length) {
       unawaited(
         ref
             .read(serverScoreBookProvider.notifier)
@@ -1208,9 +1213,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _applyResume() {
     final WatchProgress? saved = _saved;
     final Duration? target = resumeTarget(
-      saved: saved == null
-          ? null
-          : Duration(milliseconds: saved.positionMs),
+      saved: saved == null ? null : Duration(milliseconds: saved.positionMs),
       duration: _duration,
       enabled: _prefs.resume,
     );
@@ -1351,8 +1354,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return _episodes[index + 1];
   }
 
-
-
   Future<void> _switchEpisode(Episode episode) async {
     if (episode.ref == _episodeRef) return;
     _flushWatchStats();
@@ -1392,15 +1393,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     )) {
       return;
     }
-    if (_duration == Duration.zero &&
-        _position < const Duration(seconds: 2)) {
+    if (_duration == Duration.zero && _position < const Duration(seconds: 2)) {
       return;
     }
 
-    final bool watched = isWatchedAt(
-      position: _position,
-      duration: _duration,
-    );
+    final bool watched = isWatchedAt(position: _position, duration: _duration);
     final AnimeSummary? anime = _summary;
     final Episode? next = _nextEpisode();
     await ref
@@ -1587,7 +1584,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       duration: _duration,
       window: _introWindow,
     );
-    _seekTo(_duration > Duration.zero && target > _duration ? _duration : target);
+    _seekTo(
+      _duration > Duration.zero && target > _duration ? _duration : target,
+    );
     _set(() => _introUsed = true);
   }
 
@@ -1927,8 +1926,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _refreshSheet() {
     if (!mounted) return;
-    final List<VideoStream> ordered = _servers.isEmpty ||
-            _serverIndex >= _servers.length
+    final List<VideoStream> ordered =
+        _servers.isEmpty || _serverIndex >= _servers.length
         ? const <VideoStream>[]
         : _ordered(_servers[_serverIndex]);
     final PlayerPreferences prefs = _prefs;
@@ -1938,9 +1937,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       serverQualities: <ServerQuality>[
         for (int i = 0; i < _servers.length; i++)
           serverQualityFor(
-            ref.read(serverScoreBookProvider).scoreFor(
-              i < _serverKeys.length ? _serverKeys[i] : '',
-            ),
+            ref
+                .read(serverScoreBookProvider)
+                .scoreFor(i < _serverKeys.length ? _serverKeys[i] : ''),
             recentFailure: _failedServers.contains(i),
           ),
       ],
@@ -1971,8 +1970,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _refreshSheet();
     final PlayerSheetActions actions = PlayerSheetActions(
       onSelectServer: (int index) => unawaited(_chooseServer(index)),
-      onSelectQuality: (int height) =>
-          unawaited(_chooseQualityHeight(height)),
+      onSelectQuality: (int height) => unawaited(_chooseQualityHeight(height)),
       onToggleAutoQuality: _toggleAutoQuality,
       onSelectSubtitle: _setSubtitle,
       onSelectAudio: _selectAudio,
@@ -1992,14 +1990,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       onToggleAutoPlayNext: (bool value) => _updatePrefs(
         (PlayerPreferences p) => p.copyWith(autoPlayNext: value),
       ),
-      onToggleSkipIntro: (bool value) => _updatePrefs(
-        (PlayerPreferences p) => p.copyWith(skipIntro: value),
-      ),
-      onToggleSkipOutro: (bool value) => _updatePrefs(
-        (PlayerPreferences p) => p.copyWith(skipOutro: value),
-      ),
+      onToggleSkipIntro: (bool value) =>
+          _updatePrefs((PlayerPreferences p) => p.copyWith(skipIntro: value)),
+      onToggleSkipOutro: (bool value) =>
+          _updatePrefs((PlayerPreferences p) => p.copyWith(skipOutro: value)),
       onToggleLoudness: (bool value) {
-        _updatePrefs((PlayerPreferences p) => p.copyWith(loudnessNormalize: value));
+        _updatePrefs(
+          (PlayerPreferences p) => p.copyWith(loudnessNormalize: value),
+        );
         _applyAudioFilters();
       },
       onToggleDialogue: (bool value) {
@@ -2023,9 +2021,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _updatePrefs(PlayerPreferences Function(PlayerPreferences) change) {
     unawaited(
-      ref
-          .read(playerPreferencesProvider.notifier)
-          .update(change(_prefs)),
+      ref.read(playerPreferencesProvider.notifier).update(change(_prefs)),
     );
     _refreshSheet();
     if (mounted) setState(() {});
@@ -2174,16 +2170,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final AppLocalizations l10n = AppLocalizations.of(context);
     if (_playerInstance == null || _errorKind != null) return;
     try {
-      final Uint8List? bytes = await _player.screenshot(
-        format: 'image/jpeg',
-      );
+      final Uint8List? bytes = await _player.screenshot(format: 'image/jpeg');
       if (bytes == null || bytes.isEmpty) {
         if (mounted) AppToast.error(context, l10n.screenshotFailed);
         return;
       }
-      final String title = sanitizeLibraryName(
-        _summary?.title ?? 'Anilord',
-      );
+      final String title = sanitizeLibraryName(_summary?.title ?? 'Anilord');
       final int number = _episodeNumber;
       final String stamp = DateTime.now().millisecondsSinceEpoch.toString();
       final String name = number > 0
@@ -2479,11 +2471,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           fit: StackFit.expand,
           children: <Widget>[
             if (poster != null && poster.isNotEmpty)
-              AppNetworkImage(
-                url: poster,
-                radius: 0,
-                fadeIn: false,
-              )
+              EpisodeCover(posterUrl: poster, radius: 0, fadeIn: false)
             else
               const ColoredBox(color: Colors.black),
             Opacity(
@@ -2605,17 +2593,35 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final double green = 1 - 0.12 * w;
     return ColorFiltered(
       colorFilter: ColorFilter.matrix(<double>[
-        1, 0, 0, 0, 12 * w,
-        0, green, 0, 0, 0,
-        0, 0, blue, 0, 0,
-        0, 0, 0, 1, 0,
+        1,
+        0,
+        0,
+        0,
+        12 * w,
+        0,
+        green,
+        0,
+        0,
+        0,
+        0,
+        0,
+        blue,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
       ]),
       child: child,
     );
   }
 
   double _boostRate() =>
-      _boosting && _boostTimer != null && !_boostTimer!.isActive ? boostStepTwo : boostStepOne;
+      _boosting && _boostTimer != null && !_boostTimer!.isActive
+      ? boostStepTwo
+      : boostStepOne;
 
   Widget _gestureLayer() {
     return Positioned.fill(
@@ -2701,9 +2707,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 const SizedBox(height: 4),
                 Text(
                   <String?>[
-                    _isMovie ? l10n.play : _episodeLine(l10n),
-                    episodeTitle,
-                  ].whereType<String>().where((String s) => s.isNotEmpty).join(' · '),
+                        _isMovie ? l10n.play : _episodeLine(l10n),
+                        episodeTitle,
+                      ]
+                      .whereType<String>()
+                      .where((String s) => s.isNotEmpty)
+                      .join(' · '),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -2797,9 +2806,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Widget _errorView(AppLocalizations l10n, PlaybackErrorKind kind) {
     return Positioned.fill(
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.62),
-        ),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.62)),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -2936,10 +2943,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           _playButton(
                             l10n,
                             loading:
-                                _loading ||
-                                !_ready ||
-                                _buffering ||
-                                _switching,
+                                _loading || !_ready || _buffering || _switching,
                           ),
                           const SizedBox(width: AppSpacing.md),
                           _centerButton(
@@ -3333,7 +3337,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     PlayerPreferences prefs,
   ) {
     final ThemeData theme = Theme.of(context);
-    final String image = next.thumbnailUrl ?? (_summary?.coverUrl ?? '');
+    final String? image = next.thumbnailUrl;
     final int seconds = nextEpisodeCountdown(
       position: _position,
       duration: _duration,
@@ -3356,14 +3360,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 child: SizedBox(
                   width: 64,
                   height: 36,
-                  child: image.isEmpty
-                      ? ColoredBox(color: theme.colorScheme.surfaceContainerHighest)
-                      : AppNetworkImage(
-                          url: image,
-                          radius: AppRadii.small,
-                          width: 64,
-                          height: 36,
-                        ),
+                  child: EpisodeCover(
+                    episodeUrl: image,
+                    wideUrl: _summary?.bannerUrl,
+                    posterUrl: _summary?.coverUrl,
+                    sourceId: _summary?.ref.sourceId,
+                    animeKey: _summary?.ref.key,
+                    radius: AppRadii.small,
+                    width: 64,
+                    height: 36,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -3663,7 +3669,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(
-                  right ? AppIcons.arrowClockwise : AppIcons.arrowCounterClockwise,
+                  right
+                      ? AppIcons.arrowClockwise
+                      : AppIcons.arrowCounterClockwise,
                   size: 18,
                   color: Colors.white,
                 ),
@@ -3790,7 +3798,9 @@ class _MoreSheet extends StatelessWidget {
                 runSpacing: AppSpacing.xs,
                 children: <Widget>[
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(start: AppSpacing.lg),
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpacing.lg,
+                    ),
                     child: ChoiceChip(
                       label: Text(l10n.sleepOff),
                       selected: sleep == null,

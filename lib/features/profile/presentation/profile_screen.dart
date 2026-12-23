@@ -13,7 +13,7 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_avatar.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
 import 'package:anilord/features/auth/domain/change_limits.dart';
@@ -706,7 +706,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: scheme.surface,
+        backgroundColor: theme.scaffoldBackgroundColor,
         surfaceTintColor: AppColors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -733,7 +733,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             AppSpacing.md,
             AppSpacing.md,
             AppSpacing.md,
-            FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
+            DockInsetScope.outsidePadding(context, extra: AppSpacing.xl),
           ),
           children: <Widget>[
             _header(user, l10n, scheme),

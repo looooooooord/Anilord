@@ -4,7 +4,6 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_avatar.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,6 +72,6 @@ class ProfileHeader extends ConsumerWidget {
             ),
           ),
       ],
-    ).animate().fadeIn(duration: AppDurations.slow, curve: AppCurves.standard);
+    );
   }
 }

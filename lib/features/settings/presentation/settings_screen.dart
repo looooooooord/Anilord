@@ -1,5 +1,5 @@
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/features/notifications/presentation/widgets/notification_bell.dart';
 import 'package:anilord/features/settings/presentation/sections/about_section.dart';
 import 'package:anilord/features/settings/presentation/sections/appearance_section.dart';
@@ -81,30 +81,33 @@ class _PhoneSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.md,
-        AppSpacing.xl,
-        AppSpacing.md,
-        FloatingNavBar.reservedHeight(context) + AppSpacing.xl,
-      ),
-      children: <Widget>[
-        const ProfileHeader(),
-        const SizedBox(height: AppSpacing.md),
-        const WatchStatsQuickGlance(),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            vertical: AppSpacing.xl,
-          ),
-          child: Divider(
-            height: AppSizes.hairline,
-            thickness: AppSizes.hairline,
-            color: Theme.of(context).colorScheme.onSurface
-                .withValues(alpha: 0.08),
-          ),
+    return DockInsetBuilder(
+      extra: AppSpacing.xl,
+      builder: (BuildContext context, double bottom) => ListView(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          AppSpacing.xl,
+          AppSpacing.md,
+          bottom,
         ),
-        ..._sections,
-      ],
+        children: <Widget>[
+          const ProfileHeader(),
+          const SizedBox(height: AppSpacing.md),
+          const WatchStatsQuickGlance(),
+          Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              vertical: AppSpacing.xl,
+            ),
+            child: Divider(
+              height: AppSizes.hairline,
+              thickness: AppSizes.hairline,
+              color: Theme.of(context).colorScheme.onSurface
+                  .withValues(alpha: 0.08),
+            ),
+          ),
+          ..._sections,
+        ],
+      ),
     );
   }
 }
@@ -116,39 +119,40 @@ class _TabletSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double bottom =
-        FloatingNavBar.reservedHeight(context) + AppSpacing.xl;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SizedBox(
-          width: 300,
-          child: ListView(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.xl,
-              AppSpacing.xl,
-              AppSpacing.lg,
-              bottom,
+    return DockInsetBuilder(
+      extra: AppSpacing.xl,
+      builder: (BuildContext context, double bottom) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(
+            width: 300,
+            child: ListView(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.xl,
+                AppSpacing.xl,
+                AppSpacing.lg,
+                bottom,
+              ),
+              children: const <Widget>[
+                ProfileHeader(),
+                SizedBox(height: AppSpacing.lg),
+                WatchStatsQuickGlance(),
+              ],
             ),
-            children: const <Widget>[
-              ProfileHeader(),
-              SizedBox(height: AppSpacing.lg),
-              WatchStatsQuickGlance(),
-            ],
           ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.lg,
-              AppSpacing.xl,
-              AppSpacing.xl,
-              bottom,
+          Expanded(
+            child: ListView(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.lg,
+                AppSpacing.xl,
+                AppSpacing.xl,
+                bottom,
+              ),
+              children: _sections,
             ),
-            children: _sections,
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

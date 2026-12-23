@@ -4417,6 +4417,96 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إيقاف مؤقت'**
   String get pause;
+
+  /// No description provided for @voiceSearch.
+  ///
+  /// In ar, this message translates to:
+  /// **'بحث صوتي'**
+  String get voiceSearch;
+
+  /// No description provided for @voicePermissionDenied.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يتم منح إذن الميكروفون. افتح الإعدادات لتمكينه.'**
+  String get voicePermissionDenied;
+
+  /// No description provided for @voiceOpenSettings.
+  ///
+  /// In ar, this message translates to:
+  /// **'فتح الإعدادات'**
+  String get voiceOpenSettings;
+
+  /// No description provided for @voiceNoSpeechService.
+  ///
+  /// In ar, this message translates to:
+  /// **'التعرّف على الصوت غير متاح على هذا الجهاز.'**
+  String get voiceNoSpeechService;
+
+  /// No description provided for @voiceNoInternet.
+  ///
+  /// In ar, this message translates to:
+  /// **'يلزم اتصال بالإنترنت لخدمة التعرّف على الصوت.'**
+  String get voiceNoInternet;
+
+  /// No description provided for @voiceRecognitionError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التعرّف على الصوت. حاول مرة أخرى.'**
+  String get voiceRecognitionError;
+
+  /// No description provided for @voiceBusy.
+  ///
+  /// In ar, this message translates to:
+  /// **'محرك التعرّف مشغول. حاول لاحقاً.'**
+  String get voiceBusy;
+
+  /// No description provided for @voiceNoSpeechDetected.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يتم اكتشاف أي كلام. حاول مرة أخرى.'**
+  String get voiceNoSpeechDetected;
+
+  /// No description provided for @serverQualityGood.
+  ///
+  /// In ar, this message translates to:
+  /// **'جيد'**
+  String get serverQualityGood;
+
+  /// No description provided for @serverQualityMedium.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوسط'**
+  String get serverQualityMedium;
+
+  /// No description provided for @serverQualityWeak.
+  ///
+  /// In ar, this message translates to:
+  /// **'ضعيف'**
+  String get serverQualityWeak;
+
+  /// No description provided for @serverQualityUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير متاح'**
+  String get serverQualityUnavailable;
+
+  /// No description provided for @serverQualityUnmeasured.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مُقاس'**
+  String get serverQualityUnmeasured;
+
+  /// No description provided for @serverManualSelection.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار يدوي'**
+  String get serverManualSelection;
+
+  /// No description provided for @serversAutoSorted.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرتّب تلقائياً'**
+  String get serversAutoSorted;
 }
 
 class _AppLocalizationsDelegate

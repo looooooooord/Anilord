@@ -7,6 +7,7 @@ import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_text_styles.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_section.dart';
 import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
@@ -74,7 +75,12 @@ class _WatchStatsScreenState extends ConsumerState<WatchStatsScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.md,
+            MediaQuery.viewPaddingOf(context).bottom + AppSpacing.md,
+          ),
           children: <Widget>[
             _PeriodControl(
               value: _period,
@@ -819,25 +825,11 @@ class _MostWatched extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Row(
                 children: <Widget>[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: (item.info.coverUrl.isNotEmpty)
-                        ? Image.network(
-                            item.info.coverUrl,
-                            width: 32,
-                            height: 48,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stack) => Container(
-                              width: 32,
-                              height: 48,
-                              color: scheme.surfaceContainerHighest,
-                            ),
-                          )
-                        : Container(
-                            width: 32,
-                            height: 48,
-                            color: scheme.surfaceContainerHighest,
-                          ),
+                  EpisodeCover(
+                    posterUrl: item.info.coverUrl,
+                    width: 32,
+                    height: 48,
+                    radius: 8,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(

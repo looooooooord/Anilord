@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
@@ -188,6 +189,7 @@ class _EmailVerificationScreenState
     final AppUser? user = ref.watch(authControllerProvider).asData?.value;
 
     return Scaffold(
+      backgroundColor: AppColors.transparent,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -195,11 +197,7 @@ class _EmailVerificationScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               const SizedBox(height: AppSpacing.xxl),
-              Icon(
-                AppIcons.envelopeSimple,
-                size: 64,
-                color: scheme.primary,
-              ).animate().fadeIn(duration: AppDurations.slow),
+              Icon(AppIcons.envelopeSimple, size: 64, color: scheme.primary),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 l10n.emailVerificationTitle,

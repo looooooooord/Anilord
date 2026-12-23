@@ -7,10 +7,10 @@ import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_density.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/features/notifications/data/notification_center_providers.dart';
 import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
@@ -148,9 +148,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 !_isSameDay(item.createdAt, DateTime.now()),
           );
           return ListView(
-            padding: const EdgeInsetsDirectional.only(
+            padding: EdgeInsetsDirectional.only(
               top: AppSpacing.sm,
-              bottom: AppSpacing.xl,
+              bottom: MediaQuery.viewPaddingOf(context).bottom + AppSpacing.xl,
             ),
             children: children,
           );
@@ -304,8 +304,8 @@ class _NotificationRow extends ConsumerWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
-          AppNetworkImage(
-            url: item.coverUrl,
+          EpisodeCover(
+            episodeUrl: item.coverUrl,
             width: 44,
             height: 64,
             radius: 8,

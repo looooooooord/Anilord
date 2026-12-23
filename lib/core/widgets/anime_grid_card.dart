@@ -3,9 +3,9 @@ import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/anime_type_badge.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,10 +45,6 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
     final ColorScheme scheme = theme.colorScheme;
     final AnimeSummary anime = widget.anime;
     final double ratio = MediaQuery.devicePixelRatioOf(context);
-    final String cover = anime.coverUrl.isEmpty
-        ? (anime.bannerUrl ?? '')
-        : anime.coverUrl;
-
     return PressableScale(
       pressed: _pressed,
       borderRadius: BorderRadius.circular(AppRadii.medium),
@@ -69,8 +65,11 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
                   children: <Widget>[
                     Hero(
                       tag: 'anime-cover:${anime.ref.opaque}',
-                      child: AppNetworkImage(
-                        url: cover,
+                      child: EpisodeCover(
+                        wideUrl: anime.bannerUrl,
+                        posterUrl: anime.coverUrl,
+                        sourceId: anime.ref.sourceId,
+                        animeKey: anime.ref.key,
                         radius: AppRadii.medium,
                         cacheWidth: (160 * ratio).round(),
                         cacheHeight: (240 * ratio).round(),

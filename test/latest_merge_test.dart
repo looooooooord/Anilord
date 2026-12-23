@@ -15,6 +15,9 @@ import 'package:anilord/core/sources/support/source_network.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeSource implements AnimeSource {
+  @override
+  bool isRealCover(String? url) => url != null && url.trim().isNotEmpty;
+
   _FakeSource(this.id, this.pages);
 
   @override

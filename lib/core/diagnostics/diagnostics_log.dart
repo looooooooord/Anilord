@@ -32,7 +32,10 @@ class DiagnosticsLog {
 
   /// Opens the file, trims an old oversized log and starts watching the first
   /// minute of frames. Any failure leaves the app untouched.
-  Future<void> initialize({Directory? directory, bool watchFrames = true}) async {
+  Future<void> initialize({
+    Directory? directory,
+    bool watchFrames = true,
+  }) async {
     if (_started) return;
     _started = true;
     try {
@@ -94,6 +97,9 @@ class DiagnosticsLog {
   }
 
   void _write(String line) {
+    // Before the log file is open there is nothing to write to; dropping the
+    // line also avoids scheduling a flush timer in tests.
+    if (_file == null) return;
     _pending.add(line);
     _flush ??= Timer(const Duration(seconds: 2), () {
       _flush = null;
@@ -103,6 +109,8 @@ class DiagnosticsLog {
 
   /// Writes what is buffered; the file never grows past [maxBytes].
   Future<void> flush() async {
+    _flush?.cancel();
+    _flush = null;
     final File? file = _file;
     if (file == null || _pending.isEmpty) return;
     final List<String> lines = List<String>.of(_pending);

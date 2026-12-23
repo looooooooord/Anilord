@@ -7,16 +7,15 @@ import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/features/downloads/data/download_probe.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_format.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -409,7 +408,7 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
         ),
         _footer(theme, scheme, l10n, total, duration, room),
       ],
-    ).animate().fadeIn(duration: AppDurations.fast);
+    );
   }
 
   Widget _header(ThemeData theme, ColorScheme scheme, AppLocalizations l10n) {
@@ -417,8 +416,11 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        AppNetworkImage(
-          url: widget.anime.coverUrl,
+        EpisodeCover(
+          wideUrl: widget.anime.bannerUrl,
+          posterUrl: widget.anime.coverUrl,
+          sourceId: widget.anime.ref.sourceId,
+          animeKey: widget.anime.ref.key,
           width: 64,
           height: 96,
           radius: AppRadii.large,

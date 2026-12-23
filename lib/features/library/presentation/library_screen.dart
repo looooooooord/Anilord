@@ -13,8 +13,8 @@ import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
+import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/features/downloads/presentation/widgets/downloads_entry_button.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -264,85 +264,77 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       child: Scaffold(
         body: SafeArea(
           bottom: false,
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(
-              bottom: FloatingNavBar.reservedHeight(context),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    AppSpacing.xs,
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: AppDurations.fast,
-                    switchInCurve: AppCurves.standard,
-                    switchOutCurve: AppCurves.standard,
-                    child: _searching
-                        ? _searchBar(theme, scheme, l10n)
-                        : _titleRow(theme, scheme, l10n),
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.xs,
                 ),
-                if (!_searching) const SizedBox(height: AppSpacing.xxs),
-                TabBar(
+                child: AnimatedSwitcher(
+                  duration: AppDurations.fast,
+                  switchInCurve: AppCurves.standard,
+                  switchOutCurve: AppCurves.standard,
+                  child: _searching
+                      ? _searchBar(theme, scheme, l10n)
+                      : _titleRow(theme, scheme, l10n),
+                ),
+              ),
+              if (!_searching) const SizedBox(height: AppSpacing.xxs),
+              TabBar(
+                controller: _tabs,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                dividerColor: AppColors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                overlayColor: WidgetStatePropertyAll<Color>(
+                  scheme.onSurface.withValues(alpha: 0.04),
+                ),
+                indicator: BoxDecoration(
+                  borderRadius: AppRadii.pillShape,
+                  color: scheme.primary.withValues(alpha: isDark ? 0.22 : 0.12),
+                ),
+                labelColor: scheme.primary,
+                unselectedLabelColor: scheme.onSurfaceVariant,
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                tabs: <Widget>[
+                  for (final LibrarySection section in LibrarySection.values)
+                    _tab(section, counts[section] ?? 0, theme, l10n),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
                   controller: _tabs,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  dividerColor: AppColors.transparent,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  overlayColor: WidgetStatePropertyAll<Color>(
-                    scheme.onSurface.withValues(alpha: 0.04),
-                  ),
-                  indicator: BoxDecoration(
-                    borderRadius: AppRadii.pillShape,
-                    color: scheme.primary.withValues(
-                      alpha: isDark ? 0.22 : 0.12,
-                    ),
-                  ),
-                  labelColor: scheme.primary,
-                  unselectedLabelColor: scheme.onSurfaceVariant,
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    AppSpacing.md,
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.xs,
-                  ),
-                  tabs: <Widget>[
+                  children: <Widget>[
                     for (final LibrarySection section in LibrarySection.values)
-                      _tab(section, counts[section] ?? 0, theme, l10n),
+                      _SectionList(
+                        section: section,
+                        layout: layout,
+                        entries: entries,
+                        progress: progress,
+                        query: _query,
+                        sort: _sort,
+                        ascending: _ascending,
+                        loading: entriesAsync.isLoading && entries.isEmpty,
+                        failed: entriesAsync.hasError && entries.isEmpty,
+                        onRetry: () => ref.invalidate(libraryEntriesProvider),
+                        selected: _selected,
+                        selecting: _selecting,
+                        onToggle: _toggleSelection,
+                        onSelectMode: _startSelection,
+                      ),
                   ],
                 ),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabs,
-                    children: <Widget>[
-                      for (final LibrarySection section
-                          in LibrarySection.values)
-                        _SectionList(
-                          section: section,
-                          layout: layout,
-                          entries: entries,
-                          progress: progress,
-                          query: _query,
-                          sort: _sort,
-                          ascending: _ascending,
-                          loading: entriesAsync.isLoading && entries.isEmpty,
-                          failed: entriesAsync.hasError && entries.isEmpty,
-                          onRetry: () => ref.invalidate(libraryEntriesProvider),
-                          selected: _selected,
-                          selecting: _selecting,
-                          onToggle: _toggleSelection,
-                          onSelectMode: _startSelection,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -618,76 +610,24 @@ class _SectionList extends ConsumerWidget {
     }
 
     if (layout == AnimeCardLayout.grid) {
-      return GridView.builder(
-        key: PageStorageKey<String>('library-grid-${section.name}'),
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.md,
-          AppSpacing.xs,
-          AppSpacing.md,
-          AppSpacing.xl,
-        ),
-        gridDelegate: animeGridDelegate,
-        itemCount: items.length,
-        itemBuilder: (BuildContext context, int index) {
-          final LibraryEntry entry = items[index];
-          return SelectableCard(
-            selecting: selecting,
-            selected: selected.contains(entry.animeRef.opaque),
-            child: AnimeGridCard(
-              anime: entry.snapshot,
-              onTap: () {
-                if (selecting) {
-                  onToggle(entry);
-                } else {
-                  context.push(
-                    '/anime/${entry.animeRef.opaque}',
-                    extra: entry.snapshot,
-                  );
-                }
-              },
-              onLongPress: () {
-                unawaited(cardLongPressHaptic());
-                if (selecting) {
-                  onToggle(entry);
-                } else {
-                  unawaited(
-                    showLibraryCardActions(
-                      context,
-                      ref,
-                      entry,
-                      onSelect: () => onSelectMode(entry),
-                    ),
-                  );
-                }
-              },
-            ),
-          );
-        },
-      );
-    }
-
-    return ListView.builder(
-      key: PageStorageKey<String>('library-${section.name}'),
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.xl,
-      ),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      itemCount: items.length,
-      itemBuilder: (BuildContext context, int index) {
-        final LibraryEntry entry = items[index];
-        final WatchProgress? last = section == LibrarySection.watching
-            ? latestProgress[entry.animeRef.opaque]
-            : null;
-
-        return Column(
-          children: <Widget>[
-            SelectableCard(
+      return DockInsetBuilder(
+        extra: AppSpacing.xl,
+        builder: (BuildContext context, double bottom) => GridView.builder(
+          key: PageStorageKey<String>('library-grid-${section.name}'),
+          padding: EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            bottom,
+          ),
+          gridDelegate: animeGridDelegate,
+          itemCount: items.length,
+          itemBuilder: (BuildContext context, int index) {
+            final LibraryEntry entry = items[index];
+            return SelectableCard(
               selecting: selecting,
               selected: selected.contains(entry.animeRef.opaque),
-              child: AnimeListCard.anime(
+              child: AnimeGridCard(
                 anime: entry.snapshot,
                 onTap: () {
                   if (selecting) {
@@ -715,41 +655,99 @@ class _SectionList extends ConsumerWidget {
                   }
                 },
               ),
-            ),
-            if (last != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md + _coverWidth + 14,
-                  AppSpacing.xxs,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l10n.lastWatchedEpisode(last.episodeNumber),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: AppRadii.pillShape,
-                      child: LinearProgressIndicator(
-                        value: last.fraction,
-                        minHeight: 3,
-                        backgroundColor: scheme.surfaceContainerHighest,
-                        color: scheme.primary,
-                      ),
-                    ),
-                  ],
+            );
+          },
+        ),
+      );
+    }
+
+    return DockInsetBuilder(
+      extra: AppSpacing.xl,
+      builder: (BuildContext context, double bottom) => ListView.builder(
+        key: PageStorageKey<String>('library-${section.name}'),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          bottom,
+        ),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        itemCount: items.length,
+        itemBuilder: (BuildContext context, int index) {
+          final LibraryEntry entry = items[index];
+          final WatchProgress? last = section == LibrarySection.watching
+              ? latestProgress[entry.animeRef.opaque]
+              : null;
+
+          return Column(
+            children: <Widget>[
+              SelectableCard(
+                selecting: selecting,
+                selected: selected.contains(entry.animeRef.opaque),
+                child: AnimeListCard.anime(
+                  anime: entry.snapshot,
+                  onTap: () {
+                    if (selecting) {
+                      onToggle(entry);
+                    } else {
+                      context.push(
+                        '/anime/${entry.animeRef.opaque}',
+                        extra: entry.snapshot,
+                      );
+                    }
+                  },
+                  onLongPress: () {
+                    unawaited(cardLongPressHaptic());
+                    if (selecting) {
+                      onToggle(entry);
+                    } else {
+                      unawaited(
+                        showLibraryCardActions(
+                          context,
+                          ref,
+                          entry,
+                          onSelect: () => onSelectMode(entry),
+                        ),
+                      );
+                    }
+                  },
                 ),
               ),
-            if (index != items.length - 1) const AppCardDivider(),
-          ],
-        );
-      },
+              if (last != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.md + _coverWidth + 14,
+                    AppSpacing.xxs,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.lastWatchedEpisode(last.episodeNumber),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: AppRadii.pillShape,
+                        child: LinearProgressIndicator(
+                          value: last.fraction,
+                          minHeight: 3,
+                          backgroundColor: scheme.surfaceContainerHighest,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (index != items.length - 1) const AppCardDivider(),
+            ],
+          );
+        },
+      ),
     );
   }
 

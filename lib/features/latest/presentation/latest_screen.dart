@@ -14,8 +14,8 @@ import 'package:anilord/core/utils/rotation.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
+import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
 import 'package:anilord/features/latest/presentation/widgets/episode_action_sheet.dart';
@@ -277,66 +277,69 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     );
 
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        color: scheme.primary,
-        backgroundColor: scheme.surface,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverSafeArea(
-              top: true,
-              bottom: false,
-              sliver: SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(top: AppSpacing.xs),
-                  child: _hero(featured, l10n),
+      body: DockInsetBuilder(
+        extra: AppSpacing.md,
+        builder: (BuildContext context, double bottom) => RefreshIndicator(
+          onRefresh: _refresh,
+          color: scheme.primary,
+          backgroundColor: scheme.surface,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverSafeArea(
+                top: true,
+                bottom: false,
+                sliver: SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      top: AppSpacing.xs,
+                    ),
+                    child: _hero(featured, l10n),
+                  ),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: ContinueWatchingRow()),
-            SliverToBoxAdapter(
-              child: SectionHeader(title: l10n.latestEpisodesSection),
-            ),
-            SliverPadding(
-              padding: EdgeInsetsDirectional.only(
-                bottom: FloatingNavBar.reservedHeight(context) + AppSpacing.md,
+              const SliverToBoxAdapter(child: ContinueWatchingRow()),
+              SliverToBoxAdapter(
+                child: SectionHeader(title: l10n.latestEpisodesSection),
               ),
-              sliver: PagedSliverList<int, LatestEpisode>(
-                state: _controller.value,
-                fetchNextPage: _controller.fetchNextPage,
-                builderDelegate: PagedChildBuilderDelegate<LatestEpisode>(
-                  itemBuilder: (
-                    BuildContext context,
-                    LatestEpisode item,
-                    int index,
-                  ) => _card(context, item, index),
-                  firstPageProgressIndicatorBuilder: (BuildContext context) =>
-                      const CardsSkeleton(),
-                  firstPageErrorIndicatorBuilder:
-                      (BuildContext context, Object error) => AppErrorState(
-                        icon: AppIcons.wifiSlash,
-                        message: l10n.errorLoad,
-                        retryLabel: l10n.retry,
-                        onRetry: _controller.refresh,
-                      ),
-                  noItemsFoundIndicatorBuilder: (BuildContext context) =>
-                      AppEmptyState(
-                        icon: AppIcons.television,
-                        message: l10n.emptyLatest,
-                      ),
-                  newPageProgressIndicatorBuilder: (BuildContext context) =>
-                      const PagingFooter(),
-                  newPageErrorIndicatorBuilder:
-                      (BuildContext context, Object error) => PagingErrorRow(
-                        message: l10n.errorUnexpected,
-                        retryLabel: l10n.retry,
-                        onRetry: _controller.fetchNextPage,
-                      ),
+              SliverPadding(
+                padding: EdgeInsetsDirectional.only(bottom: bottom),
+                sliver: PagedSliverList<int, LatestEpisode>(
+                  state: _controller.value,
+                  fetchNextPage: _controller.fetchNextPage,
+                  builderDelegate: PagedChildBuilderDelegate<LatestEpisode>(
+                    itemBuilder: (
+                      BuildContext context,
+                      LatestEpisode item,
+                      int index,
+                    ) => _card(context, item, index),
+                    firstPageProgressIndicatorBuilder: (BuildContext context) =>
+                        const CardsSkeleton(),
+                    firstPageErrorIndicatorBuilder:
+                        (BuildContext context, Object error) => AppErrorState(
+                          icon: AppIcons.wifiSlash,
+                          message: l10n.errorLoad,
+                          retryLabel: l10n.retry,
+                          onRetry: _controller.refresh,
+                        ),
+                    noItemsFoundIndicatorBuilder: (BuildContext context) =>
+                        AppEmptyState(
+                          icon: AppIcons.television,
+                          message: l10n.emptyLatest,
+                        ),
+                    newPageProgressIndicatorBuilder: (BuildContext context) =>
+                        const PagingFooter(),
+                    newPageErrorIndicatorBuilder:
+                        (BuildContext context, Object error) => PagingErrorRow(
+                          message: l10n.errorUnexpected,
+                          retryLabel: l10n.retry,
+                          onRetry: _controller.fetchNextPage,
+                        ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -2449,4 +2449,51 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get pause => 'إيقاف مؤقت';
+
+  @override
+  String get voiceSearch => 'بحث صوتي';
+
+  @override
+  String get voicePermissionDenied =>
+      'لم يتم منح إذن الميكروفون. افتح الإعدادات لتمكينه.';
+
+  @override
+  String get voiceOpenSettings => 'فتح الإعدادات';
+
+  @override
+  String get voiceNoSpeechService =>
+      'التعرّف على الصوت غير متاح على هذا الجهاز.';
+
+  @override
+  String get voiceNoInternet => 'يلزم اتصال بالإنترنت لخدمة التعرّف على الصوت.';
+
+  @override
+  String get voiceRecognitionError => 'تعذّر التعرّف على الصوت. حاول مرة أخرى.';
+
+  @override
+  String get voiceBusy => 'محرك التعرّف مشغول. حاول لاحقاً.';
+
+  @override
+  String get voiceNoSpeechDetected => 'لم يتم اكتشاف أي كلام. حاول مرة أخرى.';
+
+  @override
+  String get serverQualityGood => 'جيد';
+
+  @override
+  String get serverQualityMedium => 'متوسط';
+
+  @override
+  String get serverQualityWeak => 'ضعيف';
+
+  @override
+  String get serverQualityUnavailable => 'غير متاح';
+
+  @override
+  String get serverQualityUnmeasured => 'غير مُقاس';
+
+  @override
+  String get serverManualSelection => 'اختيار يدوي';
+
+  @override
+  String get serversAutoSorted => 'مرتّب تلقائياً';
 }

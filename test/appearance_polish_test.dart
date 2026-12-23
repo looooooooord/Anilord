@@ -8,6 +8,7 @@ import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_network_image.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,15 +110,13 @@ void main() {
 
     await tester.pumpWidget(card());
     await tester.pumpAndSettle();
-    final double comfortable = tester
-        .getSize(find.byType(AppNetworkImage))
-        .height;
+    final double comfortable = tester.getSize(find.byType(EpisodeCover)).height;
 
     await container
         .read(appSettingsProvider.notifier)
         .setDensity(ListDensity.compact);
     await tester.pumpAndSettle();
-    final double compact = tester.getSize(find.byType(AppNetworkImage)).height;
+    final double compact = tester.getSize(find.byType(EpisodeCover)).height;
 
     expect(find.byType(AnimeListCard), findsOneWidget);
     expect(comfortable, 138);

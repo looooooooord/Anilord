@@ -10,7 +10,6 @@ import 'package:anilord/features/auth/presentation/auth_validators.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_buttons.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,10 +103,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       key: const ValueKey<String>('form'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.forgotTitle,
-          style: theme.textTheme.headlineMedium,
-        ).animate().fadeIn(duration: 320.ms, curve: AppCurves.standard),
+        Text(l10n.forgotTitle, style: theme.textTheme.headlineMedium),
         const SizedBox(height: AppSpacing.xxl),
         Form(
           key: _formKey,
@@ -126,20 +122,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             onFieldSubmitted: (_) => _send(),
             validator: (String? value) => validateEmail(l10n, value),
           ),
-        ).animate().fadeIn(
-          delay: 80.ms,
-          duration: 300.ms,
-          curve: AppCurves.standard,
         ),
         const SizedBox(height: AppSpacing.xl),
         AuthPrimaryButton(
           label: l10n.sendResetAction,
           loading: _busy,
           onPressed: _busy ? null : _send,
-        ).animate().fadeIn(
-          delay: 140.ms,
-          duration: 300.ms,
-          curve: AppCurves.standard,
         ),
       ],
     );
@@ -176,6 +164,6 @@ class _SentState extends StatelessWidget {
         const SizedBox(height: AppSpacing.xxl),
         AuthPrimaryButton(label: button, onPressed: onPressed),
       ],
-    ).animate().fadeIn(duration: 300.ms, curve: AppCurves.standard);
+    );
   }
 }

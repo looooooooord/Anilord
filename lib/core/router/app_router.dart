@@ -1,5 +1,5 @@
+import 'package:anilord/core/navigation/app_transitions.dart';
 import 'package:anilord/core/router/app_navigator.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_shell.dart';
 import 'package:anilord/core/widgets/route_error_screen.dart';
 import 'package:anilord/core/widgets/shell_navigator_container.dart';
@@ -12,6 +12,7 @@ import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
 import 'package:anilord/features/auth/presentation/profile_completion_host.dart';
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
+import 'package:anilord/features/auth/presentation/widgets/auth_stage.dart';
 import 'package:anilord/features/details/presentation/anime_details_screen.dart';
 import 'package:anilord/features/downloads/presentation/downloads_screen.dart';
 import 'package:anilord/features/explore/presentation/explore_screen.dart';
@@ -26,42 +27,9 @@ import 'package:anilord/features/settings/presentation/settings_screen.dart';
 import 'package:anilord/features/setup/presentation/setup_screen.dart';
 import 'package:anilord/features/splash/presentation/splash_screen.dart';
 import 'package:anilord/features/watch_stats/presentation/watch_stats_screen.dart';
-import 'package:animations/animations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// The system «reduce animations» setting: a route that would move is simply
-/// shown, with the same calm surface and no travel.
-bool _reduceMotion(BuildContext context) =>
-    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-
-/// The first-run destination: the mark flies from the splash centre to the
-/// setup header in one 600ms easeInOutCubic motion while the page fades in.
-Page<void> _logoTransition(GoRouterState state, Widget child) {
-  return CustomTransitionPage<void>(
-    key: state.pageKey,
-    transitionDuration: const Duration(milliseconds: 600),
-    reverseTransitionDuration: const Duration(milliseconds: 400),
-    child: child,
-    transitionsBuilder:
-        (
-          BuildContext context,
-          Animation<double> animation,
-          Animation<double> secondaryAnimation,
-          Widget child,
-        ) {
-          if (_reduceMotion(context)) return child;
-          return FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.15, 1, curve: Curves.easeInOutCubic),
-            ),
-            child: child,
-          );
-        },
-  );
-}
 
 abstract final class AppRoutes {
   static const String splash = '/splash';
@@ -186,87 +154,125 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.privacy,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(state, const PrivacyScreen()),
+            AppPageTransitions.page(state: state, child: const PrivacyScreen()),
       ),
       GoRoute(
         path: AppRoutes.terms,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(state, const TermsScreen()),
+            AppPageTransitions.page(state: state, child: const TermsScreen()),
       ),
       GoRoute(
         path: AppRoutes.helpGuide,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(state, const HelpGuideScreen()),
+            AppPageTransitions.page(
+              state: state,
+              child: const HelpGuideScreen(),
+            ),
       ),
       GoRoute(
         path: AppRoutes.helpFaq,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(state, const HelpFaqScreen()),
+            AppPageTransitions.page(state: state, child: const HelpFaqScreen()),
       ),
-      GoRoute(
-        path: AppRoutes.setup,
-        pageBuilder: (BuildContext context, GoRouterState state) =>
-            _logoTransition(state, const SetupScreen()),
-      ),
-      GoRoute(
-        path: AppRoutes.signIn,
-        pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(state, const SignInScreen()),
-      ),
-      GoRoute(
-        path: AppRoutes.register,
-        pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(state, const ProgressiveRegisterScreen()),
-      ),
-      GoRoute(
-        path: AppRoutes.forgotPassword,
-        pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(state, const ForgotPasswordScreen()),
-      ),
-      GoRoute(
-        path: AppRoutes.verifyEmail,
-        pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(state, const EmailVerificationScreen()),
-      ),
-      GoRoute(
-        path: AppRoutes.complete,
-        pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(state, const ProfileCompletionHost()),
+      // The auth flow and first-run setup share one persistent stage: the
+      // background, glow and system styling never rebuild between steps.
+      ShellRoute(
+        builder: (BuildContext context, GoRouterState state, Widget child) =>
+            AuthStage(child: child),
+        routes: <RouteBase>[
+          GoRoute(
+            path: AppRoutes.setup,
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                AppPageTransitions.authStep(
+                  state: state,
+                  child: const SetupScreen(),
+                ),
+          ),
+          GoRoute(
+            path: AppRoutes.signIn,
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                AppPageTransitions.authStep(
+                  state: state,
+                  child: const SignInScreen(),
+                ),
+          ),
+          GoRoute(
+            path: AppRoutes.register,
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                AppPageTransitions.authStep(
+                  state: state,
+                  child: const ProgressiveRegisterScreen(),
+                ),
+          ),
+          GoRoute(
+            path: AppRoutes.forgotPassword,
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                AppPageTransitions.authStep(
+                  state: state,
+                  child: const ForgotPasswordScreen(),
+                ),
+          ),
+          GoRoute(
+            path: AppRoutes.verifyEmail,
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                AppPageTransitions.authStep(
+                  state: state,
+                  child: const EmailVerificationScreen(),
+                ),
+          ),
+          GoRoute(
+            path: AppRoutes.complete,
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                AppPageTransitions.authStep(
+                  state: state,
+                  child: const ProfileCompletionHost(),
+                ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/anime/:ref',
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(
-              state,
-              AnimeDetailsScreen(opaque: state.pathParameters['ref']),
+            AppPageTransitions.page(
+              state: state,
+              child: AnimeDetailsScreen(opaque: state.pathParameters['ref']),
             ),
       ),
       GoRoute(
         path: AppRoutes.profile,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(state, const ProfileScreen()),
+            AppPageTransitions.page(state: state, child: const ProfileScreen()),
       ),
       GoRoute(
         path: AppRoutes.watchStats,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _authTransition(state, const WatchStatsScreen()),
+            AppPageTransitions.page(
+              state: state,
+              child: const WatchStatsScreen(),
+            ),
       ),
       GoRoute(
         path: AppRoutes.notifications,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(state, const NotificationsScreen()),
+            AppPageTransitions.page(
+              state: state,
+              child: const NotificationsScreen(),
+            ),
       ),
       GoRoute(
         path: '/downloads',
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _fadeTransition(state, const DownloadsScreen()),
+            AppPageTransitions.page(
+              state: state,
+              child: const DownloadsScreen(),
+            ),
       ),
       GoRoute(
         path: '/watch/:episode',
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            _playerTransition(
-              state,
-              PlayerScreen(
+            AppPageTransitions.playerPage(
+              state: state,
+              child: PlayerScreen(
                 opaque: state.pathParameters['episode'],
                 launch: state.extra is PlayerLaunch
                     ? state.extra! as PlayerLaunch
@@ -296,7 +302,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.latest,
                 pageBuilder: (BuildContext context, GoRouterState state) =>
-                    _entranceTransition(state, const LatestScreen()),
+                    AppPageTransitions.entrance(
+                      state: state,
+                      child: const LatestScreen(),
+                    ),
               ),
             ],
           ),
@@ -332,118 +341,3 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-
-/// The player covers the page in black at once and fades its picture in over
-/// 170 ms, so starting an episode never shows a grey veil or a slow crossfade
-/// over the details page.
-Page<void> _playerTransition(GoRouterState state, Widget child) =>
-    CustomTransitionPage<void>(
-      key: state.pageKey,
-      child: child,
-      transitionDuration: const Duration(milliseconds: 170),
-      reverseTransitionDuration: const Duration(milliseconds: 140),
-      transitionsBuilder:
-          (
-            BuildContext context,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-            Widget child,
-          ) {
-            if (_reduceMotion(context)) return child;
-            final Animation<double> cover = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0, 0.55, curve: Curves.easeOut),
-              reverseCurve: const Interval(0.45, 1, curve: Curves.easeIn),
-            );
-            final Animation<double> picture = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.3, 1, curve: Curves.easeOutCubic),
-              reverseCurve: const Interval(0, 0.7, curve: Curves.easeInCubic),
-            );
-            return Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                FadeTransition(
-                  opacity: cover,
-                  child: const ColoredBox(color: Colors.black),
-                ),
-                FadeTransition(opacity: picture, child: child),
-              ],
-            );
-          },
-    );
-
-/// The splash hands over to the first tab with a plain 400ms crossfade.
-Page<void> _entranceTransition(GoRouterState state, Widget child) =>
-    CustomTransitionPage<void>(
-      key: state.pageKey,
-      child: child,
-      transitionDuration: AppDurations.slow,
-      reverseTransitionDuration: AppDurations.normal,
-      transitionsBuilder:
-          (
-            BuildContext context,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-            Widget child,
-          ) {
-            if (_reduceMotion(context)) return child;
-            return FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeInOut,
-              ),
-              child: child,
-            );
-          },
-    );
-
-/// A calm fade for the title and player screens opened from any card.
-Page<void> _fadeTransition(GoRouterState state, Widget child) =>
-    CustomTransitionPage<void>(
-      key: state.pageKey,
-      child: child,
-      transitionDuration: AppDurations.normal,
-      reverseTransitionDuration: AppDurations.normal,
-      transitionsBuilder:
-          (
-            BuildContext context,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-            Widget child,
-          ) {
-            if (_reduceMotion(context)) return child;
-            return FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: AppCurves.standard,
-              ),
-              child: child,
-            );
-          },
-    );
-
-/// The shared-axis transition between sign-in, register and recovery.
-Page<void> _authTransition(GoRouterState state, Widget child) =>
-    CustomTransitionPage<void>(
-      key: state.pageKey,
-      child: child,
-      transitionDuration: AppDurations.normal,
-      reverseTransitionDuration: AppDurations.normal,
-      transitionsBuilder:
-          (
-            BuildContext context,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-            Widget child,
-          ) {
-            if (_reduceMotion(context)) return child;
-            return SharedAxisTransition(
-              animation: animation,
-              secondaryAnimation: secondaryAnimation,
-              transitionType: SharedAxisTransitionType.horizontal,
-              fillColor: Colors.transparent,
-              child: child,
-            );
-          },
-    );

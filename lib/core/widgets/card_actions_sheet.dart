@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One action in a card sheet.
@@ -85,8 +85,8 @@ class _CardActions extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              AppNetworkImage(
-                url: coverUrl,
+              EpisodeCover(
+                episodeUrl: coverUrl,
                 width: 44,
                 height: 66,
                 radius: AppRadii.small,

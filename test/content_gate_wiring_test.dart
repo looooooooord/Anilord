@@ -28,6 +28,9 @@ EpisodeRef _episodeRef(AnimeSummary anime) => EpisodeRef(
 );
 
 class _FakeSource implements AnimeSource {
+  @override
+  bool isRealCover(String? url) => url != null && url.trim().isNotEmpty;
+
   _FakeSource(this.items);
 
   final List<AnimeSummary> items;

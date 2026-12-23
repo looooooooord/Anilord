@@ -3,6 +3,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
@@ -79,6 +80,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     final ColorScheme scheme = theme.colorScheme;
 
     return Scaffold(
+      backgroundColor: AppColors.transparent,
       body: SafeArea(
         child: Column(
           children: <Widget>[

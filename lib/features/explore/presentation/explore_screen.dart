@@ -23,8 +23,8 @@ import 'package:anilord/core/widgets/anime_list_card.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/cards_skeleton.dart';
+import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
-import 'package:anilord/core/widgets/floating_nav_bar.dart';
 import 'package:anilord/features/explore/data/recent_searches.dart';
 import 'package:anilord/features/explore/domain/explore_request.dart';
 import 'package:anilord/features/explore/domain/search_state.dart';
@@ -92,7 +92,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       },
       fetchPage: _fetchSuggestions,
     );
-    final String profile = ref.read(contentGateProvider).hidesAdult ? 'safe' : 'adult';
+    final String profile = ref.read(contentGateProvider).hidesAdult
+        ? 'safe'
+        : 'adult';
     _vocab = SearchVocabulary(ref.read(sharedPreferencesProvider), profile);
     _vocab.load();
     _recentSuggestions = <String>{
@@ -479,91 +481,86 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(
-            bottom: FloatingNavBar.reservedHeight(context),
-          ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  0,
-                ),
-                child: Text(
-                  l10n.exploreTab,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                0,
               ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: ExploreSearchField(
-                        controller: _searchController,
-                        focusNode: _searchFocus,
-                        hint: l10n.searchHint,
-                        clearTooltip: l10n.clearSearch,
-                        filtersTooltip: _activeFilters > 0
-                            ? l10n.filtersActive(_activeFilters)
-                            : l10n.openFilters,
-                        activeFilters: _activeFilters,
-                        onChanged: _onChanged,
-                        onSubmitted: _onSubmitted,
-                        onClear: _clear,
-                        onOpenFilters: _openFilters,
+              child: Text(
+                l10n.exploreTab,
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: ExploreSearchField(
+                      controller: _searchController,
+                      focusNode: _searchFocus,
+                      hint: l10n.searchHint,
+                      clearTooltip: l10n.clearSearch,
+                      filtersTooltip: _activeFilters > 0
+                          ? l10n.filtersActive(_activeFilters)
+                          : l10n.openFilters,
+                      activeFilters: _activeFilters,
+                      onChanged: _onChanged,
+                      onSubmitted: _onSubmitted,
+                      onClear: _clear,
+                      onOpenFilters: _openFilters,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xxs),
+                  RotationTransition(
+                    turns: Tween<double>(begin: 0, end: 0.75).animate(
+                      CurvedAnimation(
+                        parent: _shuffle,
+                        curve: Curves.easeInOutCubic,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.xxs),
-                    RotationTransition(
-                      turns: Tween<double>(begin: 0, end: 0.75).animate(
-                        CurvedAnimation(
-                          parent: _shuffle,
-                          curve: Curves.easeInOutCubic,
-                        ),
-                      ),
-                      child: IconButton(
-                        onPressed: _shuffling ? null : _randomAnime,
-                        tooltip: l10n.randomAnimeAction,
-                        icon: const Icon(AppIcons.shuffle),
-                      ),
+                    child: IconButton(
+                      onPressed: _shuffling ? null : _randomAnime,
+                      tooltip: l10n.randomAnimeAction,
+                      icon: const Icon(AppIcons.shuffle),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (_activeFilters > 0) _activeFiltersRow(l10n),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: AppDurations.normal,
-                  switchInCurve: AppCurves.standard,
-                  switchOutCurve: AppCurves.standard,
-                  child: _showRecents
-                      ? KeyedSubtree(
-                          key: const ValueKey<String>('recents'),
-                          child: _recentSearchesView(l10n),
-                        )
-                      : _idle
-                      ? KeyedSubtree(
-                          key: const ValueKey<String>('suggestions'),
-                          child: _suggestionsView(l10n, layout),
-                        )
-                      : KeyedSubtree(
-                          key: const ValueKey<String>('results'),
-                          child: _resultsView(l10n, layout),
-                        ),
-                ),
+            ),
+            if (_activeFilters > 0) _activeFiltersRow(l10n),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: AppDurations.normal,
+                switchInCurve: AppCurves.standard,
+                switchOutCurve: AppCurves.standard,
+                child: _showRecents
+                    ? KeyedSubtree(
+                        key: const ValueKey<String>('recents'),
+                        child: _recentSearchesView(l10n),
+                      )
+                    : _idle
+                    ? KeyedSubtree(
+                        key: const ValueKey<String>('suggestions'),
+                        child: _suggestionsView(l10n, layout),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey<String>('results'),
+                        child: _resultsView(l10n, layout),
+                      ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -612,43 +609,46 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xl),
-            itemCount: recent.length,
-            itemBuilder: (BuildContext context, int index) {
-              final String query = recent[index];
-              return ListTile(
-                onTap: () => _runRecent(query),
-                contentPadding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.xs,
-                  0,
-                ),
-                leading: Icon(
-                  AppIcons.clockCounterClockwise,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
-                title: Text(
-                  query,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium,
-                ),
-                trailing: IconButton(
-                  onPressed: () =>
-                      ref.read(recentSearchesProvider.notifier).remove(query),
-                  tooltip: l10n.removeSearchAction,
-                  icon: Icon(
-                    AppIcons.x,
-                    size: 16,
+          child: DockInsetBuilder(
+            extra: AppSpacing.lg,
+            builder: (BuildContext context, double bottom) => ListView.builder(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsetsDirectional.only(bottom: bottom),
+              itemCount: recent.length,
+              itemBuilder: (BuildContext context, int index) {
+                final String query = recent[index];
+                return ListTile(
+                  onTap: () => _runRecent(query),
+                  contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.md,
+                    0,
+                    AppSpacing.xs,
+                    0,
+                  ),
+                  leading: Icon(
+                    AppIcons.clockCounterClockwise,
+                    size: 20,
                     color: scheme.onSurfaceVariant,
                   ),
-                ),
-              );
-            },
+                  title: Text(
+                    query,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  trailing: IconButton(
+                    onPressed: () =>
+                        ref.read(recentSearchesProvider.notifier).remove(query),
+                    tooltip: l10n.removeSearchAction,
+                    icon: Icon(
+                      AppIcons.x,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -674,44 +674,50 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         ),
         Expanded(
           child: _dismissKeyboard(
-            layout == AnimeCardLayout.grid
-                ? _suggestionsGrid(l10n)
-                : PagedListView<int, AnimeSummary>(
-                    state: _suggestions.value,
-                    fetchNextPage: _suggestions.fetchNextPage,
-                    padding: EdgeInsets.zero,
-                    builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
-                      itemBuilder: (
-                        BuildContext context,
-                        AnimeSummary item,
-                        int index,
-                      ) => _suggestionCard(item, index),
-                      firstPageProgressIndicatorBuilder: (
-                        BuildContext context,
-                      ) => const CardsSkeleton(),
-                      firstPageErrorIndicatorBuilder:
-                          (BuildContext context, Object error) => AppErrorState(
-                            icon: AppIcons.wifiSlash,
-                            message: l10n.errorLoad,
-                            retryLabel: l10n.retry,
-                            onRetry: _suggestions.refresh,
-                          ),
-                      noItemsFoundIndicatorBuilder: (BuildContext context) =>
-                          AppEmptyState(
-                            icon: AppIcons.sparkle,
-                            message: l10n.emptySuggestions,
-                          ),
-                      newPageProgressIndicatorBuilder: (BuildContext context) =>
-                          const PagingFooter(),
-                      newPageErrorIndicatorBuilder:
-                          (BuildContext context, Object error) =>
-                              PagingErrorRow(
-                                message: l10n.errorUnexpected,
-                                retryLabel: l10n.retry,
-                                onRetry: _suggestions.fetchNextPage,
-                              ),
+            DockInsetBuilder(
+              extra: AppSpacing.lg,
+              builder: (BuildContext context, double bottom) =>
+                  layout == AnimeCardLayout.grid
+                  ? _suggestionsGrid(l10n, bottom)
+                  : PagedListView<int, AnimeSummary>(
+                      state: _suggestions.value,
+                      fetchNextPage: _suggestions.fetchNextPage,
+                      padding: EdgeInsetsDirectional.only(bottom: bottom),
+                      builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
+                        itemBuilder: (
+                          BuildContext context,
+                          AnimeSummary item,
+                          int index,
+                        ) => _suggestionCard(item, index),
+                        firstPageProgressIndicatorBuilder: (
+                          BuildContext context,
+                        ) => const CardsSkeleton(),
+                        firstPageErrorIndicatorBuilder:
+                            (BuildContext context, Object error) =>
+                                AppErrorState(
+                                  icon: AppIcons.wifiSlash,
+                                  message: l10n.errorLoad,
+                                  retryLabel: l10n.retry,
+                                  onRetry: _suggestions.refresh,
+                                ),
+                        noItemsFoundIndicatorBuilder: (BuildContext context) =>
+                            AppEmptyState(
+                              icon: AppIcons.sparkle,
+                              message: l10n.emptySuggestions,
+                            ),
+                        newPageProgressIndicatorBuilder: (
+                          BuildContext context,
+                        ) => const PagingFooter(),
+                        newPageErrorIndicatorBuilder:
+                            (BuildContext context, Object error) =>
+                                PagingErrorRow(
+                                  message: l10n.errorUnexpected,
+                                  retryLabel: l10n.retry,
+                                  onRetry: _suggestions.fetchNextPage,
+                                ),
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
       ],
@@ -738,13 +744,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     );
   }
 
-  EdgeInsetsDirectional get _gridPadding =>
-      const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.lg,
-      );
+  EdgeInsetsDirectional _gridPaddingFor(double bottom) =>
+      EdgeInsetsDirectional.fromSTEB(AppSpacing.md, 0, AppSpacing.md, bottom);
 
   /// Asks for the next page a few cards before the end.
   void _prefetchNear(
@@ -767,11 +768,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     );
   }
 
-  Widget _suggestionsGrid(AppLocalizations l10n) {
+  Widget _suggestionsGrid(AppLocalizations l10n, double bottom) {
     return PagedGridView<int, AnimeSummary>(
       state: _suggestions.value,
       fetchNextPage: _suggestions.fetchNextPage,
-      padding: _gridPadding,
+      padding: _gridPaddingFor(bottom),
       gridDelegate: animeGridDelegate,
       builderDelegate: PagedChildBuilderDelegate<AnimeSummary>(
         itemBuilder: (BuildContext context, AnimeSummary item, int index) {
@@ -854,8 +855,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     }
     return Column(
       children: [
-        if (_didYouMean != null &&
-            _didYouMeanGeneration == state.generation)
+        if (_didYouMean != null && _didYouMeanGeneration == state.generation)
           Padding(
             padding: const EdgeInsetsDirectional.all(AppSpacing.sm),
             child: TextButton(
@@ -877,35 +877,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         child: _resultsBody(
           l10n,
           state,
-          (List<AnimeSummary> items) => layout == AnimeCardLayout.grid
-              ? GridView.builder(
-                  padding: _gridPadding,
-                  gridDelegate: animeGridDelegate,
-                  itemCount: items.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    final AnimeSummary item = items[index];
-                    return KeyedSubtree(
-                      key: ValueKey<String>(item.ref.opaque),
-                      child: AnimeGridCard(
-                        anime: item,
-                        onTap: () => _openDetails(item),
-                        onLongPress: () {
-                          unawaited(cardLongPressHaptic());
-                          unawaited(showAnimeCardActions(context, ref, item));
-                        },
-                      ),
-                    );
-                  },
-                )
-              : ListView.builder(
-                  padding: EdgeInsets.zero,
-                  itemCount: items.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    final AnimeSummary item = items[index];
-                    return Column(
-                      key: ValueKey<String>(item.ref.opaque),
-                      children: [
-                        AnimeListCard.anime(
+          (List<AnimeSummary> items) => DockInsetBuilder(
+            extra: AppSpacing.lg,
+            builder: (BuildContext context, double bottom) =>
+                layout == AnimeCardLayout.grid
+                ? GridView.builder(
+                    padding: _gridPaddingFor(bottom),
+                    gridDelegate: animeGridDelegate,
+                    itemCount: items.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final AnimeSummary item = items[index];
+                      return KeyedSubtree(
+                        key: ValueKey<String>(item.ref.opaque),
+                        child: AnimeGridCard(
                           anime: item,
                           onTap: () => _openDetails(item),
                           onLongPress: () {
@@ -913,11 +897,33 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                             unawaited(showAnimeCardActions(context, ref, item));
                           },
                         ),
-                        if (index != items.length - 1) const AppCardDivider(),
-                      ],
-                    );
-                  },
-                ),
+                      );
+                    },
+                  )
+                : ListView.builder(
+                    padding: EdgeInsetsDirectional.only(bottom: bottom),
+                    itemCount: items.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final AnimeSummary item = items[index];
+                      return Column(
+                        key: ValueKey<String>(item.ref.opaque),
+                        children: [
+                          AnimeListCard.anime(
+                            anime: item,
+                            onTap: () => _openDetails(item),
+                            onLongPress: () {
+                              unawaited(cardLongPressHaptic());
+                              unawaited(
+                                showAnimeCardActions(context, ref, item),
+                              );
+                            },
+                          ),
+                          if (index != items.length - 1) const AppCardDivider(),
+                        ],
+                      );
+                    },
+                  ),
+          ),
         ),
       ),
     );

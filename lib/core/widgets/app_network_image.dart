@@ -19,6 +19,9 @@ class AppNetworkImage extends ConsumerWidget {
     this.cacheHeight,
     this.fadeIn = true,
     this.alignment = Alignment.center,
+    this.fit = BoxFit.cover,
+    this.onError,
+    this.placeholder,
     super.key,
   });
 
@@ -35,6 +38,14 @@ class AppNetworkImage extends ConsumerWidget {
   final int? cacheHeight;
   final bool fadeIn;
   final Alignment alignment;
+  final BoxFit fit;
+
+  /// Called after a load fails, once the current frame is done. The shared
+  /// episode cover uses this to advance to the next fallback source.
+  final ValueChanged<Object>? onError;
+
+  /// Optional custom placeholder; defaults to the calm surface block.
+  final Widget? placeholder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,7 +90,7 @@ class AppNetworkImage extends ConsumerWidget {
           httpHeaders: headers,
           width: width,
           height: height,
-          fit: BoxFit.cover,
+          fit: fit,
           alignment: alignment,
           memCacheWidth: targetWidth,
           memCacheHeight: targetHeight,
@@ -87,9 +98,16 @@ class AppNetworkImage extends ConsumerWidget {
               ? const Duration(milliseconds: 250)
               : Duration.zero,
           placeholder: (BuildContext context, String url) =>
-              _ImageBlock(width: width, height: height),
-          errorWidget: (BuildContext context, String url, Object error) =>
-              _ImageBlock(width: width, height: height, failed: true),
+              placeholder ?? _ImageBlock(width: width, height: height),
+          errorWidget: (BuildContext context, String url, Object error) {
+            final ValueChanged<Object>? callback = onError;
+            if (callback != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                callback(error);
+              });
+            }
+            return _ImageBlock(width: width, height: height, failed: true);
+          },
         ),
       ),
     );

@@ -24,6 +24,9 @@ AnimeSummary _anime(
 );
 
 class _Source implements AnimeSource {
+  @override
+  bool isRealCover(String? url) => url != null && url.trim().isNotEmpty;
+
   _Source(this.items);
 
   final List<AnimeSummary> items;

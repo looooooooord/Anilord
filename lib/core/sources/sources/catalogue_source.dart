@@ -10,6 +10,7 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
+import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
@@ -52,6 +53,13 @@ class CatalogueSource implements AnimeSource {
   @override
   FilterCapabilities get filterCapabilities =>
       const FilterCapabilities(genres: true, sort: true);
+
+  @override
+  bool isRealCover(String? url) {
+    final String clean = url?.trim() ?? '';
+    if (clean.isEmpty) return false;
+    return !CoverPlaceholderDetector.instance.isKnownBad(clean, sourceId: id);
+  }
 
   @override
   Future<PagedResult<LatestEpisode>> getLatestEpisodes(int page) async {
@@ -391,12 +399,12 @@ class CatalogueSource implements AnimeSource {
     final servers = <VideoServer>[];
     for (int start = 0; start < entries.length; start += _resolveBatch) {
       final int end = (start + _resolveBatch).clamp(0, entries.length);
-      final List<List<VideoStream>> batch = await Future.wait(<
-        Future<List<VideoStream>>
-      >[
-        for (final entry in entries.sublist(start, end))
-          _resolveSafely(_classify(entry), entry),
-      ]);
+      final List<List<VideoStream>> batch = await Future.wait(
+        <Future<List<VideoStream>>>[
+          for (final entry in entries.sublist(start, end))
+            _resolveSafely(_classify(entry), entry),
+        ],
+      );
       for (final streams in batch) {
         if (streams.isEmpty) continue;
         servers.add(VideoServer(streams: streams));
@@ -682,10 +690,7 @@ class CatalogueSource implements AnimeSource {
     }
   }
 
-  Future<List<VideoStream>> _resolve(
-    _Flavor flavor,
-    _ServerEntry entry,
-  ) async {
+  Future<List<VideoStream>> _resolve(_Flavor flavor, _ServerEntry entry) async {
     final quality = entry.quality;
     switch (flavor) {
       case _Flavor.pixelDrain:
@@ -859,8 +864,7 @@ List<Map<String, Object?>> _parseEpisodeDocuments(Map<String, Object?> args) {
             '',
       ),
       introStartSeconds:
-          document.integer('intro_start') ??
-          document.integer('opening_start'),
+          document.integer('intro_start') ?? document.integer('opening_start'),
       introEndSeconds:
           document.integer('intro_end') ?? document.integer('opening_end'),
     );

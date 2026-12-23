@@ -22,10 +22,10 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/utils/motion.dart';
 import 'package:anilord/core/widgets/anime_type_badge.dart';
-import 'package:anilord/core/widgets/app_network_image.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
+import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/core/widgets/section_header.dart';
@@ -365,7 +365,6 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final double width = MediaQuery.sizeOf(context).width;
     final double top = MediaQuery.paddingOf(context).top;
     final double bannerHeight = MediaQuery.sizeOf(context).height * 0.35 + top;
-    final String banner = summary.bannerUrl ?? summary.coverUrl;
     const double overhang = 44;
 
     return SizedBox(
@@ -381,8 +380,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                AppNetworkImage(
-                  url: banner,
+                EpisodeCover(
+                  wideUrl: summary.bannerUrl,
+                  posterUrl: summary.coverUrl,
+                  sourceId: summary.ref.sourceId,
+                  animeKey: summary.ref.key,
                   radius: 0,
                   width: width,
                   height: bannerHeight,
@@ -586,8 +588,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
             ),
             child: Hero(
               tag: 'hero-poster:${summary.ref.opaque}',
-              child: AppNetworkImage(
-                url: summary.coverUrl,
+              child: EpisodeCover(
+                episodeUrl: summary.coverUrl,
+                wideUrl: summary.bannerUrl,
+                sourceId: summary.ref.sourceId,
+                animeKey: summary.ref.key,
                 width: _posterWidth,
                 height: _posterHeight,
                 radius: AppRadii.large,
@@ -1101,8 +1106,6 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     }
     final bool started = current != null && !current.isWatched;
     final bool highlighted = started;
-    final String url = episode.thumbnailUrl ?? summary.coverUrl;
-
     final Widget thumbnail = ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.medium),
       child: SizedBox(
@@ -1111,8 +1114,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            AppNetworkImage(
-              url: url,
+            EpisodeCover(
+              episodeUrl: episode.thumbnailUrl,
+              wideUrl: summary.bannerUrl,
+              posterUrl: summary.coverUrl,
+              sourceId: summary.ref.sourceId,
+              animeKey: summary.ref.key,
               radius: 0,
               cacheWidth: (128 * ratio).round(),
               cacheHeight: (72 * ratio).round(),
@@ -1387,7 +1394,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
       ].join('\n'),
     );
 
-    final File? card = await buildShareCard(summary.coverUrl);
+    final File? card = await buildShareCard(
+      summary.coverUrl,
+      wideUrl: summary.bannerUrl,
+      sourceId: summary.ref.sourceId,
+      animeKey: summary.ref.key,
+    );
 
     await SharePlus.instance.share(
       ShareParams(
@@ -1593,8 +1605,11 @@ class _RelatedCard extends StatelessWidget {
               children: [
                 Hero(
                   tag: 'anime-cover:${anime.ref.opaque}',
-                  child: AppNetworkImage(
-                    url: anime.coverUrl,
+                  child: EpisodeCover(
+                    episodeUrl: anime.coverUrl,
+                    wideUrl: anime.bannerUrl,
+                    sourceId: anime.ref.sourceId,
+                    animeKey: anime.ref.key,
                     width: _posterWidth,
                     height: _posterHeight,
                     radius: AppRadii.medium,

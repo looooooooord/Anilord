@@ -18,6 +18,10 @@ abstract interface class AnimeSource {
   /// Which filters this catalogue applies itself.
   FilterCapabilities get filterCapabilities;
 
+  /// Whether [url] is a real cover for this catalogue, not an empty value or
+  /// a generic placeholder image the source serves instead of artwork.
+  bool isRealCover(String? url);
+
   Future<PagedResult<LatestEpisode>> getLatestEpisodes(int page);
 
   /// Popular titles, used for the hero and the suggestions.
