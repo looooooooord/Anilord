@@ -148,7 +148,7 @@ Future<void> showPlayerSettingsSheet(
                   if (s.serverManual)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(
-                        bottom: AppSpacing.xs,
+                        bottom: AppSpacing.xxs,
                       ),
                       child: Text(
                         l10n.serverManualSelection,
@@ -160,7 +160,7 @@ Future<void> showPlayerSettingsSheet(
                   if (!s.serverManual && s.serverCount > 1)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(
-                        bottom: AppSpacing.xs,
+                        bottom: AppSpacing.xxs,
                       ),
                       child: Text(
                         l10n.serversAutoSorted,
@@ -171,7 +171,7 @@ Future<void> showPlayerSettingsSheet(
                     ),
                   Wrap(
                     spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xxs,
                     children: <Widget>[
                       for (int index = 0; index < s.serverCount; index++)
                         _ServerQualityRow(
@@ -1007,7 +1007,7 @@ class _ServerQualityRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.xs,
-          vertical: AppSpacing.xs,
+          vertical: AppSpacing.xxs,
         ),
         decoration: BoxDecoration(
           color: selected
