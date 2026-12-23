@@ -226,6 +226,48 @@ Future<void> _serveRange(
   }
 }
 
+/// Serves a complete 0-0 probe, then sends [headBytes] of a range request and
+/// waits on [gate]. This makes "pause while ranges are partial" deterministic
+/// instead of depending on how fast the test machine is.
+Future<void> _serveGated(
+  HttpRequest request,
+  List<int> body, {
+  required int headBytes,
+  required Future<void> gate,
+}) async {
+  final String? rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
+  if (rangeHeader == null || !rangeHeader.startsWith('bytes=')) {
+    await _serveRange(request, body);
+    return;
+  }
+  final List<String> parts = rangeHeader.substring('bytes='.length).split('-');
+  final int start = int.parse(parts[0]).clamp(0, body.length - 1);
+  final int end = (parts.length > 1 && parts[1].isNotEmpty
+          ? int.parse(parts[1])
+          : body.length - 1)
+      .clamp(start, body.length - 1);
+  request.response.statusCode = HttpStatus.partialContent;
+  request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+  request.response.headers.set(HttpHeaders.contentTypeHeader, 'video/mp4');
+  request.response.headers.set(
+    HttpHeaders.contentRangeHeader,
+    'bytes $start-$end/${body.length}',
+  );
+  request.response.headers.set(
+    HttpHeaders.contentLengthHeader,
+    (end - start + 1).toString(),
+  );
+  final int headEnd = min(end + 1, start + headBytes);
+  request.response.add(body.sublist(start, headEnd));
+  await request.response.flush();
+  await gate;
+  try {
+    await request.response.close();
+  } on Object {
+    // The client already paused and closed the socket.
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -392,13 +434,18 @@ void main() {
       'pause mid-transfer resumes each partial range at its exact byte',
       () async {
         final Uint8List body = makeMp4(8 * 1024 * 1024, salt: 3);
+        final Completer<void> release = Completer<void>();
+        bool gated = true;
         final _TestServer http = await server((HttpRequest request) {
-          return _serveRange(
-            request,
-            body,
-            delay: const Duration(milliseconds: 15),
-            chunk: 32 * 1024,
-          );
+          if (gated) {
+            return _serveGated(
+              request,
+              body,
+              headBytes: 256 * 1024,
+              gate: release.future,
+            );
+          }
+          return _serveRange(request, body, chunk: 64 * 1024);
         });
         final HttpDownloadService service = buildService(
           resolver: (EpisodeRef ref, {bool refresh = false}) async =>
@@ -414,17 +461,18 @@ void main() {
         final String id = downloadIdFor(ep.ref);
         await service.start(anime: anime(), episode: ep);
         await waitFor(() {
-          final DownloadItem? item = find(service, id);
-          if (item == null || item.status != DownloadStatus.downloading) {
-            return false;
+          for (int i = 0; i < 4; i++) {
+            final File part = File('${store.folderFor(id).path}/video.part.$i');
+            if (!part.existsSync() || part.lengthSync() < 64 * 1024) {
+              return false;
+            }
           }
-          final List<DownloadRange> ranges = item.ranges;
-          if (ranges.isEmpty) return false;
-          return ranges.any((DownloadRange r) => r.done > 0 && !r.isComplete);
-        }, reason: 'a partial range');
-        // Pause while a few ranges are still in flight.
+          return true;
+        }, reason: 'partial range part files');
+        // Pause while all ranges are still in flight.
         await service.pause(id);
         await Future<void>.delayed(const Duration(milliseconds: 80));
+        release.complete();
         final DownloadItem paused = find(service, id)!;
         expect(paused.status, DownloadStatus.paused);
         final List<DownloadRange> layout = paused.ranges;
@@ -436,7 +484,8 @@ void main() {
           expect(size, lessThanOrEqualTo(layout[i].length));
           if (size > 0) partialSizes[i] = size;
         }
-        expect(partialSizes, isNotEmpty);
+        expect(partialSizes.length, 4);
+        gated = false;
         service.dispose();
         final int firstHalfRanges = http.ranges.length;
         final DownloadStore nextStore = DownloadStore(box, dir);
@@ -489,12 +538,16 @@ void main() {
       'hard stop with no cleanup resumes from the part files and matches the source',
       () async {
         final Uint8List body = makeMp4(4 * 1024 * 1024, salt: 5);
+        final Completer<void> never = Completer<void>();
         final _TestServer slow = await server((HttpRequest request) {
-          return _serveRange(
+          return _serveGated(
             request,
             body,
-            delay: const Duration(milliseconds: 2),
-            chunk: 32 * 1024,
+            headBytes: 256 * 1024,
+            gate: never.future.timeout(
+              const Duration(seconds: 2),
+              onTimeout: () {},
+            ),
           );
         });
         final Episode ep = episode('hard-stop');
@@ -511,10 +564,13 @@ void main() {
         );
         await first.start(anime: anime(), episode: ep);
         await waitFor(() {
-          final DownloadItem? item = find(first, id);
-          return item != null &&
-              item.status == DownloadStatus.downloading &&
-              item.ranges.any((DownloadRange r) => r.done > 0);
+          for (int i = 0; i < 2; i++) {
+            final File part = File('${store.folderFor(id).path}/video.part.$i');
+            if (!part.existsSync() || part.lengthSync() < 64 * 1024) {
+              return false;
+            }
+          }
+          return true;
         }, reason: 'partial data before hard stop');
         // Simulate process death: no pause state write, no cleanup.
         first.dispose();
@@ -937,13 +993,18 @@ void main() {
       'Wi-Fi-only and network loss pause into waitingForWifi and resume without burning retries',
       () async {
         final Uint8List body = makeMp4(4 * 1024 * 1024, salt: 31);
+        final Completer<void> release = Completer<void>();
+        bool gated = true;
         final _TestServer http = await server((HttpRequest request) {
-          return _serveRange(
-            request,
-            body,
-            delay: const Duration(milliseconds: 12),
-            chunk: 32 * 1024,
-          );
+          if (gated) {
+            return _serveGated(
+              request,
+              body,
+              headBytes: 256 * 1024,
+              gate: release.future,
+            );
+          }
+          return _serveRange(request, body, chunk: 64 * 1024);
         });
         final Episode ep = episode('network');
         final String id = downloadIdFor(ep.ref);
@@ -961,10 +1022,13 @@ void main() {
         addTearDown(service.dispose);
         await service.start(anime: anime(), episode: ep);
         await waitFor(() {
-          final DownloadItem? item = find(service, id);
-          return item != null &&
-              item.status == DownloadStatus.downloading &&
-              item.ranges.any((DownloadRange r) => r.done > 0);
+          for (int i = 0; i < 2; i++) {
+            final File part = File('${store.folderFor(id).path}/video.part.$i');
+            if (!part.existsSync() || part.lengthSync() < 64 * 1024) {
+              return false;
+            }
+          }
+          return true;
         }, reason: 'partial download before network change');
         service.debugSetNetwork(online: true, wifi: false);
         await waitFor(
@@ -981,6 +1045,8 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 150));
         expect(find(service, id)!.status, DownloadStatus.waitingForWifi);
         expect(find(service, id)!.failureReason, isNull);
+        release.complete();
+        gated = false;
         service.debugSetNetwork(online: true, wifi: true);
         await waitFor(
           () => find(service, id)?.status == DownloadStatus.completed,
