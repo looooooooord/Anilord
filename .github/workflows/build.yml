@@ -141,7 +141,18 @@ jobs:
         run: python3 tools/check_design_tokens.py
 
       - name: Test
-        run: flutter test
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee test.log
+
+      - name: Keep test log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: test.log
+          if-no-files-found: warn
 
       - name: Read app version
         id: version
