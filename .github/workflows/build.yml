@@ -146,6 +146,16 @@ jobs:
           set -o pipefail
           flutter test 2>&1 | tee test.log
 
+      - name: Surface test failure
+        if: failure()
+        run: |
+          {
+            echo '### Flutter tests failed'
+            echo ''
+            echo '```'
+            tail -n 60 test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Keep test log on failure
         if: failure()
         uses: actions/upload-artifact@v4
