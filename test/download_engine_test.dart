@@ -667,14 +667,37 @@ void main() {
       'falls back to one stream and resume restarts only that file',
       () async {
         final Uint8List body = makeMp4(4 * 1024 * 1024, salt: 13);
-        final _TestServer http = await server((HttpRequest request) {
-          return _serveRange(
-            request,
-            body,
-            ranges: false,
-            delay: const Duration(milliseconds: 2),
-            chunk: 32 * 1024,
-          );
+        bool heldFirstStream = false;
+        final _TestServer http = await server((HttpRequest request) async {
+          final String? range = request.headers.value(HttpHeaders.rangeHeader);
+          final bool isRangeProbe =
+              range != null && range.startsWith('bytes=');
+          if (!isRangeProbe && !heldFirstStream) {
+            // Hold the first full transfer after some bytes so the pause always
+            // happens while the file is partial, independent of machine speed.
+            heldFirstStream = true;
+            request.response.statusCode = HttpStatus.ok;
+            request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+            request.response.headers.set(
+              HttpHeaders.contentTypeHeader,
+              'video/mp4',
+            );
+            request.response.headers.set(
+              HttpHeaders.contentLengthHeader,
+              body.length.toString(),
+            );
+            request.response.add(body.sublist(0, 64 * 1024));
+            await request.response.flush();
+            await Future<void>.delayed(const Duration(seconds: 2));
+            try {
+              request.response.add(body.sublist(64 * 1024));
+              await request.response.close();
+            } on Object {
+              // The client paused and closed the socket.
+            }
+            return;
+          }
+          return _serveRange(request, body, ranges: false);
         });
         final Episode ep = episode('no-range');
         final String id = downloadIdFor(ep.ref);
