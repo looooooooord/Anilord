@@ -172,7 +172,7 @@ android/      إعدادات أندرويد والتوقيع
 
 - لا توجد فهارس مركّبة جديدة ولا Cloud Functions ولا قواعد Storage مطلوبة لهذا التحديث.
 - لا تغيّر إعدادات App Check ضمن هذا التحديث؛ إن فُعّل لاحقاً فاجعله بعد إصدار تطبيق يحمل مزوّد App Check.
-- بعد نشر القواعد نفّذ اختبارات المحاكي محلياً أو انتظر مهمة `Firestore rules tests` في GitHub Actions للتأكد.
+- بعد نشر القواعد نفّذ اختبارات المحاكي محلياً (`cd firestore-tests && npm ci && firebase emulators:exec --only firestore --project demo-anilord "node --test rules.test.cjs"`) أو انتظر مهمة `Firestore rules tests` في GitHub Actions للتأكد.
 - الحذف الكامل للحساب يعتمد على قاعدة "إعادة المصادقة قبل الحذف" في Firebase Authentication؛ لا يمكن اختبارها من المحاكي.
 
 ### التنزيل في الخلفية
