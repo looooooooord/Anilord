@@ -646,8 +646,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         await ref
             .read(authControllerProvider.notifier)
             .reauthenticate(password: password);
+      } on AuthFailure catch (failure) {
+        if (mounted) {
+          _message(
+            authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+          );
+        }
+        return;
       } catch (_) {
-        _message(l10n.authErrorUnknown);
+        if (mounted) _message(l10n.authErrorUnknown);
         return;
       }
     } else if (user.hasProvider('google')) {
@@ -655,8 +662,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         await ref
             .read(authControllerProvider.notifier)
             .reauthenticate(google: true);
+      } on AuthFailure catch (failure) {
+        if (mounted) {
+          _message(
+            authFailureMessage(l10n, failure, numbers: appNumbersOf(context)),
+          );
+        }
+        return;
       } catch (_) {
-        _message(l10n.authErrorUnknown);
+        if (mounted) _message(l10n.authErrorUnknown);
         return;
       }
     }

@@ -4519,6 +4519,78 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'مرتّب تلقائياً'**
   String get serversAutoSorted;
+
+  /// No description provided for @reportProblemTypePlayback.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحلقة لا تعمل'**
+  String get reportProblemTypePlayback;
+
+  /// No description provided for @reportProblemTypeQuality.
+  ///
+  /// In ar, this message translates to:
+  /// **'جودة سيئة'**
+  String get reportProblemTypeQuality;
+
+  /// No description provided for @reportProblemTypeSubtitles.
+  ///
+  /// In ar, this message translates to:
+  /// **'ترجمة خاطئة'**
+  String get reportProblemTypeSubtitles;
+
+  /// No description provided for @reportProblemTypeAudioSync.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصوت غير متزامن'**
+  String get reportProblemTypeAudioSync;
+
+  /// No description provided for @reportProblemTypeWrongInfo.
+  ///
+  /// In ar, this message translates to:
+  /// **'معلومات خاطئة'**
+  String get reportProblemTypeWrongInfo;
+
+  /// No description provided for @reportProblemTypeOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'أخرى'**
+  String get reportProblemTypeOther;
+
+  /// No description provided for @reportProblemFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر إرسال البلاغ. تحقق من اتصالك وحاول مجددًا.'**
+  String get reportProblemFailed;
+
+  /// No description provided for @authErrorTransient.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخادم مشغول. حاول مجددًا.'**
+  String get authErrorTransient;
+
+  /// No description provided for @profileUnknownTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التحقق من حسابك…'**
+  String get profileUnknownTitle;
+
+  /// No description provided for @profileUnknownBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر قراءة ملفك الآن. سنعيد المحاولة تلقائيًا.'**
+  String get profileUnknownBody;
+
+  /// No description provided for @deletionResumeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إكمال حذف الحساب'**
+  String get deletionResumeTitle;
+
+  /// No description provided for @deletionResumeBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدأ حذف حسابك ولم يكتمل. أعد تسجيل الدخول لإكماله.'**
+  String get deletionResumeBody;
 }
 
 class _AppLocalizationsDelegate

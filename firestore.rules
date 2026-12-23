@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Anilord — least-privilege account and sync rules.
+// Anilord — least-privilege account, sync and report rules.
 //
 // Default deny: there is no catch-all match. Every collection below is
 // matched explicitly and validates keys, types, sizes and server timestamps.
@@ -78,7 +78,10 @@ service cloud.firestore {
           && (value.bannerUrl == null || validString(value.bannerUrl, 0, 500))
           && value.genres is list
           && value.genres.size() <= 50
-          && (value.rating == null || value.rating is number)
+          && (value.rating == null
+              || (value.rating is number
+                  && value.rating >= -1
+                  && value.rating <= 10))
           && (value.status == null || validString(value.status, 0, 30))
           && (value.type == null || validString(value.type, 0, 30))
           && (value.year == null
@@ -178,6 +181,38 @@ service cloud.firestore {
 
     // ------------------------------------------------------------- stats
 
+    // Every hour bucket is an integer second count within one day. The list
+    // always has exactly 24 entries (checked index by index because rules
+    // cannot iterate a list).
+    function validHours(hours) {
+      return hours is list
+          && hours.size() == 24
+          && (hours[0] is int && hours[0] >= 0 && hours[0] <= 86400)
+          && (hours[1] is int && hours[1] >= 0 && hours[1] <= 86400)
+          && (hours[2] is int && hours[2] >= 0 && hours[2] <= 86400)
+          && (hours[3] is int && hours[3] >= 0 && hours[3] <= 86400)
+          && (hours[4] is int && hours[4] >= 0 && hours[4] <= 86400)
+          && (hours[5] is int && hours[5] >= 0 && hours[5] <= 86400)
+          && (hours[6] is int && hours[6] >= 0 && hours[6] <= 86400)
+          && (hours[7] is int && hours[7] >= 0 && hours[7] <= 86400)
+          && (hours[8] is int && hours[8] >= 0 && hours[8] <= 86400)
+          && (hours[9] is int && hours[9] >= 0 && hours[9] <= 86400)
+          && (hours[10] is int && hours[10] >= 0 && hours[10] <= 86400)
+          && (hours[11] is int && hours[11] >= 0 && hours[11] <= 86400)
+          && (hours[12] is int && hours[12] >= 0 && hours[12] <= 86400)
+          && (hours[13] is int && hours[13] >= 0 && hours[13] <= 86400)
+          && (hours[14] is int && hours[14] >= 0 && hours[14] <= 86400)
+          && (hours[15] is int && hours[15] >= 0 && hours[15] <= 86400)
+          && (hours[16] is int && hours[16] >= 0 && hours[16] <= 86400)
+          && (hours[17] is int && hours[17] >= 0 && hours[17] <= 86400)
+          && (hours[18] is int && hours[18] >= 0 && hours[18] <= 86400)
+          && (hours[19] is int && hours[19] >= 0 && hours[19] <= 86400)
+          && (hours[20] is int && hours[20] >= 0 && hours[20] <= 86400)
+          && (hours[21] is int && hours[21] >= 0 && hours[21] <= 86400)
+          && (hours[22] is int && hours[22] >= 0 && hours[22] <= 86400)
+          && (hours[23] is int && hours[23] >= 0 && hours[23] <= 86400);
+    }
+
     function validStats(data) {
       return data.keys().hasOnly([
                'date', 'watchedSeconds', 'episodes', 'animeSeconds',
@@ -195,11 +230,11 @@ service cloud.firestore {
           && data.episodes >= 0
           && data.episodes <= 1000000
           && data.animeSeconds is map
-          && data.animeSeconds.size() <= 500
+          && data.animeSeconds.size() <= 300
           && data.genreSeconds is map
           && data.genreSeconds.size() <= 100
-          && data.hourSeconds is list
-          && data.hourSeconds.size() == 24
+          && data.animeSeconds.size() + data.genreSeconds.size() <= 400
+          && validHours(data.hourSeconds)
           && validSchemaVersion(data)
           && serverUpdatedAt(data)
           && data.size() == 8;
@@ -207,11 +242,75 @@ service cloud.firestore {
 
     // ---------------------------------------------------------- settings
 
+    // Only the keys the app actually syncs are accepted, each with its own
+    // type and bound. Everything else stays on the device.
+    function validSettingsValues(values) {
+      return values is map
+          && values.size() <= 18
+          && values.keys().hasOnly([
+               'appearance.themeMode',
+               'appearance.amoledBlack',
+               'appearance.cardLayout',
+               'appearance.textScale',
+               'appearance.digits',
+               'appearance.density',
+               'appearance.locale',
+               'settings.contentKinds',
+               'settings.adultContent',
+               'library.sort',
+               'library.sortAscending',
+               'library.continueHidden',
+               'explore.recentSearches',
+               'player.preferences',
+               'player.animeOptions',
+               'player.serverScores',
+               'search.vocab.safe',
+               'search.vocab.adult'
+             ])
+          && (!('appearance.themeMode' in values)
+              || values.get('appearance.themeMode', null) in ['system', 'light', 'dark', 'black'])
+          && (!('appearance.amoledBlack' in values)
+              || values.get('appearance.amoledBlack', null) is bool)
+          && (!('appearance.cardLayout' in values)
+              || values.get('appearance.cardLayout', null) in ['list', 'grid'])
+          && (!('appearance.textScale' in values)
+              || values.get('appearance.textScale', null) in ['small', 'normal', 'large'])
+          && (!('appearance.digits' in values)
+              || values.get('appearance.digits', null) in ['western', 'arabicIndic'])
+          && (!('appearance.density' in values)
+              || values.get('appearance.density', null) in ['comfortable', 'compact'])
+          && (!('appearance.locale' in values)
+              || values.get('appearance.locale', null) in ['ar', 'en'])
+          && (!('settings.contentKinds' in values)
+              || validString(values.get('settings.contentKinds', null), 2, 200))
+          && (!('settings.adultContent' in values)
+              || values.get('settings.adultContent', null) is bool)
+          && (!('library.sort' in values)
+              || validString(values.get('library.sort', null), 1, 40))
+          && (!('library.sortAscending' in values)
+              || values.get('library.sortAscending', null) is bool)
+          && (!('library.continueHidden' in values)
+              || (values.get('library.continueHidden', null) is list
+                  && values.get('library.continueHidden', null).size() <= 500))
+          && (!('explore.recentSearches' in values)
+              || (values.get('explore.recentSearches', null) is list
+                  && values.get('explore.recentSearches', null).size() <= 10))
+          && (!('player.preferences' in values)
+              || validString(values.get('player.preferences', null), 2, 6000))
+          && (!('player.animeOptions' in values)
+              || validString(values.get('player.animeOptions', null), 2, 50000))
+          && (!('player.serverScores' in values)
+              || validString(values.get('player.serverScores', null), 2, 10000))
+          && (!('search.vocab.safe' in values)
+              || validString(values.get('search.vocab.safe', null), 2, 200000))
+          && (!('search.vocab.adult' in values)
+              || validString(values.get('search.vocab.adult', null), 2, 200000));
+    }
+
     function validSettings(data) {
       return data.keys().hasOnly(['values', 'schemaVersion', 'updatedAt'])
           && data.keys().hasAll(['values', 'schemaVersion', 'updatedAt'])
-          && data.values is map
-          && data.values.size() <= 150
+          && validSettingsValues(data.values)
           && validSchemaVersion(data)
           && serverUpdatedAt(data)
           && data.size() == 3;
@@ -223,8 +322,24 @@ service cloud.firestore {
       return [
         'displayName', 'username', 'email', 'birthDate', 'age', 'country',
         'preferredLanguage', 'providers', 'syncEnabled', 'profileComplete',
-        'createdAt', 'updatedAt', 'usernameChangedAt', 'displayNameChangedAt'
+        'createdAt', 'updatedAt', 'usernameChangedAt', 'displayNameChangedAt',
+        'deletionPending'
       ];
+    }
+
+    // The previous app version stored the avatar on the profile document.
+    // It is accepted only unchanged during the transition, so the one-time
+    // migration write (FieldValue.delete) and legacy documents both work.
+    function legacyAvatarKept(data) {
+      return 'avatarUrl' in data
+          && resource.data.get('avatarUrl', null) == data.avatarUrl
+          && validString(data.avatarUrl, 1, 55000);
+    }
+
+    function allowedUserKeys(data) {
+      return data.keys().hasOnly(userKeys())
+          || (data.keys().hasOnly(userKeys().concat(['avatarUrl']))
+              && legacyAvatarKept(data));
     }
 
     function validUsername(value) {
@@ -265,7 +380,7 @@ service cloud.firestore {
           && data.profileComplete is bool
           && data.createdAt is timestamp
           && data.updatedAt is timestamp
-          && (!('country' in data) || validString(data.country, 0, 2))
+          && (!('country' in data) || validString(data.country, 0, 12))
           && (!('preferredLanguage' in data)
               || (data.preferredLanguage is string
                   && data.preferredLanguage.size() >= 2
@@ -274,7 +389,8 @@ service cloud.firestore {
           && (!('usernameChangedAt' in data)
               || data.usernameChangedAt is timestamp)
           && (!('displayNameChangedAt' in data)
-              || data.displayNameChangedAt is timestamp);
+              || data.displayNameChangedAt is timestamp)
+          && (!('deletionPending' in data) || data.deletionPending == true);
     }
 
     // A completed profile has every required field, all properly shaped.
@@ -400,32 +516,62 @@ service cloud.firestore {
             );
     }
 
+    // A profile document may only be removed when the owner's handle is also
+    // removed in the same batch, so handles can never be orphaned.
+    function handleReleasedOnDelete() {
+      return resource.data.get('username', '') == ''
+          || !existsAfter(
+               /databases/$(database)/documents/usernames/$(resource.data.username)
+             );
+    }
+
     // ------------------------------------------------------- sync matches
 
     match /users/{uid} {
       allow get: if isOwner(uid);
       allow list: if false;
 
-      // Account creation always writes a minimal, incomplete profile. A
-      // username cannot be reserved here: completion claims it atomically.
+      // Two accepted create shapes:
+      // 1. the minimal, incomplete profile written by bootstrap/registration;
+      // 2. a fully completed profile created by the completion transaction,
+      //    only when the handle is reserved for the same uid in that same
+      //    transaction. This fixes accounts whose profile document is missing.
       allow create: if isOwner(uid)
-          && request.resource.data.keys().hasOnly([
-               'displayName', 'username', 'email', 'providers', 'syncEnabled',
-               'profileComplete', 'createdAt', 'updatedAt'
-             ])
-          && request.resource.data.keys().hasAll([
-               'displayName', 'username', 'email', 'providers', 'syncEnabled',
-               'profileComplete', 'createdAt', 'updatedAt'
-             ])
           && validUserFields(request.resource.data)
-          && request.resource.data.username == ''
-          && request.resource.data.profileComplete == false
           && request.resource.data.syncEnabled == true
           && atServerTime(request.resource.data.createdAt)
-          && atServerTime(request.resource.data.updatedAt);
+          && atServerTime(request.resource.data.updatedAt)
+          && (
+            (request.resource.data.keys().hasOnly([
+               'displayName', 'username', 'email', 'providers', 'syncEnabled',
+               'profileComplete', 'createdAt', 'updatedAt'
+             ])
+             && request.resource.data.keys().hasAll([
+               'displayName', 'username', 'email', 'providers', 'syncEnabled',
+               'profileComplete', 'createdAt', 'updatedAt'
+             ])
+             && request.resource.data.username == ''
+             && request.resource.data.profileComplete == false
+             && request.resource.data.size() == 8)
+            ||
+            (request.resource.data.keys().hasOnly([
+               'displayName', 'username', 'email', 'birthDate', 'age',
+               'country', 'providers', 'syncEnabled', 'profileComplete',
+               'createdAt', 'updatedAt'
+             ])
+             && request.resource.data.keys().hasAll([
+               'displayName', 'username', 'email', 'birthDate', 'age',
+               'country', 'providers', 'syncEnabled', 'profileComplete',
+               'createdAt', 'updatedAt'
+             ])
+             && completedProfileShape(request.resource.data)
+             && request.resource.data.username != ''
+             && usernameClaimedByOwner()
+             && request.resource.data.size() == 11)
+          );
 
       allow update: if isOwner(uid)
-          && request.resource.data.keys().hasOnly(userKeys())
+          && allowedUserKeys(request.resource.data)
           && request.resource.data.keys().hasAll([
                'displayName', 'username', 'email', 'providers', 'syncEnabled',
                'profileComplete', 'createdAt', 'updatedAt'
@@ -444,7 +590,7 @@ service cloud.firestore {
           && usernameClaimedByOwner()
           && oldUsernameReleased();
 
-      allow delete: if isOwner(uid);
+      allow delete: if isOwner(uid) && handleReleasedOnDelete();
     }
 
     // The avatar is a light document on the account, also needed while the
@@ -545,18 +691,44 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // Problem reports: signed-in, create only, never read back.
+    // Problem reports: signed-in, create only, never read back. One schema
+    // shared with the app: stable machine types, bounded metadata, opaque
+    // source index, server time and uid equal to the signer.
     match /reports/{reportId} {
       allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['type', 'note', 'uid', 'createdAt'])
-          && request.resource.data.keys().hasAll(['type', 'createdAt'])
-          && validString(request.resource.data.type, 1, 40)
+          && request.resource.data.keys().hasOnly([
+               'type', 'uid', 'createdAt', 'note', 'animeTitle',
+               'episodeNumber', 'sourceIndex', 'serverIndex', 'appVersion',
+               'deviceModel', 'osVersion'
+             ])
+          && request.resource.data.keys().hasAll(['type', 'uid', 'createdAt'])
+          && request.resource.data.type
+              in ['playback', 'bad_quality', 'wrong_subtitles', 'audio_sync', 'wrong_info', 'other']
+          && request.resource.data.uid == request.auth.uid
+          && atServerTime(request.resource.data.createdAt)
           && (!('note' in request.resource.data)
               || validString(request.resource.data.note, 0, 500))
-          && (!('uid' in request.resource.data)
-              || request.resource.data.uid == request.auth.uid)
-          && atServerTime(request.resource.data.createdAt)
-          && request.resource.data.size() <= 4;
+          && (!('animeTitle' in request.resource.data)
+              || validString(request.resource.data.animeTitle, 1, 200))
+          && (!('episodeNumber' in request.resource.data)
+              || (request.resource.data.episodeNumber is int
+                  && request.resource.data.episodeNumber >= 1
+                  && request.resource.data.episodeNumber <= 100000))
+          && (!('sourceIndex' in request.resource.data)
+              || (request.resource.data.sourceIndex is int
+                  && request.resource.data.sourceIndex >= 1
+                  && request.resource.data.sourceIndex <= 3))
+          && (!('serverIndex' in request.resource.data)
+              || (request.resource.data.serverIndex is int
+                  && request.resource.data.serverIndex >= 0
+                  && request.resource.data.serverIndex <= 50))
+          && (!('appVersion' in request.resource.data)
+              || validString(request.resource.data.appVersion, 1, 32))
+          && (!('deviceModel' in request.resource.data)
+              || validString(request.resource.data.deviceModel, 1, 64))
+          && (!('osVersion' in request.resource.data)
+              || validString(request.resource.data.osVersion, 1, 64))
+          && request.resource.data.size() <= 11;
 
       allow get, list, update, delete: if false;
     }

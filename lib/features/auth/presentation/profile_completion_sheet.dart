@@ -63,6 +63,7 @@ class _ProfileCompletionSheetState
   DateTime? _birthDate;
   String? _countryCode;
   String? _error;
+  bool _errorRetryable = false;
 
   String get _draftKey => 'auth.completionDraft.$_uid';
 
@@ -234,6 +235,15 @@ class _ProfileCompletionSheetState
     _persistDraft();
   }
 
+  void _retry() {
+    if (_submitting) return;
+    if (_step == _countryStep) {
+      unawaited(_submit());
+    } else {
+      _next();
+    }
+  }
+
   void _next() {
     if (_submitting) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -324,6 +334,7 @@ class _ProfileCompletionSheetState
     setState(() {
       _submitting = true;
       _error = null;
+      _errorRetryable = false;
     });
     try {
       await ref
@@ -356,6 +367,7 @@ class _ProfileCompletionSheetState
           _forward = false;
           _usernameAvailable = '';
           _error = message.isEmpty ? l10n.authErrorUsernameTaken : message;
+          _errorRetryable = false;
         });
         _persistDraft();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -364,10 +376,20 @@ class _ProfileCompletionSheetState
           }
         });
       } else {
-        setState(() => _error = message);
+        // A transient failure never moves the user back a step; the retry
+        // action stays on the current step.
+        setState(() {
+          _error = message;
+          _errorRetryable = failure.isTransient;
+        });
       }
     } catch (_) {
-      if (mounted) setState(() => _error = l10n.authErrorUnknown);
+      if (mounted) {
+        setState(() {
+          _error = l10n.authErrorUnknown;
+          _errorRetryable = false;
+        });
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -623,24 +645,13 @@ class _ProfileCompletionSheetState
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     transitionBuilder:
-                        (Widget child, Animation<double> animation) {
-                          final bool incoming =
-                              (child.key as ValueKey<Object?>?)?.value == _step;
-                          final Offset begin = Offset(
-                            (_forward ? 1 : -1) * (incoming ? 0.08 : -0.08),
-                            0,
-                          );
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: Tween<Offset>(
-                                begin: begin,
-                                end: Offset.zero,
-                              ).animate(animation),
+                        (Widget child, Animation<double> animation) =>
+                            CompletionSlideTransition(
+                              forward: _forward,
+                              step: _step,
+                              animation: animation,
                               child: child,
                             ),
-                          );
-                        },
                     child: step,
                   ),
                 ],
@@ -685,6 +696,19 @@ class _ProfileCompletionSheetState
                             ),
                           ),
                         ),
+                        if (_errorRetryable)
+                          TextButton(
+                            key: const ValueKey<String>('completion-retry'),
+                            onPressed: _submitting ? null : _retry,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                              ),
+                              textStyle: theme.textTheme.labelSmall,
+                            ),
+                            child: Text(l10n.retry),
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -718,6 +742,53 @@ class _ProfileCompletionSheetState
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The slide offset of one completion step, mirrored for right-to-left text.
+Offset completionStepSlideBegin({
+  required bool forward,
+  required bool incoming,
+  required TextDirection direction,
+}) {
+  final double directionFactor = direction == TextDirection.rtl ? -1 : 1;
+  final double distance = (forward ? 1 : -1) * (incoming ? 0.08 : -0.08);
+  return Offset(distance * directionFactor, 0);
+}
+
+/// Applies the step transition in the current text direction.
+class CompletionSlideTransition extends StatelessWidget {
+  const CompletionSlideTransition({
+    super.key,
+    required this.child,
+    required this.step,
+    required this.forward,
+    required this.animation,
+  });
+
+  final Widget child;
+  final int step;
+  final bool forward;
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool incoming =
+        (child.key as ValueKey<Object?>?)?.value == step;
+    final Offset begin = completionStepSlideBegin(
+      forward: forward,
+      incoming: incoming,
+      direction: Directionality.of(context),
+    );
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: begin, end: Offset.zero).animate(
+          animation,
+        ),
+        child: child,
       ),
     );
   }

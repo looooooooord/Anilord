@@ -18,6 +18,7 @@ const {
   Timestamp,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -204,7 +205,26 @@ function statsDoc(overrides = {}) {
 
 function settingsDoc(overrides = {}) {
   return {
-    values: { theme: 'dark', episodeLayout: 'grid' },
+    values: {
+      'appearance.themeMode': 'dark',
+      'appearance.amoledBlack': true,
+      'appearance.cardLayout': 'grid',
+      'appearance.textScale': 'normal',
+      'appearance.digits': 'western',
+      'appearance.density': 'comfortable',
+      'appearance.locale': 'ar',
+      'settings.contentKinds': '["tv","movie"]',
+      'settings.adultContent': false,
+      'library.sort': 'recent',
+      'library.sortAscending': false,
+      'library.continueHidden': ['opaque-ref-1'],
+      'explore.recentSearches': ['one piece'],
+      'player.preferences': '{"quality":"auto"}',
+      'player.animeOptions': '{"k":{"source":1}}',
+      'player.serverScores': '{"s":1}',
+      'search.vocab.safe': '["one piece"]',
+      'search.vocab.adult': '[]',
+    },
     schemaVersion: 1,
     updatedAt: serverTimestamp(),
     ...overrides,
@@ -766,6 +786,364 @@ describe('reports', () => {
     await assertFails(
       setDoc(doc(anonymous().firestore(), 'reports/r6'), {
         type: 'playback',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+
+describe('AUTH-01 missing-document completion', () => {
+  it('creates a fully completed profile when the handle is reserved in the same batch', async () => {
+    const db = aliceDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'usernames/alice1'), {
+      uid: 'alice',
+      createdAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'users/alice'), {
+      displayName: 'Alice',
+      username: 'alice1',
+      email: 'alice@example.com',
+      birthDate: born(20),
+      age: 20,
+      country: 'SA',
+      providers: ['email'],
+      syncEnabled: true,
+      profileComplete: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDoc(doc(db, 'users/alice')));
+  });
+
+  it('refuses completed creation without a reserved handle or with a foreign handle', async () => {
+    const db = aliceDb();
+    const completed = {
+      displayName: 'Alice',
+      username: 'alice1',
+      email: 'alice@example.com',
+      birthDate: born(20),
+      age: 20,
+      country: 'SA',
+      providers: ['email'],
+      syncEnabled: true,
+      profileComplete: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await assertFails(setDoc(doc(db, 'users/alice'), completed));
+
+    const batchNoHandle = writeBatch(db);
+    batchNoHandle.set(doc(db, 'users/alice'), completed);
+    await assertFails(batchNoHandle.commit());
+
+    await seedComplete(aliceDb());
+    const bob = bobDb();
+    const batchTaken = writeBatch(bob);
+    batchTaken.set(doc(bob, 'usernames/alice1'), {
+      uid: 'bob',
+      createdAt: serverTimestamp(),
+    });
+    batchTaken.set(doc(bob, 'users/bob'), {
+      ...completed,
+      email: 'bob@example.com',
+    });
+    await assertFails(batchTaken.commit());
+  });
+
+  it('still refuses an incomplete or malformed completed creation', async () => {
+    const db = aliceDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'usernames/alice1'), {
+      uid: 'alice',
+      createdAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'users/alice'), {
+      displayName: 'Alice',
+      username: 'alice1',
+      email: 'alice@example.com',
+      birthDate: born(12),
+      age: 12,
+      country: 'SA',
+      providers: ['email'],
+      syncEnabled: true,
+      profileComplete: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await assertFails(batch.commit());
+  });
+});
+
+describe('AUTH-02 legacy avatarUrl transition', () => {
+  async function seedLegacy() {
+    await seedComplete(aliceDb());
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'users/alice'), {
+        avatarUrl: 'data:image/jpeg;base64,AAAA',
+      });
+    });
+  }
+
+  it('accepts an update that keeps the legacy avatar unchanged', async () => {
+    await seedLegacy();
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        preferredLanguage: 'en',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('accepts the one-time migration that deletes the legacy avatar', async () => {
+    await seedLegacy();
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        avatarUrl: deleteField(),
+        preferredLanguage: 'ar',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    const snap = await getDoc(doc(aliceDb(), 'users/alice'));
+    assert.strictEqual(snap.data().avatarUrl, undefined);
+  });
+
+  it('rejects changing the avatarUrl in place and rejects it on create', async () => {
+    await seedLegacy();
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        avatarUrl: 'data:image/jpeg;base64,BBBB',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        avatarUrl: 'x'.repeat(55001),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      createMinimal(aliceDb(), minimalProfile({ avatarUrl: 'data:image/jpeg;base64,AAAA' })),
+    );
+  });
+});
+
+describe('AUTH-03 deletion marker and handle release', () => {
+  it('accepts the deletionPending marker on the owned profile', async () => {
+    await seedComplete(aliceDb());
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        deletionPending: true,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(aliceDb(), 'users/alice'), {
+        deletionPending: false,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('requires deleting the handle in the same batch as the profile', async () => {
+    await assertSucceeds(seedComplete(aliceDb()));
+    const db = aliceDb();
+    await assertFails(deleteDoc(doc(db, 'users/alice')));
+    await assertFails(writeBatch(db).delete(doc(db, 'users/alice')).commit());
+    await assertSucceeds(
+      writeBatch(db)
+        .delete(doc(db, 'usernames/alice1'))
+        .delete(doc(db, 'users/alice'))
+        .commit(),
+    );
+  });
+});
+
+describe('RULES-01 problem report schema', () => {
+  function fullReport(overrides = {}) {
+    return {
+      type: 'bad_quality',
+      uid: 'alice',
+      note: 'The video is blurry.',
+      animeTitle: 'One Piece',
+      episodeNumber: 12,
+      sourceIndex: 2,
+      serverIndex: 1,
+      appVersion: '1.2.3',
+      deviceModel: 'android',
+      osVersion: 'Android 15',
+      createdAt: serverTimestamp(),
+      ...overrides,
+    };
+  }
+
+  it('accepts every validated metadata field and all six machine types', async () => {
+    const db = aliceDb();
+    await assertSucceeds(setDoc(doc(db, 'reports/full'), fullReport()));
+    for (const type of [
+      'playback',
+      'bad_quality',
+      'wrong_subtitles',
+      'audio_sync',
+      'wrong_info',
+      'other',
+    ]) {
+      await assertSucceeds(setDoc(doc(db, `reports/${type}`), fullReport({ type })));
+    }
+    await assertSucceeds(
+      setDoc(doc(db, 'reports/minimal'), {
+        type: 'other',
+        uid: 'alice',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('rejects translated or unknown types, bad ranges, forged uid and client time', async () => {
+    const db = aliceDb();
+    await assertFails(setDoc(doc(db, 'reports/arabic'), fullReport({ type: 'جودة سيئة' })));
+    await assertFails(setDoc(doc(db, 'reports/unknown'), fullReport({ type: 'spam' })));
+    await assertFails(setDoc(doc(db, 'reports/source'), fullReport({ sourceIndex: 4 })));
+    await assertFails(setDoc(doc(db, 'reports/source-zero'), fullReport({ sourceIndex: 0 })));
+    await assertFails(setDoc(doc(db, 'reports/source-name'), fullReport({ sourceIndex: 'anime4up' })));
+    await assertFails(setDoc(doc(db, 'reports/server'), fullReport({ serverIndex: 51 })));
+    await assertFails(setDoc(doc(db, 'reports/episode'), fullReport({ episodeNumber: 0 })));
+    await assertFails(setDoc(doc(db, 'reports/title'), fullReport({ animeTitle: 'x'.repeat(201) })));
+    await assertFails(setDoc(doc(db, 'reports/app'), fullReport({ appVersion: 'x'.repeat(33) })));
+    await assertFails(setDoc(doc(db, 'reports/device'), fullReport({ deviceModel: 'x'.repeat(65) })));
+    await assertFails(setDoc(doc(db, 'reports/uid'), fullReport({ uid: 'bob' })));
+    await assertFails(setDoc(doc(db, 'reports/clock'), fullReport({ createdAt: clientTime() })));
+    await assertFails(setDoc(doc(db, 'reports/extra'), fullReport({ sourceId: 'anime4up' })));
+    await assertFails(setDoc(doc(db, 'reports/old'), fullReport({ androidVersion: '15' })));
+    await assertFails(
+      setDoc(doc(anonymous().firestore(), 'reports/anon'), {
+        type: 'playback',
+        uid: 'alice',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('is create-only: no reads, lists, updates or deletes', async () => {
+    const db = aliceDb();
+    await assertSucceeds(setDoc(doc(db, 'reports/r1'), fullReport()));
+    await assertFails(getDoc(doc(db, 'reports/r1')));
+    await assertFails(getDocs(collection(db, 'reports')));
+    await assertFails(updateDoc(doc(db, 'reports/r1'), { note: 'changed' }));
+    await assertFails(deleteDoc(doc(db, 'reports/r1')));
+  });
+});
+
+describe('RULES-02 nested validation and limits', () => {
+  it('rejects abused statistics maps and values', async () => {
+    await seedComplete(aliceDb());
+    const db = aliceDb();
+    const stats = (day) => doc(db, `users/alice/stats/${day}`);
+    const manyAnime = {};
+    for (let i = 0; i < 301; i += 1) manyAnime[`a${i}`] = 1;
+    const manyGenres = {};
+    for (let i = 0; i < 101; i += 1) manyGenres[`g${i}`] = 1;
+    await assertFails(setDoc(stats('2026-12-01'), statsDoc({ animeSeconds: manyAnime })));
+    await assertFails(setDoc(stats('2026-12-02'), statsDoc({ genreSeconds: manyGenres })));
+    const bigHour = Array(24).fill(0);
+    bigHour[5] = 86401;
+    await assertFails(setDoc(stats('2026-12-03'), statsDoc({ hourSeconds: bigHour })));
+    const textHour = Array(24).fill(0);
+    textHour[0] = '10';
+    await assertFails(setDoc(stats('2026-12-04'), statsDoc({ hourSeconds: textHour })));
+    await assertFails(setDoc(stats('2026-12-05'), statsDoc({ watchedSeconds: -1 })));
+    await assertFails(setDoc(stats('2026-12-06'), statsDoc({ animeSeconds: [] })));
+    await assertFails(setDoc(stats('2026-12-07'), statsDoc({ extra: 1 })));
+  });
+
+  it('accepts real settings keys and rejects unknown keys, wrong types and huge values', async () => {
+    await seedComplete(aliceDb());
+    const db = aliceDb();
+    const settings = doc(db, 'users/alice/settings/app');
+    await assertSucceeds(setDoc(settings, settingsDoc()));
+    await assertFails(
+      setDoc(settings, settingsDoc({
+        values: { ...settingsDoc().values, 'unknown.key': 'x' },
+      })),
+    );
+    await assertFails(
+      setDoc(settings, settingsDoc({
+        values: { ...settingsDoc().values, 'appearance.themeMode': 'purple' },
+      })),
+    );
+    await assertFails(
+      setDoc(settings, settingsDoc({
+        values: { ...settingsDoc().values, 'settings.adultContent': 'yes' },
+      })),
+    );
+    await assertFails(
+      setDoc(settings, settingsDoc({
+        values: { ...settingsDoc().values, 'player.preferences': 'x'.repeat(6001) },
+      })),
+    );
+    await assertFails(
+      setDoc(settings, settingsDoc({
+        values: {
+          ...settingsDoc().values,
+          'library.continueHidden': Array(501).fill('x'),
+        },
+      })),
+    );
+    await assertFails(
+      setDoc(settings, settingsDoc({
+        values: {
+          ...settingsDoc().values,
+          'explore.recentSearches': Array(11).fill('x'),
+        },
+      })),
+    );
+    await assertFails(
+      setDoc(settings, settingsDoc({
+        values: { ...settingsDoc().values, 'player.animeOptions': 4 },
+      })),
+    );
+    await assertFails(
+      setDoc(settings, settingsDoc({
+        values: { ...settingsDoc().values, 'appearance.locale': 'fr' },
+      })),
+    );
+    await assertFails(
+      setDoc(doc(bobDb(), 'users/alice/settings/app'), settingsDoc()),
+    );
+  });
+
+  it('validates every current app write shape for progress and library', async () => {
+    await seedComplete(aliceDb());
+    const db = aliceDb();
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/progress/p-complete'), progressDoc({
+        isWatched: true,
+        nextEpisodeRef: episodeRef(),
+        nextEpisodeNumber: 2,
+      })),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users/alice/progress/p-bad'), progressDoc({
+        nextEpisodeNumber: -1,
+      })),
+    );
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice/library/l-nulls'), libraryEntry({
+        snapshot: {
+          ...libraryEntry().snapshot,
+          rating: null,
+          year: null,
+          totalEpisodes: null,
+        },
+      })),
+    );
+    await assertFails(
+      setDoc(doc(bobDb(), 'users/alice/library/l-other'), libraryEntry()),
+    );
+    await assertFails(
+      setDoc(doc(bobDb(), 'usernames/bob2'), {
+        uid: 'bob',
         createdAt: serverTimestamp(),
       }),
     );

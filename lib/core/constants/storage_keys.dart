@@ -24,6 +24,12 @@ abstract final class StorageKeys {
   /// A Firestore cache wipe that has to be retried on the next cold start.
   static const String firestorePendingWipe = 'system.firestorePendingWipe';
 
+  /// Local marker of an account deletion that started but did not finish.
+  static const String pendingDeletion = 'auth.pendingDeletion';
+
+  /// Last known profile completion state per account uid.
+  static const String profileCompletePrefix = 'auth.profileComplete.';
+
   static const String playerPreferences = 'player.preferences';
   static const String playerAnimeOptions = 'player.animeOptions';
   static const String playerServerScores = 'player.serverScores';

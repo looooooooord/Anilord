@@ -1248,5 +1248,17 @@
   "serverQualityUnavailable": "غير متاح",
   "serverQualityUnmeasured": "غير مُقاس",
   "serverManualSelection": "اختيار يدوي",
-  "serversAutoSorted": "مرتّب تلقائياً"
+  "serversAutoSorted": "مرتّب تلقائياً",
+  "reportProblemTypePlayback": "الحلقة لا تعمل",
+  "reportProblemTypeQuality": "جودة سيئة",
+  "reportProblemTypeSubtitles": "ترجمة خاطئة",
+  "reportProblemTypeAudioSync": "الصوت غير متزامن",
+  "reportProblemTypeWrongInfo": "معلومات خاطئة",
+  "reportProblemTypeOther": "أخرى",
+  "reportProblemFailed": "تعذّر إرسال البلاغ. تحقق من اتصالك وحاول مجددًا.",
+  "authErrorTransient": "الخادم مشغول. حاول مجددًا.",
+  "profileUnknownTitle": "جارٍ التحقق من حسابك…",
+  "profileUnknownBody": "تعذّر قراءة ملفك الآن. سنعيد المحاولة تلقائيًا.",
+  "deletionResumeTitle": "إكمال حذف الحساب",
+  "deletionResumeBody": "بدأ حذف حسابك ولم يكتمل. أعد تسجيل الدخول لإكماله."
 }

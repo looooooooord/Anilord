@@ -36,6 +36,7 @@ import 'package:anilord/features/player/domain/player_preferences.dart';
 import 'package:anilord/features/player/domain/server_scores.dart';
 import 'package:anilord/features/player/presentation/widgets/player_controls.dart';
 import 'package:anilord/features/player/presentation/widgets/player_sheets.dart';
+import 'package:anilord/features/settings/domain/problem_report.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:audio_session/audio_session.dart';
@@ -2108,17 +2109,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Future<void> _openReport({PlaybackErrorKind? kind}) async {
     final Episode? episode = _currentEpisode;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    String? type;
-    if (kind != null) {
-      type = switch (kind) {
-        PlaybackErrorKind.geoBlocked => 'الحلقة لا تعمل',
-        PlaybackErrorKind.linkExpired => 'الحلقة لا تعمل',
-        PlaybackErrorKind.decode => 'الحلقة لا تعمل',
-        PlaybackErrorKind.offline ||
-        PlaybackErrorKind.noLinks ||
-        PlaybackErrorKind.serverFailed => 'الحلقة لا تعمل',
-      };
-    }
+    final ProblemReportType? type = kind == null
+        ? null
+        : ProblemReportType.playback;
     final int number = episode?.number ?? _episodeNumber;
     await AppSheets.raw<void>(
       context,

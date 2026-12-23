@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/session/account_data_purge.dart';
+import 'package:anilord/core/session/firestore_cache.dart';
 import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
+import 'package:anilord/features/auth/domain/account_deletion.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/auth_flow.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
@@ -42,8 +46,25 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// Cached correction between the device clock and server time.
   Duration? _serverOffset;
 
+  /// When the last successful re-authentication happened. Account deletion
+  /// requires this to be fresh (Firebase's recent-login window).
+  DateTime? _lastReauthAt;
+
+  static const Duration _recentLoginWindow = Duration(minutes: 5);
+
+  Timer? _profileRetryTimer;
+  int _profileRetryAttempt = 0;
+  bool _profileRetryInFlight = false;
+
   @override
   Future<AppUser?> build() async {
+    final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+    // A pending Firestore cache wipe must finish before any Firestore read or
+    // auth-controller stream starts. The splash stays on screen meanwhile.
+    await ensurePendingFirestoreWipeDone(
+      preferences: preferences,
+      wipe: ref.watch(firestorePendingWipeProvider),
+    );
     final AuthRepository repository = ref.watch(authRepositoryProvider);
     final Completer<AppUser?> first = Completer<AppUser?>();
     late final StreamSubscription<AppUser?> subscription;
@@ -60,10 +81,29 @@ class AuthController extends AsyncNotifier<AppUser?> {
       },
     );
     ref.onDispose(subscription.cancel);
+    ref.onDispose(() => _profileRetryTimer?.cancel());
     final AppUser? user = await first.future;
     // A device that still holds an earlier session's data is cleaned before
     // this session is allowed to read anything.
     await _enterSession(SessionScope.forUser(user));
+    final PendingDeletion? pending = PendingDeletion.fromJson(
+      preferences.getString(StorageKeys.pendingDeletion),
+    );
+    if (pending != null) {
+      if (user == null) {
+        // The Auth account is gone; finish the local cleanup and marker.
+        try {
+          await _wipeAccountData();
+        } catch (_) {}
+        await preferences.remove(StorageKeys.pendingDeletion);
+        return null;
+      }
+      if (user.id == pending.uid) {
+        return user.copyWith(deletionPending: true);
+      }
+      await preferences.remove(StorageKeys.pendingDeletion);
+    }
+    if (user != null && !user.profileKnown) _scheduleProfileRetry();
     return user;
   }
 
@@ -107,6 +147,14 @@ class AuthController extends AsyncNotifier<AppUser?> {
       } else {
         await preferences.remove(StorageKeys.sessionScope);
       }
+    }
+    final AppUser? nextUser = user;
+    if (nextUser != null && !nextUser.profileKnown) {
+      _profileRetryAttempt = 0;
+      _scheduleProfileRetry();
+    } else {
+      _profileRetryTimer?.cancel();
+      _profileRetryTimer = null;
     }
     state = AsyncData(user);
   }
@@ -223,6 +271,67 @@ class AuthController extends AsyncNotifier<AppUser?> {
   Future<bool> checkUsernameAvailable(String username) =>
       _repository.checkUsernameAvailable(username);
 
+  // ------------------------------------------------- unknown profile retry
+
+  void _scheduleProfileRetry() {
+    _profileRetryTimer?.cancel();
+    final Duration delay = const ProfileRetryBackoff().delayFor(
+      _profileRetryAttempt,
+    );
+    _profileRetryTimer = Timer(delay, () {
+      unawaited(_retryProfileInBackground());
+    });
+  }
+
+  Future<void> _retryProfileInBackground() async {
+    if (_profileRetryInFlight) return;
+    final AppUser? current = state.asData?.value;
+    if (current == null || current.profileKnown) return;
+    _profileRetryInFlight = true;
+    try {
+      final AppUser? fresh = await _repository.refreshProfile();
+      if (state.asData?.value?.id != current.id) return;
+      if (fresh != null && fresh.profileKnown) {
+        _profileRetryAttempt = 0;
+        state = AsyncData(fresh);
+        return;
+      }
+    } catch (_) {
+      // Keep the neutral unknown state and try again later.
+    } finally {
+      _profileRetryInFlight = false;
+    }
+    final AppUser? now = state.asData?.value;
+    if (now != null && !now.profileKnown) {
+      _profileRetryAttempt++;
+      _scheduleProfileRetry();
+    }
+  }
+
+  /// Manual retry from the neutral unknown-profile screen.
+  Future<void> retryProfileLoad() async {
+    final AppUser? current = state.asData?.value;
+    if (current == null) return;
+    _profileRetryTimer?.cancel();
+    _profileRetryTimer = null;
+    _profileRetryAttempt = 0;
+    try {
+      final AppUser? fresh = await _repository.refreshProfile();
+      if (fresh != null &&
+          fresh.profileKnown &&
+          state.asData?.value?.id == current.id) {
+        state = AsyncData(fresh);
+        return;
+      }
+    } catch (_) {
+      // The screen keeps the retry button available.
+    }
+    final AppUser? now = state.asData?.value;
+    if (now != null && !now.profileKnown) {
+      _scheduleProfileRetry();
+    }
+  }
+
   /// Completes the profile in one atomic write and moves the session state
   /// so the router leaves the completion flow immediately.
   Future<AppUser> completeProfile({
@@ -334,17 +443,54 @@ class AuthController extends AsyncNotifier<AppUser?> {
     return user;
   }
 
-  Future<void> reauthenticate({String? password, bool google = false}) =>
-      _repository.reauthenticate(password: password, google: google);
+  Future<void> reauthenticate({String? password, bool google = false}) async {
+    await _repository.reauthenticate(password: password, google: google);
+    _lastReauthAt = DateTime.now();
+  }
 
+  bool get _hasFreshReauth {
+    final DateTime? at = _lastReauthAt;
+    if (at == null) return false;
+    return DateTime.now().difference(at) <= _recentLoginWindow;
+  }
+
+  /// Starts account deletion. Requires a fresh re-authentication immediately
+  /// before this call; the marker, cloud data and Auth user are handled by the
+  /// repository, then local data is cleared last.
   Future<void> deleteAccount() async {
-    _intentionalSignOut = true;
+    final AppUser? current = state.asData?.value;
+    if (current == null || current.isGuest) {
+      throw const AuthInvalidCredentialsFailure();
+    }
+    if (!_hasFreshReauth) throw const AuthRequiresRecentLoginFailure();
     await _repository.deleteAccount();
+    await _finishLocalDeletion(current.id);
+  }
+
+  /// Resumes an interrupted deletion after the user re-authenticated.
+  Future<void> resumeAccountDeletion() async {
+    final AppUser? current = state.asData?.value;
+    if (!_hasFreshReauth) throw const AuthRequiresRecentLoginFailure();
+    await _repository.resumeDeleteAccount();
+    await _finishLocalDeletion(current?.id ?? '');
+  }
+
+  Future<void> _finishLocalDeletion(String uid) async {
+    _intentionalSignOut = true;
     try {
       await ref.read(syncServiceProvider).detach();
     } catch (_) {}
     await _pauseAccountDownloads();
     await _wipeAccountData();
+    try {
+      final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+      if (uid.isNotEmpty) {
+        await preferences.remove('${StorageKeys.profileCompletePrefix}$uid');
+      }
+      await preferences.remove(StorageKeys.pendingDeletion);
+      await preferences.remove(StorageKeys.sessionScope);
+    } catch (_) {}
+    _lastReauthAt = null;
     state = const AsyncData(null);
   }
 

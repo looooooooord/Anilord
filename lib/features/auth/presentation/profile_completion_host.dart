@@ -56,6 +56,10 @@ class _ProfileCompletionHostState extends ConsumerState<ProfileCompletionHost> {
       ref.read(authControllerProvider).asData?.value,
     );
     switch (state) {
+      case AccountState.deletionPending:
+        context.go(AppRoutes.deleting);
+      case AccountState.profileUnknown:
+        context.go(AppRoutes.profileUnknown);
       case AccountState.complete:
         context.go(AppRoutes.latest);
       case AccountState.authenticatedUnverified:

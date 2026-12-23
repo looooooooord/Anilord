@@ -2,6 +2,16 @@
 /// credentials: the screens map each type to one localized message.
 sealed class AuthFailure implements Exception {
   const AuthFailure();
+
+  /// A retryable transport or contention failure: never a username conflict.
+  bool get isTransient =>
+      this is AuthNetworkFailure || this is AuthTransientFailure;
+}
+
+/// The server was busy or two writes collided (Firestore `aborted`).
+/// Retrying the same operation is safe; the handle was not taken.
+final class AuthTransientFailure extends AuthFailure {
+  const AuthTransientFailure();
 }
 
 /// The email/password pair does not match an account.

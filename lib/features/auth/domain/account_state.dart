@@ -11,6 +11,13 @@ enum AccountState {
   /// No session at all.
   signedOut,
 
+  /// A deletion marker exists for this account and must be resumed.
+  deletionPending,
+
+  /// The profile document could not be read yet: neither complete nor
+  /// incomplete is known. Never routes to profile completion.
+  profileUnknown,
+
   /// A guest session: the whole app works, the account can be upgraded later.
   guest,
 
@@ -33,6 +40,8 @@ enum AccountState {
 AccountState accountStateOf(AppUser? user) {
   if (user == null) return AccountState.signedOut;
   if (user.isGuest) return AccountState.guest;
+  if (user.deletionPending) return AccountState.deletionPending;
+  if (!user.profileKnown) return AccountState.profileUnknown;
   if (!user.emailVerified) return AccountState.authenticatedUnverified;
   if (!user.profileComplete) return AccountState.verifiedProfileIncomplete;
   return AccountState.complete;

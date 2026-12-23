@@ -375,6 +375,7 @@ class _ProgressiveRegisterScreenState
       } else if (failure is AuthUsernameCooldownFailure) {
         _goTo(_usernameStep);
       }
+      // A transient failure stays on this step; the button is the retry.
     } catch (_) {
       _showError(l10n.authErrorUnknown);
     } finally {
@@ -473,6 +474,10 @@ class _ProgressiveRegisterScreenState
       ref.read(authControllerProvider).asData?.value,
     );
     switch (state) {
+      case AccountState.deletionPending:
+        context.go(AppRoutes.deleting);
+      case AccountState.profileUnknown:
+        context.go(AppRoutes.profileUnknown);
       case AccountState.complete:
         context.go(AppRoutes.latest);
       case AccountState.authenticatedUnverified:

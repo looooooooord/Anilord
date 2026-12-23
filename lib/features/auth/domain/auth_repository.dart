@@ -131,4 +131,12 @@ abstract interface class AuthRepository {
   Future<void> reauthenticate({String? password, bool google = false});
 
   Future<void> deleteAccount();
+
+  /// Resumes an account deletion that has a local marker. Safe to call when
+  /// there is no marker or when the Auth user is already gone.
+  Future<void> resumeDeleteAccount();
+
+  /// Re-reads the signed-in account's profile from the server. Used by the
+  /// unknown-profile retry path.
+  Future<AppUser?> refreshProfile();
 }

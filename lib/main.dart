@@ -5,7 +5,6 @@ import 'package:anilord/app.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/session/firestore_cache.dart';
 import 'package:anilord/core/startup/startup_guard.dart';
 import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
@@ -170,7 +169,8 @@ Future<void> _afterFirstFrame(
   SharedPreferences preferences,
   StartupGuard startup,
 ) async {
-  await startup.step('pendingFirestoreWipe', clearPendingFirestoreWipe);
+  // The pending Firestore wipe runs inside AuthController.build before any
+  // Firestore read, so it is not started here in parallel.
   startup.stepSync('mediaKit', MediaKit.ensureInitialized);
   await startup.step('splashMark', _warmBottomLayer);
   await startup.step('notificationStore', NotificationStore.open);

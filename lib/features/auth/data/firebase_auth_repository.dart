@@ -2,9 +2,13 @@ import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
+import 'package:anilord/features/auth/domain/account_deletion.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/domain/auth_emissions.dart';
 import 'package:anilord/features/auth/domain/auth_failure.dart';
+import 'package:anilord/features/auth/domain/auth_flow.dart';
 import 'package:anilord/features/auth/domain/auth_repository.dart';
+import 'package:anilord/features/auth/domain/auth_retry.dart';
 import 'package:anilord/features/auth/domain/change_limits.dart';
 import 'package:anilord/features/auth/domain/google_client_id.dart';
 import 'package:anilord/features/auth/domain/google_failure_mapping.dart';
@@ -31,6 +35,18 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<AppUser>? _completionInFlight;
   bool _verificationInFlight = false;
   bool _resetInFlight = false;
+
+  /// Uids whose legacy avatar field is already being moved.
+  final Set<String> _legacyMigrations = <String>{};
+
+  bool _isTransientFirestoreError(Object error) =>
+      error is FirebaseException && isTransientFirestoreCode(error.code);
+
+  AuthFailure _mapFirestoreErrorObject(Object error) {
+    if (error is AuthFailure) return error;
+    if (error is FirebaseException) return _mapFirestoreError(error);
+    return const AuthUnknownFailure();
+  }
 
   static String _normalizeEmail(String value) => value.trim().toLowerCase();
 
@@ -123,6 +139,9 @@ class FirebaseAuthRepository implements AuthRepository {
   /// Cache-first session stream: the cached profile is emitted immediately,
   /// then the token is refreshed and the profile is validated in the
   /// background. A dead/revoked session signs out cleanly.
+  ///
+  /// Every token event gets a generation number. A slower older handler can
+  /// never emit after a newer one, and a result for another uid is dropped.
   @override
   Stream<AppUser?> authStateChanges() {
     // Each listener owns its broadcast controller through the subscription;
@@ -130,29 +149,45 @@ class FirebaseAuthRepository implements AuthRepository {
     // ignore: close_sinks
     late final StreamController<AppUser?> controller;
     StreamSubscription<User?>? subscription;
+    final AuthEmissionGate gate = AuthEmissionGate();
+    String? activeUid;
 
-    Future<void> handleUser(User? user) async {
+    bool canEmit(int generation, User? user) {
+      if (controller.isClosed || !gate.isCurrent(generation)) return false;
+      final String? uid = user?.uid;
+      if (uid != null && activeUid != uid) return false;
+      return true;
+    }
+
+    Future<void> handleUser(User? user, int generation) async {
+      if (!gate.isCurrent(generation)) return;
       if (user == null) {
-        if (!controller.isClosed) controller.add(null);
+        activeUid = null;
+        if (canEmit(generation, null)) controller.add(null);
         return;
       }
+      activeUid = user.uid;
       AppUser? last;
       try {
         final AppUser cached = await _loadUser(user, cacheOnly: true);
+        if (!canEmit(generation, user)) return;
         last = cached;
-        if (!controller.isClosed) controller.add(cached);
+        controller.add(cached);
       } on Object {
         // No cached profile yet: read the normal source once.
       }
       if (last == null) {
         try {
           final AppUser loaded = await _loadUser(user);
+          if (!canEmit(generation, user)) return;
           last = loaded;
-          if (!controller.isClosed) controller.add(loaded);
+          controller.add(loaded);
         } on Object {
-          final AppUser optimistic = _userFromToken(user);
-          last = optimistic;
-          if (!controller.isClosed) controller.add(optimistic);
+          if (!canEmit(generation, user)) return;
+          final AppUser unknown = await _placeholderUser(user);
+          if (!canEmit(generation, user)) return;
+          last = unknown;
+          controller.add(unknown);
         }
       }
       // Background validation and token refresh; never blocks the first UI.
@@ -160,41 +195,55 @@ class FirebaseAuthRepository implements AuthRepository {
         await user.reload();
       } on FirebaseAuthException catch (error) {
         if (_isDeadSession(error.code)) {
+          if (!gate.isCurrent(generation)) return;
           await _auth.signOut();
           return;
         }
       } catch (_) {
         return; // Offline: keep the cached session.
       }
+      if (!gate.isCurrent(generation)) return;
       try {
         await user.getIdToken(true);
       } catch (_) {
         // A failed refresh does not invalidate a cached session.
       }
+      if (!canEmit(generation, user)) return;
       try {
         final AppUser fresh = await _loadUser(user);
-        if (fresh != last && !controller.isClosed) controller.add(fresh);
+        if (!canEmit(generation, user)) return;
+        if (fresh != last) controller.add(fresh);
       } catch (_) {
-        // Keep the last known profile when offline.
+        // Keep the last known profile when offline; never overwrite a known
+        // complete profile with a placeholder.
       }
     }
 
     controller = StreamController<AppUser?>.broadcast(
       onListen: () {
         subscription = _auth.idTokenChanges().listen((User? user) {
-          unawaited(handleUser(user));
+          final int generation = gate.begin();
+          unawaited(handleUser(user, generation));
         });
       },
       onCancel: () async {
+        gate.invalidate();
         await subscription?.cancel();
       },
     );
     return controller.stream;
   }
 
-  /// A safe placeholder from the token when Firestore is unreachable.
-  AppUser _userFromToken(User user) {
-    final List<String> providers = _providerIds(user);
+  /// An explicit "profile unknown" placeholder when Firestore is unreachable
+  /// and no cached profile exists. It is never emitted as a known profile.
+  Future<AppUser> _placeholderUser(User user) async {
+    bool? knownComplete;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      knownComplete = prefs.getBool(
+        '${StorageKeys.profileCompletePrefix}${user.uid}',
+      );
+    } catch (_) {}
     return AppUser(
       id: user.uid,
       displayName: user.displayName ?? '',
@@ -203,11 +252,93 @@ class FirebaseAuthRepository implements AuthRepository {
       avatarUrl: user.photoURL,
       isGuest: false,
       joinedAt: user.metadata.creationTime,
-      providers: providers,
+      providers: _providerIds(user),
       syncEnabled: true,
       emailVerified: user.emailVerified,
-      profileComplete: false,
+      profileComplete: knownComplete ?? false,
+      profileKnown: false,
     );
+  }
+
+  Future<void> _rememberProfileComplete(String uid, bool complete) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(
+        '${StorageKeys.profileCompletePrefix}$uid',
+        complete,
+      );
+    } catch (_) {}
+  }
+
+  /// Creates the minimal incomplete profile document when it is missing.
+  /// Repeated calls are idempotent; a pending deletion marker blocks it.
+  Future<bool> _ensureMinimalProfile(User user) async {
+    final String? email = user.email;
+    if (email == null || email.isEmpty) return false;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final PendingDeletion? pending = PendingDeletion.fromJson(
+        prefs.getString(StorageKeys.pendingDeletion),
+      );
+      if (pending != null && pending.uid == user.uid) return false;
+    } catch (_) {}
+    final DocumentReference<Map<String, dynamic>> userRef = _firestore
+        .collection('users')
+        .doc(user.uid);
+    try {
+      return await retryTransient<bool>(
+        () => _firestore.runTransaction<bool>((Transaction transaction) async {
+          final DocumentSnapshot<Map<String, dynamic>> snap =
+              await transaction.get(userRef);
+          if (snap.exists) return false;
+          transaction.set(userRef, <String, Object?>{
+            ...AuthFlowPolicy.minimalProfileFields(
+              displayName: user.displayName ?? '',
+              email: email,
+              providers: _providerIds(user),
+            ),
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          return true;
+        }),
+        isTransient: _isTransientFirestoreError,
+        mapError: _mapFirestoreErrorObject,
+      );
+    } on AuthFailure {
+      rethrow;
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreError(error);
+    }
+  }
+
+  /// Moves a legacy avatarUrl into meta/avatar once, then removes the legacy
+  /// field through a permitted update (FieldValue.delete).
+  Future<void> _migrateLegacyAvatar(String uid, String? legacy) async {
+    if (legacy == null || legacy.isEmpty) return;
+    if (!_legacyMigrations.add(uid)) return;
+    try {
+      final DocumentReference<Map<String, dynamic>> avatarRef = _firestore
+          .doc('users/$uid/meta/avatar');
+      final DocumentSnapshot<Map<String, dynamic>> avatarSnap =
+          await avatarRef.get();
+      if (!avatarSnap.exists && legacy.length <= 55000) {
+        await avatarRef.set(<String, Object?>{
+          'data': legacy,
+          'contentType': 'image/jpeg',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await _firestore.collection('users').doc(uid).update(
+        <String, Object?>{
+          'avatarUrl': FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+      );
+    } catch (error) {
+      _legacyMigrations.remove(uid);
+      DiagnosticsLog.instance.error('auth', error);
+    }
   }
 
   static bool _isDeadSession(String code) =>
@@ -241,6 +372,7 @@ class FirebaseAuthRepository implements AuthRepository {
         idToken: google.idToken,
       );
       await user.linkWithCredential(googleCredential);
+      await _ensureMinimalProfile(user);
       await _firestore.collection('users').doc(user.uid).set(<String, Object?>{
         'providers': FieldValue.arrayUnion(<String>['google']),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -282,9 +414,35 @@ class FirebaseAuthRepository implements AuthRepository {
           avatarFuture,
         ]);
     final DocumentSnapshot<Map<String, dynamic>> snap = results[0]!;
-    final Map<String, dynamic>? data = snap.data();
     if (cacheOnly && !snap.exists) {
       throw StateError('profile is not cached yet');
+    }
+    Map<String, dynamic>? data = snap.data();
+    if (data == null && !cacheOnly) {
+      // Idempotent bootstrap right after sign-in: a verified account left
+      // without a profile document must never get stuck at completion.
+      try {
+        await _ensureMinimalProfile(firebaseUser);
+      } on Object catch (error) {
+        DiagnosticsLog.instance.error('auth', error);
+      }
+      if (firebaseUser.email != null && firebaseUser.email!.isNotEmpty) {
+        data = <String, dynamic>{
+          ...AuthFlowPolicy.minimalProfileFields(
+            displayName: firebaseUser.displayName ?? '',
+            email: firebaseUser.email!,
+            providers: _providerIds(firebaseUser),
+          ),
+        };
+      }
+    }
+    if (AuthFlowPolicy.hasLegacyAvatar(data)) {
+      unawaited(
+        _migrateLegacyAvatar(
+          firebaseUser.uid,
+          AuthFlowPolicy.legacyAvatarValue(data),
+        ),
+      );
     }
     // Avatar lives in a separate, light document (meta/avatar). Fall back to
     // the legacy avatarUrl field for accounts created before the move.
@@ -306,6 +464,10 @@ class FirebaseAuthRepository implements AuthRepository {
         .where((String value) => value.isNotEmpty)
         .toSet()
         .toList(growable: false);
+    final bool profileComplete = AuthFlowPolicy.profileCompleteOf(data);
+    if (!cacheOnly) {
+      unawaited(_rememberProfileComplete(firebaseUser.uid, profileComplete));
+    }
     return AppUser(
       id: firebaseUser.uid,
       displayName:
@@ -330,9 +492,8 @@ class FirebaseAuthRepository implements AuthRepository {
       emailVerified: firebaseUser.emailVerified,
       // A missing profile document is never treated as a complete profile:
       // the auth listener can fire before the minimal document is written.
-      profileComplete: data == null
-          ? false
-          : (data['profileComplete'] as bool? ?? true),
+      profileComplete: profileComplete,
+      profileKnown: true,
     );
   }
 
@@ -362,47 +523,7 @@ class FirebaseAuthRepository implements AuthRepository {
       );
       final User user = credential.user!;
       await user.reload();
-      return await _loadUser(user);
-    } on FirebaseAuthException catch (error) {
-      throw _mapAuthError(error);
-    } catch (_) {
-      throw const AuthUnknownFailure();
-    }
-  }
-
-  @override
-  Future<AppUser> registerWithEmail({
-    required String email,
-    required String password,
-    String displayName = '',
-    String username = '',
-  }) async {
-    try {
-      final UserCredential credential = await _auth
-          .createUserWithEmailAndPassword(
-            email: _normalizeEmail(email),
-            password: password,
-          );
-      final User user = credential.user!;
-      if (displayName.trim().isNotEmpty) {
-        await user.updateDisplayName(
-          displayName.trim().length > 30
-              ? displayName.trim().substring(0, 30)
-              : displayName.trim(),
-        );
-      }
-      // The account starts with a minimal, incomplete profile. The completion
-      // transaction writes all required fields and reserves the handle.
-      await _firestore.collection('users').doc(user.uid).set(<String, Object?>{
-        'displayName': '',
-        'username': '',
-        'email': user.email,
-        'providers': <String>['email'],
-        'syncEnabled': true,
-        'profileComplete': false,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      await _ensureMinimalProfile(user);
       return await _loadUser(user);
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
@@ -416,7 +537,103 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser> registerWithEmail({
+    required String email,
+    required String password,
+    String displayName = '',
+    String username = '',
+  }) async {
+    User? user;
+    bool createdThisAttempt = false;
+    try {
+      try {
+        final UserCredential credential = await _auth
+            .createUserWithEmailAndPassword(
+              email: _normalizeEmail(email),
+              password: password,
+            );
+        user = credential.user!;
+        createdThisAttempt = true;
+      } on FirebaseAuthException catch (error) {
+        if (error.code != 'email-already-in-use') rethrow;
+        // Resumable registration: an interrupted earlier attempt left an
+        // Auth user without a profile. The same password proves ownership.
+        final UserCredential resumed;
+        try {
+          resumed = await _auth.signInWithEmailAndPassword(
+            email: _normalizeEmail(email),
+            password: password,
+          );
+        } on FirebaseAuthException {
+          throw const AuthEmailInUseFailure();
+        }
+        final User resumedUser = resumed.user!;
+        final DocumentSnapshot<Map<String, dynamic>> existing =
+            await _firestore.collection('users').doc(resumedUser.uid).get();
+        if (!AuthFlowPolicy.shouldResumeRegistration(existing.data())) {
+          await _auth.signOut();
+          throw const AuthEmailInUseFailure();
+        }
+        user = resumedUser;
+        createdThisAttempt = false;
+      }
+      if (displayName.trim().isNotEmpty) {
+        try {
+          await user.updateDisplayName(
+            AuthFlowPolicy.clipDisplayName(displayName),
+          );
+        } catch (_) {}
+      }
+      // Idempotent bootstrap right after registration.
+      await _ensureMinimalProfile(user);
+      await user.reload();
+      return await _loadUser(user);
+    } on AuthFailure catch (failure) {
+      if (createdThisAttempt && user != null && !failure.isTransient) {
+        await _cleanupCreatedAuthUser(user);
+      }
+      rethrow;
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } on FirebaseException catch (error) {
+      final AuthFailure failure = _mapFirestoreError(error);
+      if (createdThisAttempt && user != null && !failure.isTransient) {
+        await _cleanupCreatedAuthUser(user);
+      }
+      throw failure;
+    } catch (_) {
+      if (createdThisAttempt && user != null) {
+        await _cleanupCreatedAuthUser(user);
+      }
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  /// Removes an Auth user created in this attempt only when no profile
+  /// document exists. An account that existed before is never deleted.
+  Future<void> _cleanupCreatedAuthUser(User user) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get(const GetOptions(source: Source.server));
+      if (AuthFlowPolicy.shouldCleanupAuthUserAfterBootstrap(
+        createdThisAttempt: true,
+        profileExists: snap.exists,
+      )) {
+        try {
+          await user.delete();
+        } catch (_) {}
+      }
+    } catch (_) {
+      // Cannot prove the profile is missing: never delete the account.
+    }
+  }
+
+  @override
   Future<AppUser> signInWithGoogle() async {
+    User? user;
+    bool createdThisAttempt = false;
     try {
       // No scopeHint: the ID token already carries the identity, and
       // email/profile are not authorization scopes for the button flow.
@@ -428,31 +645,12 @@ class FirebaseAuthRepository implements AuthRepository {
       final UserCredential userCredential = await _auth.signInWithCredential(
         credential,
       );
-      final User user = userCredential.user!;
-      // Create a minimal profile doc for a brand-new Google user. No username
-      // is reserved here: the atomic completion write reserves the chosen one.
-      final DocumentReference<Map<String, dynamic>> userRef = _firestore
-          .collection('users')
-          .doc(user.uid);
-      await _firestore.runTransaction((Transaction transaction) async {
-        final DocumentSnapshot<Map<String, dynamic>> snap = await transaction
-            .get(userRef);
-        if (!snap.exists) {
-          final String rawName = user.displayName ?? '';
-          transaction.set(userRef, <String, Object?>{
-            'displayName': rawName.length > 30
-                ? rawName.substring(0, 30)
-                : rawName,
-            'username': '',
-            'email': user.email,
-            'providers': <String>['google'],
-            'syncEnabled': true,
-            'profileComplete': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
-      });
+      user = userCredential.user!;
+      createdThisAttempt = userCredential.additionalUserInfo?.isNewUser == true;
+      // Idempotent bootstrap: a brand-new Google user and an account left
+      // without a profile both get the minimal incomplete document.
+      await _ensureMinimalProfile(user);
+      await user.reload();
       return await _loadUser(user);
     } on FirebaseAuthException catch (error) {
       DiagnosticsLog.instance.event(
@@ -466,11 +664,21 @@ class FirebaseAuthRepository implements AuthRepository {
     } on GoogleSignInException catch (error) {
       throw _googleFailure(error);
     } on FirebaseException catch (error) {
-      throw _mapFirestoreError(error);
-    } on AuthFailure {
+      final AuthFailure failure = _mapFirestoreError(error);
+      if (createdThisAttempt && user != null && !failure.isTransient) {
+        await _cleanupCreatedAuthUser(user);
+      }
+      throw failure;
+    } on AuthFailure catch (failure) {
+      if (createdThisAttempt && user != null && !failure.isTransient) {
+        await _cleanupCreatedAuthUser(user);
+      }
       rethrow;
     } catch (error) {
       DiagnosticsLog.instance.error('auth', error);
+      if (createdThisAttempt && user != null) {
+        await _cleanupCreatedAuthUser(user);
+      }
       throw const AuthGoogleSignInFailure();
     }
   }
@@ -537,72 +745,83 @@ class FirebaseAuthRepository implements AuthRepository {
           .doc(normalized);
       String resolvedName = name;
       bool alreadyComplete = false;
-      await _firestore.runTransaction((Transaction transaction) async {
-        final DocumentSnapshot<Map<String, dynamic>> userSnap =
-            await transaction.get(userRef);
-        final Map<String, dynamic>? data = userSnap.data();
-        if (data != null && data['profileComplete'] == true) {
-          // Idempotent: a repeated call never creates a second reservation.
-          alreadyComplete = true;
-          resolvedName = (data['displayName'] as String?) ?? name;
-          return;
-        }
-        final String oldUsername = (data?['username'] as String?) ?? '';
-        final DocumentSnapshot<Map<String, dynamic>> handleSnap =
-            await transaction.get(usernameRef);
-        if (handleSnap.exists) {
-          final String? owner = handleSnap.data()?['uid'] as String?;
-          if (owner != firebaseUser.uid) {
-            throw const AuthUsernameTakenFailure();
+      await retryTransient<void>(
+        () => _firestore.runTransaction<void>((Transaction transaction) async {
+          alreadyComplete = false;
+          resolvedName = name;
+          final DocumentSnapshot<Map<String, dynamic>> userSnap =
+              await transaction.get(userRef);
+          final Map<String, dynamic>? data = userSnap.data();
+          if (data != null && data['profileComplete'] == true) {
+            // Idempotent: a repeated call never creates a second reservation.
+            alreadyComplete = true;
+            resolvedName = (data['displayName'] as String?) ?? name;
+            return;
           }
-        }
-        if (oldUsername.isNotEmpty && oldUsername != normalized) {
-          final DocumentReference<Map<String, dynamic>> oldRef = _firestore
-              .collection('usernames')
-              .doc(oldUsername);
-          final DocumentSnapshot<Map<String, dynamic>> oldSnap =
-              await transaction.get(oldRef);
-          if (oldSnap.exists && oldSnap.data()?['uid'] == firebaseUser.uid) {
-            transaction.delete(oldRef);
+          final String oldUsername = (data?['username'] as String?) ?? '';
+          final DocumentSnapshot<Map<String, dynamic>> handleSnap =
+              await transaction.get(usernameRef);
+          if (handleSnap.exists) {
+            final String? owner = handleSnap.data()?['uid'] as String?;
+            if (owner != firebaseUser.uid) {
+              throw const AuthUsernameTakenFailure();
+            }
           }
-        }
-        final Map<String, Object?> fields = <String, Object?>{
-          'displayName': name,
-          'username': normalized,
-          'birthDate': Timestamp.fromDate(day),
-          'age': age,
-          'country': country,
-          'profileComplete': true,
-          'updatedAt': FieldValue.serverTimestamp(),
-        };
-        if (data == null) {
-          transaction.set(userRef, <String, Object?>{
-            ...fields,
-            'email': firebaseUser.email,
-            'providers': _providerIds(firebaseUser),
-            'syncEnabled': true,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-        } else {
-          transaction.update(userRef, fields);
-        }
-        if (!handleSnap.exists) {
-          transaction.set(usernameRef, <String, Object?>{
-            'uid': firebaseUser.uid,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-        }
-        if (avatarUrl != null && avatarUrl.isNotEmpty) {
-          transaction.set(
-            _firestore.doc('users/${firebaseUser.uid}/meta/avatar'),
-            <String, Object?>{
-              'data': avatarUrl,
-              'contentType': 'image/jpeg',
-              'updatedAt': FieldValue.serverTimestamp(),
-            },
-          );
-        }
-      });
+          if (oldUsername.isNotEmpty && oldUsername != normalized) {
+            final DocumentReference<Map<String, dynamic>> oldRef = _firestore
+                .collection('usernames')
+                .doc(oldUsername);
+            final DocumentSnapshot<Map<String, dynamic>> oldSnap =
+                await transaction.get(oldRef);
+            if (oldSnap.exists && oldSnap.data()?['uid'] == firebaseUser.uid) {
+              transaction.delete(oldRef);
+            }
+          }
+          final Map<String, Object?> fields = <String, Object?>{
+            'displayName': name,
+            'username': normalized,
+            'birthDate': Timestamp.fromDate(day),
+            'age': age,
+            'country': country,
+            'profileComplete': true,
+            'updatedAt': FieldValue.serverTimestamp(),
+          };
+          if (data == null) {
+            // Missing document: create it complete in the same transaction
+            // that reserves the handle. The create rule accepts this.
+            transaction.set(userRef, <String, Object?>{
+              ...fields,
+              'email': firebaseUser.email,
+              'providers': _providerIds(firebaseUser),
+              'syncEnabled': true,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          } else {
+            if (AuthFlowPolicy.hasLegacyAvatar(data)) {
+              fields['avatarUrl'] = FieldValue.delete();
+            }
+            transaction.update(userRef, fields);
+          }
+          if (!handleSnap.exists) {
+            transaction.set(usernameRef, <String, Object?>{
+              'uid': firebaseUser.uid,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          }
+          if (avatarUrl != null && avatarUrl.isNotEmpty) {
+            transaction.set(
+              _firestore.doc('users/${firebaseUser.uid}/meta/avatar'),
+              <String, Object?>{
+                'data': avatarUrl,
+                'contentType': 'image/jpeg',
+                'updatedAt': FieldValue.serverTimestamp(),
+              },
+            );
+          }
+        }),
+        isTransient: _isTransientFirestoreError,
+        mapError: _mapFirestoreErrorObject,
+      );
       if (!alreadyComplete && resolvedName.isNotEmpty) {
         try {
           if (firebaseUser.displayName != resolvedName) {
@@ -799,7 +1018,9 @@ class FirebaseAuthRepository implements AuthRepository {
           .collection('users')
           .doc(firebaseUser.uid);
       String? resolvedDisplayName;
-      await _firestore.runTransaction((Transaction transaction) async {
+      await retryTransient<void>(
+        () => _firestore.runTransaction<void>((Transaction transaction) async {
+        resolvedDisplayName = null;
         // Read inside the transaction so a concurrent rename cannot slip
         // between the cooldown check, the reservation and the write.
         final DocumentSnapshot<Map<String, dynamic>> userSnap =
@@ -872,8 +1093,14 @@ class FirebaseAuthRepository implements AuthRepository {
         if (displayChanging && currentDisplayName.isNotEmpty && !onboarding) {
           updates['displayNameChangedAt'] = FieldValue.serverTimestamp();
         }
+        if (AuthFlowPolicy.hasLegacyAvatar(data)) {
+          updates['avatarUrl'] = FieldValue.delete();
+        }
         transaction.update(userRef, updates);
-      });
+        }),
+        isTransient: _isTransientFirestoreError,
+        mapError: _mapFirestoreErrorObject,
+      );
       // The Auth profile mirrors the chosen name; a failure here never undoes
       // the Firestore write.
       if (resolvedDisplayName != null &&
@@ -955,22 +1182,8 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
-  AuthFailure _mapFirestoreError(FirebaseException error) {
-    switch (error.code) {
-      case 'permission-denied':
-      case 'unauthenticated':
-        return const AuthPermissionDeniedFailure();
-      case 'unavailable':
-      case 'deadline-exceeded':
-      case 'cancelled':
-        return const AuthNetworkFailure();
-      case 'already-exists':
-      case 'aborted':
-        return const AuthUsernameTakenFailure();
-      default:
-        return const AuthUnknownFailure();
-    }
-  }
+  AuthFailure _mapFirestoreError(FirebaseException error) =>
+      mapFirestoreFailureCode(error.code);
 
   @override
   Future<void> changePassword({
@@ -1142,68 +1355,79 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
+  AccountDeletionRunner _deletionRunner(SharedPreferences prefs) =>
+      AccountDeletionRunner(
+        store: PreferencesDeletionStore(prefs),
+        backend: _FirebaseDeletionBackend(_auth, () => _firestore),
+      );
+
+  /// Starts a retry-safe deletion: writes the local (and best-effort remote)
+  /// marker, deletes cloud data repeatably, then deletes the Auth user. The
+  /// caller clears local data and then the marker.
   @override
   Future<void> deleteAccount() async {
     final User? firebaseUser = _auth.currentUser;
     if (firebaseUser == null) return;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final AccountDeletionRunner runner = _deletionRunner(prefs);
     try {
-      final DocumentSnapshot<Map<String, dynamic>> userSnap = await _firestore
-          .collection('users')
-          .doc(firebaseUser.uid)
-          .get();
-      final String? username = userSnap.data()?['username'] as String?;
-      // Delete subcollections in batches.
-      await _deleteSubcollections(firebaseUser.uid);
-      // Release the handle and remove the profile in one atomic batch so the
-      // rules can verify the handle is no longer the active one.
-      final WriteBatch finalBatch = _firestore.batch();
-      if (username != null && username.isNotEmpty) {
-        final DocumentSnapshot<Map<String, dynamic>> handle = await _firestore
-            .collection('usernames')
-            .doc(username)
+      String username = '';
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> snap = await _firestore
+            .collection('users')
+            .doc(firebaseUser.uid)
             .get();
-        if (handle.data()?['uid'] == firebaseUser.uid) {
-          finalBatch.delete(_firestore.collection('usernames').doc(username));
-        }
+        username = (snap.data()?['username'] as String?) ?? '';
+      } catch (_) {
+        // The marker keeps whatever handle was already stored, if any.
       }
-      finalBatch.delete(_firestore.collection('users').doc(firebaseUser.uid));
-      await finalBatch.commit();
-      await firebaseUser.delete();
+      final PendingDeletion pending = await runner.begin(
+        uid: firebaseUser.uid,
+        username: username,
+      );
+      await runner.deleteCloudAndAuth(pending);
     } on FirebaseAuthException catch (error) {
       throw _mapAuthError(error);
     } on FirebaseException catch (error) {
       throw _mapFirestoreError(error);
+    } on AuthFailure {
+      rethrow;
     } catch (_) {
       throw const AuthUnknownFailure();
     }
   }
 
-  /// Removes the account data 500 documents at a time: a single delete per
-  /// document would fail on a large library part-way through.
-  Future<void> _deleteSubcollections(String uid) async {
-    const List<String> collections = <String>[
-      'library',
-      'progress',
-      'settings',
-      'stats',
-      'meta',
-    ];
-    const int page = 500;
-    for (final String name in collections) {
-      while (true) {
-        final QuerySnapshot<Map<String, dynamic>> snap = await _firestore
-            .collection('users/$uid/$name')
-            .limit(page)
-            .get();
-        if (snap.docs.isEmpty) break;
-        final WriteBatch batch = _firestore.batch();
-        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-            in snap.docs) {
-          batch.delete(doc.reference);
-        }
-        await batch.commit();
-        if (snap.docs.length < page) break;
-      }
+  @override
+  Future<void> resumeDeleteAccount() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final AccountDeletionRunner runner = _deletionRunner(prefs);
+    try {
+      final PendingDeletion? pending = await runner.pending();
+      final User? current = _auth.currentUser;
+      if (pending == null) return;
+      // Auth already deleted: only local cleanup remains for the caller.
+      if (current == null) return;
+      if (current.uid != pending.uid) return;
+      await runner.deleteCloudAndAuth(pending);
+    } on FirebaseAuthException catch (error) {
+      throw _mapAuthError(error);
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreError(error);
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      throw const AuthUnknownFailure();
+    }
+  }
+
+  @override
+  Future<AppUser?> refreshProfile() async {
+    final User? user = _auth.currentUser;
+    if (user == null) return null;
+    try {
+      return await _loadUser(user);
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreError(error);
     }
   }
 
@@ -1245,4 +1469,103 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   void dispose() {}
+}
+
+/// Removes the account data 500 documents at a time: a single delete per
+/// document would fail on a large library part-way through.
+Future<void> _deleteUserSubcollections(
+  FirebaseFirestore firestore,
+  String uid,
+) async {
+  const List<String> collections = <String>[
+    'library',
+    'progress',
+    'settings',
+    'stats',
+    'meta',
+  ];
+  const int page = 500;
+  for (final String name in collections) {
+    while (true) {
+      final QuerySnapshot<Map<String, dynamic>> snap = await firestore
+          .collection('users/$uid/$name')
+          .limit(page)
+          .get();
+      if (snap.docs.isEmpty) break;
+      final WriteBatch batch = firestore.batch();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snap.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+      if (snap.docs.length < page) break;
+    }
+  }
+}
+
+class _FirebaseDeletionBackend implements AccountDeletionBackend {
+  _FirebaseDeletionBackend(this._auth, this._firestore);
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore Function() _firestore;
+
+  @override
+  Future<void> markRemote(PendingDeletion pending) async {
+    final FirebaseFirestore firestore = _firestore();
+    final DocumentReference<Map<String, dynamic>> ref = firestore
+        .collection('users')
+        .doc(pending.uid);
+    final DocumentSnapshot<Map<String, dynamic>> snap = await ref.get();
+    if (!snap.exists) return;
+    await ref.update(<String, Object?>{
+      'deletionPending': true,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<void> deleteCloudData(PendingDeletion pending) async {
+    final FirebaseFirestore firestore = _firestore();
+    await _deleteUserSubcollections(firestore, pending.uid);
+    final DocumentReference<Map<String, dynamic>> userRef = firestore
+        .collection('users')
+        .doc(pending.uid);
+    final DocumentSnapshot<Map<String, dynamic>> userSnap = await userRef.get();
+    String username = pending.username;
+    if (userSnap.exists) {
+      final Object? value = userSnap.data()?['username'];
+      if (value is String && value.isNotEmpty) username = value;
+    }
+    final WriteBatch batch = firestore.batch();
+    bool writes = false;
+    if (username.isNotEmpty) {
+      final DocumentReference<Map<String, dynamic>> handleRef = firestore
+          .collection('usernames')
+          .doc(username);
+      final DocumentSnapshot<Map<String, dynamic>> handleSnap =
+          await handleRef.get();
+      if (handleSnap.exists &&
+          handleSnap.data()?['uid'] == pending.uid) {
+        batch.delete(handleRef);
+        writes = true;
+      }
+    }
+    if (userSnap.exists) {
+      batch.delete(userRef);
+      writes = true;
+    }
+    if (writes) await batch.commit();
+  }
+
+  @override
+  Future<void> deleteAuthUser() async {
+    final User? user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'user-not-found') return;
+      rethrow;
+    }
+  }
 }

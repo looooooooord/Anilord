@@ -1157,5 +1157,17 @@
   "serverQualityUnavailable": "Unavailable",
   "serverQualityUnmeasured": "Unmeasured",
   "serverManualSelection": "Manual selection",
-  "serversAutoSorted": "Sorted automatically"
+  "serversAutoSorted": "Sorted automatically",
+  "reportProblemTypePlayback": "Episode not working",
+  "reportProblemTypeQuality": "Bad quality",
+  "reportProblemTypeSubtitles": "Wrong subtitles",
+  "reportProblemTypeAudioSync": "Audio out of sync",
+  "reportProblemTypeWrongInfo": "Wrong information",
+  "reportProblemTypeOther": "Other",
+  "reportProblemFailed": "Could not send the report. Check your connection and try again.",
+  "authErrorTransient": "The server is busy. Try again.",
+  "profileUnknownTitle": "Checking your account…",
+  "profileUnknownBody": "Could not read your profile now. We will retry automatically.",
+  "deletionResumeTitle": "Finish deleting your account",
+  "deletionResumeBody": "Your account deletion started but did not finish. Sign in again to complete it."
 }

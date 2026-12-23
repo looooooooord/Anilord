@@ -21,6 +21,8 @@ class AppUser {
     this.syncEnabled = true,
     this.emailVerified = true,
     this.profileComplete = true,
+    this.profileKnown = true,
+    this.deletionPending = false,
   });
 
   /// The guest session. Guests can use the whole app and upgrade later.
@@ -41,7 +43,9 @@ class AppUser {
       providers = const <String>[],
       syncEnabled = false,
       emailVerified = true,
-      profileComplete = true;
+      profileComplete = true,
+      profileKnown = true,
+      deletionPending = false;
   final String id;
   final String displayName;
 
@@ -80,6 +84,13 @@ class AppUser {
   /// Whether the user has finished the profile completion step.
   final bool profileComplete;
 
+  /// False when the profile document could not be read and no cache exists.
+  /// The state is unknown, never "incomplete".
+  final bool profileKnown;
+
+  /// True when a deletion marker exists for this account and must be resumed.
+  final bool deletionPending;
+
   bool hasProvider(String provider) => providers.contains(provider);
 
   AppUser copyWith({
@@ -101,6 +112,8 @@ class AppUser {
     bool? syncEnabled,
     bool? emailVerified,
     bool? profileComplete,
+    bool? profileKnown,
+    bool? deletionPending,
   }) {
     return AppUser(
       id: id ?? this.id,
@@ -120,6 +133,8 @@ class AppUser {
       syncEnabled: syncEnabled ?? this.syncEnabled,
       emailVerified: emailVerified ?? this.emailVerified,
       profileComplete: profileComplete ?? this.profileComplete,
+      profileKnown: profileKnown ?? this.profileKnown,
+      deletionPending: deletionPending ?? this.deletionPending,
     );
   }
 
@@ -141,6 +156,8 @@ class AppUser {
     'syncEnabled': syncEnabled,
     'emailVerified': emailVerified,
     'profileComplete': profileComplete,
+    'profileKnown': profileKnown,
+    'deletionPending': deletionPending,
   };
 
   static AppUser fromJson(Map<String, Object?> json) => AppUser(
@@ -169,6 +186,8 @@ class AppUser {
     syncEnabled: json['syncEnabled'] as bool? ?? true,
     emailVerified: json['emailVerified'] as bool? ?? true,
     profileComplete: json['profileComplete'] as bool? ?? true,
+    profileKnown: json['profileKnown'] as bool? ?? true,
+    deletionPending: json['deletionPending'] as bool? ?? false,
   );
 
   @override
@@ -190,6 +209,8 @@ class AppUser {
       other.syncEnabled == syncEnabled &&
       other.emailVerified == emailVerified &&
       other.profileComplete == profileComplete &&
+      other.profileKnown == profileKnown &&
+      other.deletionPending == deletionPending &&
       listEquals(other.providers, providers);
 
   @override
@@ -210,6 +231,8 @@ class AppUser {
     syncEnabled,
     emailVerified,
     profileComplete,
+    profileKnown,
+    deletionPending,
     Object.hashAll(providers),
   );
 }

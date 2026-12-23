@@ -2487,4 +2487,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serversAutoSorted => 'Sorted automatically';
+
+  @override
+  String get reportProblemTypePlayback => 'Episode not working';
+
+  @override
+  String get reportProblemTypeQuality => 'Bad quality';
+
+  @override
+  String get reportProblemTypeSubtitles => 'Wrong subtitles';
+
+  @override
+  String get reportProblemTypeAudioSync => 'Audio out of sync';
+
+  @override
+  String get reportProblemTypeWrongInfo => 'Wrong information';
+
+  @override
+  String get reportProblemTypeOther => 'Other';
+
+  @override
+  String get reportProblemFailed =>
+      'Could not send the report. Check your connection and try again.';
+
+  @override
+  String get authErrorTransient => 'The server is busy. Try again.';
+
+  @override
+  String get profileUnknownTitle => 'Checking your account…';
+
+  @override
+  String get profileUnknownBody =>
+      'Could not read your profile now. We will retry automatically.';
+
+  @override
+  String get deletionResumeTitle => 'Finish deleting your account';
+
+  @override
+  String get deletionResumeBody =>
+      'Your account deletion started but did not finish. Sign in again to complete it.';
 }

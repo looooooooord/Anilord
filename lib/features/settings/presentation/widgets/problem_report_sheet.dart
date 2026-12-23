@@ -3,13 +3,16 @@ import 'dart:io';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/settings/domain/problem_report.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Collects a short problem description and stores it in Firestore.
+/// Collects a short problem description and stores it in Firestore using the
+/// one shared report schema. The stored type is a stable machine value; the
+/// interface shows localized labels.
 class ProblemReportSheet extends ConsumerStatefulWidget {
   const ProblemReportSheet({
     super.key,
@@ -23,9 +26,11 @@ class ProblemReportSheet extends ConsumerStatefulWidget {
 
   final String? animeTitle;
   final int? episodeNumber;
+
+  /// Internal source id; only its neutral opaque index is stored.
   final String? sourceId;
   final int? serverIndex;
-  final String? initialType;
+  final ProblemReportType? initialType;
   final String? initialNote;
 
   @override
@@ -35,7 +40,8 @@ class ProblemReportSheet extends ConsumerStatefulWidget {
 class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
   final TextEditingController _controller = TextEditingController();
   bool _busy = false;
-  late String _type = widget.initialType ?? 'الحلقة لا تعمل';
+  late ProblemReportType _type =
+      widget.initialType ?? ProblemReportType.playback;
 
   @override
   void initState() {
@@ -45,14 +51,15 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     }
   }
 
-  static const List<String> _types = <String>[
-    'الحلقة لا تعمل',
-    'جودة سيئة',
-    'ترجمة خاطئة',
-    'الصوت غير متزامن',
-    'معلومات خاطئة',
-    'أخرى',
-  ];
+  static String _typeLabel(AppLocalizations l10n, ProblemReportType type) =>
+      switch (type) {
+        ProblemReportType.playback => l10n.reportProblemTypePlayback,
+        ProblemReportType.badQuality => l10n.reportProblemTypeQuality,
+        ProblemReportType.wrongSubtitles => l10n.reportProblemTypeSubtitles,
+        ProblemReportType.audioSync => l10n.reportProblemTypeAudioSync,
+        ProblemReportType.wrongInfo => l10n.reportProblemTypeWrongInfo,
+        ProblemReportType.other => l10n.reportProblemTypeOther,
+      };
 
   @override
   void dispose() {
@@ -95,30 +102,38 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
       try {
         info = await PackageInfo.fromPlatform();
       } catch (_) {}
-      await FirebaseFirestore.instance.collection('reports').add(
-        <String, Object?>{
-          'uid': uid,
-          'type': _type,
-          'note': text,
-          'animeTitle': widget.animeTitle,
-          'episodeNumber': widget.episodeNumber,
-          'sourceId': widget.sourceId,
-          'serverIndex': widget.serverIndex,
-          'appVersion': info?.version,
-          'deviceModel': Platform.operatingSystem,
-          'androidVersion': Platform.operatingSystemVersion,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
+      final int? sourceIndex = widget.sourceId == null
+          ? null
+          : ProblemReportSchema.opaqueSourceIndex(widget.sourceId);
+      final ProblemReportDraft draft = ProblemReportDraft(
+        type: _type,
+        uid: uid,
+        note: text,
+        animeTitle: widget.animeTitle,
+        episodeNumber: widget.episodeNumber,
+        sourceIndex: sourceIndex,
+        serverIndex: widget.serverIndex,
+        appVersion: info?.version,
+        deviceModel: Platform.operatingSystem,
+        osVersion: Platform.operatingSystemVersion,
       );
+      await FirebaseFirestore.instance
+          .collection(ProblemReportSchema.collection)
+          .add(<String, Object?>{
+            ...draft.toFields(),
+            'createdAt': FieldValue.serverTimestamp(),
+          });
       await prefs.setInt(key, count + 1);
       if (!mounted) return;
       Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l10n.reportProblemSuccess)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.reportProblemSuccess)));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l10n.authErrorUnknown)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.reportProblemFailed)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -166,11 +181,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: <Widget>[
-                for (final String t in _types)
+                for (final ProblemReportType type in ProblemReportType.values)
                   ChoiceChip(
-                    label: Text(t),
-                    selected: _type == t,
-                    onSelected: (_) => setState(() => _type = t),
+                    label: Text(_typeLabel(l10n, type)),
+                    selected: _type == type,
+                    onSelected: (_) => setState(() => _type = type),
                   ),
               ],
             ),

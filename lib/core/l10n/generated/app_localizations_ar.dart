@@ -2502,4 +2502,43 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get serversAutoSorted => 'مرتّب تلقائياً';
+
+  @override
+  String get reportProblemTypePlayback => 'الحلقة لا تعمل';
+
+  @override
+  String get reportProblemTypeQuality => 'جودة سيئة';
+
+  @override
+  String get reportProblemTypeSubtitles => 'ترجمة خاطئة';
+
+  @override
+  String get reportProblemTypeAudioSync => 'الصوت غير متزامن';
+
+  @override
+  String get reportProblemTypeWrongInfo => 'معلومات خاطئة';
+
+  @override
+  String get reportProblemTypeOther => 'أخرى';
+
+  @override
+  String get reportProblemFailed =>
+      'تعذّر إرسال البلاغ. تحقق من اتصالك وحاول مجددًا.';
+
+  @override
+  String get authErrorTransient => 'الخادم مشغول. حاول مجددًا.';
+
+  @override
+  String get profileUnknownTitle => 'جارٍ التحقق من حسابك…';
+
+  @override
+  String get profileUnknownBody =>
+      'تعذّر قراءة ملفك الآن. سنعيد المحاولة تلقائيًا.';
+
+  @override
+  String get deletionResumeTitle => 'إكمال حذف الحساب';
+
+  @override
+  String get deletionResumeBody =>
+      'بدأ حذف حسابك ولم يكتمل. أعد تسجيل الدخول لإكماله.';
 }

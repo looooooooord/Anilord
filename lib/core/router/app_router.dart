@@ -6,10 +6,12 @@ import 'package:anilord/core/widgets/shell_navigator_container.dart';
 import 'package:anilord/core/widgets/tab_scroll_controllers.dart';
 import 'package:anilord/features/auth/domain/account_state.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
+import 'package:anilord/features/auth/presentation/account_deletion_screen.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/email_verification_screen.dart';
 import 'package:anilord/features/auth/presentation/forgot_password_screen.dart';
 import 'package:anilord/features/auth/presentation/profile_completion_host.dart';
+import 'package:anilord/features/auth/presentation/profile_unknown_screen.dart';
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_stage.dart';
@@ -38,6 +40,8 @@ abstract final class AppRoutes {
   static const String forgotPassword = '/auth/forgot-password';
   static const String verifyEmail = '/auth/verify-email';
   static const String complete = '/auth/complete';
+  static const String profileUnknown = '/auth/profile-unknown';
+  static const String deleting = '/auth/deleting';
 
   static const String latest = '/latest';
   static const String explore = '/explore';
@@ -62,6 +66,10 @@ String? sessionRedirect({
 }) {
   final bool onAuth = isAuthPath(path);
   switch (accountState) {
+    case AccountState.deletionPending:
+      return path == AppRoutes.deleting ? null : AppRoutes.deleting;
+    case AccountState.profileUnknown:
+      return path == AppRoutes.profileUnknown ? null : AppRoutes.profileUnknown;
     case AccountState.signedOut:
       // The first-run setup screen sends itself to sign-in.
       if (path == AppRoutes.setup) return null;
@@ -226,6 +234,22 @@ final routerProvider = Provider<GoRouter>((ref) {
                 AppPageTransitions.authStep(
                   state: state,
                   child: const ProfileCompletionHost(),
+                ),
+          ),
+          GoRoute(
+            path: AppRoutes.profileUnknown,
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                AppPageTransitions.authStep(
+                  state: state,
+                  child: const ProfileUnknownScreen(),
+                ),
+          ),
+          GoRoute(
+            path: AppRoutes.deleting,
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                AppPageTransitions.authStep(
+                  state: state,
+                  child: const AccountDeletionScreen(),
                 ),
           ),
         ],

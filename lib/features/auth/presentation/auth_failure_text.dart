@@ -17,6 +17,7 @@ String authFailureMessage(
   AuthNetworkFailure() => l10n.authErrorNetwork,
   AuthUserNotFoundFailure() => l10n.authErrorUserNotFound,
   AuthUnknownFailure() => l10n.authErrorUnknown,
+  AuthTransientFailure() => l10n.authErrorTransient,
   AuthGoogleSignInFailure() => l10n.authErrorGoogleSignIn,
   AuthGoogleConfigurationFailure() => l10n.authErrorGoogleConfig,
   AuthGoogleNetworkFailure() => l10n.authErrorGoogleNetwork,
