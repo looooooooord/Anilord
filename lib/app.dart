@@ -67,14 +67,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     },
     onPause: () {
       if (_hasAccount()) {
-        unawaited(ref.read(syncServiceProvider).flushProgress());
-        unawaited(ref.read(syncServiceProvider).flushStats());
-      }
-    },
-    onInactive: () {
-      if (_hasAccount()) {
-        unawaited(ref.read(syncServiceProvider).flushProgress());
-        unawaited(ref.read(syncServiceProvider).flushStats());
+        unawaited(ref.read(syncServiceProvider).onBackground());
       }
     },
   );
@@ -84,7 +77,8 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
     return user != null && !user.isGuest && user.emailVerified;
   }
 
-  /// Pulls on resume only for a verified account whose sync is not off.
+  /// Resume only flushes dirty items and reattaches listeners with the
+  /// stored cursor. It never reads a collection.
   void _syncOnResume() {
     final AppUser? user = ref.read(authControllerProvider).asData?.value;
     if (user == null || user.isGuest || !user.emailVerified) return;
@@ -92,7 +86,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       ref.read(sharedPreferencesProvider).getString(SyncModeX.preferenceKey),
     );
     if (mode.isOff) return;
-    unawaited(ref.read(syncServiceProvider).syncNow());
+    unawaited(ref.read(syncServiceProvider).onResume());
   }
 
   @override
@@ -134,7 +128,11 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         // that moment instead of waiting for the next start.
         if (user.emailVerified && !_verifiedSynced) {
           _verifiedSynced = true;
-          unawaited(ref.read(syncServiceProvider).syncNow(uid: user.id));
+          unawaited(
+            ref
+                .read(syncServiceProvider)
+                .attach(user.id, enabled: true, mode: mode, verified: true),
+          );
         }
         return;
       }
@@ -144,7 +142,12 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       unawaited(
         ref
             .read(syncServiceProvider)
-            .attach(user.id, enabled: true, mode: mode),
+            .attach(
+              user.id,
+              enabled: true,
+              mode: mode,
+              verified: user.emailVerified,
+            ),
       );
       unawaited(SyncScheduler.apply(mode));
     });

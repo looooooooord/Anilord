@@ -86,4 +86,6 @@ class SyncState {
 }
 
 /// The public status values. «off» means sync is disabled by mode.
-enum SyncStatus { off, idle, syncing, synced, offline, error }
+/// [throttled] means the daily safety valve reduced pulls to an interval;
+/// changes still queue and push.
+enum SyncStatus { off, idle, syncing, synced, offline, error, throttled }

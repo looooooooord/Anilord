@@ -113,7 +113,12 @@ abstract final class SyncBackgroundRunner {
       stats: stats,
     );
     try {
-      await service.attach(user.uid, enabled: true, mode: mode);
+      await service.attach(
+        user.uid,
+        enabled: true,
+        mode: mode,
+        background: true,
+      );
     } finally {
       await service.detach();
       library.dispose();

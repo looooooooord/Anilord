@@ -8,6 +8,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/presentation/notifications_diagnostics_screen.dart';
+import 'package:anilord/features/settings/presentation/widgets/sync_diagnostics_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -63,6 +64,16 @@ class _DiagnosticsActions extends StatelessWidget {
     Navigator.of(context, rootNavigator: true).pop();
   }
 
+  void _openSync(BuildContext context) {
+    unawaited(
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (BuildContext context) => const SyncDiagnosticsScreen(),
+        ),
+      ),
+    );
+  }
+
   void _openNotifications(BuildContext context) {
     unawaited(
       Navigator.of(context, rootNavigator: true).push(
@@ -81,6 +92,12 @@ class _DiagnosticsActions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        _row(
+          context,
+          icon: AppIcons.arrowsClockwise,
+          label: l10n.syncLabel,
+          onTap: () => _openSync(context),
+        ),
         _row(
           context,
           icon: AppIcons.bell,

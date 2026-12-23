@@ -2120,6 +2120,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncStatusError => 'Sync failed';
 
   @override
+  String get syncStatusThrottled => 'Reduced sync';
+
+  @override
+  String get syncDiagnosticsTitle => 'Sync report';
+
+  @override
+  String get syncDiagnosticsSummary => 'Summary';
+
+  @override
+  String get syncDiagnosticsDay => 'Day';
+
+  @override
+  String get syncDiagnosticsState => 'State';
+
+  @override
+  String get syncDiagnosticsReads => 'Reads today';
+
+  @override
+  String get syncDiagnosticsWrites => 'Writes today';
+
+  @override
+  String get syncDiagnosticsCollections => 'Collections (start / today)';
+
+  @override
+  String get syncDiagnosticsCursors => 'Cursors';
+
+  @override
+  String get syncDiagnosticsOutbox => 'Outbox size';
+
+  @override
+  String get syncDiagnosticsListeners => 'Attached listeners';
+
+  @override
+  String get syncDiagnosticsLastFullRead => 'Last full read';
+
+  @override
+  String get syncDiagnosticsSafetyValve => 'Safety valve triggers';
+
+  @override
+  String get syncDiagnosticsNone => 'None';
+
+  @override
   String get syncModeTitle => 'Sync mode';
 
   @override

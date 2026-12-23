@@ -18,17 +18,55 @@ const Duration kProgressMinInterval = Duration(seconds: 60);
 /// Statistics move at most every five minutes, plus on backgrounding.
 const Duration kStatsMinInterval = Duration(minutes: 5);
 
-/// «فوري» moves statistics soon after a change, like progress, but still
-/// batches a few seconds so one playing episode is not one write per tick.
-const Duration kStatsInstantInterval = Duration(seconds: 20);
+/// Kept for source compatibility: «فوري» now uses the same low statistics
+/// cadence as the other active modes.
+const Duration kStatsInstantInterval = kStatsMinInterval;
+
+/// A settings burst coalesces into one debounced document write.
+const Duration kSettingsDebounce = Duration(seconds: 1);
+
+/// Local settings prefs are compared this often; it is a local check only.
+const Duration kSettingsLocalCheckInterval = Duration(seconds: 2);
+
+/// A playing position must move at least this much before the interval push.
+const int kProgressMeaningfulDeltaMs = 5000;
+
+/// Cursor queries re-read this small window so equal timestamps are not lost.
+/// Applying a document twice is idempotent.
+const Duration kCursorOverlap = Duration(seconds: 2);
+
+/// Cursor changes are persisted in batches, not once per delivered document.
+const Duration kCursorPersistDelay = Duration(seconds: 2);
 
 /// Tombstones are kept this long so a removal reaches every device before it
-/// is cleaned up.
-const Duration kTombstoneTtl = Duration(days: 30);
+/// is cleaned up. A device offline longer than this does a full reconciliation.
+const Duration kTombstoneTtl = Duration(days: 60);
 
-/// Above this many writes a day, the service widens its batching and only
-/// flushes on pause/exit.
+/// Local tombstones older than the retention are deleted by id at most this
+/// often, on Wi-Fi, in the background and only when idle.
+const Duration kTombstoneCleanupInterval = Duration(days: 1);
+const int kTombstoneCleanupBatch = 50;
+
+/// A full integrity read is allowed at most once every this many days.
+const Duration kIntegrityCheckInterval = Duration(days: 7);
+
+/// In throttled (safety-valve) mode pulls are interval-based like a schedule.
+const Duration kThrottledPullInterval = Duration(minutes: 15);
+
+/// Listeners detach after this long in the background and reattach with the
+/// stored cursor on return (no full read).
+const Duration kBackgroundListenerGrace = Duration(minutes: 2);
+
+/// Daily local budget guard. Crossing either threshold switches the rest of
+/// the day to throttled sync; a new day returns to the chosen mode.
+const int kDailyReadBudget = 3000;
 const int kDailyWriteBudget = 4000;
+
+/// A push retry backoff cap for failed outbox flushes.
+const Duration kOutboxRetryMax = Duration(minutes: 5);
+
+/// Listener re-attach backoff cap after an error.
+const Duration kListenerRetryMax = Duration(minutes: 1);
 
 /// A removal marker: kept instead of hard-deleting, so another device cannot
 /// bring the entry back.

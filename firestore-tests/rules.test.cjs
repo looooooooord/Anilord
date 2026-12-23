@@ -7,6 +7,8 @@
 
 const { after, before, beforeEach, describe, it } = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const {
   initializeTestEnvironment,
@@ -22,9 +24,12 @@ const {
   doc,
   getDoc,
   getDocs,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } = require('firebase/firestore');
 
@@ -1147,6 +1152,84 @@ describe('RULES-02 nested validation and limits', () => {
         createdAt: serverTimestamp(),
       }),
     );
+  });
+});
+
+describe('cursor queries, tombstone cleanup and index declarations', () => {
+  it('allows the owner cursor query and denies another user for every synced collection', async () => {
+    const db = aliceDb();
+    await seedComplete(db);
+    await assertSucceeds(setDoc(doc(db, 'users/alice/library/l1'), libraryEntry()));
+    await assertSucceeds(setDoc(doc(db, 'users/alice/progress/p1'), progressDoc()));
+    await assertSucceeds(setDoc(doc(db, 'users/alice/stats/2026-12-20'), statsDoc()));
+
+    const since = Timestamp.fromMillis(Date.now() - 60 * 1000);
+    for (const name of ['library', 'progress', 'stats']) {
+      const cursorQuery = query(
+        collection(db, `users/alice/${name}`),
+        where('updatedAt', '>=', since),
+        orderBy('updatedAt'),
+      );
+      const snap = await assertSucceeds(getDocs(cursorQuery));
+      assert.strictEqual(snap.size, 1, `${name} cursor query returns the changed document`);
+    }
+
+    const bob = bobDb();
+    for (const name of ['library', 'progress', 'stats']) {
+      const cursorQuery = query(
+        collection(bob, `users/alice/${name}`),
+        where('updatedAt', '>=', since),
+        orderBy('updatedAt'),
+      );
+      await assertFails(getDocs(cursorQuery));
+    }
+  });
+
+  it('lets the owner delete tombstones by id in a batch and denies other users', async () => {
+    const db = aliceDb();
+    await seedComplete(db);
+    const libraryA = doc(db, 'users/alice/library/old-a');
+    const libraryB = doc(db, 'users/alice/library/old-b');
+    const progress = doc(db, 'users/alice/progress/old-p');
+    await assertSucceeds(setDoc(libraryA, libraryTombstone()));
+    await assertSucceeds(setDoc(libraryB, libraryTombstone()));
+    await assertSucceeds(setDoc(progress, progressTombstone()));
+
+    const batch = writeBatch(db);
+    batch.delete(libraryA);
+    batch.delete(libraryB);
+    batch.delete(progress);
+    await assertSucceeds(batch.commit());
+    const remainingLibrary = await getDocs(collection(db, 'users/alice/library'));
+    const remainingProgress = await getDocs(collection(db, 'users/alice/progress'));
+    assert.strictEqual(remainingLibrary.size, 0);
+    assert.strictEqual(remainingProgress.size, 0);
+
+    await assertFails(
+      deleteDoc(doc(bobDb(), 'users/alice/library/old-a')),
+    );
+    await assertFails(
+      deleteDoc(doc(bobDb(), 'users/alice/progress/old-p')),
+    );
+  });
+
+  it('declares ascending single-field updatedAt indexes for cursor queries', () => {
+    const raw = fs.readFileSync(path.join(__dirname, '..', 'firestore.indexes.json'), 'utf8');
+    const config = JSON.parse(raw);
+    assert.ok(Array.isArray(config.indexes));
+    assert.strictEqual(config.indexes.length, 0, 'no composite indexes are required');
+    const overrides = new Map(
+      (config.fieldOverrides || []).map((entry) => [entry.collectionGroup, entry]),
+    );
+    for (const name of ['library', 'progress', 'stats']) {
+      const entry = overrides.get(name);
+      assert.ok(entry, `${name} has a field override`);
+      assert.strictEqual(entry.fieldPath, 'updatedAt');
+      const asc = (entry.indexes || []).some(
+        (index) => index.order === 'ASCENDING' && index.queryScope === 'COLLECTION',
+      );
+      assert.ok(asc, `${name}.updatedAt has an ascending collection index`);
+    }
   });
 });
 

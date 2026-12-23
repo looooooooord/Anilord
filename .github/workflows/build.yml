@@ -289,15 +289,17 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::warning::Release keystore SHA-1 ${ACTUAL} is not registered in android/app/google-services.json (${REGISTERED}). Google sign-in will fail on these APKs unless Play re-signs them with a registered key."
 
-      # Two APKs only: 64-bit (arm64-v8a) and 32-bit (armeabi-v7a).
-      - name: Build split APKs (arm64-v8a, armeabi-v7a)
-        run: flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64
+      # Three APKs: 64-bit ARM (arm64-v8a), 32-bit ARM (armeabi-v7a) and
+      # x86_64 for Android emulators and Chromebooks.
+      - name: Build split APKs (arm64-v8a, armeabi-v7a, x86_64)
+        run: flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64,android-x64
 
       - name: Rename APKs
         run: |
           cd build/app/outputs/flutter-apk
           mv app-arm64-v8a-release.apk "Anilord-v${{ steps.version.outputs.version }}-arm64-v8a.apk"
           mv app-armeabi-v7a-release.apk "Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk"
+          mv app-x86_64-release.apk "Anilord-v${{ steps.version.outputs.version }}-x86_64.apk"
 
       - name: Report the certificate inside the built APKs
         run: |
@@ -352,6 +354,14 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-armeabi-v7a.apk
+
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Anilord-v${{ steps.version.outputs.version }}-x86_64
+          if-no-files-found: error
+          retention-days: 3
+          path: build/app/outputs/flutter-apk/Anilord-v${{ steps.version.outputs.version }}-x86_64.apk
 
   release:
     name: Publish GitHub release

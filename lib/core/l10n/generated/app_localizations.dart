@@ -3836,6 +3836,90 @@ abstract class AppLocalizations {
   /// **'تعذّرت المزامنة'**
   String get syncStatusError;
 
+  /// No description provided for @syncStatusThrottled.
+  ///
+  /// In ar, this message translates to:
+  /// **'مزامنة مخففة'**
+  String get syncStatusThrottled;
+
+  /// No description provided for @syncDiagnosticsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تقرير المزامنة'**
+  String get syncDiagnosticsTitle;
+
+  /// No description provided for @syncDiagnosticsSummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'الملخص'**
+  String get syncDiagnosticsSummary;
+
+  /// No description provided for @syncDiagnosticsDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get syncDiagnosticsDay;
+
+  /// No description provided for @syncDiagnosticsState.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحالة'**
+  String get syncDiagnosticsState;
+
+  /// No description provided for @syncDiagnosticsReads.
+  ///
+  /// In ar, this message translates to:
+  /// **'قراءات اليوم'**
+  String get syncDiagnosticsReads;
+
+  /// No description provided for @syncDiagnosticsWrites.
+  ///
+  /// In ar, this message translates to:
+  /// **'كتابات اليوم'**
+  String get syncDiagnosticsWrites;
+
+  /// No description provided for @syncDiagnosticsCollections.
+  ///
+  /// In ar, this message translates to:
+  /// **'المجموعات (منذ البدء / اليوم)'**
+  String get syncDiagnosticsCollections;
+
+  /// No description provided for @syncDiagnosticsCursors.
+  ///
+  /// In ar, this message translates to:
+  /// **'المؤشرات'**
+  String get syncDiagnosticsCursors;
+
+  /// No description provided for @syncDiagnosticsOutbox.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجم قائمة الانتظار'**
+  String get syncDiagnosticsOutbox;
+
+  /// No description provided for @syncDiagnosticsListeners.
+  ///
+  /// In ar, this message translates to:
+  /// **'المستمعون المتصلون'**
+  String get syncDiagnosticsListeners;
+
+  /// No description provided for @syncDiagnosticsLastFullRead.
+  ///
+  /// In ar, this message translates to:
+  /// **'آخر قراءة كاملة'**
+  String get syncDiagnosticsLastFullRead;
+
+  /// No description provided for @syncDiagnosticsSafetyValve.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرات تفعيل صمام الأمان'**
+  String get syncDiagnosticsSafetyValve;
+
+  /// No description provided for @syncDiagnosticsNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا شيء'**
+  String get syncDiagnosticsNone;
+
   /// No description provided for @syncModeTitle.
   ///
   /// In ar, this message translates to:

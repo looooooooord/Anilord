@@ -2095,6 +2095,8 @@ String syncStatusText(AppLocalizations l10n, SyncMode mode, SyncStatus status) {
       return l10n.syncStatusOffline;
     case SyncStatus.error:
       return l10n.syncStatusError;
+    case SyncStatus.throttled:
+      return l10n.syncStatusThrottled;
   }
 }
 

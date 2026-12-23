@@ -2138,6 +2138,48 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncStatusError => 'تعذّرت المزامنة';
 
   @override
+  String get syncStatusThrottled => 'مزامنة مخففة';
+
+  @override
+  String get syncDiagnosticsTitle => 'تقرير المزامنة';
+
+  @override
+  String get syncDiagnosticsSummary => 'الملخص';
+
+  @override
+  String get syncDiagnosticsDay => 'اليوم';
+
+  @override
+  String get syncDiagnosticsState => 'الحالة';
+
+  @override
+  String get syncDiagnosticsReads => 'قراءات اليوم';
+
+  @override
+  String get syncDiagnosticsWrites => 'كتابات اليوم';
+
+  @override
+  String get syncDiagnosticsCollections => 'المجموعات (منذ البدء / اليوم)';
+
+  @override
+  String get syncDiagnosticsCursors => 'المؤشرات';
+
+  @override
+  String get syncDiagnosticsOutbox => 'حجم قائمة الانتظار';
+
+  @override
+  String get syncDiagnosticsListeners => 'المستمعون المتصلون';
+
+  @override
+  String get syncDiagnosticsLastFullRead => 'آخر قراءة كاملة';
+
+  @override
+  String get syncDiagnosticsSafetyValve => 'مرات تفعيل صمام الأمان';
+
+  @override
+  String get syncDiagnosticsNone => 'لا شيء';
+
+  @override
   String get syncModeTitle => 'وضع المزامنة';
 
   @override
