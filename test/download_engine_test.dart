@@ -668,6 +668,10 @@ void main() {
       () async {
         final Uint8List body = makeMp4(4 * 1024 * 1024, salt: 13);
         bool heldFirstStream = false;
+        final Completer<void> release = Completer<void>();
+        addTearDown(() {
+          if (!release.isCompleted) release.complete();
+        });
         final _TestServer http = await server((HttpRequest request) async {
           final String? range = request.headers.value(HttpHeaders.rangeHeader);
           final bool isRangeProbe =
@@ -686,11 +690,13 @@ void main() {
               HttpHeaders.contentLengthHeader,
               body.length.toString(),
             );
-            request.response.add(body.sublist(0, 64 * 1024));
+            request.response.add(body.sublist(0, 512 * 1024));
             await request.response.flush();
-            await Future<void>.delayed(const Duration(seconds: 2));
+            // Hold the response until the test has seen the partial file and
+            // paused, so a fast runner cannot finish and rename it first.
+            await release.future;
             try {
-              request.response.add(body.sublist(64 * 1024));
+              request.response.add(body.sublist(512 * 1024));
               await request.response.close();
             } on Object {
               // The client paused and closed the socket.
@@ -718,7 +724,8 @@ void main() {
         await waitFor(() {
           final DownloadItem? item = find(service, id);
           return item != null &&
-              item.status == DownloadStatus.downloading &&
+              (item.status == DownloadStatus.downloading ||
+                  item.status == DownloadStatus.preparing) &&
               part.existsSync() &&
               part.lengthSync() > 0;
         }, reason: 'single stream partial part');
@@ -730,6 +737,7 @@ void main() {
         expect(paused.ranges, isEmpty);
         final int oldSize = part.existsSync() ? part.lengthSync() : 0;
         expect(oldSize, greaterThan(0));
+        if (!release.isCompleted) release.complete();
         await service.resume(id);
         await waitFor(
           () => find(service, id)?.status == DownloadStatus.completed,
