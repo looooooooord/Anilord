@@ -145,17 +145,55 @@ jobs:
         run: |
           set -o pipefail
           flutter test 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          if [ "${status}" -ne 0 ]; then
+            failing="$(python3 - <<'PY'
+import re
+lines=open('test.log').read().splitlines()
+names=[]
+in_fail=False
+for line in lines:
+    if line.strip()=='Failing tests:':
+        in_fail=True
+        continue
+    if in_fail:
+        s=line.strip()
+        if not s: continue
+        if s.startswith('/'):
+            names.append(s)
+        else:
+            break
+print(names[0] if names else 'unknown')
+PY
+)"
+            echo "FAILING_TEST=${failing}" >> "$GITHUB_ENV"
+            safe="$(printf '%s' "${failing}" | tr -c 'A-Za-z0-9._-' '-')"
+            echo "FAILING_TEST_SAFE=${safe}" >> "$GITHUB_ENV"
+            printf '%s\n' "${failing}" > failing-test.txt
+          fi
+          exit "${status}"
 
-      - name: Surface test failure
+      - name: Surface failing test name
         if: failure()
         run: |
+          echo "::error::FAILING_TEST=${{ env.FAILING_TEST }}"
           {
             echo '### Flutter tests failed'
             echo ''
+            echo 'Failing test: ${{ env.FAILING_TEST }}'
+            echo ''
             echo '```'
-            tail -n 60 test.log
+            tail -n 40 test.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep failing test name as artifact
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failing-test-${{ env.FAILING_TEST_SAFE }}
+          path: failing-test.txt
+          if-no-files-found: warn
       - name: Keep test log on failure
         if: failure()
         uses: actions/upload-artifact@v4
