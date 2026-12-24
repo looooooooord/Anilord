@@ -24,43 +24,21 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// The two public cartoon catalogues published by the site.
-enum CartoonCatalogue {
-  /// «سبيستون غو» — the Spacetoon Go library.
-  spaceToonGo(slug: 'sp', label: 'سبيستون غو', prefix: 'csp'),
-
-  /// «كرتون أيام زمان» — classic cartoons.
-  classic(slug: 'tg', label: 'كرتون أيام زمان', prefix: 'ctg');
-
-  const CartoonCatalogue({
-    required this.slug,
-    required this.label,
-    required this.prefix,
-  });
-
-  /// Path segment used by the endpoints and by the stored identifier.
-  final String slug;
-
-  /// User-facing catalogue name; only read in debug logs.
-  final String label;
-
-  /// Prefix that marks identifiers owned by this catalogue.
-  final String prefix;
-}
-
-/// One public cartoon catalogue behind the unified contract.
+/// The public dubbed catalogue behind the unified contract.
 ///
-/// The endpoints answer with an encrypted JSON envelope and serve HLS
-/// streams. Two instances exist, one per public catalogue, so each behaves
-/// as an independent catalogue in the app.
+/// Its endpoints answer with an encrypted JSON envelope and serve HLS
+/// streams. It behaves as an independent catalogue in the app.
 class CartoonSource implements AnimeSource {
   CartoonSource(
     this._dio, {
-    required this.catalogue,
     List<String> bases = defaultBases,
     Map<String, String> headers = const <String, String>{},
   }) : _bases = bases.isEmpty ? defaultBases : List<String>.of(bases),
        _headers = Map<String, String>.unmodifiable(headers);
+
+  static const String _id = 'cartoon-sp';
+  static const String _prefix = 'csp';
+  static const String _slug = 'sp';
 
   /// Hosts used when the remote configuration does not name any.
   static const List<String> defaultBases = <String>[
@@ -71,7 +49,6 @@ class CartoonSource implements AnimeSource {
   static const int _pageSize = 24;
 
   final Dio _dio;
-  final CartoonCatalogue catalogue;
 
   /// Host order: the configured base first, then its mirrors. The host that
   /// answered last is moved to the front for every following request.
@@ -87,10 +64,15 @@ class CartoonSource implements AnimeSource {
   late String _lastBase = _bases.first;
 
   @override
-  String get id => 'cartoon-${catalogue.slug}';
+  String get id => _id;
 
-  /// Source name, debug logs only.
-  String get label => catalogue.label;
+  /// Placeholder fragments served by this catalogue instead of episode art.
+  static const List<String> _episodePlaceholders = <String>[
+    'thumbnails/default',
+    'thumbnails/blank',
+    'thumbnails/no-thumb',
+    'thumbnails/nothumb',
+  ];
 
   @override
   FilterCapabilities get filterCapabilities => const FilterCapabilities.none();
@@ -99,23 +81,24 @@ class CartoonSource implements AnimeSource {
   bool isRealCover(String? url) {
     final String clean = url?.trim() ?? '';
     if (clean.isEmpty) return false;
+    final String lower = clean.toLowerCase();
+    for (final String pattern in _episodePlaceholders) {
+      if (lower.contains(pattern)) return false;
+    }
     return !CoverPlaceholderDetector.instance.isKnownBad(clean, sourceId: id);
   }
 
-  String _encodeId(int showId) => '${catalogue.prefix}:$showId';
+  String _encodeId(int showId) => '$_prefix:$showId';
 
   int? _showIdOf(String id) {
-    if (!id.startsWith('${catalogue.prefix}:')) return null;
-    return int.tryParse(id.substring(catalogue.prefix.length + 1));
+    if (!id.startsWith('$_prefix:')) return null;
+    return int.tryParse(id.substring(_prefix.length + 1));
   }
 
   @override
   Future<PagedResult<LatestEpisode>> getLatestEpisodes(int page) async {
     if (page > 0) return const PagedResult.empty();
-    final String path = catalogue == CartoonCatalogue.spaceToonGo
-        ? '/api/sp/recentEpisodes'
-        : '/api/recentEpisodes';
-    final raw = await _request(path);
+    final raw = await _request('/api/sp/recentEpisodes');
     final List<Map<String, dynamic>> rows = _asList(raw);
     if (rows.isEmpty) return const PagedResult.empty();
 
@@ -284,19 +267,12 @@ class CartoonSource implements AnimeSource {
       return AnimeDetails(
         summary: summary,
         synopsis: cleanHtml(
-          show.str(
-                catalogue == CartoonCatalogue.spaceToonGo
-                    ? 'pref'
-                    : 'description',
-              ) ??
+          show.str('pref') ??
               show.str('story') ??
-              show.str('pref') ??
               show.str('description'),
         ),
         season: seasonLabelFromTitle(summary.title),
-        totalEpisodes: catalogue == CartoonCatalogue.spaceToonGo
-            ? show.integer('ep_count')
-            : show.integer('episodes_count'),
+        totalEpisodes: show.integer('ep_count'),
         related: related,
       );
     }
@@ -307,16 +283,10 @@ class CartoonSource implements AnimeSource {
   Future<List<Episode>> getEpisodes(AnimeRef ref) async {
     final showId = _showIdOf(ref.key);
     if (showId == null) return const [];
-    final List<String> paths = catalogue == CartoonCatalogue.spaceToonGo
-        ? <String>[
-            '/api/sp/episodes?id=$showId',
-            '/api/sp/episode?showId=$showId',
-          ]
-        : <String>[
-            '/api/episodes?id=$showId',
-            '/api/episodes?showId=$showId',
-            '/api/episodes?show_id=$showId',
-          ];
+    final List<String> paths = <String>[
+      '/api/sp/episodes?id=$showId',
+      '/api/sp/episode?showId=$showId',
+    ];
     List<Map<String, dynamic>> rows = const <Map<String, dynamic>>[];
     Object? lastError;
     for (final String path in paths) {
@@ -341,9 +311,7 @@ class CartoonSource implements AnimeSource {
           map.str('episode_id');
       if (episodeId == null) continue;
       final season = map.str('season');
-      final rawTitle = catalogue == CartoonCatalogue.spaceToonGo
-          ? map.str('pref') ?? map.str('title')
-          : map.str('title') ?? map.str('pref');
+      final rawTitle = map.str('pref') ?? map.str('title');
       final title = season != null && rawTitle != null
           ? '$season · $rawTitle'
           : rawTitle;
@@ -355,9 +323,6 @@ class CartoonSource implements AnimeSource {
                 map.str('cover'),
             'thumbnails',
           ) ??
-          (catalogue == CartoonCatalogue.spaceToonGo
-              ? null
-              : _asset(map.str('thumbnail'), 'thumbnails')) ??
           _mediaUrl(map.str('cover_full_path'), 'thumbnails');
       episodes.add(
         Episode(
@@ -401,18 +366,10 @@ class CartoonSource implements AnimeSource {
     final showId = _showIdOf(ref.animeKey);
     if (showId == null) throw const NoServersFailure();
 
-    final Object? payload;
-    if (catalogue == CartoonCatalogue.spaceToonGo) {
-      payload = await _request(
-        '/api/sp/episode/link',
-        body: <String, dynamic>{'episodeId': ref.key},
-      );
-    } else {
-      payload = await _request(
-        '/api/episode?episodeId=${Uri.encodeComponent(ref.key)}'
-        '&showId=$showId',
-      );
-    }
+    final Object? payload = await _request(
+      '/api/sp/episode/link',
+      body: <String, dynamic>{'episodeId': ref.key},
+    );
     if (payload is! Map) throw const NoServersFailure();
     final map = payload.cast<String, dynamic>();
     final link = map.str('link') ?? map.str('streamUrl');
@@ -547,7 +504,7 @@ class CartoonSource implements AnimeSource {
   Future<File?> _cacheFile() async {
     try {
       final Directory directory = await getApplicationSupportDirectory();
-      return File('${directory.path}/catalogue_${catalogue.slug}.json');
+      return File('${directory.path}/catalogue_$_slug.json');
     } on Object {
       return null;
     }
@@ -608,10 +565,7 @@ class CartoonSource implements AnimeSource {
   }
 
   Future<List<Map<String, dynamic>>> _loadCatalogue() async {
-    final path = catalogue == CartoonCatalogue.spaceToonGo
-        ? '/api/sp/tvshows'
-        : '/api/tvshows';
-    final raw = await _request(path);
+    final raw = await _request('/api/sp/tvshows');
     final shows = _asList(raw)
         .where((item) => _titleOf(item).isNotEmpty)
         .toList(growable: false);
@@ -755,20 +709,12 @@ class CartoonSource implements AnimeSource {
     return sorted;
   }
 
-  String _titleOf(Map<String, dynamic> show) =>
-      (catalogue == CartoonCatalogue.spaceToonGo
-          ? show.str('name')
-          : show.str('title')) ??
-      '';
+  String _titleOf(Map<String, dynamic> show) => show.str('name') ?? '';
 
   List<String> _genresOf(Map<String, dynamic> show) {
     final values = <String>[
-      if (catalogue == CartoonCatalogue.spaceToonGo)
-        show.str('planet_name') ?? '',
-      show.str(
-            catalogue == CartoonCatalogue.spaceToonGo ? 'tags' : 'category',
-          ) ??
-          '',
+      show.str('planet_name') ?? '',
+      show.str('tags') ?? '',
     ];
     return values
         .expand((value) => value.split(','))
@@ -777,8 +723,6 @@ class CartoonSource implements AnimeSource {
         .toSet()
         .toList(growable: false);
   }
-
-  String? _asset(String? name, String folder) => _mediaUrl(name, folder);
 
   String? _mediaUrl(String? name, String folder) {
     if (name == null) return null;
@@ -842,38 +786,27 @@ class CartoonSource implements AnimeSource {
     final showId = show.integer('id');
     final animeId = showId == null ? '' : _encodeId(showId);
     final title = _titleOf(show);
-    final isMovie = catalogue == CartoonCatalogue.spaceToonGo
-        ? show.integer('is_movie') == 1
-        : (show.str('category') ?? '').contains('فيلم');
+    final bool isMovie = show.integer('is_movie') == 1;
     final double? rating = _normalizeRating(show.dbl('rating'));
     final yearText = show.str('release_year') ?? '';
     final year = yearText.length >= 4
         ? int.tryParse(yearText.substring(0, 4))
         : int.tryParse(yearText);
-    final poster = catalogue == CartoonCatalogue.spaceToonGo
-        ? _mediaUrl(
-            show.str('cover_full_path') ??
-                show.str('poster_cover') ??
-                show.str('cover'),
-            'posters',
-          )
-        : _asset(show.str('poster_cover') ?? show.str('cover'), 'posters');
-    final category = show.str('category');
-    final completion = catalogue == CartoonCatalogue.spaceToonGo
-        ? (show.integer('is_completed') == 1
-              ? AnimeStatus.completed
-              : AnimeStatus.ongoing)
-        : (category != null && category.contains('غير مكتمل')
-              ? AnimeStatus.ongoing
-              : AnimeStatus.completed);
+    final poster = _mediaUrl(
+      show.str('cover_full_path') ??
+          show.str('poster_cover') ??
+          show.str('cover'),
+      'posters',
+    );
+    final AnimeStatus completion = show.integer('is_completed') == 1
+        ? AnimeStatus.completed
+        : AnimeStatus.ongoing;
 
     final alternative =
         show.str('english_title') ??
         show.str('title_en') ??
         show.str('english_name');
-    final episodes = catalogue == CartoonCatalogue.spaceToonGo
-        ? show.integer('ep_count')
-        : show.integer('episodes_count');
+    final episodes = show.integer('ep_count');
 
     return AnimeSummary(
       ref: AnimeRef(sourceId: id, key: animeId, path: animeId),
@@ -882,17 +815,12 @@ class CartoonSource implements AnimeSource {
       totalEpisodes: episodes,
       coverUrl: poster ?? '',
       bannerUrl:
-          (catalogue == CartoonCatalogue.spaceToonGo
-              ? _mediaUrl(
-                  show.str('trailer_cover_full_path') ??
-                      show.str('banner') ??
-                      show.str('poster_banner'),
-                  'posters',
-                )
-              : _asset(
-                  show.str('poster_banner') ?? show.str('banner'),
-                  'posters',
-                )) ??
+          _mediaUrl(
+            show.str('trailer_cover_full_path') ??
+                show.str('banner') ??
+                show.str('poster_banner'),
+            'posters',
+          ) ??
           poster,
       genres: _genresOf(show),
       type: detectAnimeType(
@@ -908,7 +836,7 @@ class CartoonSource implements AnimeSource {
 
   void _log(String step, Object error) {
     if (!kDebugMode) return;
-    debugPrint('[${catalogue.label}:$step] ${error.runtimeType}');
+    debugPrint('[cartoon-sp:$step] ${error.runtimeType}');
   }
 }
 

@@ -8,6 +8,7 @@ import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/content_kind_chooser.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -385,51 +386,12 @@ class _ContentPage extends ConsumerWidget {
     final ContentPreferencesController controller = ref.read(
       contentPreferencesProvider.notifier,
     );
-    final bool all = prefs.kinds.length == ContentKind.values.length;
-
-    void selectKind(ContentKind kind) {
-      if (all) {
-        controller.select(<ContentKind>{kind});
-      } else if (prefs.kinds.contains(kind)) {
-        final Set<ContentKind> next = <ContentKind>{...prefs.kinds}
-          ..remove(kind);
-        if (next.isEmpty) return;
-        controller.select(next);
-      } else {
-        controller.select(<ContentKind>{...prefs.kinds, kind});
-      }
-    }
 
     return _PageFrame(
       title: l10n.setupContentTitle,
-      child: Column(
-        children: <Widget>[
-          _ChoiceCard(
-            label: l10n.contentAll,
-            icon: AppIcons.squaresFour,
-            selected: all,
-            onTap: () =>
-                controller.select(<ContentKind>{...ContentKind.values}),
-          ),
-          _ChoiceCard(
-            label: l10n.contentAnime,
-            icon: AppIcons.television,
-            selected: prefs.kinds.contains(ContentKind.anime),
-            onTap: () => selectKind(ContentKind.anime),
-          ),
-          _ChoiceCard(
-            label: l10n.contentDubbed,
-            icon: AppIcons.translate,
-            selected: prefs.kinds.contains(ContentKind.dubbed),
-            onTap: () => selectKind(ContentKind.dubbed),
-          ),
-          _ChoiceCard(
-            label: l10n.contentCartoons,
-            icon: AppIcons.paintBrush,
-            selected: prefs.kinds.contains(ContentKind.cartoons),
-            onTap: () => selectKind(ContentKind.cartoons),
-          ),
-        ],
+      child: ContentKindChooser(
+        selected: prefs.kinds,
+        onChanged: controller.select,
       ),
     );
   }

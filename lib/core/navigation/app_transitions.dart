@@ -1,6 +1,5 @@
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:animations/animations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,11 +52,21 @@ abstract final class AppPageTransitions {
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
-            return FadeThroughTransition(
-              animation: animation,
-              secondaryAnimation: secondaryAnimation,
-              fillColor: Colors.transparent,
-              child: child,
+            // Incoming-only: opening a popup drives secondaryAnimation, and
+            // the page below must keep full opacity while the popup is up.
+            final Animation<double> curved = CurvedAnimation(
+              parent: animation,
+              curve: AppCurves.standard,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.025),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
             );
           },
     );
@@ -83,12 +92,20 @@ abstract final class AppPageTransitions {
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
-            return SharedAxisTransition(
-              animation: animation,
-              secondaryAnimation: secondaryAnimation,
-              transitionType: SharedAxisTransitionType.horizontal,
-              fillColor: Colors.transparent,
-              child: child,
+            final Animation<double> curved = CurvedAnimation(
+              parent: animation,
+              curve: AppCurves.standard,
+            );
+            final bool rtl = Directionality.of(context) == TextDirection.rtl;
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: Offset(rtl ? -0.04 : 0.04, 0),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
             );
           },
     );

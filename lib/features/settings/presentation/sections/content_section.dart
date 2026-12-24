@@ -5,6 +5,7 @@ import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/content_kind_chooser.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,13 +13,6 @@ import 'package:material_ui/material_ui.dart';
 String _kindLabel(AppLocalizations l10n, ContentKind kind) => switch (kind) {
   ContentKind.anime => l10n.contentAnime,
   ContentKind.dubbed => l10n.contentDubbed,
-  ContentKind.cartoons => l10n.contentCartoons,
-};
-
-IconData _kindIcon(ContentKind kind) => switch (kind) {
-  ContentKind.anime => AppIcons.playCircle,
-  ContentKind.dubbed => AppIcons.translate,
-  ContentKind.cartoons => AppIcons.paintBrush,
 };
 
 /// The chosen kinds as the row value: «الكل» or the names, joined.
@@ -30,7 +24,7 @@ String _contentLabel(AppLocalizations l10n, ContentPreferences content) {
   ].map((ContentKind kind) => _kindLabel(l10n, kind)).join(' · ');
 }
 
-/// The content sheet: one card per kind, all of them at once through «الكل».
+/// The content sheet: three clean rows, one of them «الكل».
 Future<void> _selectContent(BuildContext context, WidgetRef ref) async {
   final AppLocalizations l10n = AppLocalizations.of(context);
   final ThemeData theme = Theme.of(context);
@@ -42,64 +36,36 @@ Future<void> _selectContent(BuildContext context, WidgetRef ref) async {
   await AppSheets.show<void>(
     context,
     title: l10n.contentTitle,
-    footer: null,
+    footer: Builder(
+      builder: (BuildContext footerContext) => FilledButton(
+        onPressed: () async {
+          await ref.read(contentPreferencesProvider.notifier).select(draft);
+          if (footerContext.mounted) {
+            Navigator.of(footerContext).pop();
+          }
+        },
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, AppSizes.buttonHeight),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadii.pillShape,
+          ),
+          textStyle: theme.textTheme.labelLarge,
+        ),
+        child: Text(l10n.settingsApply),
+      ),
+    ),
     body: StatefulBuilder(
       builder: (BuildContext context, StateSetter setSheet) {
-        final bool all = draft.length == ContentKind.values.length;
-
-        void toggle(ContentKind kind) {
-          setSheet(() {
-            if (all) {
-              draft = <ContentKind>{kind};
-            } else if (!draft.remove(kind)) {
-              draft.add(kind);
-            }
-            // At least one catalogue is always on.
-            if (draft.isEmpty) draft = <ContentKind>{kind};
-          });
-        }
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            _ContentCard(
-              label: l10n.contentAll,
-              icon: AppIcons.squaresFour,
-              selected: all,
-              onTap: () => setSheet(
-                () => draft = all
-                    ? <ContentKind>{ContentKind.anime}
-                    : <ContentKind>{...ContentKind.values},
-              ),
+            ContentKindChooser(
+              selected: draft,
+              onChanged: (Set<ContentKind> next) =>
+                  setSheet(() => draft = next),
             ),
-            for (final ContentKind kind in ContentKind.values) ...<Widget>[
-              const SizedBox(height: AppSpacing.xs),
-              _ContentCard(
-                label: _kindLabel(l10n, kind),
-                icon: _kindIcon(kind),
-                selected: draft.contains(kind),
-                onTap: () => toggle(kind),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: () async {
-                await ref
-                    .read(contentPreferencesProvider.notifier)
-                    .select(draft);
-                if (context.mounted) Navigator.of(context).pop();
-              },
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 48),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: AppRadii.pillShape,
-                ),
-                textStyle: theme.textTheme.labelLarge,
-              ),
-              child: Text(l10n.settingsApply),
-            ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.md),
             Text(
               l10n.contentSheetHint,
               textAlign: TextAlign.center,
@@ -112,76 +78,6 @@ Future<void> _selectContent(BuildContext context, WidgetRef ref) async {
       },
     ),
   );
-}
-
-class _ContentCard extends StatelessWidget {
-  const _ContentCard({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadii.largeShape,
-      child: AnimatedContainer(
-        duration: AppDurations.fast,
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.md,
-          AppSpacing.sm + AppSpacing.xxs,
-          AppSpacing.md,
-          AppSpacing.sm + AppSpacing.xxs,
-        ),
-        decoration: BoxDecoration(
-          color: selected
-              ? scheme.primary.withValues(alpha: 0.1)
-              : scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-          borderRadius: AppRadii.largeShape,
-          border: Border.all(
-            color: selected
-                ? scheme.primary.withValues(alpha: 0.55)
-                : scheme.outlineVariant.withValues(alpha: 0.3),
-          ),
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(
-              icon,
-              size: 20,
-              color: selected ? scheme.primary : scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ),
-            Icon(
-              selected ? AppIcons.checkCircleFill : AppIcons.circle,
-              size: 18,
-              color: selected
-                  ? scheme.primary
-                  : scheme.onSurfaceVariant.withValues(alpha: 0.5),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// «المحتوى المعروض»: what the app shows, in one group.

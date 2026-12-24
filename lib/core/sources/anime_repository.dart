@@ -162,6 +162,18 @@ class AnimeRepository {
     return freed;
   }
 
+  /// Purges every cached record that belongs to a removed catalogue, in
+  /// memory and on disk, without touching the live catalogues' caches.
+  Future<void> purgeSourceCache(String sourceId) async {
+    await _contentCache.clear(namespace: _sourceNamespace(sourceId));
+    await _contentCache.purgeContaining(sourceId);
+    resolver.clear();
+    _searchFeed = null;
+    _searchKey = '';
+    _latest = _newLatestFeed();
+    _featured = _newFeaturedFeed();
+  }
+
   /// The catalogues behind this repository.
   List<AnimeSource> get sources => _sources;
 

@@ -6,6 +6,7 @@ import 'package:anilord/core/constants/app_links.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
@@ -137,6 +138,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
           ),
         ),
       );
+    }
+
+    // A saved handle from the removed catalogue never touches the network:
+    // the page explains the state and offers to remove it from the library.
+    if (!isAvailableSourceId(animeRef.sourceId)) {
+      return _unavailable(l10n, animeRef);
     }
 
     final AsyncValue<AnimeDetails> detailsAsync = ref.watch(
@@ -285,6 +292,85 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _unavailable(AppLocalizations l10n, AnimeRef animeRef) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: AppColors.transparent,
+        surfaceTintColor: AppColors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 64,
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
+          child: _BackButton(onPressed: _back),
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.dialogMaxWidth,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    AppIcons.eyeSlash,
+                    size: AppSizes.iconXLarge,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    l10n.detailsUnavailableTitle,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    l10n.detailsUnavailableBody,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  FilledButton(
+                    onPressed: () async {
+                      await ref
+                          .read(libraryRepositoryProvider)
+                          .remove(animeRef);
+                      if (!mounted) return;
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(AppRoutes.library);
+                      }
+                    },
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, AppSizes.buttonHeight),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadii.pillShape,
+                      ),
+                      textStyle: theme.textTheme.labelLarge,
+                    ),
+                    child: Text(l10n.removeFromLibrary),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -535,11 +621,12 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
         actions: <Widget>[
           IconButton(
             onPressed: () {
-              showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                builder: (BuildContext ctx) =>
-                    ProblemReportSheet(animeTitle: summary.title),
+              unawaited(
+                AppSheets.raw<void>(
+                  context,
+                  builder: (BuildContext ctx) =>
+                      ProblemReportSheet(animeTitle: summary.title),
+                ),
               );
             },
             icon: const Icon(AppIcons.flag),

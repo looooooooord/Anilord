@@ -8,6 +8,7 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/utils/preferences.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
@@ -29,6 +30,8 @@ Future<ProviderContainer> _pumpApp(
   List<dynamic> overrides = const <dynamic>[],
   Size size = const Size(900, 420),
 }) async {
+  // A new app per test: clear any popup queue left by the previous test.
+  AppSheets.debugResetQueue();
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   tester.view.physicalSize = size;
@@ -154,18 +157,21 @@ void main() {
     expect(sheet.top, greaterThanOrEqualTo(0));
     expect(sheet.bottom, lessThanOrEqualTo(360));
     final Iterable<Material> materials = tester.widgetList<Material>(
-      find.descendant(
-        of: find.byType(Sheet),
-        matching: find.byType(Material),
-      ),
+      find.descendant(of: find.byType(Sheet), matching: find.byType(Material)),
     );
     expect(
       materials.any((Material m) => m.color != null && m.color != Colors.black),
       isTrue,
     );
 
+    await tester.ensureVisible(find.text('سيرفر 2'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('سيرفر 2'));
+    await tester.ensureVisible(find.text('1.5×'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('1.5×'));
+    await tester.ensureVisible(find.text('جودة تلقائية ذكية').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('جودة تلقائية ذكية').first);
     await tester.pump();
     expect(calls, containsAll(<String>['server:1', 'speed:1.5', 'auto:true']));
@@ -265,10 +271,15 @@ void main() {
 
     expect(find.text('الحلقات'), findsOneWidget);
     expect(find.text('تمت المشاهدة'), findsOneWidget);
-    expect(find.text('جارٍ المشاهدة'), findsOneWidget);
     expect(find.text('الحالية'), findsOneWidget);
     expect(find.text('كل المواسم'), findsOneWidget);
     expect(find.text('الموسم 2'), findsOneWidget);
+    // The third episode is in season 2; filter to it and check its status.
+    await tester.tap(find.text('الموسم 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('جارٍ المشاهدة'), findsOneWidget);
+    await tester.tap(find.text('كل المواسم'));
+    await tester.pumpAndSettle();
 
     // Jump to episode 3, then open it.
     await tester.enterText(find.byType(TextField), '3');
@@ -289,10 +300,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: Center(
-            child: PlayerCenterControl(
-              state: state,
-              onTap: () => taps++,
-            ),
+            child: PlayerCenterControl(state: state, onTap: () => taps++),
           ),
         ),
       ),
@@ -325,9 +333,7 @@ void main() {
       },
       setUiMode: (SystemUiMode mode) async => calls.add(mode.name),
     );
-    await tester.pumpWidget(
-      MaterialApp(home: _ChromeHarness(chrome: chrome)),
-    );
+    await tester.pumpWidget(MaterialApp(home: _ChromeHarness(chrome: chrome)));
     await tester.pump();
     expect(calls, contains('landscapeLeft,landscapeRight'));
     await chrome.lock(DeviceOrientation.landscapeLeft);

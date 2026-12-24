@@ -706,6 +706,50 @@ class ContentCache {
     await _saveIndex();
   }
 
+  /// Drops memory and disk entries whose namespace is `source:<token>` or
+  /// whose key contains [token]. Used by the one-time cleanup after a source
+  /// is removed, without touching the user's library, progress or downloads.
+  Future<void> purgeContaining(String token) async {
+    if (token.isEmpty) return;
+    final String sourceNamespace = 'source:$token';
+    final List<String> memoryKeys = <String>[
+      for (final String key in _memory.keys)
+        if (key.startsWith('$sourceNamespace\u0000') || key.contains(token))
+          key,
+    ];
+    for (final String key in memoryKeys) {
+      final _MemoryEntry? removed = _memory.remove(key);
+      if (removed != null) _memoryBytes -= removed.bytes;
+    }
+    if (_memoryBytes < 0) _memoryBytes = 0;
+    await _ensureIndex();
+    final Directory? root = await _root();
+    if (root == null) return;
+    final List<String> indexKeys = <String>[
+      for (final MapEntry<String, _DiskMeta> entry in _index.entries)
+        if (entry.value.namespace == sourceNamespace ||
+            entry.value.namespace.contains(token) ||
+            entry.value.key.contains(token))
+          entry.key,
+    ];
+    for (final String key in indexKeys) {
+      final _DiskMeta? meta = _index.remove(key);
+      if (meta == null) continue;
+      _diskPayloadBytes -= meta.bytes;
+      if (_diskPayloadBytes < 0) _diskPayloadBytes = 0;
+      try {
+        final File file = File('${root.path}/${meta.file}');
+        if (await file.exists()) await file.delete();
+      } on Object {
+        // Skip a locked file; the entry is gone from the index.
+      }
+    }
+    if (indexKeys.isNotEmpty) {
+      _dirty = true;
+      await _saveIndex();
+    }
+  }
+
   /// Clears memory immediately (sync, safe from dispose) and disk in the
   /// background. Returns the bytes cleared on disk when awaited.
   Future<int> clearAllAndMeasure() async {

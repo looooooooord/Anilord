@@ -140,6 +140,9 @@ jobs:
       - name: Design-token guard
         run: python3 tools/check_design_tokens.py
 
+      - name: Removed-source guard
+        run: python3 tools/check_removed_source.py
+
       - name: Test
         shell: bash
         run: |

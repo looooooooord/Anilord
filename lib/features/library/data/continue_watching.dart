@@ -94,7 +94,13 @@ class ContinueWatchingController
     final Map<String, WatchProgress> latest = <String, WatchProgress>{};
     for (final WatchProgress item in progress) {
       if (_hidden.contains(item.animeRef.opaque)) continue;
-      if (!visible.contains(item.animeRef.sourceId)) continue;
+      // A catalogue dropped from the app still shows its saved progress with
+      // an «غير متاح» badge; catalogues merely disabled by the content choice
+      // stay hidden as before.
+      if (!visible.contains(item.animeRef.sourceId) &&
+          isAvailableSourceId(item.animeRef.sourceId)) {
+        continue;
+      }
       if (!gate.allows(genres: const <String>[], title: item.animeTitle)) {
         continue;
       }

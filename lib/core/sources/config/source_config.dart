@@ -113,7 +113,6 @@ class SourceConfig {
     sources: <String, SourceOverride>{
       'catalogue': SourceOverride(),
       'cartoon-sp': SourceOverride(baseUrl: 'https://cartoony.net'),
-      'cartoon-tg': SourceOverride(baseUrl: 'https://cartoony.net'),
     },
   );
 

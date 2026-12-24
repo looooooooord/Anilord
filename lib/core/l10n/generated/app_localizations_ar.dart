@@ -1647,7 +1647,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get contentDubbed => 'أنمي مدبلج';
 
   @override
-  String get contentCartoons => 'كرتون وكرتون الطفولة';
+  String get contentUnavailable => 'غير متاح';
+
+  @override
+  String get detailsUnavailableTitle => 'هذا العمل لم يعد متاحاً';
+
+  @override
+  String get detailsUnavailableBody =>
+      'بقي في مكتبتك وسجلك، لكنه لم يعد متوفراً للمشاهدة.';
+
+  @override
+  String get sourceHealthTitle => 'فحص المصادر';
+
+  @override
+  String get sourceHealthRun => 'تشغيل الفحص';
+
+  @override
+  String get sourceHealthCopy => 'نسخ التقرير';
+
+  @override
+  String get sourceHealthCopied => 'تم نسخ التقرير';
+
+  @override
+  String get sourceHealthEmpty => 'شغّل الفحص أولاً.';
+
+  @override
+  String get sourceHealthHint =>
+      'فحص سريع لكل مصدر مع الزمن والنتيجة. لا يحتوي التقرير على بيانات شخصية.';
 
   @override
   String get privacyTitle => 'الخصوصية والأمان';

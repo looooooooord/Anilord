@@ -306,7 +306,6 @@ void main() {
       );
       expect(narrowed.isEnabled('catalogue'), isTrue);
       expect(narrowed.isEnabled('cartoon-sp'), isFalse);
-      expect(narrowed.isEnabled('cartoon-tg'), isFalse);
       // No stored choice means every catalogue, never an empty feed.
       final ContentPreferences stored = ContentPreferences.fromStored(null);
       expect(stored.kinds, ContentKind.values.toSet());

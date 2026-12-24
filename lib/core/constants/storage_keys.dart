@@ -67,4 +67,7 @@ abstract final class StorageKeys {
 
   /// The titles the last session's suggestions opened with.
   static const String suggestionsHistory = 'explore.suggestionsHistory';
+
+  /// Set after the one-time cleanup of the removed catalogue's local data.
+  static const String removedSourceCleanup = 'migration.removedSourceV1';
 }

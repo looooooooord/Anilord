@@ -8,6 +8,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/notifications/presentation/notifications_diagnostics_screen.dart';
+import 'package:anilord/features/settings/presentation/widgets/source_health_screen.dart';
 import 'package:anilord/features/settings/presentation/widgets/sync_diagnostics_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -74,6 +75,16 @@ class _DiagnosticsActions extends StatelessWidget {
     );
   }
 
+  void _openSourceHealth(BuildContext context) {
+    unawaited(
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (BuildContext context) => const SourceHealthScreen(),
+        ),
+      ),
+    );
+  }
+
   void _openNotifications(BuildContext context) {
     unawaited(
       Navigator.of(context, rootNavigator: true).push(
@@ -103,6 +114,12 @@ class _DiagnosticsActions extends StatelessWidget {
           icon: AppIcons.bell,
           label: l10n.notificationsTitle,
           onTap: () => _openNotifications(context),
+        ),
+        _row(
+          context,
+          icon: AppIcons.shieldChevron,
+          label: l10n.sourceHealthTitle,
+          onTap: () => _openSourceHealth(context),
         ),
         _row(
           context,

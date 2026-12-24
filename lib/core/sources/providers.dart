@@ -39,9 +39,8 @@ AnimeRepository buildAnimeRepository({
     sources.add(CatalogueSource(index, firestore, extraction));
   }
 
-  void addCartoon(String id, CartoonCatalogue catalogue) {
-    if (!config.isEnabled(id)) return;
-    final SourceOverride? override = config.overrideFor(id);
+  if (config.isEnabled('cartoon-sp')) {
+    final SourceOverride? override = config.overrideFor('cartoon-sp');
     final List<String> bases = <String>[
       if (override?.baseUrl != null) override!.baseUrl!,
       ...?override?.mirrors,
@@ -53,15 +52,11 @@ AnimeRepository buildAnimeRepository({
     sources.add(
       CartoonSource(
         SourceHttp.textClient(headers: headers),
-        catalogue: catalogue,
         bases: bases,
         headers: headers,
       ),
     );
   }
-
-  addCartoon('cartoon-sp', CartoonCatalogue.spaceToonGo);
-  addCartoon('cartoon-tg', CartoonCatalogue.classic);
 
   return AnimeRepository(
     sources: List<AnimeSource>.unmodifiable(sources),

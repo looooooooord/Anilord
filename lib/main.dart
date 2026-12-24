@@ -5,6 +5,7 @@ import 'package:anilord/app.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/settings/removed_source_migration.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/startup/app_bootstrap.dart';
@@ -110,6 +111,14 @@ Future<void> main() async {
     startup.firstFrame();
     // Binding the cover placeholder detector is cheap and synchronous.
     CoverPlaceholderDetector.instance.bind(preferences);
+    unawaited(
+      runRemovedSourceCleanup(
+        preferences: preferences,
+        purgeCache: (String sourceId) => container
+            .read(animeRepositoryProvider)
+            .purgeSourceCache(sourceId),
+      ),
+    );
     unawaited(_afterFirstFrame(preferences, startup, container));
   });
 }

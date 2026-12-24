@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -151,8 +152,8 @@ class _VoiceSearchButtonState extends State<VoiceSearchButton> {
 
   void _showPermissionSheet() {
     final AppLocalizations l10n = AppLocalizations.of(context);
-    showModalBottomSheet<void>(
-      context: context,
+    AppSheets.raw<void>(
+      context,
       builder: (BuildContext ctx) => Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
@@ -166,6 +167,9 @@ class _VoiceSearchButtonState extends State<VoiceSearchButton> {
             const SizedBox(height: AppSpacing.md),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, AppSizes.buttonHeight),
+              ),
               child: Text(l10n.voiceOpenSettings),
             ),
           ],

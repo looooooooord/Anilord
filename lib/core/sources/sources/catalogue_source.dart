@@ -54,10 +54,22 @@ class CatalogueSource implements AnimeSource {
   FilterCapabilities get filterCapabilities =>
       const FilterCapabilities(genres: true, sort: true);
 
+  /// Episode stills this catalogue serves instead of real episode artwork.
+  static const List<String> _episodePlaceholders = <String>[
+    'episode-placeholder',
+    'no_episode',
+    'noepisode',
+    'default-episode',
+  ];
+
   @override
   bool isRealCover(String? url) {
     final String clean = url?.trim() ?? '';
     if (clean.isEmpty) return false;
+    final String lower = clean.toLowerCase();
+    for (final String pattern in _episodePlaceholders) {
+      if (lower.contains(pattern)) return false;
+    }
     return !CoverPlaceholderDetector.instance.isKnownBad(clean, sourceId: id);
   }
 

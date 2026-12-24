@@ -136,80 +136,7 @@ void main() {
     );
   });
 
-  group('Cartoon classic adapter parsing from fixtures', () {
-    test(
-      'latest enriches genres, rating and cover from the catalogue',
-      () async {
-        final Map<String, Object?> routes = <String, Object?>{
-          '/api/tvshows': <Map<String, Object?>>[
-            <String, Object?>{
-              'id': 5,
-              'title': 'كرتون',
-              'poster_cover': 'poster.jpg',
-              'category': 'كرتون',
-              'rating': 4.5,
-            },
-          ],
-          '/api/recentEpisodes': <Map<String, Object?>>[
-            <String, Object?>{
-              'id': 55,
-              'tv_series_id': 5,
-              'name': 'كرتون',
-              'number': 3,
-              'cover_full_path': '/uploads/thumb.jpg',
-              'created_at': '2026-12-20T10:00:00Z',
-            },
-          ],
-        };
-        final CartoonSource source = CartoonSource(
-          _dio(routes),
-          catalogue: CartoonCatalogue.classic,
-          bases: const <String>['https://fixture.test'],
-        );
-        final result = await source.getLatestEpisodes(0);
-        expect(result.items, hasLength(1));
-        final LatestEpisode item = result.items.single;
-        expect(item.episodeNumber, 3);
-        expect(item.coverUrl, 'https://fixture.test/uploads/thumb.jpg');
-        expect(item.genres, isNotEmpty);
-        expect(item.rating, 9);
-        expect(item.releasedAt, isNotNull);
-        expect(await source.getLatestEpisodes(1), isEmpty);
-      },
-    );
-
-    test('episodes unwrap an envelope and normalize relative images', () async {
-      final Map<String, Object?> routes = <String, Object?>{
-        '/api/tvshows': <Map<String, Object?>>[
-          <String, Object?>{'id': 5, 'title': 'كرتون'},
-        ],
-        '/api/episodes': <String, Object?>{
-          'episodes': <Map<String, Object?>>[
-            <String, Object?>{
-              'id': 'e2',
-              'order_id': 2,
-              'title': 'الحلقة 2',
-              'thumbnail': 'thumb2.jpg',
-            },
-          ],
-        },
-      };
-      final CartoonSource source = CartoonSource(
-        _dio(routes),
-        catalogue: CartoonCatalogue.classic,
-        bases: const <String>['https://fixture.test'],
-      );
-      final episodes = await source.getEpisodes(
-        const AnimeRef(sourceId: 'cartoon-tg', key: 'ctg:5', path: 'ctg:5'),
-      );
-      expect(episodes, hasLength(1));
-      expect(episodes.single.number, 2);
-      expect(
-        episodes.single.thumbnailUrl,
-        'https://fixture.test/assets/img/thumbnails/thumb2.jpg',
-      );
-    });
-
+  group('Dubbed adapter parsing from fixtures', () {
     test(
       'space catalogue unwraps list envelopes, covers and movie flag',
       () async {
@@ -238,7 +165,6 @@ void main() {
         };
         final CartoonSource source = CartoonSource(
           _dio(routes),
-          catalogue: CartoonCatalogue.spaceToonGo,
           bases: const <String>['https://fixture.test'],
         );
         final latest = await source.getLatestEpisodes(0);
@@ -275,7 +201,6 @@ void main() {
       };
       final CartoonSource source = CartoonSource(
         _dio(routes),
-        catalogue: CartoonCatalogue.spaceToonGo,
         bases: const <String>['https://fixture.test'],
       );
       final latest = await source.getLatestEpisodes(0);
@@ -295,15 +220,30 @@ void main() {
           .sourceIds,
       <String>{'cartoon-sp'},
     );
-    expect(
-      const ContentPreferences(kinds: <ContentKind>{ContentKind.cartoons})
-          .sourceIds,
-      <String>{'cartoon-tg'},
-    );
     expect(const ContentPreferences.all().sourceIds, <String>{
       'catalogue',
       'cartoon-sp',
-      'cartoon-tg',
     });
+    expect(ContentKind.values.map((ContentKind k) => k.name).toSet(), <String>{
+      'anime',
+      'dubbed',
+    });
+    // A legacy saved value with the removed option falls back to «الكل».
+    for (final Object? legacy in <Object?>[
+      '["cartoons"]',
+      '["anime","cartoons"]',
+      '["future"]',
+      '[]',
+      'not-json',
+    ]) {
+      expect(
+        ContentPreferences.fromStored(legacy as String?).kinds,
+        ContentKind.values.toSet(),
+      );
+    }
+    expect(
+      ContentPreferences.fromStored('["anime"]').kinds,
+      <ContentKind>{ContentKind.anime},
+    );
   });
 }

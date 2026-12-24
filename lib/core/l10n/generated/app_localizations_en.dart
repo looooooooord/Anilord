@@ -1628,7 +1628,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentDubbed => 'Dubbed anime';
 
   @override
-  String get contentCartoons => 'Cartoons and classics';
+  String get contentUnavailable => 'Unavailable';
+
+  @override
+  String get detailsUnavailableTitle => 'This title is no longer available';
+
+  @override
+  String get detailsUnavailableBody =>
+      'It stays in your library and history, but it is no longer available to watch.';
+
+  @override
+  String get sourceHealthTitle => 'Source check';
+
+  @override
+  String get sourceHealthRun => 'Run check';
+
+  @override
+  String get sourceHealthCopy => 'Copy report';
+
+  @override
+  String get sourceHealthCopied => 'Report copied';
+
+  @override
+  String get sourceHealthEmpty => 'Run the check first.';
+
+  @override
+  String get sourceHealthHint =>
+      'A quick check per source with timing and result. The report holds no personal data.';
 
   @override
   String get privacyTitle => 'Privacy and security';

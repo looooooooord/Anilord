@@ -23,8 +23,8 @@ class CoverPlaceholderDetector {
 
   static final CoverPlaceholderDetector instance = CoverPlaceholderDetector._();
 
-  /// URL fragments that never point at a real cover, per source id. The key
-  /// `*` applies to every source.
+  /// URL fragments that never point at a real cover. Source-specific fragments
+  /// live inside each adapter's [AnimeSource.isRealCover].
   static const Map<String, List<String>> knownPatterns = <String, List<String>>{
     '*': <String>[
       'placeholder',
@@ -50,20 +50,6 @@ class CoverPlaceholderDetector {
       'not-found.',
       'notfound.',
       'unavailable.',
-    ],
-    // A catalogue that publishes episode stills on its image host.
-    'catalogue': <String>[
-      'episode-placeholder',
-      'no_episode',
-      'noepisode',
-      'default-episode',
-    ],
-    // Cartoon catalogues that reuse one shared thumbnail for every episode.
-    'cartoon': <String>[
-      'thumbnails/default',
-      'thumbnails/blank',
-      'thumbnails/no-thumb',
-      'thumbnails/nothumb',
     ],
   };
 
@@ -116,12 +102,6 @@ class CoverPlaceholderDetector {
     final String lower = clean.toLowerCase();
     for (final String pattern in knownPatterns['*']!) {
       if (lower.contains(pattern)) return true;
-    }
-    final String? family = _familyOf(sourceId);
-    if (family != null) {
-      for (final String pattern in knownPatterns[family]!) {
-        if (lower.contains(pattern)) return true;
-      }
     }
     return false;
   }
@@ -258,11 +238,4 @@ class CoverPlaceholderDetector {
   };
 
   String _clean(String? url) => url == null ? '' : url.trim();
-
-  String? _familyOf(String? sourceId) {
-    if (sourceId == null) return null;
-    if (sourceId.startsWith('cartoon-')) return 'cartoon';
-    if (sourceId.startsWith('catalogue')) return 'catalogue';
-    return null;
-  }
 }

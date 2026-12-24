@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_button.dart';
@@ -12,6 +10,22 @@ import 'package:smooth_sheets/smooth_sheets.dart';
 /// the screen edges above the navigation bar, a centred dialog for short
 /// questions, and a menu that grows out of the control that opened it.
 abstract final class AppSheets {
+  /// Serialises popup opening so two popups are never stacked: a second
+  /// request waits for the first popup to close.
+  static Future<void> _queue = Future<void>.value();
+
+  /// Clears a pending queue between tests so one test cannot block the next.
+  @visibleForTesting
+  static void debugResetQueue() {
+    _queue = Future<void>.value();
+  }
+
+  static Future<T?> _serial<T>(Future<T?> Function() open) {
+    final Future<T?> result = _queue.then((_) => open());
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   /// The raised surface of every popup: never the page colour, so a sheet or a
   /// dialog reads as floating above the page instead of touching it.
   static Color surfaceColor(ThemeData theme) {
@@ -58,22 +72,25 @@ abstract final class AppSheets {
     bool dismissible = true,
     bool showHeader = true,
   }) {
-    final ThemeData theme = Theme.of(context);
-    return Navigator.of(context, rootNavigator: true).push<T>(
-      AppSheetRoute<T>(
-        barrierDismissible: dismissible,
-        builder: (BuildContext sheetContext) => _AppSheetSurface(
-          title: title,
-          subtitle: subtitle,
-          body: body,
-          footer: footer,
-          scrollable: scrollable,
-          showHeader: showHeader,
-          theme: theme,
-          children: children,
+    return _serial<T>(() {
+      if (!context.mounted) return Future<T?>.value();
+      final ThemeData theme = Theme.of(context);
+      return Navigator.of(context, rootNavigator: true).push<T>(
+        AppSheetRoute<T>(
+          barrierDismissible: dismissible,
+          builder: (BuildContext sheetContext) => _AppSheetSurface(
+            title: title,
+            subtitle: subtitle,
+            body: body,
+            footer: footer,
+            scrollable: scrollable,
+            showHeader: showHeader,
+            theme: theme,
+            children: children,
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   /// The same sheet for content that brings its own header: it still floats,
@@ -83,22 +100,25 @@ abstract final class AppSheets {
     required WidgetBuilder builder,
     bool dismissible = true,
   }) {
-    final ThemeData theme = Theme.of(context);
-    return Navigator.of(context, rootNavigator: true).push<T>(
-      AppSheetRoute<T>(
-        barrierDismissible: dismissible,
-        builder: (BuildContext sheetContext) => _AppSheetSurface(
-          title: '',
-          subtitle: null,
-          body: Builder(builder: builder),
-          footer: null,
-          scrollable: false,
-          showHeader: false,
-          theme: theme,
-          children: const <Widget>[],
+    return _serial<T>(() {
+      if (!context.mounted) return Future<T?>.value();
+      final ThemeData theme = Theme.of(context);
+      return Navigator.of(context, rootNavigator: true).push<T>(
+        AppSheetRoute<T>(
+          barrierDismissible: dismissible,
+          builder: (BuildContext sheetContext) => _AppSheetSurface(
+            title: '',
+            subtitle: null,
+            body: Builder(builder: builder),
+            footer: null,
+            scrollable: false,
+            showHeader: false,
+            theme: theme,
+            children: const <Widget>[],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   /// The same floating surface, centred on the screen instead of docked to the
@@ -108,65 +128,74 @@ abstract final class AppSheets {
     required WidgetBuilder builder,
     bool dismissible = true,
   }) {
-    final ThemeData theme = Theme.of(context);
-    return showGeneralDialog<T>(
-      context: context,
-      useRootNavigator: true,
-      barrierDismissible: dismissible,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: AppColors.mediaScrim.withValues(
-        alpha: AppMotion.sheetBarrierAlpha,
-      ),
-      transitionDuration: AppDurations.dialog,
-      pageBuilder:
-          (
-            BuildContext dialogContext,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-          ) {
-            return PopScope(
-              canPop: dismissible,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: AppBreakpoints.dialogMaxWidth,
-                    ),
-                    child: Material(
-                      color: AppSheets.surfaceColor(theme),
-                      elevation: AppSheets.surfaceElevation(theme),
-                      shadowColor: AppColors.mediaScrim.withValues(
-                        alpha: AppMotion.sheetShadowAlpha,
+    return _serial<T>(() {
+      if (!context.mounted) return Future<T?>.value();
+      final ThemeData theme = Theme.of(context);
+      return showGeneralDialog<T>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: dismissible,
+        barrierLabel: MaterialLocalizations.of(context)
+            .modalBarrierDismissLabel,
+        barrierColor: AppColors.mediaScrim.withValues(
+          alpha: AppMotion.sheetBarrierAlpha,
+        ),
+        transitionDuration: AppDurations.dialog,
+        pageBuilder:
+            (
+              BuildContext dialogContext,
+              Animation<double> animation,
+              Animation<double> secondaryAnimation,
+            ) {
+              return PopScope(
+                canPop: dismissible,
+                child: SafeArea(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppPopupRules.screenMargin),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: AppPopupRules.dialogMaxWidth,
+                          maxHeight:
+                              MediaQuery.sizeOf(context).height *
+                              AppPopupRules.dialogMaxHeightFactor,
+                        ),
+                        child: Material(
+                          color: AppSheets.surfaceColor(theme),
+                          elevation: AppSheets.surfaceElevation(theme),
+                          shadowColor: AppColors.mediaScrim.withValues(
+                            alpha: AppMotion.sheetShadowAlpha,
+                          ),
+                          shape: AppSheets.surfaceShape(theme),
+                          clipBehavior: Clip.antiAlias,
+                          child: Builder(builder: builder),
+                        ),
                       ),
-                      shape: AppSheets.surfaceShape(theme),
-                      clipBehavior: Clip.antiAlias,
-                      child: Builder(builder: builder),
                     ),
                   ),
                 ),
+              );
+            },
+        transitionBuilder:
+            (
+              BuildContext context,
+              Animation<double> animation,
+              Animation<double> secondaryAnimation,
+              Widget child,
+            ) => FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: AppCurves.standard,
               ),
-            );
-          },
-      transitionBuilder:
-          (
-            BuildContext context,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-            Widget child,
-          ) => FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: AppCurves.standard,
-            ),
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.94, end: 1).animate(
-                CurvedAnimation(parent: animation, curve: AppCurves.standard),
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.94, end: 1).animate(
+                  CurvedAnimation(parent: animation, curve: AppCurves.standard),
+                ),
+                child: child,
               ),
-              child: child,
             ),
-          ),
-    );
+      );
+    });
   }
 
   /// A centred dialog for a short question and its answer.
@@ -182,134 +211,139 @@ abstract final class AppSheets {
     bool destructive = false,
     bool dismissible = true,
   }) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    return showGeneralDialog<T>(
-      context: context,
-      useRootNavigator: true,
-      barrierDismissible: dismissible,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: AppColors.mediaScrim.withValues(
-        alpha: AppMotion.sheetBarrierAlpha,
-      ),
-      transitionDuration: AppDurations.dialog,
-      pageBuilder:
-          (
-            BuildContext dialogContext,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-          ) {
-            return PopScope(
-              canPop: dismissible,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: AppBreakpoints.dialogMaxWidth,
-                    ),
-                    child: Material(
-                      color: AppSheets.surfaceColor(theme),
-                      elevation: AppSheets.surfaceElevation(theme),
-                      shadowColor: AppColors.mediaScrim.withValues(
-                        alpha: AppMotion.sheetShadowAlpha,
-                      ),
-                      shape: AppSheets.surfaceShape(theme),
-                      clipBehavior: Clip.antiAlias,
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          AppSpacing.xl,
-                          AppSpacing.xl,
-                          AppSpacing.xl,
-                          AppSpacing.md,
+    return _serial<T>(() {
+      if (!context.mounted) return Future<T?>.value();
+      final ThemeData theme = Theme.of(context);
+      final ColorScheme scheme = theme.colorScheme;
+      return showGeneralDialog<T>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: dismissible,
+        barrierLabel: MaterialLocalizations.of(context)
+            .modalBarrierDismissLabel,
+        barrierColor: AppColors.mediaScrim.withValues(
+          alpha: AppMotion.sheetBarrierAlpha,
+        ),
+        transitionDuration: AppDurations.dialog,
+        pageBuilder:
+            (
+              BuildContext dialogContext,
+              Animation<double> animation,
+              Animation<double> secondaryAnimation,
+            ) {
+              return PopScope(
+                canPop: dismissible,
+                child: SafeArea(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppPopupRules.screenMargin),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: AppPopupRules.dialogMaxWidth,
+                          maxHeight:
+                              MediaQuery.sizeOf(context).height *
+                              AppPopupRules.dialogMaxHeightFactor,
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            Text(
-                              title,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                        child: Material(
+                          color: AppSheets.surfaceColor(theme),
+                          elevation: AppSheets.surfaceElevation(theme),
+                          shadowColor: AppColors.mediaScrim.withValues(
+                            alpha: AppMotion.sheetShadowAlpha,
+                          ),
+                          shape: AppSheets.surfaceShape(theme),
+                          clipBehavior: Clip.antiAlias,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              AppPopupRules.dialogPadding,
+                              AppPopupRules.dialogPadding,
+                              AppPopupRules.dialogPadding,
+                              AppSpacing.md,
                             ),
-                            if (message != null &&
-                                message.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                message,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ],
-                            if (content != null) ...<Widget>[
-                              const SizedBox(height: AppSpacing.md),
-                              content,
-                            ],
-                            const SizedBox(height: AppSpacing.lg),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
-                                if (secondaryLabel != null)
-                                  AppButton(
-                                    label: secondaryLabel,
-                                    variant: AppButtonVariant.text,
-                                    compact: true,
-                                    onPressed: () =>
-                                        Navigator.of(dialogContext)
-                                            .pop<T>(secondaryValue),
+                                Text(
+                                  title,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                if (secondaryLabel != null)
-                                  const SizedBox(width: AppSpacing.xs),
-                                Flexible(
-                                  child: AppButton(
-                                    label: primaryLabel,
-                                    variant: destructive
-                                        ? AppButtonVariant.destructive
-                                        : AppButtonVariant.primary,
-                                    compact: true,
-                                    onPressed: () =>
-                                        Navigator.of(dialogContext)
-                                            .pop<T>(primaryValue),
+                                ),
+                                if (message != null &&
+                                    message.isNotEmpty) ...<Widget>[
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    message,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      height: 1.5,
+                                    ),
                                   ),
+                                ],
+                                if (content != null) ...<Widget>[
+                                  const SizedBox(height: AppSpacing.md),
+                                  content,
+                                ],
+                                const SizedBox(height: AppSpacing.lg),
+                                Wrap(
+                                  alignment: WrapAlignment.end,
+                                  spacing: AppPopupRules.buttonSpacing,
+                                  runSpacing: AppPopupRules.buttonSpacing,
+                                  children: <Widget>[
+                                    if (secondaryLabel != null)
+                                      AppButton(
+                                        label: secondaryLabel,
+                                        variant: AppButtonVariant.text,
+                                        onPressed: () =>
+                                            Navigator.of(dialogContext)
+                                                .pop<T>(secondaryValue),
+                                      ),
+                                    AppButton(
+                                      label: primaryLabel,
+                                      variant: destructive
+                                          ? AppButtonVariant.destructive
+                                          : AppButtonVariant.primary,
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext)
+                                              .pop<T>(primaryValue),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            );
-          },
-      transitionBuilder:
-          (
-            BuildContext context,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-            Widget child,
-          ) {
-            final Animation<double> curved = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
-            return FadeTransition(
-              opacity: curved,
-              child: ScaleTransition(
-                scale: Tween<double>(
-                  begin: AppMotion.dialogScaleFrom,
-                  end: 1,
-                ).animate(curved),
-                child: child,
-              ),
-            );
-          },
-    );
+              );
+            },
+        transitionBuilder:
+            (
+              BuildContext context,
+              Animation<double> animation,
+              Animation<double> secondaryAnimation,
+              Widget child,
+            ) {
+              final Animation<double> curved = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
+              );
+              return FadeTransition(
+                opacity: curved,
+                child: ScaleTransition(
+                  scale: Tween<double>(
+                    begin: AppMotion.dialogScaleFrom,
+                    end: 1,
+                  ).animate(curved),
+                  child: child,
+                ),
+              );
+            },
+      );
+    });
   }
 }
 
@@ -330,29 +364,14 @@ class AppSheetRoute<T> extends ModalSheetRoute<T> {
            dismissalOffset: SheetOffset.proportionalToViewport(0.35),
          ),
          barrierBuilder: (ModalRoute<T> route, VoidCallback onDismiss) {
-           return Stack(
-             children: <Widget>[
-               Positioned.fill(
-                 child: IgnorePointer(
-                   child: BackdropFilter(
-                     filter: ImageFilter.blur(
-                       sigmaX: AppMotion.sheetBarrierBlur,
-                       sigmaY: AppMotion.sheetBarrierBlur,
-                     ),
-                     child: const SizedBox.expand(),
-                   ),
-                 ),
-               ),
-               Positioned.fill(
-                 child: ModalBarrier(
-                   color: AppColors.mediaScrim.withValues(
-                     alpha: AppMotion.sheetBarrierAlpha,
-                   ),
-                   dismissible: route.barrierDismissible,
-                   onDismiss: onDismiss,
-                 ),
-               ),
-             ],
+           // One plain translucent scrim: no BackdropFilter, which rendered
+           // black behind popups on some GPUs and hid the page below.
+           return ModalBarrier(
+             color: AppColors.mediaScrim.withValues(
+               alpha: AppMotion.sheetBarrierAlpha,
+             ),
+             dismissible: route.barrierDismissible,
+             onDismiss: onDismiss,
            );
          },
        );
@@ -466,6 +485,8 @@ class _AppSheetSurface extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),

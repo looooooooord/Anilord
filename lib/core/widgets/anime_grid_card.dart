@@ -1,3 +1,4 @@
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -8,6 +9,7 @@ import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
+import 'package:anilord/core/widgets/unavailable_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Three posters per row, each a 2:3 cover with its status and rating over it
@@ -94,6 +96,12 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
                         end: 0,
                         bottom: 0,
                         child: _RatingScrim(rating: anime.rating!),
+                      ),
+                    if (!isAvailableSourceId(anime.ref.sourceId))
+                      PositionedDirectional(
+                        start: AppSpacing.xs,
+                        bottom: anime.rating != null ? 24 : AppSpacing.xs,
+                        child: const UnavailableBadge(compact: true),
                       ),
                   ],
                 ),

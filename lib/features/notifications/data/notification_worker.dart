@@ -385,7 +385,12 @@ abstract final class NotificationRunner {
       return;
     }
 
-    final List<LatestEpisode> items = feed.items;
+    // A saved title from the removed catalogue is never checked for new
+    // episodes; the baseline cleanup removes its old keys once.
+    final List<LatestEpisode> items = <LatestEpisode>[
+      for (final LatestEpisode item in feed.items)
+        if (isAvailableSourceId(item.animeRef.sourceId)) item,
+    ];
     final FreshEpisodes selection = selectFreshEpisodes(
       items: items,
       seen: seen.keys,

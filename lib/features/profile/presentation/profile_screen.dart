@@ -136,26 +136,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     // Taken before the dialog opens: its own context is gone after the pop.
     final GoRouter router = GoRouter.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(l10n.guestSyncPromptTitle),
-        content: Text(l10n.guestSyncPromptBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              router.push(AppRoutes.register);
-            },
-            child: Text(l10n.registerAction),
-          ),
-        ],
-      ),
+    final bool? register = await AppSheets.dialog<bool>(
+      context,
+      title: l10n.guestSyncPromptTitle,
+      message: l10n.guestSyncPromptBody,
+      secondaryLabel: l10n.cancel,
+      secondaryValue: false,
+      primaryLabel: l10n.registerAction,
+      primaryValue: true,
     );
+    if (register == true) unawaited(router.push(AppRoutes.register));
   }
 
   void _message(String text) {
@@ -678,10 +668,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (!mounted) return;
     // A blocking progress dialog: the account, its data and the handle are
     // removed in a batch, and the dialog stays until it finishes.
-    await showDialog<void>(
-      context: context,
-      useRootNavigator: true,
-      barrierDismissible: false,
+    await AppSheets.centered<void>(
+      context,
+      dismissible: false,
       builder: (BuildContext dialogContext) => _DeleteProgressDialog(
         l10n: l10n,
         action: () => ref.read(authControllerProvider.notifier).deleteAccount(),

@@ -2972,11 +2972,59 @@ abstract class AppLocalizations {
   /// **'أنمي مدبلج'**
   String get contentDubbed;
 
-  /// No description provided for @contentCartoons.
+  /// No description provided for @contentUnavailable.
   ///
   /// In ar, this message translates to:
-  /// **'كرتون وكرتون الطفولة'**
-  String get contentCartoons;
+  /// **'غير متاح'**
+  String get contentUnavailable;
+
+  /// No description provided for @detailsUnavailableTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا العمل لم يعد متاحاً'**
+  String get detailsUnavailableTitle;
+
+  /// No description provided for @detailsUnavailableBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'بقي في مكتبتك وسجلك، لكنه لم يعد متوفراً للمشاهدة.'**
+  String get detailsUnavailableBody;
+
+  /// No description provided for @sourceHealthTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'فحص المصادر'**
+  String get sourceHealthTitle;
+
+  /// No description provided for @sourceHealthRun.
+  ///
+  /// In ar, this message translates to:
+  /// **'تشغيل الفحص'**
+  String get sourceHealthRun;
+
+  /// No description provided for @sourceHealthCopy.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ التقرير'**
+  String get sourceHealthCopy;
+
+  /// No description provided for @sourceHealthCopied.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم نسخ التقرير'**
+  String get sourceHealthCopied;
+
+  /// No description provided for @sourceHealthEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'شغّل الفحص أولاً.'**
+  String get sourceHealthEmpty;
+
+  /// No description provided for @sourceHealthHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'فحص سريع لكل مصدر مع الزمن والنتيجة. لا يحتوي التقرير على بيانات شخصية.'**
+  String get sourceHealthHint;
 
   /// No description provided for @privacyTitle.
   ///

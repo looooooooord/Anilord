@@ -1,6 +1,7 @@
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
@@ -17,6 +18,7 @@ import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
+import 'package:anilord/core/widgets/unavailable_badge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -286,6 +288,10 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
           ),
         );
       case AnimeCardVariant.anime:
+        final AnimeSummary? anime = widget.anime;
+        if (anime != null && !isAvailableSourceId(anime.ref.sourceId)) {
+          return const UnavailableBadge();
+        }
         return AnimeStatusPill(
           status: widget.badge.status ?? AnimeStatus.unknown,
         );

@@ -64,8 +64,6 @@ abstract final class ProblemReportSchema {
         return 1;
       case 'cartoon-sp':
         return 2;
-      case 'cartoon-tg':
-        return 3;
       default:
         return 1;
     }

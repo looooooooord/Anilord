@@ -85,8 +85,27 @@ abstract final class AppBreakpoints {
 
   /// The widest a centred dialog, sheet or toast may grow.
   static const double dialogMaxWidth = 400;
-  static const double sheetMaxWidth = 560;
+  static const double sheetMaxWidth = 420;
   static const double toastMaxWidth = 520;
+}
+
+/// Sizing rules for every popup: sheets, dialogs and centred surfaces.
+/// One place for widths, margins, paddings, row and button heights.
+abstract final class AppPopupRules {
+  static const double dialogMaxWidth = AppBreakpoints.dialogMaxWidth;
+  static const double sheetMaxWidth = AppBreakpoints.sheetMaxWidth;
+  static const double screenMargin = AppMotion.sheetMargin;
+  static const double dialogPadding = AppSpacing.xl;
+  static const double sheetPadding = AppSpacing.lg;
+  static const double sheetHeaderPadding = AppSpacing.sm;
+  static const double rowMinHeight = AppSizes.listItemHeight;
+  static const double touchTarget = AppSizes.touchTarget;
+  static const double buttonHeight = AppSizes.buttonHeight;
+  static const double buttonSpacing = AppSpacing.xs;
+  static const double maxHeightFactor = AppMotion.sheetMaxHeightFactor;
+  static const double dialogMaxHeightFactor = 0.85;
+  static const double radius = AppRadii.sheet;
+  static const double iconSize = AppSizes.iconMedium;
 }
 
 /// Motion durations. Default curve for every animation is [AppCurves.standard].

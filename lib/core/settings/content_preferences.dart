@@ -12,13 +12,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// the mapping never leaves this file.
 enum ContentKind {
   anime(sourceId: 'catalogue'),
-  dubbed(sourceId: 'cartoon-sp'),
-  cartoons(sourceId: 'cartoon-tg');
+  dubbed(sourceId: 'cartoon-sp');
 
   const ContentKind({required this.sourceId});
 
   final String sourceId;
 }
+
+/// The catalogue ids the app still ships. Records saved with any other id
+/// stay in the user's data, but are shown as no longer available.
+const Set<String> kAvailableSourceIds = <String>{'catalogue', 'cartoon-sp'};
+
+bool isAvailableSourceId(String? sourceId) =>
+    sourceId != null && kAvailableSourceIds.contains(sourceId);
 
 /// The chosen content kinds, at least one.
 @immutable
@@ -26,11 +32,7 @@ class ContentPreferences {
   const ContentPreferences({required this.kinds});
 
   const ContentPreferences.all()
-    : kinds = const <ContentKind>{
-        ContentKind.anime,
-        ContentKind.dubbed,
-        ContentKind.cartoons,
-      };
+    : kinds = const <ContentKind>{ContentKind.anime, ContentKind.dubbed};
 
   final Set<ContentKind> kinds;
 
@@ -47,28 +49,40 @@ class ContentPreferences {
     for (final ContentKind kind in kinds) kind.name,
   ];
 
-  /// Reads the stored content choice; a missing or corrupt value means «الكل».
+  /// Reads the stored content choice; a missing, corrupt or legacy value
+  /// (including a removed option or a future unknown option) means «الكل».
   static ContentPreferences fromStored(String? raw) {
     if (raw == null || raw.isEmpty) return const ContentPreferences.all();
     try {
       final Object? decoded = jsonDecode(raw);
-      if (decoded is List) {
-        final ContentPreferences value = ContentPreferences.fromJson(decoded);
-        return value.isEmpty ? const ContentPreferences.all() : value;
-      }
+      if (decoded is List) return ContentPreferences.fromJson(decoded);
     } on Object {
-      // The default keeps every catalogue available.
+      // The default keeps every available catalogue on.
     }
     return const ContentPreferences.all();
   }
 
+  /// Valid names keep their choice. Any empty, removed or unknown value maps
+  /// safely to «الكل» instead of crashing or showing an empty app.
   static ContentPreferences fromJson(List<Object?> names) {
-    final Set<ContentKind> kinds = <ContentKind>{
-      for (final Object? name in names)
-        for (final ContentKind kind in ContentKind.values)
-          if (kind.name == name) kind,
-    };
-    return ContentPreferences(kinds: kinds);
+    if (names.isEmpty) return const ContentPreferences.all();
+    final Set<ContentKind> kinds = <ContentKind>{};
+    for (final Object? name in names) {
+      ContentKind? match;
+      if (name is String) {
+        for (final ContentKind kind in ContentKind.values) {
+          if (kind.name == name) {
+            match = kind;
+            break;
+          }
+        }
+      }
+      if (match == null) return const ContentPreferences.all();
+      kinds.add(match);
+    }
+    return kinds.isEmpty
+        ? const ContentPreferences.all()
+        : ContentPreferences(kinds: kinds);
   }
 }
 

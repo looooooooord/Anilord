@@ -42,11 +42,7 @@ void main() {
   );
   final List<AnimeSource> sources = <AnimeSource>[
     CatalogueSource(index, firestore, extraction),
-    CartoonSource(
-      SourceHttp.textClient(),
-      catalogue: CartoonCatalogue.spaceToonGo,
-    ),
-    CartoonSource(SourceHttp.textClient(), catalogue: CartoonCatalogue.classic),
+    CartoonSource(SourceHttp.textClient()),
   ];
 
   test('measure every catalogue', () async {

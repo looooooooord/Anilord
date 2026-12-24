@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
+import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
@@ -15,6 +16,7 @@ import 'package:anilord/core/widgets/card_actions.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
+import 'package:anilord/core/widgets/unavailable_badge.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
@@ -808,13 +810,23 @@ class _Group extends ConsumerWidget {
                   ),
                 ),
               ),
-              title: Text(
-                anime.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+              title: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      anime.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (!isAvailableSourceId(anime.ref.sourceId)) ...<Widget>[
+                    const SizedBox(width: AppSpacing.xs),
+                    const UnavailableBadge(compact: true),
+                  ],
+                ],
               ),
               subtitle: Text(
                 l10n.downloadsGroupCount(
