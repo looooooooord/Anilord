@@ -33,12 +33,15 @@ class StateSwitcher extends StatelessWidget {
       alignment: alignment,
       child: AnimatedSwitcher(
         duration: effective,
-        switchInCurve: AppCurves.standard,
-        switchOutCurve: Curves.easeIn,
+        switchInCurve: const Interval(0.5, 1, curve: AppCurves.standard),
+        switchOutCurve: const Interval(0, 0.5, curve: Curves.easeIn),
         layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
           alignment: alignment,
+          clipBehavior: Clip.hardEdge,
           children: <Widget>[...previous, ?current],
         ),
+        transitionBuilder: (Widget child, Animation<double> animation) =>
+            FadeTransition(opacity: animation, child: child),
         child: child,
       ),
     );

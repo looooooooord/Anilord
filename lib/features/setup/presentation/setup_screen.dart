@@ -90,7 +90,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             // The same mark the splash shows, carried on the same stage: no
             // hero and no scale flight between the two screens.
             Image.asset(
-              'assets/branding/splash_mark.png',
+              'assets/branding/logo_mark.png',
               width: 64,
               height: 64,
               cacheWidth: 192,

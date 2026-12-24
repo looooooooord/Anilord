@@ -54,7 +54,7 @@ class _AppFooterState extends ConsumerState<AppFooter> {
           Opacity(
             opacity: 0.9,
             child: Image.asset(
-              'assets/branding/splash_mark.png',
+              'assets/branding/logo_mark.png',
               width: 48,
               height: 48,
               filterQuality: FilterQuality.high,

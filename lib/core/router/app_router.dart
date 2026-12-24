@@ -28,7 +28,7 @@ import 'package:anilord/features/profile/presentation/profile_screen.dart';
 import 'package:anilord/features/settings/presentation/legal_screens.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
 import 'package:anilord/features/setup/presentation/setup_screen.dart';
-import 'package:anilord/features/splash/presentation/splash_screen.dart';
+import 'package:anilord/features/entry/presentation/entry_screen.dart';
 import 'package:anilord/features/watch_stats/presentation/watch_stats_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -160,7 +160,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (BuildContext context, GoRouterState state) =>
             NoTransitionPage<void>(
               key: state.pageKey,
-              child: const SplashScreen(),
+              child: const EntryScreen(),
             ),
       ),
       GoRoute(
