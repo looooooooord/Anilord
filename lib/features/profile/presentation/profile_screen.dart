@@ -967,13 +967,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Stack(
               clipBehavior: Clip.none,
               children: <Widget>[
-                Hero(
-                  tag: 'profile-avatar',
-                  child: AppAvatar(
-                    avatarUrl: user.avatarUrl,
-                    displayName: user.displayName,
-                    size: 110,
-                  ),
+                AppAvatar(
+                  avatarUrl: user.avatarUrl,
+                  displayName: user.displayName,
+                  size: AppAvatar.profileSize,
                 ),
                 if (!guest)
                   PositionedDirectional(

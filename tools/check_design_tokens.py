@@ -29,6 +29,8 @@ RULES = [
     ("inline TextStyle", re.compile(r"\bTextStyle\(")),
     ("direct icon package", re.compile(r"package:phosphor_icons/phosphor_icons\.dart")),
     ("Material icon", re.compile(r"(?<![A-Za-z])Icons\.[A-Za-z_]")),
+    # One bundled family is chosen in AppTypography; a feature never names one.
+    ("hardcoded font family", re.compile(r"\bfontFamily\s*:")),
 ]
 
 

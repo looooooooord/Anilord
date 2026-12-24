@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
+import 'package:anilord/core/l10n/locale_fade.dart';
 import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/session/session_providers.dart';
@@ -14,6 +15,7 @@ import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
+import 'package:anilord/core/system/launcher_icon.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -52,13 +54,22 @@ class AnilordApp extends ConsumerStatefulWidget {
   ConsumerState<AnilordApp> createState() => _AnilordAppState();
 }
 
-class _AnilordAppState extends ConsumerState<AnilordApp> {
+class _AnilordAppState extends ConsumerState<AnilordApp>
+    with SingleTickerProviderStateMixin {
   String? _syncedUserId;
   SyncMode? _syncedMode;
   bool _verifiedSynced = false;
 
+  /// The language switch fades the live tree; it never captures the screen.
+  late final LocaleFadeController _localeFade = LocaleFadeController(
+    vsync: this,
+    initial: ref.read(localeControllerProvider),
+    onApply: () => setState(() {}),
+  );
+
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onResume: () {
+      launcherIcons.lifecycle(AppLifecycleState.resumed);
       ref.read(sourceConfigProvider.notifier).refreshIfStale();
       // Coming back to the app pulls what the other devices wrote meanwhile.
       _syncOnResume();
@@ -69,6 +80,10 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       );
     },
     onPause: () {
+      // The launcher icon is switched only now, never while the app is on
+      // screen: flipping the activity-alias under a running app makes some
+      // launchers close it.
+      launcherIcons.lifecycle(AppLifecycleState.paused);
       // Flush the content cache index while paused instead of on every read.
       try {
         final AnimeRepository repository = ref.read(animeRepositoryProvider);
@@ -177,6 +192,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _localeFade.dispose();
     notificationIntent.removeListener(_openNotification);
     downloadNotificationIntent.removeListener(_applyDownloadIntent);
     super.dispose();
@@ -223,11 +239,36 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
   @override
   Widget build(BuildContext context) {
     final GoRouter router = ref.watch(routerProvider);
-    final Locale locale = ref.watch(localeControllerProvider);
     final AppThemeMode themeMode = ref.watch(themeControllerProvider);
     final bool amoled = ref.watch(amoledModeProvider);
     final AppSettings settings = ref.watch(appSettingsProvider);
     final bool offline = ref.watch(offlineProvider);
+
+    // A language switch is a soft sequence on the live tree: fade out, apply
+    // the locale and its direction, fade in. State, scroll offsets and the
+    // navigation stack are untouched, and a second tap restarts it.
+    ref.listen<Locale>(localeControllerProvider, (
+      Locale? previous,
+      Locale next,
+    ) {
+      unawaited(
+        _localeFade.switchTo(
+          next,
+          reduceMotion:
+              MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+        ),
+      );
+    });
+
+    // The launcher icon may not change during the first-run, sign-in or
+    // registration flows, where a task switch may be in progress.
+    final String path = router.routerDelegate.currentConfiguration.uri.path;
+    launcherIcons.blocked(
+      path == AppRoutes.splash ||
+          path.startsWith(AppRoutes.setup) ||
+          path.startsWith(AppRoutes.signIn) ||
+          path.startsWith(AppRoutes.register),
+    );
 
     // The device holds one account at a time. When the scope changes, every
     // preference-backed state is rebuilt from the new, empty scope; the
@@ -306,9 +347,9 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         theme: AppTheme.light,
         darkTheme: amoled ? AppTheme.black : AppTheme.dark,
         themeMode: themeMode.themeMode,
-        themeAnimationDuration: AppDurations.standard,
+        themeAnimationDuration: AppDurations.theme,
         themeAnimationCurve: AppCurves.standard,
-        locale: locale,
+        locale: _localeFade.applied,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
           AppLocalizations.delegate,
@@ -334,7 +375,15 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
                       child: OrientationGuard(
                         router: router,
                         child: AppUpdateGate(
-                          child: child ?? const SizedBox.shrink(),
+                          // The language switch fades the live page tree only:
+                          // the dock, the system bars and the app background
+                          // stay still, and the navigator keeps every entry.
+                          child: _LauncherIconSync(
+                            child: FadeTransition(
+                              opacity: _localeFade.animation,
+                              child: child ?? const SizedBox.shrink(),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -347,4 +396,41 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       ),
     );
   }
+}
+
+/// Records the launcher variant the effective theme asks for.
+///
+/// It never applies it: the alias is flipped only when the app goes to the
+/// background, because changing it under a running app makes some launchers
+/// close the app.
+class _LauncherIconSync extends StatefulWidget {
+  const _LauncherIconSync({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_LauncherIconSync> createState() => _LauncherIconSyncState();
+}
+
+class _LauncherIconSyncState extends State<_LauncherIconSync> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LauncherIconSync oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    launcherIcons.request(
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

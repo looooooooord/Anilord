@@ -49,16 +49,6 @@ class MainActivity : FlutterActivity() {
         NightMode.applyLauncherIcon(this)
     }
 
-    /// The device theme can change while the app runs; in system mode that is
-    /// the effective appearance, so the launcher alias follows it.
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        NightMode.applyLauncherIcon(
-            this,
-            NightMode.isDark(this, NightMode.readMode(this), newConfig)
-        )
-    }
-
     private val mediaChannel = "com.anilord.app/media"
 
     private var permissionResult: MethodChannel.Result? = null
@@ -116,10 +106,22 @@ class MainActivity : FlutterActivity() {
                         result.success(asked)
                     }
                     "setNightMode" -> {
+                        // Only the window's night mode is stored and applied.
+                        // The launcher alias is NOT touched here: flipping it
+                        // while the app is on screen makes some launchers and
+                        // OEMs close the app. Dart asks for it separately, on
+                        // pause, through "applyLauncherIcon" below.
                         val mode = NightMode.normalize(call.argument<String>("mode"))
                         NightMode.writeMode(this, mode)
                         NightMode.applyNightMode(this, mode)
-                        NightMode.applyLauncherIcon(this, NightMode.isDark(this, mode))
+                        result.success(null)
+                    }
+                    "applyLauncherIcon" -> {
+                        // Called only when the app is in the background (or at
+                        // a cold start), never from a resumed activity.
+                        val dark = call.argument<Boolean>("dark")
+                            ?: NightMode.isDark(this, NightMode.readMode(this))
+                        NightMode.applyLauncherIcon(this, dark)
                         result.success(null)
                     }
                     else -> result.notImplemented()

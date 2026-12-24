@@ -143,6 +143,9 @@ jobs:
       - name: Removed-source guard
         run: python3 tools/check_removed_source.py
 
+      - name: Android splash resource guard
+        run: python3 tools/check_android_resources.py
+
       - name: Test
         shell: bash
         run: |

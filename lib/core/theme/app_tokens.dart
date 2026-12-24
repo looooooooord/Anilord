@@ -108,12 +108,40 @@ abstract final class AppPopupRules {
   static const double iconSize = AppSizes.iconMedium;
 }
 
+/// The one divider system: a hairline in the outline colour at one defined
+/// alpha per appearance, so separators weigh the same in light, dark and
+/// black.
+abstract final class AppDividers {
+  static const double thickness = AppSizes.hairline;
+
+  /// The alpha that gives the same visual weight on a white and on a
+  /// charcoal or true-black canvas.
+  static double alphaFor(Brightness brightness) =>
+      brightness == Brightness.dark ? 0.12 : 0.08;
+
+  static Color color(ColorScheme scheme) =>
+      scheme.onSurface.withValues(alpha: alphaFor(scheme.brightness));
+
+  /// The inset after a leading icon in a settings row.
+  static const double afterLeadingIcon = 56;
+}
+
 /// Motion durations. Default curve for every animation is [AppCurves.standard].
 abstract final class AppDurations {
   static const Duration fast = Duration(milliseconds: 150);
   static const Duration normal = Duration(milliseconds: 250);
   static const Duration standard = Duration(milliseconds: 220);
   static const Duration slow = Duration(milliseconds: 400);
+
+  /// A light/dark switch: every token, icon and divider cross-fades together.
+  static const Duration theme = Duration(milliseconds: 320);
+
+  /// A language switch: quickly out, then back in.
+  static const Duration localeOut = Duration(milliseconds: 150);
+  static const Duration localeIn = Duration(milliseconds: 250);
+
+  /// A crossfade between two states of one screen (skeleton, content, empty).
+  static const Duration state = Duration(milliseconds: 220);
 
   /// A floating sheet slides up a touch slower than it leaves.
   static const Duration sheetOpen = Duration(milliseconds: 320);
@@ -162,6 +190,9 @@ abstract final class AppMotion {
   /// Pixels of downward scroll before the dock hides, and upward scroll
   /// before it returns.
   static const double navDockScrollThreshold = 28;
+
+  /// The list start close enough to the top that the dock always shows.
+  static const double navDockTopZone = 24;
 
   /// Pixels of scroll before the back-to-top control appears.
   static const double backToTopThreshold = 720;

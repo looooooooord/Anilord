@@ -56,17 +56,30 @@ class AppErrorState extends StatelessWidget {
   }
 }
 
-/// An empty answer: one mark and one short line, nothing else.
+/// An empty answer: one mark, one short line and, where it helps, one way
+/// forward (open explore, clear a filter, retry with another source).
 class AppEmptyState extends StatelessWidget {
-  const AppEmptyState({required this.icon, required this.message, super.key});
+  const AppEmptyState({
+    required this.icon,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    this.actionIcon,
+    super.key,
+  });
 
   final IconData icon;
   final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final IconData? actionIcon;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
+    final String? label = actionLabel;
+    final VoidCallback? action = onAction;
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -85,10 +98,22 @@ class AppEmptyState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
+          if (label != null && action != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            AppButton(
+              label: label,
+              onPressed: action,
+              icon: actionIcon,
+              variant: AppButtonVariant.secondary,
+              compact: true,
+            ),
+          ],
         ],
       ),
     );

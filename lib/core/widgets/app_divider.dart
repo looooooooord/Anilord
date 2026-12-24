@@ -15,9 +15,9 @@ class AppDivider extends StatelessWidget {
     return Padding(
       padding: EdgeInsetsDirectional.only(start: indent, end: endIndent),
       child: Divider(
-        height: AppSizes.hairline,
-        thickness: AppSizes.hairline,
-        color: scheme.onSurface.withValues(alpha: 0.08),
+        height: AppDividers.thickness,
+        thickness: AppDividers.thickness,
+        color: AppDividers.color(scheme),
       ),
     );
   }

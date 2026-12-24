@@ -86,7 +86,7 @@ abstract final class AppTheme {
           : base.colorScheme.onSurfaceVariant,
     );
     final TextTheme textTheme = AppTypography.apply(base.textTheme, scheme);
-    final Color hairline = scheme.onSurface.withValues(alpha: 0.08);
+    final Color hairline = AppDividers.color(scheme);
     // One neutral interaction language: hover, focus, splash and highlight are
     // a low onSurface wash, never brand red. Red stays on primary actions and
     // the active state.
@@ -215,8 +215,8 @@ abstract final class AppTheme {
       ),
       dividerTheme: DividerThemeData(
         color: hairline,
-        space: 0.5,
-        thickness: 0.5,
+        space: AppDividers.thickness,
+        thickness: AppDividers.thickness,
       ),
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,

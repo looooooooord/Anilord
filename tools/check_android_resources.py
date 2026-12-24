@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Fails when the native splash/launch resources can flash the wrong colour.
+
+The launch window is drawn by Android before Flutter exists, so every launch
+resource must define its background in both the light and the dark qualifier.
+A missing qualifier, a black default, or a launch theme that names no
+post-splash theme shows a black or white flash.
+
+Checked:
+  * `splash_background` exists in values and values-night (white / black);
+  * every launch background drawable exists for light, night, v21 and
+    night-v21;
+  * LaunchTheme and NormalTheme define `windowBackground` in values and
+    values-night;
+  * the v31 launch themes define the splash background, the animated icon and
+    a post-splash theme in both qualifiers;
+  * no launch theme in the light qualifier uses a dark parent or a black
+    background.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+RES = ROOT / "android" / "app" / "src" / "main" / "res"
+
+
+def read(relative: str) -> str:
+    path = RES / relative
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="utf-8")
+
+
+def style_body(source: str, name: str) -> str | None:
+    match = re.search(
+        rf'<style\s+name="{name}"[^>]*>(.*?)</style>', source, re.S
+    )
+    return match.group(1) if match else None
+
+
+def main() -> int:
+    failures: list[str] = []
+
+    light_colors = read("values/colors.xml")
+    night_colors = read("values-night/colors.xml")
+    if 'name="splash_background"' not in light_colors:
+        failures.append("values/colors.xml: splash_background is missing")
+    if 'name="splash_background"' not in night_colors:
+        failures.append("values-night/colors.xml: splash_background is missing")
+    if re.search(r'name="splash_background">\s*#000000', light_colors):
+        failures.append("values/colors.xml: the light splash is black")
+    if re.search(r'name="splash_background">\s*#FFFFFF', night_colors, re.I):
+        failures.append("values-night/colors.xml: the dark splash is white")
+
+    for drawable in (
+        "drawable/launch_background.xml",
+        "drawable-night/launch_background.xml",
+        "drawable-v21/launch_background.xml",
+        "drawable-night-v21/launch_background.xml",
+    ):
+        if not (RES / drawable).exists():
+            failures.append(f"{drawable}: missing launch background")
+
+    for qualifier in ("values", "values-night"):
+        source = read(f"{qualifier}/styles.xml")
+        if not source:
+            failures.append(f"{qualifier}/styles.xml is missing")
+            continue
+        for name in ("LaunchTheme", "NormalTheme"):
+            body = style_body(source, name)
+            if body is None:
+                failures.append(f"{qualifier}/styles.xml: {name} is missing")
+                continue
+            if "android:windowBackground" not in body:
+                failures.append(
+                    f"{qualifier}/styles.xml: {name} has no windowBackground"
+                )
+        launch = style_body(source, "LaunchTheme") or ""
+        if qualifier == "values" and "Theme.Black" in launch:
+            failures.append("values/styles.xml: the light launch theme is dark")
+        if "Theme.Black" in launch and qualifier != "values-night":
+            failures.append(f"{qualifier}/styles.xml: launch theme parent is dark")
+
+    for qualifier in ("values-v31", "values-night-v31"):
+        source = read(f"{qualifier}/styles.xml")
+        if not source:
+            failures.append(f"{qualifier}/styles.xml is missing")
+            continue
+        launch = style_body(source, "LaunchTheme") or ""
+        for item in (
+            "android:windowSplashScreenBackground",
+            "android:windowSplashScreenAnimatedIcon",
+            "postSplashScreenTheme",
+        ):
+            if item not in launch:
+                failures.append(f"{qualifier}/styles.xml: launch theme lacks {item}")
+
+    if failures:
+        print("Android resource guard failed:")
+        for failure in failures:
+            print("  " + failure)
+        return 1
+    print("Android resource guard passed: every launch resource has light and dark.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
