@@ -61,8 +61,8 @@ class _DiagnosticsActions extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     await DiagnosticsLog.instance.clear();
     if (!context.mounted) return;
-    AppToast.success(context, l10n.diagnosticsCleared);
     Navigator.of(context, rootNavigator: true).pop();
+    AppToast.afterDismiss(l10n.diagnosticsCleared, kind: AppToastKind.success);
   }
 
   void _openSync(BuildContext context) {

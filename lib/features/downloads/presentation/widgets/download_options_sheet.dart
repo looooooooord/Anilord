@@ -348,8 +348,10 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final NavigatorState navigator = Navigator.of(context);
-    AppToast.success(context, l10n.downloadStarted);
+    // The sheet leaves first, so the result lands above the dock where it
+    // belongs instead of at the top, clear of the open sheet.
     navigator.pop();
+    AppToast.afterDismiss(l10n.downloadStarted, kind: AppToastKind.success);
   }
 
   @override

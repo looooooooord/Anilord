@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1688,7 +1691,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsDenied.
   ///
   /// In ar, this message translates to:
-  /// **'الإشعارات محظورة من إعدادات النظام.'**
+  /// **'الإشعارات محظورة من إعدادات النظام'**
   String get notificationsDenied;
 
   /// No description provided for @openSettingsAction.
@@ -1748,13 +1751,13 @@ abstract class AppLocalizations {
   /// No description provided for @updateCheckFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذر التحقق من التحديثات الآن.'**
+  /// **'تعذّر التحقق من التحديثات'**
   String get updateCheckFailed;
 
   /// No description provided for @changelogEmpty.
   ///
   /// In ar, this message translates to:
-  /// **'لا توجد ملاحظات لهذا الإصدار.'**
+  /// **'لا توجد ملاحظات لهذا الإصدار'**
   String get changelogEmpty;
 
   /// No description provided for @profileSaved.
@@ -1766,7 +1769,7 @@ abstract class AppLocalizations {
   /// No description provided for @avatarPickFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذر اختيار الصورة.'**
+  /// **'تعذّر اختيار الصورة'**
   String get avatarPickFailed;
 
   /// No description provided for @profilePhoto.
@@ -2204,13 +2207,13 @@ abstract class AppLocalizations {
   /// No description provided for @birthDateLockedToast.
   ///
   /// In ar, this message translates to:
-  /// **'تاريخ الميلاد محفوظ ولا يمكن تغييره'**
+  /// **'لا يمكن تغيير تاريخ الميلاد'**
   String get birthDateLockedToast;
 
   /// No description provided for @countryLockedToast.
   ///
   /// In ar, this message translates to:
-  /// **'الدولة محفوظة ولا يمكن تغييرها'**
+  /// **'لا يمكن تغيير الدولة'**
   String get countryLockedToast;
 
   /// No description provided for @birthDateCountryImmutableTitle.
@@ -2402,7 +2405,7 @@ abstract class AppLocalizations {
   /// No description provided for @photoRemoved.
   ///
   /// In ar, this message translates to:
-  /// **'تمت إزالة الصورة'**
+  /// **'أُزيلت الصورة'**
   String get photoRemoved;
 
   /// No description provided for @guestProfileBody.
@@ -2456,7 +2459,7 @@ abstract class AppLocalizations {
   /// No description provided for @actionFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذّر إتمام الإجراء.'**
+  /// **'تعذّر إتمام الإجراء'**
   String get actionFailed;
 
   /// No description provided for @markWatchedAction.
@@ -2702,7 +2705,7 @@ abstract class AppLocalizations {
   /// No description provided for @librarySaveFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذّر الحفظ في المكتبة. أعد المحاولة.'**
+  /// **'تعذّر الحفظ في المكتبة'**
   String get librarySaveFailed;
 
   /// No description provided for @notificationsTitle.
@@ -3014,7 +3017,7 @@ abstract class AppLocalizations {
   /// No description provided for @sourceHealthEmpty.
   ///
   /// In ar, this message translates to:
-  /// **'شغّل الفحص أولاً.'**
+  /// **'شغّل الفحص أولاً'**
   String get sourceHealthEmpty;
 
   /// No description provided for @sourceHealthHint.
@@ -3158,7 +3161,7 @@ abstract class AppLocalizations {
   /// No description provided for @titleCopied.
   ///
   /// In ar, this message translates to:
-  /// **'تم نسخ اسم العمل'**
+  /// **'نُسخ الاسم'**
   String get titleCopied;
 
   /// No description provided for @permissionsTitle.
@@ -3398,7 +3401,7 @@ abstract class AppLocalizations {
   /// No description provided for @emailVerificationSent.
   ///
   /// In ar, this message translates to:
-  /// **'تم إرسال بريد التحقق.'**
+  /// **'أُرسل بريد التحقق'**
   String get emailVerificationSent;
 
   /// No description provided for @emailVerificationResend.
@@ -3440,13 +3443,13 @@ abstract class AppLocalizations {
   /// No description provided for @reportProblemLimitReached.
   ///
   /// In ar, this message translates to:
-  /// **'لقد وصلت للحد اليومي (5 بلاغات).'**
+  /// **'وصلت للحد اليومي للبلاغات'**
   String get reportProblemLimitReached;
 
   /// No description provided for @reportProblemSignInRequired.
   ///
   /// In ar, this message translates to:
-  /// **'سجّل الدخول للإبلاغ عن مشكلة.'**
+  /// **'سجّل الدخول للإبلاغ'**
   String get reportProblemSignInRequired;
 
   /// No description provided for @usernameTooShort.
@@ -3650,7 +3653,7 @@ abstract class AppLocalizations {
   /// No description provided for @photoTooLarge.
   ///
   /// In ar, this message translates to:
-  /// **'تعذّر ضغط الصورة بما يكفي. اختر صورة أخرى.'**
+  /// **'تعذّر ضغط الصورة'**
   String get photoTooLarge;
 
   /// No description provided for @registerDiscardTitle.
@@ -3704,7 +3707,7 @@ abstract class AppLocalizations {
   /// No description provided for @emailVerificationChangeSent.
   ///
   /// In ar, this message translates to:
-  /// **'أرسلنا رابط التحقق إلى البريد الجديد.'**
+  /// **'أُرسل رابط التحقق إلى البريد الجديد'**
   String get emailVerificationChangeSent;
 
   /// No description provided for @emailVerificationCheckNow.
@@ -4058,13 +4061,13 @@ abstract class AppLocalizations {
   /// No description provided for @syncNowSuccess.
   ///
   /// In ar, this message translates to:
-  /// **'تمت المزامنة بنجاح'**
+  /// **'تمت المزامنة'**
   String get syncNowSuccess;
 
   /// No description provided for @syncNowFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذّرت المزامنة. تحقق من اتصالك وحاول مجددًا.'**
+  /// **'تعذّرت المزامنة'**
   String get syncNowFailed;
 
   /// No description provided for @syncModeScheduledHint.
@@ -4172,7 +4175,7 @@ abstract class AppLocalizations {
   /// No description provided for @providerUnlinked.
   ///
   /// In ar, this message translates to:
-  /// **'تم إلغاء ربط المزوّد'**
+  /// **'أُلغي ربط المزوّد'**
   String get providerUnlinked;
 
   /// No description provided for @backToTopTooltip.
@@ -4352,7 +4355,7 @@ abstract class AppLocalizations {
   /// No description provided for @screenshotSaved.
   ///
   /// In ar, this message translates to:
-  /// **'حُفظت اللقطة في معرض Anilord'**
+  /// **'حُفظت الصورة'**
   String get screenshotSaved;
 
   /// No description provided for @screenshotFailed.
@@ -4790,7 +4793,7 @@ abstract class AppLocalizations {
   /// No description provided for @reportProblemFailed.
   ///
   /// In ar, this message translates to:
-  /// **'تعذّر إرسال البلاغ. تحقق من اتصالك وحاول مجددًا.'**
+  /// **'تعذّر إرسال البلاغ'**
   String get reportProblemFailed;
 
   /// No description provided for @authErrorTransient.
@@ -4822,6 +4825,54 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'بدأ حذف حسابك ولم يكتمل. أعد تسجيل الدخول لإكماله.'**
   String get deletionResumeBody;
+
+  /// No description provided for @toastOffline.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال'**
+  String get toastOffline;
+
+  /// No description provided for @toastTimeout.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت المهلة'**
+  String get toastTimeout;
+
+  /// No description provided for @toastSourceDown.
+  ///
+  /// In ar, this message translates to:
+  /// **'المصدر غير متاح الآن'**
+  String get toastSourceDown;
+
+  /// No description provided for @toastPermission.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد إذن لهذا الإجراء'**
+  String get toastPermission;
+
+  /// No description provided for @toastQuota.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجاوزت الحد المسموح'**
+  String get toastQuota;
+
+  /// No description provided for @toastNotFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'العنصر غير موجود'**
+  String get toastNotFound;
+
+  /// No description provided for @toastUnknown.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تنفيذ الإجراء'**
+  String get toastUnknown;
+
+  /// No description provided for @toastRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة'**
+  String get toastRetry;
 }
 
 class _AppLocalizationsDelegate

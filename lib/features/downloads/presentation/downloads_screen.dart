@@ -60,10 +60,10 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     await service.delete(item.id);
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    AppToast.show(
+    AppToast.undo(
       context,
       l10n.downloadDeleted,
-      actionLabel: l10n.downloadUndo,
+      actionLabel: l10n.undo,
       onAction: () => service.start(
         anime: item.anime,
         episode: Episode(

@@ -911,7 +911,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsDenied =>
-      'Notifications are blocked in your system settings.';
+      'Notifications are blocked in system settings';
 
   @override
   String get openSettingsAction => 'Settings';
@@ -945,16 +945,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get upToDate => 'You\'re on the latest version';
 
   @override
-  String get updateCheckFailed => 'Couldn\'t check for updates right now.';
+  String get updateCheckFailed => 'Couldn\'t check for updates';
 
   @override
-  String get changelogEmpty => 'No notes for this release.';
+  String get changelogEmpty => 'No notes for this release';
 
   @override
   String get profileSaved => 'Profile updated';
 
   @override
-  String get avatarPickFailed => 'Couldn\'t pick that image.';
+  String get avatarPickFailed => 'Couldn\'t pick that image';
 
   @override
   String get profilePhoto => 'Profile photo';
@@ -1191,11 +1191,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The minimum age is 13 — pick an earlier date';
 
   @override
-  String get birthDateLockedToast =>
-      'The birth date is saved and can\'t be changed';
+  String get birthDateLockedToast => 'The birth date can\'t be changed';
 
   @override
-  String get countryLockedToast => 'The country is saved and can\'t be changed';
+  String get countryLockedToast => 'The country can\'t be changed';
 
   @override
   String get birthDateCountryImmutableTitle =>
@@ -1335,7 +1334,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueRemoved => 'Removed from continue watching';
 
   @override
-  String get actionFailed => 'That action could not be completed.';
+  String get actionFailed => 'That action could not be completed';
 
   @override
   String get markWatchedAction => 'Mark as watched';
@@ -1471,7 +1470,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backToHome => 'Back to home';
 
   @override
-  String get librarySaveFailed => 'Could not save to the library. Try again.';
+  String get librarySaveFailed => 'Could not save to the library';
 
   @override
   String get notificationsTitle => 'Notifications';
@@ -1650,7 +1649,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceHealthCopied => 'Report copied';
 
   @override
-  String get sourceHealthEmpty => 'Run the check first.';
+  String get sourceHealthEmpty => 'Run the check first';
 
   @override
   String get sourceHealthHint =>
@@ -1742,7 +1741,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diagnosticsExportFailed => 'Couldn\'t export the log';
 
   @override
-  String get titleCopied => 'Title copied';
+  String get titleCopied => 'Name copied';
 
   @override
   String get permissionsTitle => 'Before we start';
@@ -1873,7 +1872,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get emailVerificationSent => 'Verification email sent.';
+  String get emailVerificationSent => 'Verification email sent';
 
   @override
   String get emailVerificationResend => 'Resend verification email';
@@ -1891,14 +1890,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportProblemAction => 'Report a problem';
 
   @override
-  String get reportProblemSuccess => 'Thanks, we received your report.';
+  String get reportProblemSuccess => 'Thanks for the report';
 
   @override
-  String get reportProblemLimitReached =>
-      'You reached the daily limit (5 reports).';
+  String get reportProblemLimitReached => 'You reached the daily report limit';
 
   @override
-  String get reportProblemSignInRequired => 'Sign in to report a problem.';
+  String get reportProblemSignInRequired => 'Sign in to report a problem';
 
   @override
   String get usernameTooShort => 'too short (at least 3 characters)';
@@ -2013,8 +2011,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cropImageTitle => 'Crop photo';
 
   @override
-  String get photoTooLarge =>
-      'The photo could not be compressed enough. Pick another one.';
+  String get photoTooLarge => 'The photo is too large';
 
   @override
   String get registerDiscardTitle => 'Leave registration?';
@@ -2045,7 +2042,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emailVerificationChangeSent =>
-      'We sent a verification link to the new address.';
+      'Verification link sent to the new address';
 
   @override
   String get emailVerificationCheckNow => 'I\'ve verified';
@@ -2241,8 +2238,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNowSuccess => 'Sync completed';
 
   @override
-  String get syncNowFailed =>
-      'Sync failed. Check your connection and try again.';
+  String get syncNowFailed => 'Sync failed';
 
   @override
   String get syncModeScheduledHint =>
@@ -2398,10 +2394,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenshotTooltip => 'Screenshot';
 
   @override
-  String get screenshotSaved => 'Screenshot saved to the Anilord album';
+  String get screenshotSaved => 'Screenshot saved';
 
   @override
-  String get screenshotFailed => 'Could not save the screenshot';
+  String get screenshotFailed => 'Screenshot not saved';
 
   @override
   String get settingsSectionServer => 'Server';
@@ -2629,8 +2625,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportProblemTypeOther => 'Other';
 
   @override
-  String get reportProblemFailed =>
-      'Could not send the report. Check your connection and try again.';
+  String get reportProblemFailed => 'Could not send the report';
 
   @override
   String get authErrorTransient => 'The server is busy. Try again.';
@@ -2648,4 +2643,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deletionResumeBody =>
       'Your account deletion started but did not finish. Sign in again to complete it.';
+
+  @override
+  String get toastOffline => 'No connection';
+
+  @override
+  String get toastTimeout => 'Timed out';
+
+  @override
+  String get toastSourceDown => 'Source unavailable now';
+
+  @override
+  String get toastPermission => 'Not permitted';
+
+  @override
+  String get toastQuota => 'Limit reached';
+
+  @override
+  String get toastNotFound => 'Not found';
+
+  @override
+  String get toastUnknown => 'That didn\'t work';
+
+  @override
+  String get toastRetry => 'Retry';
 }

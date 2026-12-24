@@ -192,15 +192,6 @@ abstract final class AppTheme {
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.largeShape),
         textStyle: textTheme.bodyMedium,
       ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark
-            ? scheme.surfaceContainerHighest
-            : const Color(0xFF23201F),
-        contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
-        behavior: SnackBarBehavior.floating,
-        elevation: 0,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.mediumShape),
-      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: base.scaffoldBackgroundColor,
         surfaceTintColor: AppColors.transparent,

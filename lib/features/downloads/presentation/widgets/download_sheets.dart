@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
@@ -74,16 +73,6 @@ Widget _option(
 
 Future<DownloadService> _serviceOf(WidgetRef ref) =>
     ref.read(downloadServiceProvider.future);
-
-void showDownloadProgressHint(BuildContext context, DownloadItem item) {
-  final AppLocalizations l10n = AppLocalizations.of(context);
-  final AppNumbers numbers = appNumbersOf(context);
-  AppToast.show(
-    context,
-    '${numbers.text(l10n.downloadEpisodeLine(item.episodeNumber, item.quality))}'
-    ' • ${numbers.percent(item.progress.clamp(0, 1))}',
-  );
-}
 
 /// Shown while an item downloads: pause or cancel it.
 Future<void> showActiveDownloadSheet(
@@ -320,10 +309,10 @@ Future<bool> _deleteWithUndo(
   await service.delete(item.id);
   if (!context.mounted) return false;
 
-  AppToast.show(
+  AppToast.undo(
     context,
     l10n.downloadDeleted,
-    actionLabel: l10n.downloadUndo,
+    actionLabel: l10n.undo,
     onAction: () => unawaited(
       service.start(
         anime: item.anime,

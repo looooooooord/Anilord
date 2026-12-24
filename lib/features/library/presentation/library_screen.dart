@@ -175,7 +175,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       for (final String key in _selected)
         if (byKey[key] != null) byKey[key]!,
     ];
-    final double bottom = AppToast.bottomMarginFor(context);
     try {
       for (final LibraryEntry entry in removed) {
         await repository.remove(entry.animeRef);
@@ -184,7 +183,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       _clearSelection();
       AppToast.afterDismiss(
         l10n.libraryRemoved,
-        bottom: bottom,
+        kind: AppToastKind.success,
         actionLabel: l10n.undo,
         onAction: () {
           for (final LibraryEntry entry in removed) {

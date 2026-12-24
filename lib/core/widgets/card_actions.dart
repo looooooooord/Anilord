@@ -11,6 +11,7 @@ import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
+import 'package:anilord/core/widgets/app_toast_failure.dart';
 import 'package:anilord/core/widgets/card_actions_sheet.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
@@ -336,7 +337,7 @@ Future<void> _removeFromLibrary(
   try {
     await repository.remove(entry.animeRef);
     if (!context.mounted) return;
-    AppToast.show(
+    AppToast.undo(
       context,
       l10n.libraryRemoved,
       actionLabel: l10n.undo,
@@ -425,8 +426,13 @@ Future<void> _download(
       return;
     }
     await showDownloadSelectionSheet(context, anime, episodes);
-  } on Object {
-    if (context.mounted) AppToast.error(context, l10n.actionFailed);
+  } on Object catch (error) {
+    if (context.mounted) {
+      AppToast.error(
+        context,
+        toastFailureMessage(l10n, toastFailureFrom(error)),
+      );
+    }
   }
 }
 

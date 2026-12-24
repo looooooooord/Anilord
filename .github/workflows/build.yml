@@ -140,6 +140,9 @@ jobs:
       - name: Design-token guard
         run: python3 tools/check_design_tokens.py
 
+      - name: Toast guard
+        run: python3 tools/check_toast_usage.py
+
       - name: Removed-source guard
         run: python3 tools/check_removed_source.py
 

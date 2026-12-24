@@ -500,10 +500,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           .read(syncServiceProvider)
           .attach(user.id, enabled: true, mode: selected);
       await SyncScheduler.apply(selected);
-      if (mounted) {
-        setState(() {});
-        _message(l10n.syncModeChanged);
-      }
+      // The row already shows the new mode: no toast repeats a state the
+      // screen is displaying.
+      if (mounted) setState(() {});
     });
   }
 
@@ -516,7 +515,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       final bool ok = await ref.read(syncServiceProvider).syncNow(uid: user.id);
       if (!mounted) return;
-      _message(ok ? l10n.syncNowSuccess : l10n.syncNowFailed);
+      // Success is already visible in the status area; only a failure speaks.
+      if (!ok) _message(l10n.syncNowFailed);
     } catch (_) {
       if (mounted) _message(l10n.syncNowFailed);
     } finally {

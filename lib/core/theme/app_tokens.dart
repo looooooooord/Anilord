@@ -86,7 +86,10 @@ abstract final class AppBreakpoints {
   /// The widest a centred dialog, sheet or toast may grow.
   static const double dialogMaxWidth = 400;
   static const double sheetMaxWidth = 420;
-  static const double toastMaxWidth = 520;
+
+  /// A toast never grows past this, whatever the screen width.
+  static const double toastMaxWidth = 400;
+  static const double toastMaxWidthFactor = 0.9;
 }
 
 /// Sizing rules for every popup: sheets, dialogs and centred surfaces.
@@ -147,8 +150,33 @@ abstract final class AppDurations {
   static const Duration sheetOpen = Duration(milliseconds: 320);
   static const Duration sheetClose = Duration(milliseconds: 220);
   static const Duration dialog = Duration(milliseconds: 220);
-  static const Duration toast = Duration(milliseconds: 220);
+  static const Duration toast = Duration(milliseconds: 200);
+  static const Duration toastOut = Duration(milliseconds: 150);
   static const Duration tabSwitch = Duration(milliseconds: 200);
+}
+
+/// Metrics of the one bottom message: a compact capsule that echoes the dock.
+abstract final class AppToastTokens {
+  /// Gap between the capsule and the dock, the keyboard or the safe area.
+  static const double gap = AppSpacing.xs;
+
+  /// The capsule grows no wider than this share of the screen.
+  static const double maxWidthFactor = AppBreakpoints.toastMaxWidthFactor;
+  static const double maxWidth = AppBreakpoints.toastMaxWidth;
+
+  /// Room for a 48 dp action target above and below the text.
+  static const double minHeight = AppSizes.touchTarget;
+  static const double actionMinHeight = AppSizes.touchTarget;
+  static const double iconSize = AppSizes.iconMedium;
+  static const double radius = AppRadii.extraLarge;
+  static const double borderWidth = AppNavBar.borderWidth;
+  static const double maxLines = 2;
+
+  /// The shortest and longest a message stays on screen.
+  static const Duration minDuration = Duration(milliseconds: 1800);
+  static const Duration maxDuration = Duration(milliseconds: 3500);
+  static const Duration minActionDuration = Duration(milliseconds: 4000);
+  static const Duration maxActionDuration = Duration(milliseconds: 5000);
 }
 
 abstract final class AppCurves {

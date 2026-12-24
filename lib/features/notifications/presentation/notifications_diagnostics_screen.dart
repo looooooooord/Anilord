@@ -184,7 +184,10 @@ class _NotificationsDiagnosticsScreenState
     } on Object {
       await Clipboard.setData(ClipboardData(text: text));
       if (!mounted) return;
-      AppToast.show(context, 'نُسخ التقرير إلى الحافظة.');
+      AppToast.success(
+        context,
+        AppLocalizations.of(context).sourceHealthCopied,
+      );
     }
   }
 

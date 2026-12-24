@@ -15,7 +15,6 @@ import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:toastification/toastification.dart';
 
 double _contrast(Color a, Color b) {
   final double la = a.computeLuminance();
@@ -215,22 +214,20 @@ void main() {
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
-        ToastificationWrapper(
-          child: _wrap(
-            Scaffold(
-              body: Builder(
-                builder: (BuildContext context) => Column(
-                  children: <Widget>[
-                    TextButton(
-                      onPressed: () => AppToast.show(context, 'الأول'),
-                      child: const Text('one'),
-                    ),
-                    TextButton(
-                      onPressed: () => AppToast.show(context, 'الثاني'),
-                      child: const Text('two'),
-                    ),
-                  ],
-                ),
+        _wrap(
+          Scaffold(
+            body: Builder(
+              builder: (BuildContext context) => Column(
+                children: <Widget>[
+                  TextButton(
+                    onPressed: () => AppToast.show(context, 'الأول'),
+                    child: const Text('one'),
+                  ),
+                  TextButton(
+                    onPressed: () => AppToast.show(context, 'الثاني'),
+                    child: const Text('two'),
+                  ),
+                ],
               ),
             ),
           ),

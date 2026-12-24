@@ -49,7 +49,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (store == null) return;
     await store.remove(item.id);
     if (!mounted) return;
-    AppToast.show(
+    AppToast.undo(
       context,
       AppLocalizations.of(context).notificationDeleted,
       actionLabel: AppLocalizations.of(context).undo,

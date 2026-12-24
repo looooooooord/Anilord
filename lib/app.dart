@@ -45,7 +45,6 @@ import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:toastification/toastification.dart';
 
 class AnilordApp extends ConsumerStatefulWidget {
   const AnilordApp({super.key});
@@ -333,15 +332,10 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
       updateLibraryAlertIndex(ref.read(sharedPreferencesProvider), entries);
     });
 
-    return ToastificationWrapper(
-      config: const ToastificationConfig(
-        alignment: AlignmentDirectional.bottomCenter,
-        animationDuration: AppDurations.toast,
-        maxToastLimit: 1,
-        applyMediaQueryViewInsets: true,
-      ),
-      child: MaterialApp.router(
-        debugShowCheckedModeBanner: false,
+    // The bottom messages are drawn by `AppToast` in the root overlay, above
+    // every page and every popup.
+    return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
         onGenerateTitle: (BuildContext context) =>
             AppLocalizations.of(context).appName,
         theme: AppTheme.light,
@@ -393,7 +387,6 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
             ),
           ),
         ),
-      ),
     );
   }
 }

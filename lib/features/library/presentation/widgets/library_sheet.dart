@@ -100,7 +100,6 @@ class _LibrarySheet extends ConsumerWidget {
     final NavigatorState navigator = Navigator.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
     final LibraryRepository repository = ref.read(libraryRepositoryProvider);
-    final double bottom = AppToast.bottomMarginFor(context);
     final AnimeSummary saved = anime;
     final String savedMessage = l10n.libraryAddedTo(section.label(l10n));
     final String failed = l10n.librarySaveFailed;
@@ -115,7 +114,7 @@ class _LibrarySheet extends ConsumerWidget {
       } on Object {
         // The shelf already reflects the failed write.
       }
-      AppToast.afterDismiss(failed, bottom: bottom);
+      AppToast.afterDismiss(failed);
     }
   }
 
@@ -132,12 +131,12 @@ class _LibrarySheet extends ConsumerWidget {
     unawaited(HapticFeedback.selectionClick());
     // The row leaves the shelf at once, and the toast can restore it whole.
     unawaited(repository.remove(entry.animeRef));
-    AppToast.show(
-      context,
+    navigator.pop();
+    AppToast.afterDismiss(
       removed,
+      kind: AppToastKind.success,
       actionLabel: undo,
       onAction: () => unawaited(repository.add(entry.snapshot, entry.section)),
     );
-    navigator.pop();
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/dock_presence.dart';
 import 'package:anilord/core/navigation/dock_visibility.dart';
 import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/theme/app_icons.dart';
@@ -58,7 +59,9 @@ class _AppShellState extends ConsumerState<AppShell>
       duration: AppDurations.normal,
       value: 1,
     );
+    _dockController.addListener(_publishDock);
     _dock.addListener(_syncDock);
+    _publishDock();
     ref.listenManual<int>(selectionModeProvider, (int? previous, int next) {
       final bool selecting = next > 0;
       if (selecting == _selecting) return;
@@ -91,6 +94,7 @@ class _AppShellState extends ConsumerState<AppShell>
     final bool current = ModalRoute.of(context)?.isCurrent ?? true;
     if (current != _shellCurrent) {
       _shellCurrent = current;
+      _publishDock();
       if (current) _dock.returned();
     }
   }
@@ -103,6 +107,8 @@ class _AppShellState extends ConsumerState<AppShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _dockController.removeListener(_publishDock);
+    DockPresence.update(value: 0, shellCurrent: false);
     _dock.removeListener(_syncDock);
     _dock.dispose();
     _dockController.dispose();
@@ -111,6 +117,15 @@ class _AppShellState extends ConsumerState<AppShell>
 
   ScrollController get _activeController =>
       _scrollControllers[widget.navigationShell.currentIndex];
+
+  /// Shares the dock's current height with the toast overlay, so a message
+  /// follows the capsule instead of jumping when it hides or returns.
+  void _publishDock() {
+    DockPresence.update(
+      value: _dockController.value,
+      shellCurrent: _shellCurrent,
+    );
+  }
 
   void _syncDock() {
     if (!mounted) return;
