@@ -255,15 +255,8 @@ abstract final class NotificationRunner {
       );
       if (!settings.anyEnabled) return;
       await _ensureService(preferences);
-      // The app is in front here, so this is the right moment to ask for the
-      // Android 13+ permission when it was never granted.
-      try {
-        if (!await NotificationService.instance.areEnabled()) {
-          await NotificationService.instance.requestPermission();
-        }
-      } on Object catch (error) {
-        DiagnosticsLog.instance.error('notify', error);
-      }
+      // No permission is asked here: the first run and Settings own that
+      // question, so opening the app never shows a system dialog.
       await _flushIfDue(preferences, settings);
       await _check(preferences, settings, trigger: 'app');
     } on Object catch (error, stack) {

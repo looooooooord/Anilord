@@ -12,7 +12,6 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_button.dart';
 import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
-import 'package:anilord/core/widgets/permission_sheet.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/core/widgets/tab_scroll_controllers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,16 +66,6 @@ class _AppShellState extends ConsumerState<AppShell>
       if (selecting == _selecting) return;
       _selecting = selecting;
       _dock.selection(selecting);
-    });
-    // The walk waits for the tabs to settle, so it opens above the app rather
-    // than over the splash.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(
-        Future<void>.delayed(
-          const Duration(milliseconds: 900),
-          () => mounted ? PermissionSheet.showIfNeeded(context) : null,
-        ),
-      );
     });
   }
 

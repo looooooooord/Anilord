@@ -18,7 +18,9 @@ BRAND = os.path.join(ROOT, "assets", "branding")
 
 BLACK = (11, 11, 11, 255)
 WHITE = (255, 255, 255, 255)
-PURE_BLACK = (0, 0, 0, 255)
+# The dark launcher plate is a lifted charcoal, not pure black: on a black
+# wallpaper the icon keeps an edge and the red mark stays readable.
+CHARCOAL = (28, 26, 27, 255)
 
 
 def cut_white(source: Image.Image) -> Image.Image:
@@ -134,7 +136,7 @@ def main() -> None:
             os.path.join(RES, f"mipmap-{name}", "ic_launcher_light.png"),
         )
         save(
-            on_color(mark, legacy, 0.66, PURE_BLACK),
+            on_color(mark, legacy, 0.66, CHARCOAL),
             os.path.join(RES, f"mipmap-{name}", "ic_launcher_dark.png"),
         )
 

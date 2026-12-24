@@ -97,14 +97,29 @@ abstract final class AppPageTransitions {
               curve: AppCurves.standard,
             );
             final bool rtl = Directionality.of(context) == TextDirection.rtl;
+            // The step being left fades out first: both pages are transparent
+            // over the shared stage, so without this the old fields would sit
+            // under the new ones and the two would read as overlapping text.
+            final Animation<double> outgoing = Tween<double>(
+              begin: 1,
+              end: 0,
+            ).animate(
+              CurvedAnimation(
+                parent: secondaryAnimation,
+                curve: const Interval(0, 0.5, curve: Curves.easeOut),
+              ),
+            );
             return FadeTransition(
-              opacity: curved,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: Offset(rtl ? -0.04 : 0.04, 0),
-                  end: Offset.zero,
-                ).animate(curved),
-                child: child,
+              opacity: outgoing,
+              child: FadeTransition(
+                opacity: curved,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: Offset(rtl ? -0.04 : 0.04, 0),
+                    end: Offset.zero,
+                  ).animate(curved),
+                  child: child,
+                ),
               ),
             );
           },

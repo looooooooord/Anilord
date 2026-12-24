@@ -313,12 +313,8 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
     );
     await NotificationScheduler.initialize();
     await NotificationScheduler.sync(alerts);
-    // Both alerts are on by default, so no switch ever asked for the Android
-    // 13+ permission. Ask once here; the system shows its dialog only once.
-    if (alerts.anyEnabled &&
-        !await NotificationService.instance.areEnabled()) {
-      await NotificationService.instance.requestPermission();
-    }
+    // The permission is asked in the first run's notifications page and in
+    // Settings, never on its own when the app opens.
     await NotificationRunner.flushIfDue(preferences);
   } on Object catch (error) {
     DiagnosticsLog.instance.error('notify', error);

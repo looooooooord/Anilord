@@ -2,6 +2,10 @@
 <resources>
     <color name="ic_launcher_background">#FFFFFF</color>
     <color name="ic_launcher_light_background">#FFFFFF</color>
-    <color name="ic_launcher_dark_background">#000000</color>
-    <color name="splash_background">#FFFFFF</color>
+    <!-- A lifted charcoal, not pure black: the red mark stays readable on a
+         black wallpaper instead of sinking into it. -->
+    <color name="ic_launcher_dark_background">#1C1A1B</color>
+    <!-- The same canvas the app paints: no white flash into an off-white
+         page, and the splash, first run and sign-in share one surface. -->
+    <color name="splash_background">#F6F6F7</color>
 </resources>

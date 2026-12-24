@@ -579,9 +579,13 @@ class _ProgressiveRegisterScreenState
           curve: AppCurves.standard,
           alignment: AlignmentDirectional.topCenter,
           child: AnimatedSwitcher(
+            // The step keeps its full length: focus moves to the new field
+            // when it ends, so the keyboard never closes in between.
             duration: AppDurations.normal,
-            switchInCurve: AppCurves.standard,
-            switchOutCurve: AppCurves.standard,
+            // Fade-through: the finished step has left before the next one
+            // appears, so two fields never overlap in the same place.
+            switchInCurve: const Interval(0.45, 1, curve: Curves.easeOut),
+            switchOutCurve: const Interval(0.45, 1, curve: Curves.easeIn),
             layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
               alignment: AlignmentDirectional.topCenter,
               children: <Widget>[...previous, ?current],

@@ -2,19 +2,23 @@ import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
-import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/auth/presentation/widgets/auth_stage.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Continues the native splash: the same mark, at the same size, in the same
-/// centred position on the same background. One calm fade, nothing else, then
-/// a crossfade into the entrance screen.
+/// centred position on the same canvas. It uses the shared [AuthStage], so the
+/// background and the soft glow are already the ones the first-run and sign-in
+/// screens draw — the three read as one surface.
+///
+/// One calm fade out, then the entrance. There is no hero and no scale jump
+/// between two screens: the mark simply fades with the page.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -27,8 +31,12 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
-  static const Duration _minimumDisplay = Duration(milliseconds: 1500);
-  static const Duration _fade = Duration(milliseconds: 900);
+  /// Long enough for the account check, short enough to feel immediate.
+  static const Duration _minimumDisplay = Duration(milliseconds: 1100);
+
+  /// The page fades over exactly this long and leaves when it is done, so the
+  /// screen is never cut in the middle of its own fade.
+  static const Duration _fade = AppDurations.standard;
 
   bool _leaving = false;
 
@@ -41,7 +49,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Future<void> _run() async {
     // The native splash is still on screen; the first Flutter frame paints the
     // mark at full opacity, so there is nothing to animate in. Wait one frame
-    // before the route crossfade so the image is already decoded.
+    // so the image is already decoded before the first paint.
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
 
@@ -79,46 +87,31 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               : (user == null ? AppRoutes.signIn : tabs[lastTab]));
     notificationIntent.value = null;
 
-    if (next == AppRoutes.setup) {
-      // The first run hands the mark over to the setup header: the two screens
-      // share one hero, so the logo travels instead of fading away and back.
-      context.go(next);
-      return;
-    }
-
+    // Every destination, including the first run, is entered the same way: the
+    // splash fades out over the shared stage, then the next page fades in.
     setState(() => _leaving = true);
-    await Future<void>.delayed(AppDurations.normal);
+    await Future<void>.delayed(_fade);
     if (!mounted) return;
     context.go(next);
   }
 
   @override
   Widget build(BuildContext context) {
-    // The canvas is the one the app itself is drawn on, so the hand-off from
-    // the native window never changes colour — whatever the appearance is.
-    final bool nativeDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Scaffold(
-      backgroundColor: nativeDark
-          ? AppColors.splashDark
-          : AppColors.splashLight,
-      body: AnimatedOpacity(
-        // The native splash already shows the mark, so the first Flutter frame
-        // paints it at full opacity: no blink while the image decodes.
-        opacity: _leaving ? 0 : 1,
-        duration: _fade,
-        curve: Curves.easeInOut,
-        child: Center(
-          child: Hero(
-            tag: 'app-mark',
-            child: Image.asset(
-              'assets/branding/splash_mark.png',
-              width: SplashScreen.markSize,
-              height: SplashScreen.markSize,
-              // Decoded at the drawn size instead of the 1024 px source.
-              cacheWidth: (SplashScreen.markSize * 3).round(),
-              filterQuality: FilterQuality.high,
-            ),
+    return AuthStage(
+      child: Center(
+        child: AnimatedOpacity(
+          // The native splash already shows the mark, so the first Flutter
+          // frame paints it at full opacity: no blink while the image decodes.
+          opacity: _leaving ? 0 : 1,
+          duration: _fade,
+          curve: Curves.easeInOut,
+          child: Image.asset(
+            'assets/branding/splash_mark.png',
+            width: SplashScreen.markSize,
+            height: SplashScreen.markSize,
+            // Decoded at the drawn size instead of the 1024 px source.
+            cacheWidth: (SplashScreen.markSize * 3).round(),
+            filterQuality: FilterQuality.high,
           ),
         ),
       ),

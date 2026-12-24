@@ -18,8 +18,8 @@ import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/system/launcher_icon.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
+import 'package:anilord/core/theme/theme_reveal.dart';
 import 'package:anilord/core/updates/app_update.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_offline_strip.dart';
@@ -341,8 +341,9 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
         theme: AppTheme.light,
         darkTheme: amoled ? AppTheme.black : AppTheme.dark,
         themeMode: themeMode.themeMode,
-        themeAnimationDuration: AppDurations.theme,
-        themeAnimationCurve: AppCurves.standard,
+        // The appearance changes at once; `ThemeReveal` carries the new one
+        // over the old canvas with a circle instead of a crossfade.
+        themeAnimationDuration: Duration.zero,
         locale: _localeFade.applied,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -372,10 +373,12 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
                           // The language switch fades the live page tree only:
                           // the dock, the system bars and the app background
                           // stay still, and the navigator keeps every entry.
-                          child: _LauncherIconSync(
-                            child: FadeTransition(
-                              opacity: _localeFade.animation,
-                              child: child ?? const SizedBox.shrink(),
+                          child: ThemeReveal(
+                            child: _LauncherIconSync(
+                              child: FadeTransition(
+                                opacity: _localeFade.animation,
+                                child: child ?? const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                         ),

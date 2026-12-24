@@ -111,8 +111,8 @@ class AppearanceSection extends ConsumerWidget {
                   ],
                 );
             if (mode == null || !context.mounted) return;
-            // MaterialApp crossfades the theme in 220ms through its own
-            // AnimatedTheme. Nothing is captured or left over the page.
+            // The new appearance opens as a circle over the old canvas
+            // (ThemeReveal). Nothing is captured or left over the page.
             await ref.read(themeControllerProvider.notifier).select(mode);
           },
         ),

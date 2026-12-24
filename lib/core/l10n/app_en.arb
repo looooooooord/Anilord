@@ -791,6 +791,7 @@
   "setupNotificationsTitle": "New episode alerts",
   "setupNotificationsCard": "Tell me when a new episode arrives",
   "setupLater": "You can change this later in Settings.",
+  "setupPermissionsAction": "Review permissions",
   "setupNext": "Next",
   "setupBack": "Back",
   "setupStart": "Start",

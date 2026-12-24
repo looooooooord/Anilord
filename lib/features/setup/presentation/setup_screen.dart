@@ -9,6 +9,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/content_kind_chooser.dart';
+import 'package:anilord/core/widgets/permission_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -86,14 +87,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         child: Column(
           children: <Widget>[
             const SizedBox(height: AppSpacing.lg),
-            Hero(
-              tag: 'app-mark',
-              child: Image.asset(
-                'assets/branding/splash_mark.png',
-                width: 64,
-                height: 64,
-                filterQuality: FilterQuality.high,
-              ),
+            // The same mark the splash shows, carried on the same stage: no
+            // hero and no scale flight between the two screens.
+            Image.asset(
+              'assets/branding/splash_mark.png',
+              width: 64,
+              height: 64,
+              cacheWidth: 192,
+              filterQuality: FilterQuality.high,
             ),
             const SizedBox(height: AppSpacing.lg),
             SmoothPageIndicator(
@@ -408,6 +409,7 @@ class _NotificationsPage extends ConsumerWidget {
     return _PageFrame(
       title: l10n.setupNotificationsTitle,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _ChoiceCard(
             label: l10n.setupNotificationsCard,
@@ -419,8 +421,27 @@ class _NotificationsPage extends ConsumerWidget {
           ),
           Text(
             l10n.setupLater,
+            textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          // The permissions are asked here, inside the first run, so the app
+          // never opens a card over the first tab once the user is inside.
+          OutlinedButton.icon(
+            onPressed: () => PermissionSheet.show(context),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.pillShape,
+              ),
+            ),
+            icon: const Icon(AppIcons.shieldCheck, size: 18),
+            label: Text(
+              l10n.setupPermissionsAction,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],

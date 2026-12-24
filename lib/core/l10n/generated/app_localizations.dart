@@ -2924,6 +2924,12 @@ abstract class AppLocalizations {
   /// **'يمكنك تغيير ذلك لاحقاً من الإعدادات.'**
   String get setupLater;
 
+  /// No description provided for @setupPermissionsAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة الصلاحيات'**
+  String get setupPermissionsAction;
+
   /// No description provided for @setupNext.
   ///
   /// In ar, this message translates to:

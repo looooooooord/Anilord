@@ -69,8 +69,13 @@ Future<void> showLatestEpisodeActions(
       CardAction(
         icon: AppIcons.downloadSimple,
         label: l10n.downloadAction,
-        onSelected: () =>
-            _download(context, ref, item.anime, only: item.episodeRef),
+        onSelected: () => _download(
+          context,
+          ref,
+          item.anime,
+          only: item.episodeRef,
+          onlyNumber: item.episodeNumber,
+        ),
       ),
       CardAction(
         icon: watched ? AppIcons.eyeSlash : AppIcons.eye,
@@ -395,6 +400,7 @@ Future<void> _download(
   WidgetRef ref,
   AnimeSummary anime, {
   EpisodeRef? only,
+  int? onlyNumber,
 }) async {
   final AppLocalizations l10n = AppLocalizations.of(context);
   try {
@@ -410,16 +416,30 @@ Future<void> _download(
           break;
         }
       }
-      if (match == null) {
-        AppToast.error(context, l10n.actionFailed);
+      // The feed's handle can differ from the one the episode list returns;
+      // the number is the one thing both always carry.
+      if (match == null && onlyNumber != null) {
+        for (final Episode episode in episodes) {
+          if (episode.number == onlyNumber) {
+            match = episode;
+            break;
+          }
+        }
+      }
+      if (match != null) {
+        await showDownloadOptionsSheet(
+          context,
+          anime: anime,
+          episodes: <Episode>[match],
+        );
         return;
       }
-      await showDownloadOptionsSheet(
-        context,
-        anime: anime,
-        episodes: <Episode>[match],
-      );
-      return;
+      // No single episode could be resolved: offer the list instead of an
+      // error the user cannot act on.
+      if (episodes.isNotEmpty) {
+        await showDownloadSelectionSheet(context, anime, episodes);
+        return;
+      }
     }
     if (episodes.isEmpty) {
       AppToast.error(context, l10n.actionFailed);

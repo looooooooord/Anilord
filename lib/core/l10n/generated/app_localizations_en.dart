@@ -1603,6 +1603,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupLater => 'You can change this later in Settings.';
 
   @override
+  String get setupPermissionsAction => 'Review permissions';
+
+  @override
   String get setupNext => 'Next';
 
   @override

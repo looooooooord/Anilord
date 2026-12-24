@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_background">#000000</color>
+    <!-- The dark theme's canvas, so the native splash, the Flutter splash and
+         the first screen are one colour. -->
+    <color name="splash_background">#121011</color>
 </resources>

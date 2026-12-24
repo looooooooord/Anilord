@@ -1623,6 +1623,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get setupLater => 'يمكنك تغيير ذلك لاحقاً من الإعدادات.';
 
   @override
+  String get setupPermissionsAction => 'مراجعة الصلاحيات';
+
+  @override
   String get setupNext => 'التالي';
 
   @override

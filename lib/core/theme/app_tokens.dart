@@ -139,6 +139,9 @@ abstract final class AppDurations {
   /// A light/dark switch: every token, icon and divider cross-fades together.
   static const Duration theme = Duration(milliseconds: 320);
 
+  /// The circular reveal that carries the new appearance over the old canvas.
+  static const Duration themeReveal = Duration(milliseconds: 420);
+
   /// A language switch: quickly out, then back in.
   static const Duration localeOut = Duration(milliseconds: 150);
   static const Duration localeIn = Duration(milliseconds: 250);
