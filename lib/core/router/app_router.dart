@@ -1,4 +1,5 @@
 import 'package:anilord/core/navigation/app_transitions.dart';
+import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/router/app_navigator.dart';
 import 'package:anilord/core/widgets/app_shell.dart';
 import 'package:anilord/core/widgets/route_error_screen.dart';
@@ -122,6 +123,9 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: appNavigatorKey,
+    // One observer on every navigator: each route change dismisses the
+    // keyboard and closes the popups of the screen that is left.
+    observers: <NavigatorObserver>[AppRouteObserver()],
     initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
     errorBuilder: (BuildContext context, GoRouterState state) =>

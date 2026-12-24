@@ -2533,7 +2533,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceBusy => 'The recognition engine is busy. Try later.';
 
   @override
-  String get voiceNoSpeechDetected => 'No speech detected. Try again.';
+  String get voiceNoSpeechDetected => 'I did not hear anything. Try again.';
+
+  @override
+  String get voiceInitializing => 'Getting ready…';
+
+  @override
+  String get voiceListeningNow => 'Speak now';
+
+  @override
+  String get voiceProcessing => 'Processing…';
+
+  @override
+  String get voiceListeningIndicator => 'Listening…';
+
+  @override
+  String get voiceRetry => 'Try again';
+
+  @override
+  String get voiceContinue => 'Continue';
+
+  @override
+  String get voiceClose => 'Close';
+
+  @override
+  String get voiceStop => 'Finish';
+
+  @override
+  String get voiceCancel => 'Cancel voice search';
+
+  @override
+  String get voicePermissionRationale =>
+      'Voice search needs the microphone to turn your speech into text. Nothing is recorded after the search ends.';
+
+  @override
+  String get voicePermanentlyDenied =>
+      'Microphone access is blocked. Enable it in the app settings, then try again.';
+
+  @override
+  String get voiceNoLocales =>
+      'No speech language is installed on this device.';
+
+  @override
+  String get voiceLanguageTitle => 'Voice search language';
+
+  @override
+  String get voiceLanguageApp => 'App language';
+
+  @override
+  String get voiceLanguageMore => 'More languages';
+
+  @override
+  String get voiceLanguageSearch => 'Search for a language';
+
+  @override
+  String get voiceLanguageEmpty => 'No matching language.';
 
   @override
   String get serverQualityGood => 'Good';

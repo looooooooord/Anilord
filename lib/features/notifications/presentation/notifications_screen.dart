@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/navigation_guard.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_density.dart';
@@ -15,7 +16,6 @@ import 'package:anilord/features/notifications/data/notification_center_provider
 import 'package:anilord/features/notifications/data/notification_store.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The in-app notifications centre: new episodes and finished downloads, in
@@ -41,7 +41,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _open(AppNotification item) async {
     await NotificationStore.instance?.markRead(item.id);
     if (!mounted || item.route.isEmpty) return;
-    unawaited(context.push(item.route));
+    AppNavigation.pushOnce(context, item.route);
   }
 
   Future<void> _remove(AppNotification item) async {

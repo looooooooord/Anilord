@@ -2548,7 +2548,60 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voiceBusy => 'محرك التعرّف مشغول. حاول لاحقاً.';
 
   @override
-  String get voiceNoSpeechDetected => 'لم يتم اكتشاف أي كلام. حاول مرة أخرى.';
+  String get voiceNoSpeechDetected => 'لم أسمع شيئاً، حاول مرة أخرى.';
+
+  @override
+  String get voiceInitializing => 'جارٍ التهيئة…';
+
+  @override
+  String get voiceListeningNow => 'تحدّث الآن';
+
+  @override
+  String get voiceProcessing => 'جارٍ المعالجة…';
+
+  @override
+  String get voiceListeningIndicator => 'جارٍ الاستماع…';
+
+  @override
+  String get voiceRetry => 'إعادة المحاولة';
+
+  @override
+  String get voiceContinue => 'متابعة';
+
+  @override
+  String get voiceClose => 'إغلاق';
+
+  @override
+  String get voiceStop => 'إنهاء';
+
+  @override
+  String get voiceCancel => 'إلغاء البحث الصوتي';
+
+  @override
+  String get voicePermissionRationale =>
+      'يحتاج البحث الصوتي إلى الميكروفون لتحويل كلامك إلى نص. لا يُسجَّل شيء بعد انتهاء البحث.';
+
+  @override
+  String get voicePermanentlyDenied =>
+      'إذن الميكروفون مرفوض. فعّله من إعدادات التطبيق ثم حاول مرة أخرى.';
+
+  @override
+  String get voiceNoLocales => 'لا توجد لغة تعرّف صوتي مثبتة على هذا الجهاز.';
+
+  @override
+  String get voiceLanguageTitle => 'لغة البحث الصوتي';
+
+  @override
+  String get voiceLanguageApp => 'لغة التطبيق';
+
+  @override
+  String get voiceLanguageMore => 'المزيد من اللغات';
+
+  @override
+  String get voiceLanguageSearch => 'ابحث عن لغة';
+
+  @override
+  String get voiceLanguageEmpty => 'لا توجد لغة مطابقة.';
 
   @override
   String get serverQualityGood => 'جيد';

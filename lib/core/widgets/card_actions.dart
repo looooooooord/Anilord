@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/navigation_guard.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
@@ -285,11 +286,12 @@ bool _isWatched(WidgetRef ref, String episodeKey) {
 }
 
 void _openDetails(BuildContext context, AnimeSummary anime) {
-  context.push('/anime/${anime.ref.opaque}', extra: anime);
+  AppNavigation.pushOnce(context, '/anime/${anime.ref.opaque}', extra: anime);
 }
 
 void _watch(BuildContext context, LatestEpisode item) {
-  context.push(
+  AppNavigation.pushOnce(
+    context,
     '/watch/${item.episodeRef.opaque}',
     extra: PlayerLaunch(
       anime: item.anime,

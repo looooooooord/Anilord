@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/focus_policy.dart';
+import 'package:anilord/core/navigation/navigation_guard.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
@@ -25,7 +27,6 @@ import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/library/presentation/library_labels.dart';
 import 'package:anilord/features/library/presentation/widgets/library_sort_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -226,7 +227,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   void _closeSearch() {
     _search.clear();
-    _searchFocus.unfocus();
+    AppFocusPolicy.dismissKeyboard();
     setState(() {
       _query = '';
       _searching = false;
@@ -620,6 +621,7 @@ class _SectionList extends ConsumerWidget {
             AppSpacing.md,
             bottom,
           ),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           gridDelegate: animeGridDelegate,
           itemCount: items.length,
           itemBuilder: (BuildContext context, int index) {
@@ -633,7 +635,8 @@ class _SectionList extends ConsumerWidget {
                   if (selecting) {
                     onToggle(entry);
                   } else {
-                    context.push(
+                    AppNavigation.pushOnce(
+                      context,
                       '/anime/${entry.animeRef.opaque}',
                       extra: entry.snapshot,
                     );
@@ -690,7 +693,8 @@ class _SectionList extends ConsumerWidget {
                     if (selecting) {
                       onToggle(entry);
                     } else {
-                      context.push(
+                      AppNavigation.pushOnce(
+                        context,
                         '/anime/${entry.animeRef.opaque}',
                         extra: entry.snapshot,
                       );

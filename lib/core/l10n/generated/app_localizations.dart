@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -4607,8 +4604,110 @@ abstract class AppLocalizations {
   /// No description provided for @voiceNoSpeechDetected.
   ///
   /// In ar, this message translates to:
-  /// **'لم يتم اكتشاف أي كلام. حاول مرة أخرى.'**
+  /// **'لم أسمع شيئاً، حاول مرة أخرى.'**
   String get voiceNoSpeechDetected;
+
+  /// No description provided for @voiceInitializing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ التهيئة…'**
+  String get voiceInitializing;
+
+  /// No description provided for @voiceListeningNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحدّث الآن'**
+  String get voiceListeningNow;
+
+  /// No description provided for @voiceProcessing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ المعالجة…'**
+  String get voiceProcessing;
+
+  /// No description provided for @voiceListeningIndicator.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الاستماع…'**
+  String get voiceListeningIndicator;
+
+  /// No description provided for @voiceRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get voiceRetry;
+
+  /// No description provided for @voiceContinue.
+  ///
+  /// In ar, this message translates to:
+  /// **'متابعة'**
+  String get voiceContinue;
+
+  /// No description provided for @voiceClose.
+  ///
+  /// In ar, this message translates to:
+  /// **'إغلاق'**
+  String get voiceClose;
+
+  /// No description provided for @voiceStop.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنهاء'**
+  String get voiceStop;
+
+  /// No description provided for @voiceCancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء البحث الصوتي'**
+  String get voiceCancel;
+
+  /// No description provided for @voicePermissionRationale.
+  ///
+  /// In ar, this message translates to:
+  /// **'يحتاج البحث الصوتي إلى الميكروفون لتحويل كلامك إلى نص. لا يُسجَّل شيء بعد انتهاء البحث.'**
+  String get voicePermissionRationale;
+
+  /// No description provided for @voicePermanentlyDenied.
+  ///
+  /// In ar, this message translates to:
+  /// **'إذن الميكروفون مرفوض. فعّله من إعدادات التطبيق ثم حاول مرة أخرى.'**
+  String get voicePermanentlyDenied;
+
+  /// No description provided for @voiceNoLocales.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد لغة تعرّف صوتي مثبتة على هذا الجهاز.'**
+  String get voiceNoLocales;
+
+  /// No description provided for @voiceLanguageTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لغة البحث الصوتي'**
+  String get voiceLanguageTitle;
+
+  /// No description provided for @voiceLanguageApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'لغة التطبيق'**
+  String get voiceLanguageApp;
+
+  /// No description provided for @voiceLanguageMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'المزيد من اللغات'**
+  String get voiceLanguageMore;
+
+  /// No description provided for @voiceLanguageSearch.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث عن لغة'**
+  String get voiceLanguageSearch;
+
+  /// No description provided for @voiceLanguageEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد لغة مطابقة.'**
+  String get voiceLanguageEmpty;
 
   /// No description provided for @serverQualityGood.
   ///

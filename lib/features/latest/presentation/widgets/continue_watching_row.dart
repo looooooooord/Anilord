@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/navigation_guard.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
@@ -12,7 +13,6 @@ import 'package:anilord/core/widgets/section_header.dart';
 import 'package:anilord/core/widgets/unavailable_badge.dart';
 import 'package:anilord/features/library/data/continue_watching.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The horizontal «تابع المشاهدة» shelf between the hero and the newest
@@ -71,7 +71,8 @@ class _Card extends ConsumerWidget {
   final double width;
 
   void _open(BuildContext context) {
-    context.push(
+    AppNavigation.pushOnce(
+      context,
       '/watch/${entry.launch.episodeRef.opaque}',
       extra: entry.launch,
     );
@@ -96,7 +97,10 @@ class _Card extends ConsumerWidget {
         CardAction(
           icon: AppIcons.info,
           label: l10n.detailsAction,
-          onSelected: () => context.push('/anime/${entry.animeRef.opaque}'),
+          onSelected: () => AppNavigation.pushOnce(
+            context,
+            '/anime/${entry.animeRef.opaque}',
+          ),
         ),
         CardAction(
           icon: AppIcons.checkCircle,

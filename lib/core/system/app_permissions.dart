@@ -50,6 +50,12 @@ class AppPermissions {
     }
   }
 
+  /// Opens the app's own page in the system settings, where the microphone
+  /// permission can be turned back on after a permanent refusal.
+  Future<void> openAppSettings() async {
+    await _call('appSettings');
+  }
+
   Future<bool> _flag(String method) async {
     try {
       return await _channel.invokeMethod<bool>(method) ?? true;

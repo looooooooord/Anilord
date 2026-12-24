@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
+import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/session/session_providers.dart';
 import 'package:anilord/core/session/session_scope.dart';
@@ -315,28 +316,32 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
         ],
         routerConfig: router,
         scrollBehavior: const AppScrollBehavior(),
-        builder: (BuildContext context, Widget? child) => SystemUiFrame(
-          child: Column(
-            children: <Widget>[
-              if (offline) const AppOfflineStrip(),
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: offline,
-                  child: MediaQuery(
-                    data: MediaQuery.of(context).copyWith(
-                      textScaler: TextScaler.linear(settings.textScale.factor),
-                    ),
-                    child: OrientationGuard(
-                      router: router,
-                      child: AppUpdateGate(
-                        child: child ?? const SizedBox.shrink(),
+        builder: (BuildContext context, Widget? child) => AppFocusLifecycle(
+          child: SystemUiFrame(
+            child: Column(
+              children: <Widget>[
+                if (offline) const AppOfflineStrip(),
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: offline,
+                    child: MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        textScaler: TextScaler.linear(
+                          settings.textScale.factor,
+                        ),
+                      ),
+                      child: OrientationGuard(
+                        router: router,
+                        child: AppUpdateGate(
+                          child: child ?? const SizedBox.shrink(),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

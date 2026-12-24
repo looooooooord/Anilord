@@ -116,6 +116,7 @@ abstract final class AppIcons {
   static const IconData speakerLow = PhosphorIconsRegular.speakerLow;
   static const IconData speakerSlash = PhosphorIconsRegular.speakerSlash;
   static const IconData microphone = PhosphorIconsRegular.microphone;
+  static const IconData stopCircle = PhosphorIconsRegular.stopCircle;
   static const IconData microphoneSlash = PhosphorIconsRegular.microphoneSlash;
   static const IconData squaresFour = PhosphorIconsRegular.squaresFour;
   static const IconData stack = PhosphorIconsRegular.stack;

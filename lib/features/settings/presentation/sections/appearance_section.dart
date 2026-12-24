@@ -4,6 +4,9 @@ import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
+import 'package:anilord/core/voice/voice_language_sheet.dart';
+import 'package:anilord/core/voice/voice_search_providers.dart';
+import 'package:anilord/core/voice/voice_search_service.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_group.dart';
 import 'package:anilord/features/settings/presentation/widgets/settings_sheets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +23,13 @@ class AppearanceSection extends ConsumerWidget {
     final AppThemeMode themeMode = ref.watch(themeControllerProvider);
     final bool amoled = ref.watch(amoledModeProvider);
     final AppSettings settings = ref.watch(appSettingsProvider);
+    final String? voiceLocaleId = ref.watch(voiceLocalePreferenceProvider);
+    final List<VoiceLocale> voiceLocales =
+        ref.watch(voiceLocalesProvider).asData?.value ?? const <VoiceLocale>[];
+    String voiceLabel = l10n.voiceLanguageApp;
+    for (final VoiceLocale locale in voiceLocales) {
+      if (locale.id == voiceLocaleId) voiceLabel = locale.name;
+    }
 
     final bool isDark = theme.brightness == Brightness.dark;
 
@@ -68,6 +78,12 @@ class AppearanceSection extends ConsumerWidget {
                 .read(localeControllerProvider.notifier)
                 .select(Locale(code));
           },
+        ),
+        SettingsRow(
+          icon: AppIcons.microphone,
+          title: l10n.voiceLanguageTitle,
+          value: voiceLabel,
+          onTap: () => showVoiceLanguageSheet(context),
         ),
         SettingsRow(
           icon: AppIcons.moon,

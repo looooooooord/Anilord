@@ -86,6 +86,10 @@ class MainActivity : FlutterActivity() {
                         startActivity(intent)
                         result.success(null)
                     }
+                    "appSettings" -> {
+                        openSystemSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        result.success(null)
+                    }
                     "storageStatus" -> result.success(storageGranted())
                     "backgroundStatus" -> result.success(!backgroundRestricted())
                     "backgroundSettings" -> {

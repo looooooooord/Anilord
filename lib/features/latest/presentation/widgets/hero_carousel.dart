@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/navigation_guard.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -26,7 +27,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The hero at the top of the Latest tab: a poster carousel built on
@@ -93,7 +93,8 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _resumed = WidgetsBinding.instance.lifecycleState == null ||
+    _resumed =
+        WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     _restart();
   }
@@ -249,20 +250,19 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
     }
 
     if (!mounted) return;
-    unawaited(
-      context.push(
-        '/watch/${target.opaque}',
-        extra: PlayerLaunch(
-          anime: item,
-          episodeRef: target,
-          episodeNumber: targetNumber,
-        ),
+    AppNavigation.pushOnce(
+      context,
+      '/watch/${target.opaque}',
+      extra: PlayerLaunch(
+        anime: item,
+        episodeRef: target,
+        episodeNumber: targetNumber,
       ),
     );
   }
 
   void _openDetails(AnimeSummary item) =>
-      context.push('/anime/${item.ref.opaque}', extra: item);
+      AppNavigation.pushOnce(context, '/anime/${item.ref.opaque}', extra: item);
 
   @override
   Widget build(BuildContext context) {
@@ -582,10 +582,7 @@ class _Poster extends StatelessWidget {
         onLongPress: onLongPress,
         behavior: HitTestBehavior.opaque,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: _radius,
-            boxShadow: _shadow,
-          ),
+          decoration: BoxDecoration(borderRadius: _radius, boxShadow: _shadow),
           child: Hero(
             tag: 'hero-poster:${item.ref.opaque}',
             child: EpisodeCover(

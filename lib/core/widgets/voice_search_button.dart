@@ -1,208 +1,179 @@
 import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/widgets/app_sheet.dart';
+import 'package:anilord/core/voice/voice_search_providers.dart';
+import 'package:anilord/core/voice/voice_search_service.dart';
+import 'package:anilord/core/voice/voice_search_sheet.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:speech_to_text/speech_recognition_error.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 
-class VoiceSearchButton extends StatefulWidget {
-  const VoiceSearchButton({
+/// The one fixed slot at the end of a search field.
+///
+/// It shows exactly one of three things — the microphone while the field is
+/// empty, the clear action while it has text, the listening dot while a voice
+/// session runs — and its size never changes, so the text and the icons never
+/// shift when the state changes. The microphone is absent when the device has
+/// no speech recognition service.
+class VoiceSearchSlot extends ConsumerStatefulWidget {
+  const VoiceSearchSlot({
     required this.controller,
     required this.onText,
+    required this.onClear,
+    required this.clearTooltip,
     super.key,
   });
 
   final TextEditingController controller;
+
+  /// Called with the recognised text. Never focuses the field.
   final ValueChanged<String> onText;
 
+  final VoidCallback onClear;
+  final String clearTooltip;
+
   @override
-  State<VoiceSearchButton> createState() => _VoiceSearchButtonState();
+  ConsumerState<VoiceSearchSlot> createState() => _VoiceSearchSlotState();
 }
 
-enum _VoiceState { idle, listening, denied, unavailable }
+class _VoiceSearchSlotState extends ConsumerState<VoiceSearchSlot> {
+  bool _listening = false;
+  bool _opening = false;
 
-class _VoiceSearchButtonState extends State<VoiceSearchButton> {
-  final SpeechToText _speech = SpeechToText();
-  _VoiceState _state = _VoiceState.idle;
-  double _level = 0.0;
-  bool _initialized = false;
-  bool _notifiedUnavailable = false;
-
-  @override
-  void dispose() {
-    _speech.cancel();
-    super.dispose();
-  }
-
-  Future<void> _toggle() async {
-    if (_state == _VoiceState.listening) {
-      await _speech.stop();
-      if (mounted) setState(() => _state = _VoiceState.idle);
-      return;
-    }
-    if (_state == _VoiceState.unavailable) {
-      _showMessage(AppLocalizations.of(context).voiceNoSpeechService);
-      return;
-    }
-    if (!_initialized) {
-      bool ok = false;
-      try {
-        ok = await _speech.initialize(
-          onError: (SpeechRecognitionError error) {
-            if (!mounted) return;
-            if (error.errorMsg.contains('permission')) {
-              setState(() => _state = _VoiceState.denied);
-            } else if (error.errorMsg.contains('network')) {
-              _showMessage(AppLocalizations.of(context).voiceNoInternet);
-              setState(() => _state = _VoiceState.idle);
-            } else {
-              _showMessage(AppLocalizations.of(context).voiceRecognitionError);
-              setState(() => _state = _VoiceState.idle);
-            }
-          },
-          onStatus: (String status) {
-            if (!mounted) return;
-            if (status == 'done' || status == 'notListening') {
-              if (_state == _VoiceState.listening) {
-                setState(() => _state = _VoiceState.idle);
-              }
-            }
-          },
-        );
-      } on Object {
-        ok = false;
-      }
-      _initialized = true;
-      if (!ok) {
-        if (mounted) {
-          setState(() => _state = _VoiceState.unavailable);
-          if (!_notifiedUnavailable) {
-            _notifiedUnavailable = true;
-            _showMessage(AppLocalizations.of(context).voiceNoSpeechService);
-          }
-        }
-        return;
-      }
-    }
-
-    final bool permitted = await _speech.hasPermission;
-    if (!mounted) return;
-    if (!permitted) {
-      setState(() => _state = _VoiceState.denied);
-      _showPermissionSheet();
-      return;
-    }
-
-    final Locale appLocale = Localizations.localeOf(context);
-    final String requested = appLocale.languageCode == 'ar' ? 'ar_SA' : 'en_US';
-    String? localeId;
+  Future<void> _open() async {
+    // A second tap while the sheet opens does not open a second sheet.
+    if (_opening) return;
+    _opening = true;
+    _listening = true;
+    AppFocusPolicy.dismissKeyboard();
+    if (mounted) setState(() {});
+    String? text;
     try {
-      final List<LocaleName> locales = await _speech.locales();
-      localeId = locales.any(
-            (LocaleName l) => l.localeId.toLowerCase().startsWith(
-              appLocale.languageCode.toLowerCase(),
-            ),
-          )
-          ? requested
-          : null;
-    } on Object {
-      localeId = requested;
+      text = await showVoiceSearchSheet(context);
+    } finally {
+      _opening = false;
+      _listening = false;
+      if (mounted) setState(() {});
     }
-
-    try {
-      await _speech.listen(
-        listenOptions: SpeechListenOptions(
-          localeId: localeId,
-          partialResults: true,
-          listenFor: const Duration(seconds: 30),
-          pauseFor: const Duration(seconds: 3),
-        ),
-        onSoundLevelChange: (double level) {
-          if (!mounted) return;
-          setState(() => _level = level.clamp(0.0, 1.0));
-        },
-        onResult: (SpeechRecognitionResult result) {
-          if (!mounted) return;
-          final String text = result.recognizedWords.trim();
-          if (text.isNotEmpty) {
-            widget.controller.text = text;
-            widget.controller.selection = TextSelection.collapsed(
-              offset: text.length,
-            );
-            widget.onText(text);
-          }
-          if (result.finalResult) {
-            _speech.stop();
-            if (mounted) setState(() => _state = _VoiceState.idle);
-          }
-        },
-      );
-      if (mounted) setState(() => _state = _VoiceState.listening);
-    } on Object {
-      if (mounted) {
-        setState(() => _state = _VoiceState.idle);
-        _showMessage(AppLocalizations.of(context).voiceBusy);
-      }
-    }
-  }
-
-  void _showPermissionSheet() {
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    AppSheets.raw<void>(
-      context,
-      builder: (BuildContext ctx) => Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              l10n.voicePermissionDenied,
-              style: Theme.of(ctx).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, AppSizes.buttonHeight),
-              ),
-              child: Text(l10n.voiceOpenSettings),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    if (!mounted || text == null || text.isEmpty) return;
+    // The text goes in the field, the field stays unfocused, and the search
+    // runs once with its normal progressive states.
+    widget.controller.text = text;
+    widget.controller.selection = TextSelection.collapsed(offset: text.length);
+    AppFocusPolicy.dismissKeyboard();
+    widget.onText(text);
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool listening = _state == _VoiceState.listening;
-    final Color color = listening
-        ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.onSurfaceVariant;
-    final double scale = listening ? 1.0 + _level * 0.25 : 1.0;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AsyncValue<List<VoiceLocale>> locales = ref.watch(
+      voiceLocalesProvider,
+    );
+    final bool hasService = locales.asData?.value.isNotEmpty ?? false;
 
-    return Semantics(
-      label: AppLocalizations.of(context).voiceSearch,
-      button: true,
-      child: SizedBox(
-        width: AppSizes.touchTarget,
-        height: AppSizes.touchTarget,
-        child: IconButton(
-          onPressed: _toggle,
-          icon: Transform.scale(
-            scale: scale,
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: widget.controller,
+      builder: (BuildContext context, TextEditingValue value, Widget? _) {
+        final bool hasText = value.text.trim().isNotEmpty;
+        final Widget content;
+        if (_listening) {
+          content = const _ListeningDot(key: ValueKey<String>('listening'));
+        } else if (hasText) {
+          content = SizedBox(
+            key: const ValueKey<String>('clear'),
+            width: AppSizes.touchTarget,
+            height: AppSizes.touchTarget,
+            child: IconButton(
+              onPressed: widget.onClear,
+              tooltip: widget.clearTooltip,
+              icon: Icon(
+                AppIcons.xCircle,
+                size: AppSizes.iconMedium,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          );
+        } else if (hasService) {
+          content = SizedBox(
+            key: const ValueKey<String>('microphone'),
+            width: AppSizes.touchTarget,
+            height: AppSizes.touchTarget,
+            child: Semantics(
+              label: l10n.voiceSearch,
+              button: true,
+              child: IconButton(
+                onPressed: () => unawaited(_open()),
+                tooltip: l10n.voiceSearch,
+                icon: Icon(
+                  AppIcons.microphone,
+                  size: AppSizes.iconMedium,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          );
+        } else {
+          content = const SizedBox(
+            key: ValueKey<String>('empty'),
+            width: AppSizes.touchTarget,
+            height: AppSizes.touchTarget,
+          );
+        }
+
+        return SizedBox(
+          key: const ValueKey<String>('voice-slot'),
+          width: AppSizes.touchTarget,
+          height: AppSizes.touchTarget,
+          child: AnimatedSwitcher(
+            duration: AppDurations.fast,
+            switchInCurve: AppCurves.standard,
+            switchOutCurve: AppCurves.standard,
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.9, end: 1).animate(animation),
+                  child: child,
+                ),
+              );
+            },
+            child: content,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The small indicator that fills the slot while the sheet is listening.
+class _ListeningDot extends StatelessWidget {
+  const _ListeningDot({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: AppSizes.touchTarget,
+      height: AppSizes.touchTarget,
+      child: Center(
+        child: Semantics(
+          label: AppLocalizations.of(context).voiceListeningIndicator,
+          liveRegion: true,
+          child: Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.primary.withValues(alpha: 0.16),
+              border: Border.all(color: scheme.primary.withValues(alpha: 0.5)),
+            ),
             child: Icon(
-              listening ? AppIcons.microphoneSlash : AppIcons.microphone,
-              color: color,
+              AppIcons.microphone,
+              size: AppSizes.iconSmall,
+              color: scheme.primary,
             ),
           ),
         ),

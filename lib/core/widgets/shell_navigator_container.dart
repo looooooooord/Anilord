@@ -1,3 +1,4 @@
+import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -160,11 +161,17 @@ class _ShellNavigatorContainerState extends State<ShellNavigatorContainer>
       );
     }
 
+    // Every branch keeps its own focus scope. A hidden tab is removed from
+    // the focus tree, so a search field left in it can never take or keep the
+    // primary focus (and the keyboard) while another tab is on screen.
     return Offstage(
       offstage: !visible,
       child: TickerMode(
         enabled: isCurrent,
-        child: IgnorePointer(ignoring: !isCurrent, child: content),
+        child: TabFocusScope(
+          active: isCurrent,
+          child: IgnorePointer(ignoring: !isCurrent, child: content),
+        ),
       ),
     );
   }

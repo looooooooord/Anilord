@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/focus_policy.dart';
+import 'package:anilord/core/navigation/navigation_guard.dart';
 import 'package:anilord/core/search/search_vocabulary.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/app_settings.dart';
@@ -31,7 +33,6 @@ import 'package:anilord/features/explore/domain/search_state.dart';
 import 'package:anilord/features/explore/presentation/widgets/explore_search_field.dart';
 import 'package:anilord/features/explore/presentation/widgets/filters_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -218,24 +219,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       if (_suggestTag.isNotEmpty) repository.cancelTag(_suggestTag);
       _suggestTag = 'explore:suggest:$_suggestTagId:${++_searchTagGen}';
       await _suggestionsBatch?.cancel();
-      _suggestionsBatch = repository.featuredBatches(cancelTag: _suggestTag).listen(
-        (PagedResult<AnimeSummary> batch) {
-          _suggestionsMore = batch.hasNextPage;
-          if (first.isCompleted) {
-            _appendBatch(_suggestions, batch.items);
-          } else if (batch.items.isNotEmpty) {
-            // The first catalogue that answers may be empty or failing; the
-            // list waits for actual content instead of showing «لا توجد».
-            first.complete(batch.items);
-          }
-        },
-        onError: (Object error, StackTrace stack) {
-          if (!first.isCompleted) first.completeError(error, stack);
-        },
-        onDone: () {
-          if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
-        },
-      );
+      _suggestionsBatch = repository
+          .featuredBatches(cancelTag: _suggestTag)
+          .listen(
+            (PagedResult<AnimeSummary> batch) {
+              _suggestionsMore = batch.hasNextPage;
+              if (first.isCompleted) {
+                _appendBatch(_suggestions, batch.items);
+              } else if (batch.items.isNotEmpty) {
+                // The first catalogue that answers may be empty or failing; the
+                // list waits for actual content instead of showing «لا توجد».
+                first.complete(batch.items);
+              }
+            },
+            onError: (Object error, StackTrace stack) {
+              if (!first.isCompleted) first.completeError(error, stack);
+            },
+            onDone: () {
+              if (!first.isCompleted) first.complete(const <AnimeSummary>[]);
+            },
+          );
       final List<AnimeSummary> items = await first.future;
       if (items.isEmpty) return items;
       final List<AnimeSummary> rotated = rotateAvoiding(
@@ -283,6 +286,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       unawaited(ref.read(recentSearchesProvider.notifier).record(query));
     }
     _apply(value);
+    // The search action key ends the typing session: the keyboard closes and
+    // stays closed when the person moves on.
+    _searchFocus.unfocus();
+    AppFocusPolicy.dismissKeyboard();
   }
 
   void _clear() {
@@ -449,7 +456,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   }
 
   Future<void> _openFilters() async {
-    _searchFocus.unfocus();
+    AppFocusPolicy.dismissKeyboard();
     final AnimeFilters? chosen = await showFiltersSheet(
       context,
       filters: _filters,
@@ -464,7 +471,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     if (query.isNotEmpty) {
       unawaited(ref.read(recentSearchesProvider.notifier).record(query));
     }
-    context.push('/anime/${item.ref.opaque}', extra: item);
+    AppNavigation.pushOnce(context, '/anime/${item.ref.opaque}', extra: item);
   }
 
   @override
@@ -498,86 +505,88 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                0,
+        child: KeyboardDismissOnTap(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Text(
+                  l10n.exploreTab,
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
               ),
-              child: Text(
-                l10n.exploreTab,
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.xs,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: ExploreSearchField(
-                      controller: _searchController,
-                      focusNode: _searchFocus,
-                      hint: l10n.searchHint,
-                      clearTooltip: l10n.clearSearch,
-                      filtersTooltip: _activeFilters > 0
-                          ? l10n.filtersActive(_activeFilters)
-                          : l10n.openFilters,
-                      activeFilters: _activeFilters,
-                      onChanged: _onChanged,
-                      onSubmitted: _onSubmitted,
-                      onClear: _clear,
-                      onOpenFilters: _openFilters,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xxs),
-                  RotationTransition(
-                    turns: Tween<double>(begin: 0, end: 0.75).animate(
-                      CurvedAnimation(
-                        parent: _shuffle,
-                        curve: Curves.easeInOutCubic,
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: ExploreSearchField(
+                        controller: _searchController,
+                        focusNode: _searchFocus,
+                        hint: l10n.searchHint,
+                        clearTooltip: l10n.clearSearch,
+                        filtersTooltip: _activeFilters > 0
+                            ? l10n.filtersActive(_activeFilters)
+                            : l10n.openFilters,
+                        activeFilters: _activeFilters,
+                        onChanged: _onChanged,
+                        onSubmitted: _onSubmitted,
+                        onClear: _clear,
+                        onOpenFilters: _openFilters,
                       ),
                     ),
-                    child: IconButton(
-                      onPressed: _shuffling ? null : _randomAnime,
-                      tooltip: l10n.randomAnimeAction,
-                      icon: const Icon(AppIcons.shuffle),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_activeFilters > 0) _activeFiltersRow(l10n),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: AppDurations.normal,
-                switchInCurve: AppCurves.standard,
-                switchOutCurve: AppCurves.standard,
-                child: _showRecents
-                    ? KeyedSubtree(
-                        key: const ValueKey<String>('recents'),
-                        child: _recentSearchesView(l10n),
-                      )
-                    : _idle
-                    ? KeyedSubtree(
-                        key: const ValueKey<String>('suggestions'),
-                        child: _suggestionsView(l10n, layout),
-                      )
-                    : KeyedSubtree(
-                        key: const ValueKey<String>('results'),
-                        child: _resultsView(l10n, layout),
+                    const SizedBox(width: AppSpacing.xxs),
+                    RotationTransition(
+                      turns: Tween<double>(begin: 0, end: 0.75).animate(
+                        CurvedAnimation(
+                          parent: _shuffle,
+                          curve: Curves.easeInOutCubic,
+                        ),
                       ),
+                      child: IconButton(
+                        onPressed: _shuffling ? null : _randomAnime,
+                        tooltip: l10n.randomAnimeAction,
+                        icon: const Icon(AppIcons.shuffle),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              if (_activeFilters > 0) _activeFiltersRow(l10n),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: AppDurations.normal,
+                  switchInCurve: AppCurves.standard,
+                  switchOutCurve: AppCurves.standard,
+                  child: _showRecents
+                      ? KeyedSubtree(
+                          key: const ValueKey<String>('recents'),
+                          child: _recentSearchesView(l10n),
+                        )
+                      : _idle
+                      ? KeyedSubtree(
+                          key: const ValueKey<String>('suggestions'),
+                          child: _suggestionsView(l10n, layout),
+                        )
+                      : KeyedSubtree(
+                          key: const ValueKey<String>('results'),
+                          child: _resultsView(l10n, layout),
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -899,6 +908,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
             builder: (BuildContext context, double bottom) =>
                 layout == AnimeCardLayout.grid
                 ? GridView.builder(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: _gridPaddingFor(bottom),
                     gridDelegate: animeGridDelegate,
                     itemCount: items.length,
@@ -918,6 +929,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                     },
                   )
                 : ListView.builder(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsetsDirectional.only(bottom: bottom),
                     itemCount: items.length,
                     itemBuilder: (BuildContext context, int index) {

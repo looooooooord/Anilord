@@ -3,8 +3,13 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/voice_search_button.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Explore tab's search field: a filled pill with the magnifier, a clear
-/// action while text exists, and the filter action carrying its count.
+/// The shared search field: a filled pill with the magnifier at the start, the
+/// text, and ONE fixed trailing slot at the end of the field.
+///
+/// The slot is always the same size; it crossfades between the microphone, the
+/// clear action and the listening indicator, so the text never moves. The
+/// filter action sits outside the field, after it, so it never competes with
+/// the slot for the same place.
 class ExploreSearchField extends StatelessWidget {
   const ExploreSearchField({
     required this.controller,
@@ -37,70 +42,66 @@ class ExploreSearchField extends StatelessWidget {
     final ColorScheme scheme = theme.colorScheme;
     final bool isDark = theme.brightness == Brightness.dark;
 
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: controller,
-      builder: (BuildContext context, TextEditingValue value, Widget? child) {
-        final bool hasText = value.text.trim().isNotEmpty;
-
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: isDark
-                ? scheme.surfaceContainerHighest.withValues(alpha: 0.6)
-                : scheme.surfaceContainerHighest,
-            borderRadius: AppRadii.pillShape,
-          ),
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
-            textInputAction: TextInputAction.search,
-            style: theme.textTheme.bodyMedium,
-            cursorColor: scheme.primary,
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: isDark
+                  ? scheme.surfaceContainerHighest.withValues(alpha: 0.6)
+                  : scheme.surfaceContainerHighest,
+              borderRadius: AppRadii.pillShape,
+            ),
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              onChanged: onChanged,
+              onSubmitted: onSubmitted,
+              textInputAction: TextInputAction.search,
+              style: theme.textTheme.bodyMedium,
+              cursorColor: scheme.primary,
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                ),
+                prefixIcon: Icon(
+                  AppIcons.magnifyingGlass,
+                  size: AppSizes.iconMedium,
+                  color: scheme.onSurfaceVariant,
+                ),
+                suffixIcon: VoiceSearchSlot(
+                  controller: controller,
+                  // A recognised query searches at once, with the same
+                  // progressive states as a typed one.
+                  onText: onSubmitted,
+                  onClear: onClear,
+                  clearTooltip: clearTooltip,
+                ),
+                // One size for the slot in every state: the field's inner
+                // width never changes as the text comes and goes.
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: AppSizes.touchTarget,
+                  minHeight: AppSizes.touchTarget,
+                  maxWidth: AppSizes.touchTarget,
+                  maxHeight: AppSizes.touchTarget,
+                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 13),
               ),
-              prefixIcon: Icon(
-                AppIcons.magnifyingGlass,
-                size: 20,
-                color: scheme.onSurfaceVariant,
-              ),
-              suffixIcon: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  VoiceSearchButton(
-                    controller: controller,
-                    onText: onChanged,
-                  ),
-                  if (hasText)
-                    IconButton(
-                      onPressed: onClear,
-                      tooltip: clearTooltip,
-                      icon: Icon(
-                        AppIcons.xCircle,
-                        size: 20,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  _FilterAction(
-                    tooltip: filtersTooltip,
-                    count: activeFilters,
-                    onPressed: onOpenFilters,
-                  ),
-                  const SizedBox(width: AppSpacing.xxs),
-                ],
-              ),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 13),
             ),
           ),
-        );
-      },
+        ),
+        const SizedBox(width: AppSpacing.xxs),
+        _FilterAction(
+          tooltip: filtersTooltip,
+          count: activeFilters,
+          onPressed: onOpenFilters,
+        ),
+      ],
     );
   }
 }
@@ -123,13 +124,13 @@ class _FilterAction extends StatelessWidget {
 
     return Stack(
       clipBehavior: Clip.none,
-      children: [
+      children: <Widget>[
         IconButton(
           onPressed: onPressed,
           tooltip: tooltip,
           icon: Icon(
             AppIcons.slidersHorizontal,
-            size: 20,
+            size: AppSizes.iconMedium,
             color: count > 0 ? scheme.primary : scheme.onSurfaceVariant,
           ),
         ),

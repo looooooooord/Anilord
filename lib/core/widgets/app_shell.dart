@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/motion.dart';
@@ -170,8 +171,14 @@ class _AppShellState extends ConsumerState<AppShell>
 
   void _selectTab(int index) {
     final StatefulNavigationShell shell = widget.navigationShell;
+    // Changing tab ends any typing session: the keyboard closes and the field
+    // of the tab that stays mounted cannot keep the text input attached.
+    AppFocusPolicy.dismissKeyboard();
+    AppPopups.closeAll();
     if (index == shell.currentIndex) {
-      // A second tap on the active tab scrolls it back to the top.
+      // A second tap on the active tab pops its inner stack first, then
+      // scrolls it back to the top.
+      shell.goBranch(index, initialLocation: true);
       _scrollToTop();
       return;
     }

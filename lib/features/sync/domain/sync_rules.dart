@@ -162,6 +162,8 @@ bool isSyncedSettingKey(String key) {
   // The last tab is a device-level preference, not a shared setting.
   if (key == 'appearance.lastTab') return false;
   if (key == 'appearance.lastTabRestored') return false;
+  // The voice search language belongs to this device's recogniser.
+  if (key == 'voice.locale') return false;
   // Every bookkeeping key, including the sync mode of this device, the
   // device id, the outbox and the conflict baselines, stays on the device.
   if (key == 'sync_outbox') return false;
@@ -263,8 +265,7 @@ Map<String, Object?> mergeSettings({
   for (final MapEntry<String, Object?> entry in local.entries) {
     if (remote.containsKey(entry.key)) continue;
     final bool hadBaseline = baseline.containsKey(entry.key);
-    final bool localChanged =
-        hadBaseline && baseline[entry.key] != entry.value;
+    final bool localChanged = hadBaseline && baseline[entry.key] != entry.value;
     if (hadBaseline && !localChanged) continue;
     result[entry.key] = entry.value;
   }

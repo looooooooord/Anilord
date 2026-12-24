@@ -1,3 +1,4 @@
+import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_button.dart';
@@ -349,7 +350,8 @@ abstract final class AppSheets {
 
 /// The route behind every sheet: floating margins, a keyboard that pushes the
 /// sheet up, a dimmed blurred backdrop, and a quicker exit than entrance.
-class AppSheetRoute<T> extends ModalSheetRoute<T> {
+class AppSheetRoute<T> extends ModalSheetRoute<T>
+    implements AppPopupRouteMarker {
   AppSheetRoute({
     required super.builder,
     super.barrierDismissible,

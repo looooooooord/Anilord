@@ -49,6 +49,10 @@ abstract final class StorageKeys {
   static const String sourceConfig = 'sources.config';
   static const String sourceConfigFetchedAt = 'sources.fetchedAt';
 
+  /// Device-level: the language chosen for voice search (`null` = app
+  /// language). Never synced.
+  static const String voiceLocale = 'voice.locale';
+
   static const String librarySort = 'library.sort';
   static const String librarySortAscending = 'library.sortAscending';
   static const String continueWatchingHidden = 'library.continueHidden';

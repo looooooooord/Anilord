@@ -5,6 +5,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:anilord/core/constants/app_links.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/navigation/navigation_guard.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
@@ -788,7 +789,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     final Widget button = FilledButton(
       onPressed: plan == null
           ? null
-          : () => context.push(
+          : () => AppNavigation.pushOnce(
+              context,
               '/watch/${plan.ref.opaque}',
               extra: PlayerLaunch(
                 anime: summary,
@@ -1241,7 +1243,8 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
     );
 
     final Widget tile = InkWell(
-      onTap: () => context.push(
+      onTap: () => AppNavigation.pushOnce(
+        context,
         '/watch/${episode.ref.opaque}',
         extra: PlayerLaunch(
           anime: summary,
@@ -1433,8 +1436,11 @@ class _AnimeDetailsScreenState extends ConsumerState<AnimeDetailsScreen> {
                 return _RelatedCard(
                   key: ValueKey<String>(item.ref.opaque),
                   anime: item,
-                  onTap: () =>
-                      context.push('/anime/${item.ref.opaque}', extra: item),
+                  onTap: () => AppNavigation.pushOnce(
+                    context,
+                    '/anime/${item.ref.opaque}',
+                    extra: item,
+                  ),
                 );
               },
             ),
