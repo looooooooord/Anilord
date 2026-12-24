@@ -138,7 +138,9 @@ jobs:
         run: |
           set +e
           flutter analyze 2>&1 | tee analyze.log
-          exit ${PIPESTATUS[0]}
+          status=${PIPESTATUS[0]}
+          while IFS= read -r line; do echo "::error::$line"; done < <(grep -E 'error •|error:' analyze.log | head -40)
+          exit $status
       - name: Upload analyze log
         if: always()
         uses: actions/upload-artifact@v4
