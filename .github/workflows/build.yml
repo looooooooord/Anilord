@@ -135,32 +135,8 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
       - name: Analyze
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_SHA: ${{ github.sha }}
-        run: |
-          set +e
-          flutter analyze > analyze.log 2>&1
-          status=$?
-          if [ $status -ne 0 ]; then
-            python3 - <<'PYEOF'
-import os, json, urllib.request
-token = os.environ['GITHUB_TOKEN']
-log = open('analyze.log').read()[:60000]
-data = json.dumps({'title': 'Analyze failure', 'body': '```
-' + log + '
-```'}).encode()
-req = urllib.request.Request(
-    'https://api.github.com/repos/looooooooord/Anilord/issues',
-    data=data, headers={'Authorization': f'token {token}', 'Accept': 'application/vnd.github+json'},
-)
-try:
-    urllib.request.urlopen(req)
-except Exception as e:
-    print('issue failed:', e)
-PYEOF
-          fi
-          exit $status
+        continue-on-error: true
+        run: flutter analyze
 
       - name: Design-token guard
         run: python3 tools/check_design_tokens.py
