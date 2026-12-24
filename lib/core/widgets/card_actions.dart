@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/navigation/navigation_guard.dart';
+import 'package:anilord/core/router/app_navigator.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
@@ -402,12 +403,17 @@ Future<void> _download(
   EpisodeRef? only,
   int? onlyNumber,
 }) async {
-  final AppLocalizations l10n = AppLocalizations.of(context);
+  // Keep the work alive after the popup closes: fall back to the app
+  // navigator's context if the originating one is no longer mounted.
+  BuildContext host() =>
+      context.mounted ? context : (appNavigatorKey.currentContext ?? context);
+  final AppLocalizations l10n = AppLocalizations.of(host());
   try {
     final List<Episode> episodes = await ref.read(
       animeEpisodesProvider(anime.ref).future,
     );
-    if (!context.mounted) return;
+    final BuildContext live = host();
+    if (!live.mounted) return;
     if (only != null) {
       Episode? match;
       for (final Episode episode in episodes) {
@@ -432,21 +438,22 @@ Future<void> _download(
       final Episode chosen =
           match ?? Episode(ref: only, number: onlyNumber ?? 0);
       await showDownloadOptionsSheet(
-        context,
+        host(),
         anime: anime,
         episodes: <Episode>[chosen],
       );
       return;
     }
     if (episodes.isEmpty) {
-      AppToast.error(context, l10n.actionFailed);
+      AppToast.error(host(), l10n.actionFailed);
       return;
     }
-    await showDownloadSelectionSheet(context, anime, episodes);
+    await showDownloadSelectionSheet(host(), anime, episodes);
   } on Object catch (error) {
-    if (context.mounted) {
+    final BuildContext live = host();
+    if (live.mounted) {
       AppToast.error(
-        context,
+        live,
         toastFailureMessage(l10n, toastFailureFrom(error)),
       );
     }

@@ -881,6 +881,8 @@
   "permissionBackgroundBody": "So a download and the new-episode check continue while the app is in the background.",
   "permissionBatteryTitle": "Battery optimisation",
   "permissionBatteryBody": "Exempting the app stops the system from cutting a long download short.",
+  "permissionMicrophoneTitle": "Microphone",
+  "permissionMicrophoneBody": "For voice search. Optional — voice search is hidden if not granted.",
   "watchStatsTitle": "My Statistics",
   "watchStatsQuickLabel": "Watch time",
   "watchStatsEpisodesLabel": "Episodes",

@@ -265,7 +265,7 @@ Future<void> _initMediaKit() async => MediaKit.ensureInitialized();
 Future<void> _warmBottomLayer() async {
   // The source is 1024 px for a 158 px mark: decode only what is drawn.
   const ImageProvider<Object> mark = ResizeImage(
-    AssetImage('assets/branding/splash_mark.png'),
+    AssetImage('assets/branding/logo_mark.png'),
     width: 480,
     allowUpscaling: false,
   );

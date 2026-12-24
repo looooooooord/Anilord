@@ -8,9 +8,12 @@ import 'package:material_ui/material_ui.dart';
 /// clipped while the circle grows, so scrolling, typing and the page below the
 /// change keep working during the reveal.
 class ThemeReveal extends StatefulWidget {
-  const ThemeReveal({required this.child, super.key});
+  const ThemeReveal({required this.child, this.origin, super.key});
 
   final Widget child;
+
+  /// Optional origin for the spread circle. Falls back to the centre when null.
+  final Offset? origin;
 
   @override
   State<ThemeReveal> createState() => _ThemeRevealState();
@@ -72,7 +75,7 @@ class _ThemeRevealState extends State<ThemeReveal>
           return child ?? const SizedBox.shrink();
         }
         final Size size = MediaQuery.sizeOf(context);
-        final Offset centre = size.center(Offset.zero);
+        final Offset centre = widget.origin ?? size.center(Offset.zero);
         final double reach = _reach(centre, size);
         final double radius =
             reach * Curves.easeOutCubic.transform(_controller.value);

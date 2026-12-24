@@ -947,6 +947,8 @@
   "permissionBackgroundBody": "ليكمل التنزيل وفحص الحلقات الجديدة بينما التطبيق في الخلفية.",
   "permissionBatteryTitle": "تحسين البطارية",
   "permissionBatteryBody": "استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.",
+  "permissionMicrophoneTitle": "الميكروفون",
+  "permissionMicrophoneBody": "لبحث الصوت. اختياري — يُخفى البحث الصوتي إن لم يُمنح.",
   "watchStatsTitle": "إحصائياتي",
   "watchStatsQuickLabel": "وقت المشاهدة",
   "watchStatsEpisodesLabel": "حلقة",

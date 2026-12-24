@@ -149,6 +149,12 @@ jobs:
       - name: Android splash resource guard
         run: python3 tools/check_android_resources.py
 
+      - name: Icon asset guard
+        run: python3 tools/check_icon_assets.py
+
+      - name: Splash-removed guard
+        run: python3 tools/check_splash_removed.py
+
       - name: Test
         shell: bash
         run: |

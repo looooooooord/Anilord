@@ -120,7 +120,8 @@ class _PermissionSheetState extends State<PermissionSheet> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool opensSettings =
         _step.permission == AppPermission.background ||
-        _step.permission == AppPermission.battery;
+        _step.permission == AppPermission.battery ||
+        _step.permission == AppPermission.microphone;
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -263,6 +264,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
     AppPermission.storage => AppIcons.hardDrives,
     AppPermission.background => AppIcons.arrowsClockwise,
     AppPermission.battery => AppIcons.batteryCharging,
+    AppPermission.microphone => AppIcons.microphone,
   };
 
   String _title(AppLocalizations l10n) => switch (_step.permission) {
@@ -270,6 +272,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
     AppPermission.storage => l10n.permissionStorageTitle,
     AppPermission.background => l10n.permissionBackgroundTitle,
     AppPermission.battery => l10n.permissionBatteryTitle,
+    AppPermission.microphone => l10n.permissionMicrophoneTitle,
   };
 
   String _body(AppLocalizations l10n) => switch (_step.permission) {
@@ -277,6 +280,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
     AppPermission.storage => l10n.permissionStorageBody,
     AppPermission.background => l10n.permissionBackgroundBody,
     AppPermission.battery => l10n.permissionBatteryBody,
+    AppPermission.microphone => l10n.permissionMicrophoneBody,
   };
 }
 
