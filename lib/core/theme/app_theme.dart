@@ -1,3 +1,4 @@
+import 'package:anilord/core/theme/accent_theme.dart';
 import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/app_typography.dart';
@@ -9,9 +10,16 @@ import 'package:material_ui/material_ui.dart';
 /// Surfaces are pure neutral in all three: the brand red never tints a
 /// background, a card, a sheet, a dialog or the navigation bar.
 abstract final class AppTheme {
-  static final ThemeData light = _finish(_lightBase());
-  static final ThemeData dark = _finish(_darkBase(charcoal: true));
-  static final ThemeData black = _finish(_darkBase(charcoal: false));
+  static final ThemeData light = lightFor(AccentCatalog.themes.first);
+  static final ThemeData dark = darkFor(AccentCatalog.themes.first);
+  static final ThemeData black = blackFor(AccentCatalog.themes.first);
+
+  static ThemeData lightFor(AccentTheme accent) =>
+      _finish(_lightBase(), accent: accent);
+  static ThemeData darkFor(AccentTheme accent) =>
+      _finish(_darkBase(charcoal: true), accent: accent);
+  static ThemeData blackFor(AccentTheme accent) =>
+      _finish(_darkBase(charcoal: false), accent: accent);
 
   /// Neutral canvases: white cards on an off-white page, charcoal or true
   /// black on the two dark appearances.
@@ -64,18 +72,21 @@ abstract final class AppTheme {
     darkIsTrueBlack: !charcoal,
   );
 
-  static ThemeData _finish(ThemeData base) {
+  static ThemeData _finish(ThemeData base, {AccentTheme? accent}) {
     // M3's elevation tint paints every raised surface from the primary
     // colour; a transparent tint keeps cards, menus and sheets neutral.
     final bool isDark = base.brightness == Brightness.dark;
     // Dark and black soften their text: 87% for primary, 60% for secondary
     // and 38% for disabled. The roles carry it, so every widget follows,
     // and the contrast stays well above AA on charcoal and true black.
+    final AccentTheme accentTheme = accent ?? AccentCatalog.themes.first;
+    final AppAccentColors accentColors =
+        AppAccentColors.fromSeed(accentTheme.seed, base.brightness);
     final Color error = isDark ? AppColors.errorOnDark : AppColors.errorOnLight;
     final ColorScheme scheme = base.colorScheme.copyWith(
       surfaceTint: AppColors.transparent,
-      primary: isDark ? AppColors.redOnDark : AppColors.redOnLight,
-      onPrimary: AppColors.surfaceOnLight,
+      primary: accentColors.accent,
+      onPrimary: accentColors.onAccent,
       error: error,
       onError: isDark ? AppTheme.blackSurface : AppColors.surfaceOnLight,
       onSurface: isDark
@@ -104,6 +115,7 @@ abstract final class AppTheme {
       textTheme: textTheme,
       extensions: <ThemeExtension<dynamic>>[
         isDark ? AppSemanticColors.dark : AppSemanticColors.light,
+        accentColors,
       ],
       // One transition language everywhere. Android uses the predictive-back
       // transition where the system offers it, and falls back to the same soft

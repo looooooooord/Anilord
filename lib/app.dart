@@ -17,6 +17,8 @@ import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/system/launcher_icon.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
+import 'package:anilord/core/theme/accent_controller.dart';
+import 'package:anilord/core/theme/accent_theme.dart';
 import 'package:anilord/core/theme/app_theme.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/theme/theme_reveal.dart';
@@ -239,6 +241,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
   Widget build(BuildContext context) {
     final GoRouter router = ref.watch(routerProvider);
     final AppThemeMode themeMode = ref.watch(themeControllerProvider);
+    final AccentTheme accent = ref.watch(accentThemeProvider);
     final bool amoled = ref.watch(amoledModeProvider);
     final AppSettings settings = ref.watch(appSettingsProvider);
     final bool offline = ref.watch(offlineProvider);
@@ -338,8 +341,8 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
       debugShowCheckedModeBanner: false,
         onGenerateTitle: (BuildContext context) =>
             AppLocalizations.of(context).appName,
-        theme: AppTheme.light,
-        darkTheme: amoled ? AppTheme.black : AppTheme.dark,
+        theme: AppTheme.lightFor(accent),
+        darkTheme: amoled ? AppTheme.blackFor(accent) : AppTheme.darkFor(accent),
         themeMode: themeMode.themeMode,
         // The appearance changes at once; `ThemeReveal` carries the new one
         // over the old canvas with a circle instead of a crossfade.

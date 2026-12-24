@@ -3,6 +3,7 @@
 abstract final class StorageKeys {
   static const String themeMode = 'appearance.themeMode';
   static const String amoledBlack = 'appearance.amoledBlack';
+  static const String accentTheme = 'appearance.accentTheme';
   static const String contentKinds = 'settings.contentKinds';
   static const String adultContent = 'settings.adultContent';
   static const String setupDone = 'settings.setupDone';
