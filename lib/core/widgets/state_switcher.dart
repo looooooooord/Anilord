@@ -1,4 +1,5 @@
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:flutter/animation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One crossfade between two states of the same screen.

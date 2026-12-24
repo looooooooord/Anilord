@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -29,8 +27,6 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
   static const Duration _fade = AppDurations.standard;
 
   bool _leaving = false;
-  Timer? _watchdog;
-
   @override
   void initState() {
     super.initState();
@@ -72,12 +68,6 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     await Future<void>.delayed(_fade);
     if (!mounted) return;
     context.go(next);
-  }
-
-  @override
-  void dispose() {
-    _watchdog?.cancel();
-    super.dispose();
   }
 
   @override
