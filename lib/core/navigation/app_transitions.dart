@@ -16,8 +16,8 @@ import 'package:material_ui/material_ui.dart';
 /// backwards. Reduced motion shows the page directly.
 abstract final class AppPageTransitions {
   static const Duration standard = AppDurations.normal;
-  static const Duration player = Duration(milliseconds: 170);
-  static const Duration playerReverse = Duration(milliseconds: 140);
+  static const Duration player = Duration(milliseconds: 190);
+  static const Duration playerReverse = Duration(milliseconds: 150);
 
   static bool _reduceMotion(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -145,24 +145,32 @@ abstract final class AppPageTransitions {
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
-            final Animation<double> cover = CurvedAnimation(
+            // The black stage is there from the first frame; the player then
+            // grows a little and settles while it fades in. Closing plays the
+            // same motion backwards.
+            final Animation<double> fade = CurvedAnimation(
               parent: animation,
-              curve: const Interval(0, 0.55, curve: Curves.easeOut),
-              reverseCurve: const Interval(0.45, 1, curve: Curves.easeIn),
+              curve: const Interval(0.15, 1, curve: Curves.easeOutCubic),
+              reverseCurve: const Interval(0, 0.75, curve: Curves.easeInCubic),
             );
-            final Animation<double> picture = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.3, 1, curve: Curves.easeOutCubic),
-              reverseCurve: const Interval(0, 0.7, curve: Curves.easeInCubic),
+            final Animation<double> scale = Tween<double>(
+              begin: 0.94,
+              end: 1,
+            ).animate(
+              CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.1, 1, curve: Curves.easeOutCubic),
+                reverseCurve: const Interval(0, 0.8, curve: Curves.easeInCubic),
+              ),
             );
             return Stack(
               fit: StackFit.expand,
               children: <Widget>[
+                const ColoredBox(color: Colors.black),
                 FadeTransition(
-                  opacity: cover,
-                  child: const ColoredBox(color: Colors.black),
+                  opacity: fade,
+                  child: ScaleTransition(scale: scale, child: child),
                 ),
-                FadeTransition(opacity: picture, child: child),
               ],
             );
           },
