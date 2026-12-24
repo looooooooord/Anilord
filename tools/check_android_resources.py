@@ -91,13 +91,22 @@ def main() -> int:
             failures.append(f"{qualifier}/styles.xml is missing")
             continue
         launch = style_body(source, "LaunchTheme") or ""
+        # Comments mention attributes without declaring them.
+        launch = re.sub(r"<!--.*?-->", "", launch, flags=re.S)
         for item in (
             "android:windowSplashScreenBackground",
             "android:windowSplashScreenAnimatedIcon",
-            "postSplashScreenTheme",
+            "android:windowSplashScreenIconBackgroundColor",
         ):
             if item not in launch:
                 failures.append(f"{qualifier}/styles.xml: launch theme lacks {item}")
+        # This attribute belongs to androidx core-splashscreen, which the app
+        # does not bundle; naming it fails resource linking.
+        if "postSplashScreenTheme" in launch:
+            failures.append(
+                f"{qualifier}/styles.xml: postSplashScreenTheme needs a library "
+                "the app does not bundle"
+            )
 
     if failures:
         print("Android resource guard failed:")

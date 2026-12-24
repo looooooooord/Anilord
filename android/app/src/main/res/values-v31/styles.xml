@@ -15,8 +15,11 @@
              colour, so a device/app appearance mismatch shows no coloured
              circle around it. -->
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
-        <!-- Without this the system keeps the launch theme after the splash. -->
-        <item name="postSplashScreenTheme">@style/NormalTheme</item>
+        <!-- The hand-over to NormalTheme is declared by the Flutter embedding's
+             io.flutter.embedding.android.NormalTheme meta-data. The
+             postSplashScreenTheme attribute is not used: it only exists with
+             the androidx core-splashscreen library, which the app does not
+             bundle, and naming it here fails resource linking. -->
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
