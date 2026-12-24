@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -30,7 +31,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
   @override
   void initState() {
     super.initState();
-    _run();
+    unawaited(_run());
   }
 
   Future<void> _run() async {
