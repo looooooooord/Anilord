@@ -7,6 +7,7 @@ import 'package:anilord/core/widgets/anime_type_badge.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
+import 'package:anilord/core/widgets/library_badge.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/core/widgets/unavailable_badge.dart';
@@ -103,6 +104,11 @@ class _AnimeGridCardState extends State<AnimeGridCard> {
                         bottom: anime.rating != null ? 24 : AppSpacing.xs,
                         child: const UnavailableBadge(compact: true),
                       ),
+                    PositionedDirectional(
+                      end: AppSpacing.xs,
+                      bottom: AppSpacing.xs,
+                      child: LibraryBadge(animeRef: anime.ref, size: 19),
+                    ),
                   ],
                 ),
               ),

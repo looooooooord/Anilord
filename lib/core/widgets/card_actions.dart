@@ -426,20 +426,17 @@ Future<void> _download(
           }
         }
       }
-      if (match != null) {
-        await showDownloadOptionsSheet(
-          context,
-          anime: anime,
-          episodes: <Episode>[match],
-        );
-        return;
-      }
-      // No single episode could be resolved: offer the list instead of an
-      // error the user cannot act on.
-      if (episodes.isNotEmpty) {
-        await showDownloadSelectionSheet(context, anime, episodes);
-        return;
-      }
+      // The feed can publish an episode its own list no longer carries, and
+      // the list can come back empty while the feed still works. The feed's
+      // reference is enough to queue the download, so it is the last resort.
+      final Episode chosen =
+          match ?? Episode(ref: only, number: onlyNumber ?? 0);
+      await showDownloadOptionsSheet(
+        context,
+        anime: anime,
+        episodes: <Episode>[chosen],
+      );
+      return;
     }
     if (episodes.isEmpty) {
       AppToast.error(context, l10n.actionFailed);
