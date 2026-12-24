@@ -140,6 +140,7 @@ class MainActivity : FlutterActivity() {
                         result
                     )
                     "batteryLevel" -> result.success(batteryLevel())
+                    "deviceMemory" -> result.success(deviceMemory())
                     "displayRotation" -> result.success(displayRotation())
                     "remove" -> remove(call.argument<String>("uri"), result)
                     "mergeHls" -> mergeHls(
@@ -403,6 +404,22 @@ class MainActivity : FlutterActivity() {
             result.success(true)
         } catch (error: Throwable) {
             result.success(false)
+        }
+    }
+
+    /// Total RAM in MiB and whether Android marks this a low-RAM device, used
+    /// to choose the player's buffer profile.
+    private fun deviceMemory(): Map<String, Any> {
+        return try {
+            val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val info = ActivityManager.MemoryInfo()
+            manager.getMemoryInfo(info)
+            mapOf(
+                "totalRamMb" to (info.totalMem / (1024L * 1024L)).toInt(),
+                "lowRam" to manager.isLowRamDevice
+            )
+        } catch (error: Throwable) {
+            mapOf("totalRamMb" to 0, "lowRam" to false)
         }
     }
 

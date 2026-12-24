@@ -103,7 +103,7 @@ class SearchIndexClient {
         'https://$appId-dsn.algolia.net/1/indexes/$index/query',
         data: <String, Object?>{'params': _encodeParameters(params)},
         options: Options(
-          headers: <String, String>{
+                    headers: <String, String>{
             'X-Algolia-Application-Id': appId,
             'X-Algolia-API-Key': key,
           },
@@ -170,7 +170,7 @@ class FirestoreClient {
       '$_base/documents/$path',
       queryParameters: <String, Object?>{'key': _key},
       options: Options(
-        responseType: ResponseType.json,
+                responseType: ResponseType.json,
         validateStatus: (int? status) => status != null && status < 500,
       ),
     );
@@ -193,7 +193,7 @@ class FirestoreClient {
       '$_base/documents/${_path(collection)}',
       queryParameters: <String, Object?>{'key': _key, 'pageSize': pageSize},
       options: Options(
-        responseType: ResponseType.json,
+                responseType: ResponseType.json,
         validateStatus: (int? status) => status != null && status < 500,
       ),
     );

@@ -6,6 +6,7 @@ import 'package:anilord/core/session/account_data_purge.dart';
 import 'package:anilord/core/session/firestore_cache.dart';
 import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/startup/startup_providers.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
 import 'package:anilord/features/auth/domain/account_deletion.dart';
@@ -59,9 +60,11 @@ class AuthController extends AsyncNotifier<AppUser?> {
   @override
   Future<AppUser?> build() async {
     final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
-    // A pending Firestore cache wipe must finish before any Firestore read or
+    // Firebase starts behind the splash; a pending Firestore cache wipe must
+    // finish after Firebase is ready and before any Firestore read or
     // auth-controller stream starts. The splash stays on screen meanwhile.
-    await ensurePendingFirestoreWipeDone(
+    await prepareBeforeAuth(
+      backend: ref.watch(backendBootstrapperProvider),
       preferences: preferences,
       wipe: ref.watch(firestorePendingWipeProvider),
     );

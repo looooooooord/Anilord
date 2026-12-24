@@ -5,7 +5,11 @@ import 'package:anilord/app.dart';
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
+import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/sources/support/cover_placeholder.dart';
+import 'package:anilord/core/startup/app_bootstrap.dart';
 import 'package:anilord/core/startup/startup_guard.dart';
+import 'package:anilord/core/startup/startup_providers.dart';
 import 'package:anilord/core/system/night_mode.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/utils/preferences.dart';
@@ -63,74 +67,35 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
   final StartupGuard startup = StartupGuard();
-
-  // The diagnostics log is the first thing that opens, so every later startup
-  // phase is traced even when one of those phases fails.
-  await startup.step('diagnostics', DiagnosticsLog.instance.initialize);
-
-  SharedPreferences? preferences = await startup.step(
-    'preferences',
-    SharedPreferences.getInstance,
+  final AppBootstrap bootstrap = AppBootstrap(
+    guard: startup,
+    openDiagnostics: () =>
+        DiagnosticsLog.instance.initialize(trim: false),
+    loadPreferences: _loadPreferences,
+    applyNightMode: _applyNightMode,
+    openMinimumStorage: _openMinimumStorage,
+    configureSystemChrome: _configureSystemChrome,
   );
-  if (preferences == null) {
-    // A broken preference store must not exit the app on launch: continue
-    // with an empty in-memory store so the first screen still paints.
-    try {
-      // ignore: invalid_use_of_visible_for_testing_member
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      preferences = await SharedPreferences.getInstance();
-    } on Object {
-      preferences = null;
-    }
-  }
-
-  await startup.step('nativeNightMode', () async {
-    if (preferences == null) return;
-    await syncNativeNightMode(
-      AppThemeModeX.fromName(preferences.getString(StorageKeys.themeMode)).name,
-    );
-  });
-  startup.stepSync('systemChrome', () {
-    unawaited(
-      SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
-        DeviceOrientation.portraitUp,
-      ]),
-    );
-    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  });
-
-  await startup.step(
-    'firebase',
-    Firebase.initializeApp,
-    timeout: const Duration(seconds: 6),
-  );
-  _crashlyticsReady = true;
-
-  await startup.step(
-    'hive',
-    Hive.initFlutter,
-    timeout: const Duration(seconds: 3),
-  );
-  // Three independent boxes: opening them one after another made the first
-  // frame wait for each disk round trip in turn.
-  await startup.step(
-    'storage',
-    () => Future.wait<void>(<Future<void>>[
-      openDownloadStorage(),
-      openLibraryStorage(),
-      openWatchStatsStorage(),
-    ]),
-  );
-
+  final StartupResult result = await bootstrap.prepareFirstFrame();
+  final SharedPreferences? preferences = result.preferences;
   if (preferences == null) {
     // No preference store at all: paint the fallback rather than crashing.
     runApp(const AppErrorFallback());
     return;
   }
-  final SharedPreferences ready = preferences;
-  final ProviderContainer container = ProviderContainer(
-    overrides: [sharedPreferencesProvider.overrideWithValue(ready)],
+
+  // Firebase starts behind the splash; AuthController waits for it before the
+  // pending Firestore wipe and before any Firestore/auth stream is created.
+  final BackendBootstrap backend = BackendBootstrap(
+    () => _initializeBackend(startup),
   );
+  final ProviderContainer container = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(preferences),
+      backendBootstrapperProvider.overrideWithValue(backend),
+    ],
+  );
+  startup.stepSync('runApp', () {});
   runApp(
     UncontrolledProviderScope(
       container: container,
@@ -139,12 +104,66 @@ Future<void> main() async {
   );
   unawaited(_startHeadlessDownloads(container));
 
-  // Nothing below is needed for the first frame. Every step is guarded, so a
-  // missing notification plugin, media engine or cache never breaks the app.
+  // Nothing below is needed for the first frame. Every step is deferred with a
+  // small stagger and guarded, so it never competes with the first screen.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     startup.firstFrame();
-    unawaited(_afterFirstFrame(ready, startup));
+    // Binding the cover placeholder detector is cheap and synchronous.
+    CoverPlaceholderDetector.instance.bind(preferences);
+    unawaited(_afterFirstFrame(preferences, startup, container));
   });
+}
+
+Future<SharedPreferences?> _loadPreferences() async {
+  try {
+    return await SharedPreferences.getInstance();
+  } on Object {
+    // A broken preference store must not exit the app on launch: continue
+    // with an empty in-memory store so the first screen still paints.
+    try {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      return await SharedPreferences.getInstance();
+    } on Object {
+      return null;
+    }
+  }
+}
+
+Future<void> _applyNightMode(SharedPreferences? preferences) async {
+  if (preferences == null) return;
+  await syncNativeNightMode(
+    AppThemeModeX.fromName(preferences.getString(StorageKeys.themeMode)).name,
+  );
+}
+
+/// Only Hive and the two boxes the first screen reads: library entries and
+/// watch progress. The downloads, lists and watch-stats boxes open later or on
+/// demand.
+Future<void> _openMinimumStorage() async {
+  await Hive.initFlutter();
+  await openMinimumLibraryStorage();
+}
+
+void _configureSystemChrome() {
+  unawaited(
+    SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+      DeviceOrientation.portraitUp,
+    ]),
+  );
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+}
+
+Future<void> _initializeBackend(StartupGuard startup) async {
+  final Object? firebase = await startup.step<Object?>(
+    'firebase',
+    () async {
+      await Firebase.initializeApp();
+      return true;
+    },
+    timeout: const Duration(seconds: 6),
+  );
+  _crashlyticsReady = firebase != null;
 }
 
 /// Warms the downloader when the foreground service started this process
@@ -164,22 +183,76 @@ Future<void> _startHeadlessDownloads(ProviderContainer container) async {
   }
 }
 
-/// Deferred start-up work, run once the first frame is on screen.
+/// Deferred start-up work, run once the first frame is on screen. Delays are
+/// cumulative: each step starts only after the previous delay has passed, and
+/// no step waits for another.
 Future<void> _afterFirstFrame(
   SharedPreferences preferences,
   StartupGuard startup,
+  ProviderContainer container,
 ) async {
   // The pending Firestore wipe runs inside AuthController.build before any
   // Firestore read, so it is not started here in parallel.
-  startup.stepSync('mediaKit', MediaKit.ensureInitialized);
-  await startup.step('splashMark', _warmBottomLayer);
-  await startup.step('notificationStore', NotificationStore.open);
-  await startup.step('watchStatsBackfill', _backfillWatchStats);
-  await startup.step('notifications', () => _startNotifications(preferences));
+  await runDeferredSteps(startup, <DeferredStep>[
+    const DeferredStep(
+      name: 'splashMark',
+      delay: Duration.zero,
+      run: _warmBottomLayer,
+      timeout: Duration(seconds: 2),
+    ),
+    const DeferredStep(
+      name: 'mediaKit',
+      delay: Duration(milliseconds: 120),
+      run: _initMediaKit,
+    ),
+    const DeferredStep(
+      name: 'downloadStorage',
+      delay: Duration(milliseconds: 120),
+      run: openDownloadStorage,
+    ),
+    const DeferredStep(
+      name: 'libraryListsStorage',
+      delay: Duration(milliseconds: 120),
+      run: openLibraryListsStorage,
+    ),
+    const DeferredStep(
+      name: 'watchStatsStorage',
+      delay: Duration(milliseconds: 120),
+      run: openWatchStatsStorage,
+    ),
+    DeferredStep(
+      name: 'diagnosticsTrim',
+      delay: const Duration(milliseconds: 150),
+      run: DiagnosticsLog.instance.trimNow,
+    ),
+    const DeferredStep(
+      name: 'notificationStore',
+      delay: Duration(milliseconds: 250),
+      run: NotificationStore.open,
+    ),
+    const DeferredStep(
+      name: 'watchStatsBackfill',
+      delay: Duration(milliseconds: 250),
+      run: _backfillWatchStats,
+    ),
+    DeferredStep(
+      name: 'notifications',
+      delay: const Duration(milliseconds: 300),
+      run: () => _startNotifications(preferences),
+    ),
+    DeferredStep(
+      name: 'collectionSizes',
+      delay: const Duration(milliseconds: 300),
+      run: () async =>
+          container.read(animeRepositoryProvider).logCollectionSizes(),
+    ),
+  ]);
 }
 
-/// Decodes the splash mark before the first frame, so the hand-off from the
-/// native splash never shows an empty frame.
+Future<void> _initMediaKit() async => MediaKit.ensureInitialized();
+
+/// Decodes the splash mark after the first frame, so the hand-off from the
+/// native splash never shows an empty frame while the splash is still up.
 Future<void> _warmBottomLayer() async {
   // The source is 1024 px for a 158 px mark: decode only what is drawn.
   const ImageProvider<Object> mark = ResizeImage(
@@ -274,8 +347,6 @@ Future<void> _startNotifications(SharedPreferences preferences) async {
     DiagnosticsLog.instance.error('notify', error);
   }
 }
-
-/// The last-resort frame: nothing readable, just the app's own surface.
 
 /// One-time migration of existing watch progress into the new statistics.
 Future<void> _backfillWatchStats() async {

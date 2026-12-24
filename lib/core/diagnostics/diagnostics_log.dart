@@ -35,6 +35,7 @@ class DiagnosticsLog {
   Future<void> initialize({
     Directory? directory,
     bool watchFrames = true,
+    bool trim = true,
   }) async {
     if (_started) return;
     _started = true;
@@ -46,7 +47,9 @@ class DiagnosticsLog {
           );
       if (!await base.exists()) await base.create(recursive: true);
       _file = File('${base.path}/anilord.log');
-      await _trim();
+      // Startup can defer the trim of a large old log until after the first
+      // frame; [trimNow] runs it then.
+      if (trim) await _trim();
       // The background isolate has no frame loop; it only appends events.
       if (watchFrames) _attachFrames();
       event('app', 'start');
@@ -54,6 +57,9 @@ class DiagnosticsLog {
       _file = null;
     }
   }
+
+  /// Trims an oversized log now, used when startup deferred the trim.
+  Future<void> trimNow() => _trim();
 
   /// One line of what the app is doing.
   void event(String scope, String message) {

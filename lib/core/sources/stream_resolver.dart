@@ -84,12 +84,23 @@ class ResolvedServer {
   );
 }
 
+/// Called while probing continues: [partial] is what is verified so far and
+/// [done] is true once every candidate has been probed.
+typedef ResolvedServersUpdate =
+    void Function(List<ResolvedServer> partial, bool done);
+
 /// The one place streams are resolved, probed and cached.
 ///
 /// Both the player and the downloader call [resolve], so a rendition that
 /// plays is exactly the rendition that downloads. Every candidate is followed
 /// to its final address and probed with a tiny ranged request; the ones that
 /// do not answer as media are dropped instead of being handed to the player.
+///
+/// The answer completes as soon as the FIRST verified server is available, so
+/// playback can start immediately while the rest keep probing in parallel.
+/// [onUpdate] receives each new verified server as it arrives and once at the
+/// end; the numbered server list in the player updates from it without
+/// interrupting playback.
 class StreamResolver {
   StreamResolver({
     required Future<List<VideoServer>> Function(EpisodeRef) load,
@@ -101,95 +112,121 @@ class StreamResolver {
   final Dio _dio;
 
   static const Duration _cacheTtl = Duration(minutes: 4);
-  static const Duration _probeTimeout = Duration(seconds: 3);
+  static const Duration _defaultProbeTimeout = Duration(seconds: 3);
   static const int _streamsPerServer = 4;
   static const int _serversLimit = 6;
   static const int _cacheLimit = 24;
 
-  /// After the first mirror answers, the others get this short window to
-  /// answer too. Without it the player waits for the slowest mirror.
-  static const Duration _firstAnswerGrace = Duration(milliseconds: 700);
-
   final Map<String, _CachedServers> _cache = <String, _CachedServers>{};
-  final Map<String, Future<List<ResolvedServer>>> _inflight =
-      <String, Future<List<ResolvedServer>>>{};
+  final Map<String, _ProbeRun> _runs = <String, _ProbeRun>{};
 
   /// Resolves and probes every server of [ref].
   ///
   /// [refresh] bypasses the short cache after a signed URL expired. Concurrent
   /// callers share one probe pass, and the answer is cached for a few minutes.
-  Future<List<ResolvedServer>> resolve(EpisodeRef ref, {bool refresh = false}) {
+  /// [probeTimeout] lets the player use a shorter deadline on a good
+  /// connection and a longer, bounded one on a weak link.
+  Future<List<ResolvedServer>> resolve(
+    EpisodeRef ref, {
+    bool refresh = false,
+    ResolvedServersUpdate? onUpdate,
+    Duration? probeTimeout,
+  }) {
     final String key = ref.opaque;
     if (!refresh) {
       final _CachedServers? cached = _cache[key];
       if (cached != null &&
           DateTime.now().difference(cached.storedAt) < _cacheTtl) {
+        final _ProbeRun? running = _runs[key];
+        if (running != null && onUpdate != null) {
+          running.listeners.add(onUpdate);
+        }
+        if (onUpdate != null) onUpdate(cached.servers, cached.complete);
         return Future<List<ResolvedServer>>.value(cached.servers);
       }
-      final Future<List<ResolvedServer>>? pending = _inflight[key];
-      if (pending != null) return pending;
+      final _ProbeRun? pending = _runs[key];
+      if (pending != null) {
+        if (onUpdate != null) pending.listeners.add(onUpdate);
+        return pending.first.future;
+      }
     }
-
-    // The builder answers as soon as one mirror is verified and keeps probing
-    // the rest; it caches the early answer and the complete one itself.
-    final Future<List<ResolvedServer>> work = _build(ref, key);
-    _inflight[key] = work;
-    return work.whenComplete(() => _inflight.remove(key));
+    if (refresh) _runs.remove(key);
+    final _ProbeRun run = _ProbeRun();
+    if (onUpdate != null) run.listeners.add(onUpdate);
+    _runs[key] = run;
+    unawaited(_build(ref, key, run, probeTimeout ?? _defaultProbeTimeout));
+    return run.first.future;
   }
 
   /// Drops every cached answer, used when the sources change.
   void clear() {
     _cache.clear();
-    _inflight.clear();
+    for (final _ProbeRun run in _runs.values) {
+      if (!run.first.isCompleted) {
+        run.first.complete(const <ResolvedServer>[]);
+      }
+    }
+    _runs.clear();
   }
 
-  Future<List<ResolvedServer>> _build(EpisodeRef ref, String key) async {
+  Future<void> _build(
+    EpisodeRef ref,
+    String key,
+    _ProbeRun run,
+    Duration probeTimeout,
+  ) async {
     List<VideoServer> servers;
     try {
       servers = await _load(ref);
     } on Object catch (error) {
       _log('servers', error);
-      return const <ResolvedServer>[];
+      _finishRun(key, run, const <ResolvedServer>[]);
+      return;
     }
 
     final List<VideoServer> limited = servers
         .where((VideoServer server) => !server.isEmpty)
         .take(_serversLimit)
         .toList(growable: false);
-    if (limited.isEmpty) return const <ResolvedServer>[];
+    if (limited.isEmpty) {
+      _finishRun(key, run, const <ResolvedServer>[]);
+      return;
+    }
 
     final List<ResolvedServer?> slots = List<ResolvedServer?>.filled(
       limited.length,
       null,
     );
-    final Completer<List<ResolvedServer>> answer =
-        Completer<List<ResolvedServer>>();
     int remaining = limited.length;
-    Timer? grace;
 
     List<ResolvedServer> ready() => <ResolvedServer>[
       for (final ResolvedServer? server in slots)
         if (server != null && !server.isEmpty) server,
     ];
 
-    void settle() {
-      if (answer.isCompleted) return;
+    void emit({required bool done}) {
       final List<ResolvedServer> now = ready();
-      if (now.isEmpty) return;
-      grace ??= Timer(_firstAnswerGrace, () {
-        if (answer.isCompleted) return;
-        final List<ResolvedServer> early = ready();
-        if (early.isNotEmpty) {
-          _store(key, early);
-          answer.complete(early);
+      if (done) {
+        _store(key, now, complete: true);
+        _publish(run, now, done: true);
+        if (!run.first.isCompleted) {
+          run.first.complete(now);
         }
-      });
+        return;
+      }
+      if (now.isEmpty) return;
+      _store(key, now, complete: false);
+      _publish(run, now, done: false);
+      if (!run.first.isCompleted) {
+        // Start playback on the FIRST verified server; the rest keep probing.
+        run.first.complete(now);
+      }
     }
 
     for (int index = 0; index < limited.length; index++) {
       final int slot = index;
       unawaited(
-        _resolveServer(limited[index])
+        _resolveServer(limited[index], probeTimeout)
             .then((ResolvedServer server) => slots[slot] = server)
             .catchError((Object error) {
               _log('server', error);
@@ -198,20 +235,38 @@ class StreamResolver {
             .whenComplete(() {
               remaining--;
               if (remaining > 0) {
-                settle();
+                emit(done: false);
                 return;
               }
-              grace?.cancel();
-              final List<ResolvedServer> full = ready();
-              if (full.isNotEmpty) _store(key, full);
-              if (!answer.isCompleted) answer.complete(full);
+              emit(done: true);
+              if (identical(_runs[key], run)) _runs.remove(key);
             }),
       );
     }
-    return answer.future;
   }
 
-  Future<ResolvedServer> _resolveServer(VideoServer server) async {
+  void _finishRun(String key, _ProbeRun run, List<ResolvedServer> servers) {
+    if (identical(_runs[key], run)) _runs.remove(key);
+    _publish(run, servers, done: true);
+    if (!run.first.isCompleted) run.first.complete(servers);
+  }
+
+  void _publish(_ProbeRun run, List<ResolvedServer> servers, {required bool done}) {
+    final List<ResolvedServersUpdate> listeners =
+        List<ResolvedServersUpdate>.of(run.listeners);
+    for (final ResolvedServersUpdate listener in listeners) {
+      try {
+        listener(List<ResolvedServer>.unmodifiable(servers), done);
+      } on Object catch (error) {
+        _log('listener', error);
+      }
+    }
+  }
+
+  Future<ResolvedServer> _resolveServer(
+    VideoServer server,
+    Duration probeTimeout,
+  ) async {
     final List<VideoStream> ordered = <VideoStream>[...server.streams]
       ..sort(
         (VideoStream a, VideoStream b) =>
@@ -219,7 +274,9 @@ class StreamResolver {
       );
 
     final List<ResolvedStream?> probes = await Future.wait(
-      ordered.take(_streamsPerServer).map(_probe),
+      ordered.take(_streamsPerServer).map(
+        (VideoStream stream) => _probe(stream, probeTimeout),
+      ),
     );
     return ResolvedServer(
       streams: <ResolvedStream>[
@@ -231,7 +288,10 @@ class StreamResolver {
   /// Confirms [stream] is a final media address and captures its headers,
   /// length and range support. Returns null when the host answers with a page,
   /// an error, or nothing at all.
-  Future<ResolvedStream?> _probe(VideoStream stream) async {
+  Future<ResolvedStream?> _probe(
+    VideoStream stream,
+    Duration probeTimeout,
+  ) async {
     // A playlist rarely answers HEAD, so it is asked with a one-byte range
     // only; a plain file is asked with HEAD first and the range second. Two
     // timeouts in a row are what made servers feel slow to appear.
@@ -252,13 +312,21 @@ class StreamResolver {
 
     final bool playlist = _looksLikePlaylist(stream.url);
     if (!playlist) {
-      final Response<void>? head = await _head(stream.url, headers);
+      final Response<void>? head = await _head(
+        stream.url,
+        headers,
+        probeTimeout,
+      );
       if (head != null && _isMedia(head, stream.url)) {
         return _describe(head, stream);
       }
     }
 
-    final Response<void>? ranged = await _ranged(stream.url, headers);
+    final Response<void>? ranged = await _ranged(
+      stream.url,
+      headers,
+      probeTimeout,
+    );
     if (ranged != null && _isMedia(ranged, stream.url)) {
       return _describe(ranged, stream);
     }
@@ -270,7 +338,11 @@ class StreamResolver {
     return lower.contains('.m3u8') || lower.contains('.mpd');
   }
 
-  Future<Response<void>?> _head(String url, Map<String, String> headers) async {
+  Future<Response<void>?> _head(
+    String url,
+    Map<String, String> headers,
+    Duration probeTimeout,
+  ) async {
     try {
       return await _dio
           .head<void>(
@@ -279,12 +351,12 @@ class StreamResolver {
               headers: headers,
               followRedirects: true,
               maxRedirects: 6,
-              receiveTimeout: _probeTimeout,
-              sendTimeout: _probeTimeout,
+              receiveTimeout: probeTimeout,
+              sendTimeout: probeTimeout,
               validateStatus: (int? status) => status != null && status < 600,
             ),
           )
-          .timeout(_probeTimeout + const Duration(seconds: 1));
+          .timeout(probeTimeout + const Duration(milliseconds: 200));
     } on Object catch (error) {
       _log('head', error);
       return null;
@@ -296,6 +368,7 @@ class StreamResolver {
   Future<Response<void>?> _ranged(
     String url,
     Map<String, String> headers,
+    Duration probeTimeout,
   ) async {
     try {
       return await _dio
@@ -306,12 +379,12 @@ class StreamResolver {
               followRedirects: true,
               maxRedirects: 6,
               responseType: ResponseType.stream,
-              receiveTimeout: _probeTimeout,
-              sendTimeout: _probeTimeout,
+              receiveTimeout: probeTimeout,
+              sendTimeout: probeTimeout,
               validateStatus: (int? status) => status != null && status < 600,
             ),
           )
-          .timeout(_probeTimeout + const Duration(seconds: 1));
+          .timeout(probeTimeout + const Duration(milliseconds: 200));
     } on Object catch (error) {
       _log('range', error);
       return null;
@@ -371,8 +444,8 @@ class StreamResolver {
     final String? cookies = _cookies(response);
     if (cookies != null && cookies.isNotEmpty) {
       final String? existing = _headerValue(headers, 'Cookie');
-      headers[_headerName(headers, 'Cookie') ??
-          'Cookie'] = existing == null || existing.isEmpty
+      headers[_headerName(headers, 'Cookie') ?? 'Cookie'] =
+          existing == null || existing.isEmpty
           ? cookies
           : '$existing; $cookies';
     }
@@ -445,16 +518,16 @@ class StreamResolver {
     return key == null ? null : headers[key];
   }
 
-  void _store(String key, List<ResolvedServer> servers) {
+  void _store(String key, List<ResolvedServer> servers, {required bool complete}) {
     final DateTime now = DateTime.now();
     _cache.removeWhere(
       (String entryKey, _CachedServers value) =>
           now.difference(value.storedAt) > _cacheTtl,
     );
-    if (_cache.length >= _cacheLimit) {
+    if (_cache.length >= _cacheLimit && !_cache.containsKey(key)) {
       _cache.remove(_cache.keys.first);
     }
-    _cache[key] = _CachedServers(servers, now);
+    _cache[key] = _CachedServers(servers, now, complete: complete);
   }
 
   static void _log(String step, Object error) {
@@ -464,8 +537,15 @@ class StreamResolver {
 }
 
 class _CachedServers {
-  const _CachedServers(this.servers, this.storedAt);
+  const _CachedServers(this.servers, this.storedAt, {required this.complete});
 
   final List<ResolvedServer> servers;
   final DateTime storedAt;
+  final bool complete;
+}
+
+class _ProbeRun {
+  final Completer<List<ResolvedServer>> first =
+      Completer<List<ResolvedServer>>();
+  final Set<ResolvedServersUpdate> listeners = <ResolvedServersUpdate>{};
 }

@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 /// Detects the generic images a source serves instead of a real cover.
 ///
 /// Three signals are tracked per source:
@@ -7,7 +12,12 @@
 ///
 /// The patterns are documented in the README without naming any source in
 /// user-facing text. Everything here is synchronous and safe to call while a
-/// card builds: it only reads a small in-memory map.
+/// card builds: it only reads a small, bounded in-memory map.
+///
+/// Every learned set is bounded: the oldest entries are evicted first, so a
+/// long session cannot grow this structure without limit. Only the failed
+/// URLs are kept across sessions, capped, and all of it is cleared on sign-out
+/// or a cache clear.
 class CoverPlaceholderDetector {
   CoverPlaceholderDetector._();
 
@@ -61,9 +71,42 @@ class CoverPlaceholderDetector {
   /// placeholder served in place of real artwork.
   static const int repeatedThreshold = 4;
 
-  final Map<String, Set<String>> _titlesByUrl = <String, Set<String>>{};
-  final Set<String> _failed = <String>{};
-  final Set<String> _tinyOrBlank = <String>{};
+  /// Size caps for every learned collection.
+  static const int maxFailedUrls = 512;
+  static const int maxTinyOrBlankUrls = 256;
+  static const int maxTrackedUrls = 256;
+  static const int maxTitlesPerUrl = 32;
+  static const int persistedFailedLimit = 200;
+
+  /// SharedPreferences key for the persisted failed-URL list (internal, never
+  /// shown and never synced as a setting).
+  static const String failedPreferenceKey = 'diagnostics.coverFailed.v1';
+
+  // LinkedHashMaps are in access order: the oldest entry is first.
+  final LinkedHashMap<String, LinkedHashSet<String>> _titlesByUrl =
+      LinkedHashMap<String, LinkedHashSet<String>>();
+  final LinkedHashSet<String> _failed = LinkedHashSet<String>();
+  final LinkedHashSet<String> _tinyOrBlank = LinkedHashSet<String>();
+  SharedPreferences? _preferences;
+  Timer? _persistTimer;
+
+  /// Binds the preference store and loads the small persisted failed list.
+  void bind(SharedPreferences preferences) {
+    _preferences = preferences;
+    try {
+      final List<String>? stored = preferences.getStringList(
+        failedPreferenceKey,
+      );
+      if (stored == null) return;
+      for (final String url in stored.take(persistedFailedLimit)) {
+        if (url.isEmpty) continue;
+        _failed.add(url);
+      }
+      _trimFailed();
+    } on Object {
+      // A broken list is ignored; the session still learns fresh failures.
+    }
+  }
 
   /// True when [url] is empty or matches a known placeholder pattern for
   /// [sourceId].
@@ -89,11 +132,17 @@ class CoverPlaceholderDetector {
     final String clean = _clean(url);
     if (clean.isEmpty) return true;
     if (animeKey != null && animeKey.isNotEmpty) {
-      final Set<String> titles = _titlesByUrl.putIfAbsent(
-        '$sourceId|$clean',
-        () => <String>{},
-      );
+      final String key = '$sourceId|$clean';
+      LinkedHashSet<String>? titles = _titlesByUrl.remove(key);
+      titles ??= LinkedHashSet<String>();
       titles.add(animeKey);
+      while (titles.length > maxTitlesPerUrl) {
+        titles.remove(titles.first);
+      }
+      _titlesByUrl[key] = titles;
+      while (_titlesByUrl.length > maxTrackedUrls) {
+        _titlesByUrl.remove(_titlesByUrl.keys.first);
+      }
       if (titles.length >= repeatedThreshold) return true;
     }
     return isPlaceholder(clean, sourceId: sourceId);
@@ -107,7 +156,13 @@ class CoverPlaceholderDetector {
   bool markFailed(String? url) {
     final String clean = _clean(url);
     if (clean.isEmpty) return true;
-    _failed.add(clean);
+    if (_failed.remove(clean)) {
+      _failed.add(clean);
+    } else {
+      _failed.add(clean);
+      _trimFailed();
+      _schedulePersist();
+    }
     return true;
   }
 
@@ -126,7 +181,16 @@ class CoverPlaceholderDetector {
         height <= 0 ||
         width < tinyDimension ||
         height < tinyDimension;
-    if (tiny) _tinyOrBlank.add(clean);
+    if (tiny) {
+      if (_tinyOrBlank.remove(clean)) {
+        _tinyOrBlank.add(clean);
+      } else {
+        _tinyOrBlank.add(clean);
+        while (_tinyOrBlank.length > maxTinyOrBlankUrls) {
+          _tinyOrBlank.remove(_tinyOrBlank.first);
+        }
+      }
+    }
     return tiny;
   }
 
@@ -142,12 +206,56 @@ class CoverPlaceholderDetector {
     return titles != null && titles.length >= repeatedThreshold;
   }
 
-  /// Clears the learned signals; tests use it between cases.
+  /// Clears the learned signals and the persisted failed list. Called on
+  /// sign-out, account change, cache clear and between tests.
   void reset() {
+    _persistTimer?.cancel();
+    _persistTimer = null;
     _titlesByUrl.clear();
     _failed.clear();
     _tinyOrBlank.clear();
+    final SharedPreferences? preferences = _preferences;
+    if (preferences != null) {
+      unawaited(
+        preferences.remove(failedPreferenceKey).catchError((Object _) => false),
+      );
+    }
   }
+
+  void _trimFailed() {
+    while (_failed.length > maxFailedUrls) {
+      _failed.remove(_failed.first);
+    }
+  }
+
+  void _schedulePersist() {
+    if (_preferences == null) return;
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(seconds: 2), () {
+      _persistTimer = null;
+      final SharedPreferences? preferences = _preferences;
+      if (preferences == null) return;
+      final List<String> keep = _failed
+          .toList(growable: false)
+          .reversed
+          .take(persistedFailedLimit)
+          .toList(growable: false)
+          .reversed
+          .toList(growable: false);
+      unawaited(
+        preferences
+            .setStringList(failedPreferenceKey, keep)
+            .catchError((Object _) => false),
+      );
+    });
+  }
+
+  /// Current collection sizes for the hidden diagnostics log.
+  Map<String, int> get sizes => <String, int>{
+    'failed': _failed.length,
+    'tinyOrBlank': _tinyOrBlank.length,
+    'trackedUrls': _titlesByUrl.length,
+  };
 
   String _clean(String? url) => url == null ? '' : url.trim();
 

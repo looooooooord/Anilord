@@ -1,7 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
+
+/// Zone key that carries the cancellation token of the source request that is
+/// running right now. Source adapters read it through [currentSourceCancelToken]
+/// and pass it to Dio, so cancelling a tag aborts the real HTTP transfer.
+const Object kSourceCancelTokenZoneKey = #anilordSourceCancelToken;
+
+/// The cancellation token of the source request running in this zone, if any.
+CancelToken? currentSourceCancelToken() =>
+    Zone.current[kSourceCancelTokenZoneKey] as CancelToken?;
 
 /// The browser identity every ported source expects.
 const String kSourceUserAgent =
@@ -61,6 +71,19 @@ abstract final class SourceHttp {
         client.idleTimeout = const Duration(seconds: 20);
         return client;
       },
+    );
+    // Every request made inside a source request zone picks up that request's
+    // cancellation token, so cancelling a tag aborts the real HTTP transfer.
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
+          final CancelToken? token = currentSourceCancelToken();
+          if (token != null && options.cancelToken == null) {
+            options.cancelToken = token;
+          }
+          handler.next(options);
+        },
+      ),
     );
     return dio;
   }

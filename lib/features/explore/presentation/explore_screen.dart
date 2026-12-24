@@ -81,10 +81,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   Timer? _searchTimeout;
   String _searchKey = '';
   StreamSubscription<PagedResult<AnimeSummary>>? _suggestionsBatch;
+  int _suggestTagId = 0;
+  int _searchTagGen = 0;
+  String _suggestTag = '';
 
   @override
   void initState() {
     super.initState();
+    _suggestTagId = DateTime.now().microsecondsSinceEpoch;
     _suggestions = PagingController<int, AnimeSummary>(
       getNextPageKey: (PagingState<int, AnimeSummary> state) {
         if (!_suggestionsMore) return null;
@@ -161,9 +165,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   void dispose() {
     _debounce?.cancel();
     _shuffle.dispose();
+    final String searchTag = _searchKey;
+    if (searchTag.isNotEmpty) _searchEvents?.cancel();
     _searchEvents?.cancel();
     _searchTimeout?.cancel();
     _suggestionsBatch?.cancel();
+    try {
+      final AnimeRepository repository = ref.read(animeRepositoryProvider);
+      if (searchTag.isNotEmpty) repository.cancelSearchTag(searchTag);
+      if (_suggestTag.isNotEmpty) repository.cancelTag(_suggestTag);
+    } on Object {
+      // The repository may already be gone during dispose.
+    }
     _suggestions.removeListener(_rebuild);
     _suggestions.dispose();
     _searchFocus.removeListener(_onFocusChanged);
@@ -202,8 +215,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     if (pageKey == 0) {
       final Completer<List<AnimeSummary>> first =
           Completer<List<AnimeSummary>>();
+      if (_suggestTag.isNotEmpty) repository.cancelTag(_suggestTag);
+      _suggestTag = 'explore:suggest:$_suggestTagId:${++_searchTagGen}';
       await _suggestionsBatch?.cancel();
-      _suggestionsBatch = repository.featuredBatches().listen(
+      _suggestionsBatch = repository.featuredBatches(cancelTag: _suggestTag).listen(
         (PagedResult<AnimeSummary> batch) {
           _suggestionsMore = batch.hasNextPage;
           if (first.isCompleted) {
@@ -237,7 +252,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
       for (final List<AnimeSummary> page in _suggestions.value.pages)
         for (final AnimeSummary item in page) item.ref.opaque,
     };
-    final PagedResult<AnimeSummary> next = await repository.nextFeatured();
+    final PagedResult<AnimeSummary> next = await repository.nextFeatured(
+      cancelTag: _suggestTag,
+    );
     _suggestionsMore = next.hasNextPage;
     return <AnimeSummary>[
       for (final AnimeSummary item in next.items)
@@ -376,7 +393,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     _searchTimeout?.cancel();
     _searchTimeout = null;
     if (tag.isNotEmpty) {
-      ref.read(animeRepositoryProvider).releaseSearchTag(tag);
+      ref.read(animeRepositoryProvider).cancelSearchTag(tag);
     }
     _search.cancel();
     _searchKey = '';

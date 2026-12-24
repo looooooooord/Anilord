@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/data_saver.dart';
+import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
@@ -30,16 +32,17 @@ import 'package:anilord/features/library/domain/watch_progress.dart';
 import 'package:anilord/features/player/data/screenshot_service.dart';
 import 'package:anilord/features/player/domain/playback_rules.dart';
 import 'package:anilord/features/player/domain/player_anime_options.dart';
+import 'package:anilord/features/player/domain/player_buffer_profile.dart';
 import 'package:anilord/features/player/domain/player_chrome.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:anilord/features/player/domain/player_preferences.dart';
+import 'package:anilord/features/player/domain/player_session_guard.dart';
 import 'package:anilord/features/player/domain/server_scores.dart';
 import 'package:anilord/features/player/presentation/widgets/player_controls.dart';
 import 'package:anilord/features/player/presentation/widgets/player_sheets.dart';
 import 'package:anilord/features/settings/domain/problem_report.dart';
 import 'package:anilord/features/settings/presentation/widgets/problem_report_sheet.dart';
 import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
-import 'package:audio_session/audio_session.dart';
 import 'package:floating/floating.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -58,6 +61,13 @@ class _Candidate {
 
   final int server;
   final int stream;
+}
+
+class _DeviceMemory {
+  const _DeviceMemory(this.totalRamMb, this.lowRamDevice);
+
+  final int totalRamMb;
+  final bool lowRamDevice;
 }
 
 /// The full-screen player: streaming through media_kit with the source
@@ -96,8 +106,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   final List<StreamSubscription<Object?>> _subscriptions =
       <StreamSubscription<Object?>>[];
-  StreamSubscription<AudioInterruptionEvent>? _interruptions;
-  StreamSubscription<void>? _noisy;
+  final PlayerAudioSession _audioSession = PlayerAudioSession(
+    onError: (String scope, Object error) =>
+        DiagnosticsLog.instance.error('player/$scope', error),
+  );
+  final SingleEngineGuard _engineGuard = SingleEngineGuard();
+  PlayerBufferProfile? _bufferProfile;
+  Future<_DeviceMemory>? _memoryFuture;
+  Future<List<ResolvedServer>>? _resolving;
+  List<ResolvedServer>? _latestResolved;
+  int _resolveGeneration = 0;
+  bool _serversReady = false;
 
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
@@ -291,6 +310,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _enterPlayerChrome();
+    // Resolution starts the moment the screen is created, in parallel with
+    // the first frame and the engine setup; playback opens the first verified
+    // mirror without waiting for the rest.
+    _episodeRef = EpisodeRef.parse(widget.opaque) ?? _episodeRef;
+    _launch = widget.launch;
+    _memoryFuture = _readDeviceMemory();
+    _resolving = _beginResolve();
+    unawaited(_resolving!.then<void>((_) {}, onError: (Object _) {}));
     ref.listenManual<PlayerPreferences>(playerPreferencesProvider, (
       PlayerPreferences? previous,
       PlayerPreferences next,
@@ -323,7 +350,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _start();
+    unawaited(_start());
   }
 
   void _enterPlayerChrome() {
@@ -335,10 +362,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     unawaited(_chrome.restore());
   }
 
-  void _start() {
+  Future<void> _start() async {
     try {
-      _episodeRef = EpisodeRef.parse(widget.opaque) ?? _episodeRef;
-      _launch = widget.launch;
+      final _DeviceMemory memory = await _memoryFuture!.timeout(
+        const Duration(milliseconds: 300),
+        onTimeout: () => const _DeviceMemory(0, false),
+      );
+      final PlayerBufferProfile profile = choosePlayerBufferProfile(
+        totalRamMb: memory.totalRamMb,
+        lowRamDevice: memory.lowRamDevice,
+        bitrateKbps: _estimateKbps(),
+        dataSaver: ref.read(dataSaverActiveProvider),
+      );
+      _bufferProfile = profile;
+      DiagnosticsLog.instance.event(
+        'player',
+        'buffer=${profile.label} ram=${memory.totalRamMb}MB '
+            'lowRam=${memory.lowRamDevice} bufferSize='
+            '${profile.bufferBytes ~/ (1024 * 1024)}MiB '
+            'demuxer=${profile.demuxerMaxLabel} '
+            'back=${profile.demuxerBackLabel} '
+            'cacheSecs=${profile.cacheSecs} '
+            'readaheadSecs=${profile.readaheadSecs}',
+      );
       final PlayerPreferences prefs = _prefs;
       _speed = prefs.speed;
       _nightWarmth = prefs.nightWarmth;
@@ -350,25 +396,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _fit = remembered.fit ?? PlayerFit.contain;
       _subtitleLanguage = remembered.subtitleLanguage;
 
-      _disposePlayer();
+      await _disposePlayer();
       final Player created = Player(
-        configuration: const PlayerConfiguration(
-          bufferSize: 64 * 1024 * 1024,
+        configuration: PlayerConfiguration(
+          bufferSize: profile.bufferBytes,
           title: 'Anilord',
         ),
       );
+      _engineGuard.engineCreated();
       _playerInstance = created;
       _video = VideoController(created);
       _applyMpvTuning(created);
       _fatal = false;
       _listen();
-      _setupAudio();
-      _readLevels();
+      unawaited(_setupAudio());
+      unawaited(_readLevels());
       _loadSaved();
-      _loadEpisodes();
-      _loadSummary();
+      unawaited(_loadEpisodes());
+      unawaited(_loadSummary());
       _armWatchdog();
-      _loadServers();
+      unawaited(_loadServers());
 
       _saveTimer?.cancel();
       _saveTimer = Timer.periodic(
@@ -396,24 +443,53 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _refreshSheet();
   }
 
-  void _disposePlayer() {
+  Future<void> _disposePlayer() async {
     final Player? old = _playerInstance;
     _playerInstance = null;
     _video = null;
-    if (old != null) {
-      unawaited(old.dispose());
+    if (old == null) return;
+    try {
+      await old.stop();
+    } on Object {
+      // Already stopped.
+    }
+    try {
+      await old.dispose();
+    } on Object {
+      // Already disposed.
+    }
+    _engineGuard.engineReleased();
+  }
+
+  Future<_DeviceMemory> _readDeviceMemory() async {
+    try {
+      final Map<String, dynamic>? raw = await _mediaChannel
+          .invokeMapMethod<String, dynamic>('deviceMemory')
+          .timeout(const Duration(milliseconds: 300));
+      if (raw == null) return const _DeviceMemory(0, false);
+      final Object? ram = raw['totalRamMb'];
+      final Object? low = raw['lowRam'];
+      return _DeviceMemory(
+        ram is num ? ram.toInt() : 0,
+        low is bool && low,
+      );
+    } on Object {
+      return const _DeviceMemory(0, false);
     }
   }
 
   void _applyMpvTuning(Player player) {
     final platform = player.platform;
     if (platform is! NativePlayer) return;
+    final PlayerBufferProfile profile =
+        _bufferProfile ??
+        choosePlayerBufferProfile(totalRamMb: 0, lowRamDevice: false);
     platform.setProperty('hwdec', 'auto-safe');
     platform.setProperty('cache', 'yes');
-    platform.setProperty('cache-secs', '20');
-    platform.setProperty('demuxer-max-bytes', '32MiB');
-    platform.setProperty('demuxer-max-back-bytes', '16MiB');
-    platform.setProperty('demuxer-readahead-secs', '15');
+    platform.setProperty('cache-secs', '${profile.cacheSecs}');
+    platform.setProperty('demuxer-max-bytes', profile.demuxerMaxLabel);
+    platform.setProperty('demuxer-max-back-bytes', profile.demuxerBackLabel);
+    platform.setProperty('demuxer-readahead-secs', '${profile.readaheadSecs}');
     if (kDebugMode) {
       platform.setProperty('terminal', 'yes');
       platform.setProperty('msg-level', 'all=warn');
@@ -443,16 +519,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     for (final StreamSubscription<Object?> sub in _subscriptions) {
       sub.cancel();
     }
-    _interruptions?.cancel();
-    _noisy?.cancel();
+    _subscriptions.clear();
+    unawaited(_audioSession.release());
     unawaited(_saveProgress(force: true));
     unawaited(_deleteAfterWatch());
-    final Player? old = _playerInstance;
-    _playerInstance = null;
-    if (old != null) {
-      unawaited(old.stop());
-      unawaited(old.dispose());
-    }
+    unawaited(_disposePlayer());
     unawaited(WakelockPlus.disable());
     unawaited(_brightnessApi.resetApplicationScreenBrightness());
     _sheet.dispose();
@@ -543,27 +614,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _setupAudio() async {
-    try {
-      final AudioSession session = await AudioSession.instance;
-      await session.configure(const AudioSessionConfiguration.music());
-      _interruptions = session.interruptionEventStream.listen((
-        AudioInterruptionEvent event,
-      ) {
-        if (event.begin && event.type != AudioInterruptionType.duck) {
+    await _audioSession.acquire(
+      onInterrupt: (bool begin) {
+        if (!mounted) return;
+        if (begin) {
           _resumeAfterInterruption = _playing;
           unawaited(_player.pause());
-        } else if (!event.begin && _resumeAfterInterruption) {
+        } else if (_resumeAfterInterruption) {
           _resumeAfterInterruption = false;
           if (mounted && _errorKind == null) unawaited(_player.play());
         }
-      });
-      _noisy = session.becomingNoisyEventStream.listen((void _) {
+      },
+      onNoisy: () {
         _resumeAfterInterruption = false;
-        unawaited(_player.pause());
-      });
-    } on Object {
-      // Audio focus stays with the platform defaults.
-    }
+        if (mounted) unawaited(_player.pause());
+      },
+    );
   }
 
   bool _resumeAfterInterruption = false;
@@ -660,12 +726,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _openAt = null;
     });
 
-    // The mirrors start resolving now, while the download check runs, so the
-    // first frame does not wait for that check.
+    // The mirrors are already resolving (started in initState); this keeps the
+    // same pass while the download check runs, so the first frame never waits
+    // for that check.
     final repository = ref.read(animeRepositoryProvider);
-    final Future<List<ResolvedServer>> resolving = repository.resolvedServers(
-      _episodeRef,
-    );
+    _serversReady = false;
+    final Future<List<ResolvedServer>> resolving =
+        _resolving ??= _beginResolve();
     // Keep the error for the await below even when the download plays first.
     unawaited(resolving.then<void>((_) {}, onError: (Object _) {}));
 
@@ -699,8 +766,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted) return;
 
     try {
-      final List<ResolvedServer> resolved = await resolving;
+      final List<ResolvedServer> firstResolved = await resolving;
+      _resolving = null;
       if (!mounted) return;
+      final List<ResolvedServer> resolved =
+          _latestResolved ?? firstResolved;
       List<VideoServer> servers = <VideoServer>[
         for (final ResolvedServer server in resolved) server.toVideoServer(),
       ];
@@ -722,6 +792,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final List<VideoStream> ordered = _ordered(_servers.first);
       final int index = _pickInitialStream(ordered);
       _candidates = _buildCandidates(0, index);
+      _serversReady = true;
       _set(() {
         _loading = false;
         _switching = false;
@@ -744,6 +815,74 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             : PlaybackErrorKind.serverFailed,
       );
     }
+  }
+
+  /// Starts one probe pass; [onUpdate] receives every newly verified server
+  /// and the final list without interrupting the current playback.
+  Future<List<ResolvedServer>> _beginResolve({bool refresh = false}) {
+    final AnimeRepository repository = ref.read(animeRepositoryProvider);
+    final int generation = ++_resolveGeneration;
+    _latestResolved = null;
+    return repository.resolvedServers(
+      _episodeRef,
+      refresh: refresh,
+      probeTimeout: probeTimeoutForKbps(_estimateKbps()),
+      onUpdate: (List<ResolvedServer> partial, bool done) =>
+          _onServersUpdate(generation, partial, done),
+    );
+  }
+
+  /// Live update of the numbered server list while probing continues.
+  void _onServersUpdate(
+    int generation,
+    List<ResolvedServer> partial,
+    bool done,
+  ) {
+    if (!mounted || generation != _resolveGeneration) return;
+    _latestResolved = partial;
+    if (!_serversReady || _offline || _failoverBusy) return;
+    final List<VideoServer> fresh = <VideoServer>[
+      for (final ResolvedServer server in partial)
+        if (!server.isEmpty) server.toVideoServer(),
+    ];
+    if (fresh.isEmpty) return;
+    final Map<String, VideoServer> byKey = <String, VideoServer>{};
+    for (final VideoServer server in fresh) {
+      byKey[serverIdentity(server)] = server;
+    }
+    for (final VideoServer server in _servers) {
+      byKey.putIfAbsent(serverIdentity(server), () => server);
+    }
+    final String? currentKey = _serverIndex < _serverKeys.length
+        ? _serverKeys[_serverIndex]
+        : null;
+    final Set<String> failedKeys = <String>{
+      for (int i = 0; i < _serverKeys.length; i++)
+        if (_failedServers.contains(i)) _serverKeys[i],
+    };
+    final List<VideoServer> ranked = _rankServers(byKey.values.toList());
+    _servers = ranked;
+    _failedServers
+      ..clear()
+      ..addAll(<int>[
+        for (int i = 0; i < _serverKeys.length; i++)
+          if (failedKeys.contains(_serverKeys[i])) i,
+      ]);
+    int nextIndex = currentKey == null ? 0 : _serverKeys.indexOf(currentKey);
+    if (nextIndex < 0) nextIndex = 0;
+    _serverIndex = nextIndex;
+    if (_servers.isNotEmpty) {
+      final int length = _ordered(_servers[_serverIndex]).length;
+      if (length > 0) {
+        _streamIndex = _streamIndex.clamp(0, length - 1);
+      }
+    }
+    if (!_switching && _errorKind == null && _servers.isNotEmpty) {
+      _candidates = _buildCandidates(_serverIndex, _streamIndex);
+      _candidate = 0;
+    }
+    // Only the sheet notices; playback continues untouched.
+    _refreshSheet();
   }
 
   PlaybackErrorKind _kindForFailure(AnimeFailure failure) {
@@ -975,20 +1114,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           _switching = true;
           _showPill(AppLocalizations.of(context).switchingServer);
           try {
-            final List<ResolvedServer> resolved = await ref
-                .read(animeRepositoryProvider)
-                .resolvedServers(_episodeRef, refresh: true);
+            _serversReady = false;
+            _resolving = _beginResolve(refresh: true);
+            final List<ResolvedServer> resolved = await _resolving!;
             if (!mounted) return;
             if (resolved.isNotEmpty) {
+              final List<ResolvedServer> latest = _latestResolved ?? resolved;
               final List<VideoServer> servers = <VideoServer>[
-                for (final ResolvedServer server in resolved)
-                  server.toVideoServer(),
+                for (final ResolvedServer server in latest)
+                  if (!server.isEmpty) server.toVideoServer(),
               ];
               _servers = _rankServers(servers);
               _failedServers.clear();
               final List<VideoStream> ordered = _ordered(_servers.first);
               _candidates = _buildCandidates(0, _pickInitialStream(ordered));
               _candidate = 0;
+              _serversReady = true;
               final bool opened = await _openCandidate(
                 keep: keep > Duration.zero ? keep : null,
                 autoplay: shouldAuto,
@@ -996,6 +1137,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               if (opened) return;
               continue;
             }
+            _serversReady = true;
           } on Object {
             // Nothing answered the fresh pass; the fallback paths stay.
           }
@@ -1364,6 +1506,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _stallTimer?.cancel();
     _resumePill = false;
     _saved = ref.read(watchProgressRepositoryProvider).progress(episode.ref);
+    _resolving = null;
+    _serversReady = false;
+    _latestResolved = null;
     _set(() {
       _episodeRef = episode.ref;
       _position = Duration.zero;
@@ -2776,7 +2921,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     FilledButton(
                       onPressed: () {
                         setState(() => _fatal = false);
-                        _start();
+                        unawaited(_start());
                       },
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 44),

@@ -14,9 +14,9 @@ const String _libraryBoxName = 'library_entries';
 const String _progressBoxName = 'watch_progress';
 const String _libraryListsBoxName = 'library_lists';
 
-/// Opens the library boxes once; called while the splash finishes. A
-/// storage failure never blocks the rest of the app.
-Future<void> openLibraryStorage() async {
+/// Opens only the two boxes the first screen needs: the library entries and
+/// the continue-watching progress. The lists box opens after the first frame.
+Future<void> openMinimumLibraryStorage() async {
   try {
     if (!Hive.isBoxOpen(_libraryBoxName)) {
       await Hive.openBox<dynamic>(_libraryBoxName);
@@ -24,12 +24,26 @@ Future<void> openLibraryStorage() async {
     if (!Hive.isBoxOpen(_progressBoxName)) {
       await Hive.openBox<dynamic>(_progressBoxName);
     }
+  } on Object {
+    // The library reports the failure through its own states.
+  }
+}
+
+/// Opens the library lists box; deferred until after the first frame.
+Future<void> openLibraryListsStorage() async {
+  try {
     if (!Hive.isBoxOpen(_libraryListsBoxName)) {
       await Hive.openBox<dynamic>(_libraryListsBoxName);
     }
   } on Object {
-    // The library reports the failure through its own states.
+    // The lists page reports its own empty state.
   }
+}
+
+/// Opens all library boxes; kept for callers that need the full library.
+Future<void> openLibraryStorage() async {
+  await openMinimumLibraryStorage();
+  await openLibraryListsStorage();
 }
 
 final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {

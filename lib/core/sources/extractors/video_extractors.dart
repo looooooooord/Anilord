@@ -41,7 +41,9 @@ class VideoExtraction {
         case 'l':
           final response = await _dio.get<Map<String, dynamic>>(
             'https://pixeldrain.com/api/list/${segments[1]}',
-            options: Options(responseType: ResponseType.json),
+            options: Options(
+                            responseType: ResponseType.json,
+            ),
           );
           final files = response.data?['files'];
           if (files is! List || files.isEmpty) return null;
@@ -111,7 +113,7 @@ class VideoExtraction {
       final response = await _dio.get<String>(
         url,
         options: Options(
-          responseType: ResponseType.plain,
+                    responseType: ResponseType.plain,
           headers: <String, String>{
             ...headers,
             'Accept':
@@ -174,7 +176,7 @@ class VideoExtraction {
     final response = await _dio.get<String>(
       url,
       options: Options(
-        responseType: ResponseType.plain,
+                responseType: ResponseType.plain,
         headers: const <String, String>{
           'User-Agent': kSourceUserAgent,
           'Referer': 'https://www.mediafire.com/',

@@ -7,7 +7,6 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
-import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,15 +45,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
 
-    final Future<void> ready = Future.wait<void>(<Future<void>>[
-      // A slow or unanswered account check must never hold the splash: the
-      // chosen screen falls back to the stored session.
-      ref
-          .read(authControllerProvider.future)
-          .then<void>((_) {}, onError: (Object _) {})
-          .timeout(const Duration(seconds: 5), onTimeout: () {}),
-      openLibraryStorage(),
-    ]);
+    // The first-screen storage was already opened in parallel before runApp;
+    // only the account check remains, bounded so a slow answer never holds
+    // the splash.
+    final Future<void> ready = ref
+        .read(authControllerProvider.future)
+        .then<void>((_) {}, onError: (Object _) {})
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
     await Future.wait<void>(<Future<void>>[
       Future<void>.delayed(_minimumDisplay),
       ready,

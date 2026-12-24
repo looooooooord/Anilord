@@ -467,7 +467,7 @@ class CartoonSource implements AnimeSource {
       final response = await _dio.get<String>(
         playlistUrl,
         options: Options(
-          responseType: ResponseType.plain,
+                    responseType: ResponseType.plain,
           headers: <String, String>{
             ..._headers,
             'Referer': '$_lastBase/',
@@ -632,7 +632,7 @@ class CartoonSource implements AnimeSource {
           '$base$path',
           data: body,
           options: Options(
-            method: body == null ? 'GET' : 'POST',
+                        method: body == null ? 'GET' : 'POST',
             responseType: ResponseType.plain,
             contentType: body == null ? null : Headers.jsonContentType,
             headers: <String, String>{
@@ -666,6 +666,7 @@ class CartoonSource implements AnimeSource {
         }
         return CartoonyCrypto.decode(text);
       } on DioException catch (error) {
+        if (error.type == DioExceptionType.cancel) rethrow;
         failure = error;
         final int status = error.response?.statusCode ?? 0;
         if (status == 429 || status == 403) break;

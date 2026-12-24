@@ -206,36 +206,46 @@ class SearchFeedController extends AsyncNotifier<PagedResult<AnimeSummary>> {
   }
 }
 
+int _requestTagCounter = 0;
+
+/// Registers a cancellation tag for one provider instance and cancels its
+/// in-flight requests when the provider is disposed (the screen left).
+String _autoDisposeTag(Ref ref, AnimeRepository repository, String prefix) {
+  final String tag = '$prefix:${++_requestTagCounter}';
+  ref.onDispose(() => repository.cancelTag(tag));
+  return tag;
+}
+
 /// The details of one title, routed to its own catalogue.
-final animeDetailsProvider = FutureProvider.family<AnimeDetails, AnimeRef>((
-  ref,
-  animeRef,
-) async {
-  // Read the repository instead of watching it so transient source-config
-  // changes (e.g. settings sync) do not refetch and flicker the page.
-  final AnimeRepository repository = ref.read(animeRepositoryProvider);
-  return repository.details(animeRef);
-});
+final animeDetailsProvider = FutureProvider.autoDispose
+    .family<AnimeDetails, AnimeRef>((ref, animeRef) async {
+      // Read the repository instead of watching it so transient source-config
+      // changes (e.g. settings sync) do not refetch and flicker the page.
+      final AnimeRepository repository = ref.read(animeRepositoryProvider);
+      final String tag = _autoDisposeTag(ref, repository, 'details');
+      return repository.details(animeRef, cancelTag: tag);
+    });
 
 /// The «قد يعجبك أيضاً» shelf, loaded lazily near the end of the page.
-final recommendationsProvider =
-    StreamProvider.family<RecommendationsSnapshot, AnimeRef>((
-      Ref ref,
-      AnimeRef animeRef,
-    ) {
-      return ref.watch(animeRepositoryProvider).recommendationBatches(animeRef);
+final recommendationsProvider = StreamProvider.autoDispose
+    .family<RecommendationsSnapshot, AnimeRef>((Ref ref, AnimeRef animeRef) {
+      final AnimeRepository repository = ref.watch(animeRepositoryProvider);
+      final String tag = _autoDisposeTag(ref, repository, 'related');
+      return repository.recommendationBatches(animeRef, cancelTag: tag);
     });
 
 /// The episodes of one title.
-final animeEpisodesProvider = FutureProvider.family<List<Episode>, AnimeRef>((
-  ref,
-  animeRef,
-) {
-  return ref.read(animeRepositoryProvider).episodes(animeRef);
-});
+final animeEpisodesProvider = FutureProvider.autoDispose
+    .family<List<Episode>, AnimeRef>((ref, animeRef) {
+      final AnimeRepository repository = ref.read(animeRepositoryProvider);
+      final String tag = _autoDisposeTag(ref, repository, 'episodes');
+      return repository.episodes(animeRef, cancelTag: tag);
+    });
 
 /// The mirrors of one episode.
-final episodeServersProvider =
-    FutureProvider.family<List<VideoServer>, EpisodeRef>((ref, episodeRef) {
-      return ref.read(animeRepositoryProvider).servers(episodeRef);
+final episodeServersProvider = FutureProvider.autoDispose
+    .family<List<VideoServer>, EpisodeRef>((ref, episodeRef) {
+      final AnimeRepository repository = ref.read(animeRepositoryProvider);
+      final String tag = _autoDisposeTag(ref, repository, 'servers');
+      return repository.servers(episodeRef, cancelTag: tag);
     });

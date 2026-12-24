@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
@@ -14,6 +15,7 @@ import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/sources/support/content_cache.dart';
+import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/sources/support/recommendations.dart';
 import 'package:anilord/core/sources/support/source_network.dart';
 import 'package:anilord/core/sources/support/source_timing.dart';
@@ -110,14 +112,45 @@ class AnimeRepository {
     unawaited(_contentCache.clear());
     _network.reset();
     resolver.clear();
+    CoverPlaceholderDetector.instance.reset();
     _latest = _newLatestFeed();
     _featured = _newFeaturedFeed();
     _searchFeed = null;
     _searchKey = '';
   }
 
+  /// Writes the main in-memory collection sizes to the hidden diagnostics log.
+  void logCollectionSizes() {
+    final Map<String, int> cover = CoverPlaceholderDetector.instance.sizes;
+    DiagnosticsLog.instance.event(
+      'memory',
+      'cache entries=${_contentCache.memoryEntryCount}/'
+          '${_contentCache.diskEntryCount} bytes=${_contentCache.estimatedMemoryBytes} '
+          'indexWrites=${_contentCache.indexWriteCount} '
+          'coverFailed=${cover['failed']} coverTiny=${cover['tinyOrBlank']} '
+          'coverUrls=${cover['trackedUrls']}',
+    );
+  }
+
+  /// Cancels every in-flight request that carries [tag] and lets the tag be
+  /// used again afterwards.
+  void cancelTag(String tag) {
+    _network.cancelTag(tag);
+    _network.releaseTag(tag);
+  }
+
+  /// Lets a cancelled tag be used again by a later subscription.
+  void releaseTag(String tag) => _network.releaseTag(tag);
+
   /// Releases a cancelled search tag from the shared request gate.
   void releaseSearchTag(String tag) => _network.releaseTag(tag);
+
+  /// Cancels a superseded search: its in-flight HTTP calls are aborted and its
+  /// queued work never starts.
+  void cancelSearchTag(String tag) => cancelTag(tag);
+
+  /// Flushes the content cache index early (app pause).
+  Future<void> flushCache() => _contentCache.flush();
 
   /// Cache size on disk, measured off the main isolate.
   Future<int> cacheSizeBytes() => _contentCache.diskSizeBytes();
@@ -186,17 +219,23 @@ class AnimeRepository {
   ///
   /// The first page saved by the previous session is emitted before any
   /// request, then replaced by the live answer, so the list paints at once.
-  Stream<PagedResult<LatestEpisode>> latestBatches() async* {
-    final PagedResult<LatestEpisode>? cached = await cachedLatest();
-    if (cached != null) yield cached;
-    yield* _latest.batches(
-      onFirstPage: (PagedResult<LatestEpisode> snapshot) =>
-          _contentCache.write('feed', 'latest|$_scopeKey', <String, Object?>{
-            'items': <Map<String, Object?>>[
-              for (final LatestEpisode item in snapshot.items) item.toJson(),
-            ],
-          }, (Object value) => value as Map<String, Object?>),
-    );
+  Stream<PagedResult<LatestEpisode>> latestBatches({String? cancelTag}) async* {
+    if (cancelTag != null) _network.releaseTag(cancelTag);
+    try {
+      final PagedResult<LatestEpisode>? cached = await cachedLatest();
+      if (cached != null) yield cached;
+      yield* _latest.batches(
+        cancelTag: cancelTag,
+        onFirstPage: (PagedResult<LatestEpisode> snapshot) =>
+            _contentCache.write('feed', 'latest|$_scopeKey', <String, Object?>{
+              'items': <Map<String, Object?>>[
+                for (final LatestEpisode item in snapshot.items) item.toJson(),
+              ],
+            }, (Object value) => value as Map<String, Object?>),
+      );
+    } finally {
+      if (cancelTag != null) _network.releaseTag(cancelTag);
+    }
   }
 
   /// The first page of the latest feed stored by an earlier session.
@@ -214,8 +253,8 @@ class AnimeRepository {
     return PagedResult<LatestEpisode>(items: items, hasNextPage: true);
   }
 
-  Future<PagedResult<LatestEpisode>> nextLatestEpisodes() =>
-      _latest.load(next: true);
+  Future<PagedResult<LatestEpisode>> nextLatestEpisodes({String? cancelTag}) =>
+      _latest.load(next: true, cancelTag: cancelTag);
 
   bool get hasMoreLatestEpisodes => _latest.hasMore;
 
@@ -268,13 +307,19 @@ class AnimeRepository {
 
   /// The featured titles, emitted once per catalogue the moment it answers,
   /// after the first page saved by the previous session.
-  Stream<PagedResult<AnimeSummary>> featuredBatches() async* {
-    final PagedResult<AnimeSummary>? cached = await cachedFeatured();
-    if (cached != null) yield cached;
-    yield* _featured.batches(
-      onFirstPage: (PagedResult<AnimeSummary> snapshot) =>
-          _writeFeaturedCache(snapshot.items),
-    );
+  Stream<PagedResult<AnimeSummary>> featuredBatches({String? cancelTag}) async* {
+    if (cancelTag != null) _network.releaseTag(cancelTag);
+    try {
+      final PagedResult<AnimeSummary>? cached = await cachedFeatured();
+      if (cached != null) yield cached;
+      yield* _featured.batches(
+        cancelTag: cancelTag,
+        onFirstPage: (PagedResult<AnimeSummary> snapshot) =>
+            _writeFeaturedCache(snapshot.items),
+      );
+    } finally {
+      if (cancelTag != null) _network.releaseTag(cancelTag);
+    }
   }
 
   /// The first page of the featured feed stored by an earlier session.
@@ -289,8 +334,8 @@ class AnimeRepository {
     return PagedResult<AnimeSummary>(items: items, hasNextPage: true);
   }
 
-  Future<PagedResult<AnimeSummary>> nextFeatured() =>
-      _featured.load(next: true);
+  Future<PagedResult<AnimeSummary>> nextFeatured({String? cancelTag}) =>
+      _featured.load(next: true, cancelTag: cancelTag);
 
   bool get hasMoreFeatured => _featured.hasMore;
 
@@ -391,7 +436,7 @@ class AnimeRepository {
   ///
   /// A fresh cache entry answers immediately. A stale one answers immediately
   /// too and refreshes quietly in the background.
-  Future<AnimeDetails> details(AnimeRef ref) async {
+  Future<AnimeDetails> details(AnimeRef ref, {String? cancelTag}) async {
     final source = _sourceOf(ref.sourceId);
     if (source == null) throw const NotFoundFailure();
     final String namespace = _sourceNamespace(ref.sourceId);
@@ -404,7 +449,9 @@ class AnimeRepository {
         throw const RestrictedContentFailure();
       }
       if (!cached.isFresh(ContentCacheKind.details, DateTime.now())) {
-        unawaited(_refreshDetails(source, ref, namespace, cacheKey));
+        unawaited(
+          _refreshDetails(source, ref, namespace, cacheKey, cancelTag),
+        );
       }
       return cached.value;
     }
@@ -412,6 +459,7 @@ class AnimeRepository {
       source,
       () => source.getDetails(ref),
       'details',
+      cancelTag: cancelTag,
     );
     return _acceptDetails(details, namespace, cacheKey);
   }
@@ -445,12 +493,14 @@ class AnimeRepository {
     AnimeRef ref,
     String namespace,
     String cacheKey,
+    String? cancelTag,
   ) async {
     try {
       final AnimeDetails fresh = await _attemptOrThrow(
         source,
         () => source.getDetails(ref),
         'details',
+        cancelTag: cancelTag,
       );
       await _acceptDetails(fresh, namespace, cacheKey);
     } on Object catch (error) {
@@ -551,10 +601,13 @@ class AnimeRepository {
     }
     final Map<String, List<AnimeSummary>> bySource =
         <String, List<AnimeSummary>>{};
+    if (cancelTag != null) _network.releaseTag(cancelTag);
     var remaining = active.length;
     var closed = false;
+    var cancelled = false;
     controller.onCancel = () {
       closed = true;
+      cancelled = true;
       if (cancelTag != null) _network.cancelTag(cancelTag);
     };
     for (final AnimeSource source in active) {
@@ -577,8 +630,18 @@ class AnimeRepository {
           final List<AnimeSummary> items = gate
               .filter(result.items)
               .toList(growable: false);
+          if (cancelTag != null && _network.isTagCancelled(cancelTag)) {
+            throw const RequestCancelledFailure();
+          }
           bySource[source.id] = items;
           event = SearchSourceEvent(source.id, items: items);
+        } on RequestCancelledFailure {
+          cancelled = true;
+          remaining--;
+          if (remaining == 0 && !controller.isClosed) {
+            await controller.close();
+          }
+          return;
         } on Object catch (error) {
           _log(source, 'search', error);
           event = SearchSourceEvent.failure(source.id);
@@ -590,7 +653,7 @@ class AnimeRepository {
           final List<AnimeSummary> merged = <AnimeSummary>[
             for (final List<AnimeSummary> items in bySource.values) ...items,
           ];
-          if (merged.isNotEmpty && !closed) {
+          if (merged.isNotEmpty && !closed && !cancelled) {
             unawaited(_writeSearchCache(query, filters, merged));
           }
           if (!controller.isClosed) await controller.close();
@@ -618,8 +681,9 @@ class AnimeRepository {
 
   Future<List<AnimeSummary>> _quickSearch(
     AnimeSource source,
-    String query,
-  ) async {
+    String query, {
+    String? cancelTag,
+  }) async {
     try {
       final PagedResult<AnimeSummary> result = await _network
           .run<PagedResult<AnimeSummary>>(
@@ -627,6 +691,7 @@ class AnimeRepository {
             operation: 'related',
             priority: RequestPriority.prefetch,
             dedupeKey: '$query|$_scopeKey',
+            cancelTag: cancelTag,
             timeout: const Duration(seconds: 5),
             run: () => timedSource(
               source.id,
@@ -647,7 +712,10 @@ class AnimeRepository {
   /// emitted immediately; other sources are searched in parallel for dubbed,
   /// alternative versions and appended. Similar works fill only the remaining
   /// slots under six, after the franchise groups.
-  Stream<RecommendationsSnapshot> recommendationBatches(AnimeRef ref) async* {
+  Stream<RecommendationsSnapshot> recommendationBatches(
+    AnimeRef ref, {
+    String? cancelTag,
+  }) async* {
     final AnimeSource? source = _sourceOf(ref.sourceId);
     if (source == null) return;
 
@@ -666,7 +734,7 @@ class AnimeRepository {
 
     final AnimeDetails details;
     try {
-      details = await this.details(ref);
+      details = await this.details(ref, cancelTag: cancelTag);
     } on Object {
       if (cached.isNotEmpty) {
         yield RecommendationsSnapshot(items: cached, done: true);
@@ -684,7 +752,9 @@ class AnimeRepository {
     }
     if (queries.isNotEmpty) {
       final List<List<AnimeSummary>> found = await Future.wait(
-        queries.map((String query) => _quickSearch(source, query)),
+        queries.map(
+          (String query) => _quickSearch(source, query, cancelTag: cancelTag),
+        ),
       );
       for (final List<AnimeSummary> list in found) {
         for (final AnimeSummary item in list) {
@@ -787,7 +857,7 @@ class AnimeRepository {
   /// Reads the episodes of [ref] from its own catalogue.
   ///
   /// A cached list answers at once (stale-while-revalidate).
-  Future<List<Episode>> episodes(AnimeRef ref) async {
+  Future<List<Episode>> episodes(AnimeRef ref, {String? cancelTag}) async {
     final source = _sourceOf(ref.sourceId);
     if (source == null) throw const NotFoundFailure();
     final String namespace = _sourceNamespace(ref.sourceId);
@@ -805,7 +875,9 @@ class AnimeRepository {
     if (cached != null &&
         cached.isUsable(ContentCacheKind.episodes, DateTime.now())) {
       if (!cached.isFresh(ContentCacheKind.episodes, DateTime.now())) {
-        unawaited(_refreshEpisodes(source, ref, namespace, cacheKey));
+        unawaited(
+          _refreshEpisodes(source, ref, namespace, cacheKey, cancelTag),
+        );
       }
       return cached.value;
     }
@@ -813,6 +885,7 @@ class AnimeRepository {
       source,
       () => source.getEpisodes(ref),
       'episodes',
+      cancelTag: cancelTag,
     );
     await _storeEpisodes(namespace, cacheKey, episodes);
     return episodes;
@@ -838,12 +911,14 @@ class AnimeRepository {
     AnimeRef ref,
     String namespace,
     String cacheKey,
+    String? cancelTag,
   ) async {
     try {
       final List<Episode> fresh = await _attemptOrThrow(
         source,
         () => source.getEpisodes(ref),
         'episodes',
+        cancelTag: cancelTag,
       );
       await _storeEpisodes(namespace, cacheKey, fresh);
     } on Object catch (error) {
@@ -853,7 +928,10 @@ class AnimeRepository {
 
   /// Reads the mirrors of [ref] from its own catalogue, ordered by
   /// reliability and quality; the interface numbers them.
-  Future<List<VideoServer>> servers(EpisodeRef ref) async {
+  Future<List<VideoServer>> servers(
+    EpisodeRef ref, {
+    String? cancelTag,
+  }) async {
     final source = _sourceOf(ref.sourceId);
     if (source == null) throw const NotFoundFailure();
     // Playback is waiting on this call, so it gets a shorter deadline and one
@@ -862,6 +940,7 @@ class AnimeRepository {
       source,
       () => source.getServers(ref),
       'servers',
+      cancelTag: cancelTag,
       timeout: const Duration(seconds: 8),
       attempts: 2,
     );
@@ -876,7 +955,14 @@ class AnimeRepository {
   Future<List<ResolvedServer>> resolvedServers(
     EpisodeRef ref, {
     bool refresh = false,
-  }) => resolver.resolve(ref, refresh: refresh);
+    ResolvedServersUpdate? onUpdate,
+    Duration? probeTimeout,
+  }) => resolver.resolve(
+    ref,
+    refresh: refresh,
+    onUpdate: onUpdate,
+    probeTimeout: probeTimeout,
+  );
 
   AnimeSource? _sourceOf(String sourceId) {
     for (final source in _sources) {
@@ -922,6 +1008,7 @@ class AnimeRepository {
     RequestPriority priority = RequestPriority.visible,
     Duration? timeout,
     int? attempts,
+    String? cancelTag,
   }) async {
     try {
       return await _network.run<T>(
@@ -930,6 +1017,7 @@ class AnimeRepository {
         priority: priority,
         timeout: timeout ?? this.timeout,
         attempts: attempts,
+        cancelTag: cancelTag,
         run: () => timedSource(source.id, step, call),
       );
     } on Object catch (error) {
@@ -1019,7 +1107,7 @@ class _Feed<T extends Object> {
 
   bool get hasMore => _hasMoreAny;
 
-  Future<PagedResult<T>> load({required bool next}) async {
+  Future<PagedResult<T>> load({required bool next, String? cancelTag}) async {
     await Future.wait(
       _repository.sources.map((source) {
         final sourceId = source.id;
@@ -1027,7 +1115,7 @@ class _Feed<T extends Object> {
           return Future<void>.value();
         }
         final page = next ? (_cursors[sourceId] ?? 0) + 1 : 0;
-        return _run(source, page);
+        return _run(source, page, cancelTag: cancelTag);
       }),
     );
     _hasMoreAny = _hasMore.values.any((value) => value);
@@ -1039,6 +1127,7 @@ class _Feed<T extends Object> {
   /// catalogue never holds back the others.
   Stream<PagedResult<T>> batches({
     Future<void> Function(PagedResult<T> snapshot)? onFirstPage,
+    String? cancelTag,
   }) {
     final controller = StreamController<PagedResult<T>>();
     final int total = _repository.sources.length;
@@ -1047,11 +1136,16 @@ class _Feed<T extends Object> {
       return controller.stream;
     }
     var remaining = total;
+    var closed = false;
+    controller.onCancel = () {
+      closed = true;
+      if (cancelTag != null) _repository._network.cancelTag(cancelTag);
+    };
     for (final source in _repository.sources) {
       unawaited(
-        _run(source, 0).whenComplete(() {
+        _run(source, 0, cancelTag: cancelTag).whenComplete(() {
           remaining--;
-          if (controller.isClosed) return;
+          if (controller.isClosed || closed) return;
           _hasMoreAny = _hasMore.values.any((value) => value);
           final PagedResult<T> snapshot = _snapshot();
           controller.add(snapshot);
@@ -1067,13 +1161,14 @@ class _Feed<T extends Object> {
   }
 
   /// One catalogue, one page. Failures only stop that catalogue.
-  Future<void> _run(AnimeSource source, int page) async {
+  Future<void> _run(AnimeSource source, int page, {String? cancelTag}) async {
     final sourceId = source.id;
     final result = await _repository._attempt(
       source,
       () => _fetch(source, page),
       'feed',
       dedupeKey: '$feedKey|$page',
+      cancelTag: cancelTag,
       priority: page == 0 ? RequestPriority.visible : RequestPriority.prefetch,
     );
     if (page == 0) {

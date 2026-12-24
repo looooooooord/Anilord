@@ -8,8 +8,10 @@ import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
+import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
 import 'package:anilord/core/theme/app_theme.dart';
@@ -66,6 +68,14 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       );
     },
     onPause: () {
+      // Flush the content cache index while paused instead of on every read.
+      try {
+        final AnimeRepository repository = ref.read(animeRepositoryProvider);
+        unawaited(repository.flushCache());
+        repository.logCollectionSizes();
+      } on Object {
+        // Nothing to flush before the content stack exists.
+      }
       if (_hasAccount()) {
         unawaited(ref.read(syncServiceProvider).onBackground());
       }
@@ -226,6 +236,8 @@ class _AnilordAppState extends ConsumerState<AnilordApp> {
       SessionScope next,
     ) {
       if (previous?.id == next.id) return;
+      // Learned cover signals belong to the previous session only.
+      CoverPlaceholderDetector.instance.reset();
       ref.invalidate(contentPreferencesProvider);
       ref.invalidate(adultContentPreferenceProvider);
       ref.invalidate(recentSearchesProvider);

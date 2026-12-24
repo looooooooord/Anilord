@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:anilord/core/sources/failures/anime_failure.dart';
+import 'package:anilord/core/sources/support/source_http.dart';
 import 'package:dio/dio.dart';
 
 /// Priority of a queued catalogue request. Visible content goes first;
@@ -11,12 +12,13 @@ enum RequestPriority { visible, prefetch }
 /// Whether [error] is worth retrying.
 ///
 /// Only transient transport failures are retried: timeouts, connection errors,
-/// 5xx and throttling. A 4xx, a missing title or a parse error is final, so a
-/// bad request never burns the retry budget of the source.
+/// 5xx and throttling. A 4xx, a missing title, a cancellation or a parse error
+/// is final, so a bad request never burns the retry budget of the source.
 bool isTransientRequestError(Object error) {
   if (error is NotFoundFailure ||
       error is NoServersFailure ||
-      error is RestrictedContentFailure) {
+      error is RestrictedContentFailure ||
+      error is RequestCancelledFailure) {
     return false;
   }
   if (error is NetworkFailure ||
@@ -122,10 +124,29 @@ class _Waiter {
   final Completer<void> done;
 }
 
+/// One logical request shared by every caller with the same dedupe key.
+class _SharedRequest {
+  _SharedRequest(this.token);
+
+  final CancelToken token;
+  Future<Object?>? future;
+  final Set<Object> subscribers = <Object>{};
+  bool cancelled = false;
+  bool completed = false;
+}
+
+class _Subscription {
+  const _Subscription(this.request, this.tag);
+
+  final _SharedRequest request;
+  final String? tag;
+}
+
 /// One shared gate for every source request in the app.
 ///
 /// It provides:
-///  * in-flight de-duplication by key;
+///  * in-flight de-duplication by key with reference counting for cancellation;
+///  * a real cancellation token per request passed into the HTTP layer;
 ///  * a global and a per-source concurrency limit with a priority queue;
 ///  * a per-source token bucket (burst + minimum interval);
 ///  * a per-source circuit breaker with exponential cooldown and a single
@@ -151,8 +172,10 @@ class SourceNetwork {
   final DateTime Function() _clock;
 
   final Map<String, _SourceGate> _gates = <String, _SourceGate>{};
-  final Map<String, Future<Object?>> _inFlight = <String, Future<Object?>>{};
+  final Map<String, _SharedRequest> _inFlight = <String, _SharedRequest>{};
   final Set<String> _cancelled = <String>{};
+  final Map<String, Set<Object>> _tagSubscribers = <String, Set<Object>>{};
+  final Map<Object, _Subscription> _subscriptions = <Object, _Subscription>{};
   int _globalActive = 0;
   final List<_Waiter> _waiters = <_Waiter>[];
 
@@ -167,6 +190,8 @@ class SourceNetwork {
   /// Runs [run] as one logical request for [sourceId].
   ///
   /// Concurrent calls with the same non-empty [dedupeKey] share one future.
+  /// Each caller is one subscriber; cancelling a tag removes its subscribers
+  /// and cancels the shared HTTP request only when no subscriber remains.
   Future<T> run<T>({
     required String sourceId,
     required String operation,
@@ -178,43 +203,110 @@ class SourceNetwork {
     int? attempts,
   }) {
     if (cancelTag != null && _cancelled.contains(cancelTag)) {
-      return Future<T>.error(const UnexpectedFailure());
+      return Future<T>.error(const RequestCancelledFailure());
     }
     final String? key = dedupeKey == null || dedupeKey.isEmpty
         ? null
         : '$sourceId|$operation|$dedupeKey';
-    if (key != null) {
-      final Future<Object?>? existing = _inFlight[key];
-      if (existing != null) return existing.then((Object? value) => value as T);
+    final Object subscriber = Object();
+    _SharedRequest request;
+    Future<Object?> future;
+    final _SharedRequest? existing = key == null ? null : _inFlight[key];
+    if (existing != null) {
+      request = existing;
+      future = existing.future!;
+    } else {
+      final CancelToken token = CancelToken();
+      request = _SharedRequest(token);
+      future = _execute(
+        sourceId: sourceId,
+        priority: priority,
+        timeout: timeout,
+        attempts: attempts,
+        run: run,
+        token: token,
+        cancelTag: cancelTag,
+      );
+      request.future = future;
+      if (key != null) {
+        _inFlight[key] = request;
+        future.whenComplete(() {
+          request.completed = true;
+          if (identical(_inFlight[key], request)) _inFlight.remove(key);
+        }).ignore();
+      } else {
+        future.whenComplete(() => request.completed = true).ignore();
+      }
     }
-    final Future<T> future = _execute(
-      sourceId: sourceId,
-      priority: priority,
-      timeout: timeout,
-      attempts: attempts,
-      run: run,
-      cancelTag: cancelTag,
-    );
-    if (key != null) {
-      _inFlight[key] = future;
-      future.whenComplete(() {
-        if (identical(_inFlight[key], future)) _inFlight.remove(key);
-      }).ignore();
+    request.subscribers.add(subscriber);
+    _subscriptions[subscriber] = _Subscription(request, cancelTag);
+    if (cancelTag != null) {
+      _tagSubscribers
+          .putIfAbsent(cancelTag, () => <Object>{})
+          .add(subscriber);
     }
-    return future;
+    return future
+        .then<T>(
+          (Object? value) => value as T,
+          onError: (Object error, StackTrace stack) {
+            Error.throwWithStackTrace(error, stack);
+          },
+        )
+        .whenComplete(() => _forget(subscriber));
   }
 
-  /// Marks a tag as cancelled. Queued requests for it will not start; requests
-  /// already on the wire finish and are ignored by the caller's generation.
-  void cancelTag(String tag) => _cancelled.add(tag);
+  void _forget(Object subscriber) {
+    final _Subscription? subscription = _subscriptions.remove(subscriber);
+    if (subscription == null) return;
+    subscription.request.subscribers.remove(subscriber);
+    final String? tag = subscription.tag;
+    if (tag != null) {
+      final Set<Object>? set = _tagSubscribers[tag];
+      set?.remove(subscriber);
+      if (set != null && set.isEmpty) _tagSubscribers.remove(tag);
+    }
+    if (subscription.request.subscribers.isEmpty &&
+        !subscription.request.cancelled &&
+        !subscription.request.completed) {
+      subscription.request.cancelled = true;
+      if (!subscription.request.token.isCancelled) {
+        subscription.request.token.cancel('cancelled');
+      }
+    }
+  }
 
+  /// Cancels every in-flight request that carries [tag]. The HTTP transfer is
+  /// aborted through its cancel token; queued requests never start.
+  void cancelTag(String tag) {
+    _cancelled.add(tag);
+    final Set<Object>? subscribers = _tagSubscribers.remove(tag);
+    if (subscribers == null) return;
+    for (final Object subscriber in <Object>[...subscribers]) {
+      final _Subscription? subscription = _subscriptions.remove(subscriber);
+      if (subscription == null) continue;
+      subscription.request.subscribers.remove(subscriber);
+      if (subscription.request.subscribers.isEmpty &&
+          !subscription.request.cancelled) {
+        subscription.request.cancelled = true;
+        if (!subscription.request.token.isCancelled) {
+          subscription.request.token.cancel('cancelled');
+        }
+      }
+    }
+  }
+
+  /// Allows [tag] to be used again after it was cancelled or finished.
   void releaseTag(String tag) => _cancelled.remove(tag);
+
+  /// Whether [tag] was cancelled and has not been released yet.
+  bool isTagCancelled(String tag) => _cancelled.contains(tag);
 
   Future<T> _execute<T>({
     required String sourceId,
     required RequestPriority priority,
     required Duration timeout,
     required Future<T> Function() run,
+    required CancelToken token,
     String? cancelTag,
     int? attempts,
   }) async {
@@ -222,10 +314,12 @@ class SourceNetwork {
     final _SourceGate gate = _gateOf(sourceId);
     final int tries = (attempts ?? policy.maxAttempts).clamp(1, 5);
     Object? lastError;
+    // Only the shared request's own token decides cancellation: it is
+    // cancelled when the last subscriber leaves, so a cancelled tag whose
+    // request is still shared by another subscriber keeps running.
+    bool cancelled() => token.isCancelled;
     for (int attempt = 0; attempt < tries; attempt++) {
-      if (cancelTag != null && _cancelled.contains(cancelTag)) {
-        throw const UnexpectedFailure();
-      }
+      if (cancelled()) throw const RequestCancelledFailure();
       if (attempt > 0 && !isTransientRequestError(lastError!)) break;
       final DateTime now = _clock();
       if (gate.isOpen(now)) throw const AnimeSourceUnavailable();
@@ -238,13 +332,32 @@ class SourceNetwork {
         await _acquire(sourceId, priority);
         try {
           await _waitForRateSlot(gate, policy);
-          final T value = await _runWithTimeout(run, timeout);
+          if (cancelled()) {
+            if (probe) gate.probing = false;
+            throw const RequestCancelledFailure();
+          }
+          final T value = await runZoned<Future<T>>(
+            () => _runWithTimeout(run, timeout),
+            zoneValues: <Object?, Object?>{kSourceCancelTokenZoneKey: token},
+          );
+          if (cancelled()) {
+            if (probe) gate.probing = false;
+            throw const RequestCancelledFailure();
+          }
           gate.resetSuccess();
           return value;
         } finally {
           _release(sourceId);
         }
       } on Object catch (error) {
+        if (error is RequestCancelledFailure ||
+            cancelled() ||
+            (error is DioException && error.type == DioExceptionType.cancel)) {
+          // Cancellation is neutral: no failure for the gate, no retry, no
+          // error state. Clear a half-open probe so the next request can try.
+          if (probe) gate.probing = false;
+          throw const RequestCancelledFailure();
+        }
         lastError = error;
         final bool transient = isTransientRequestError(error);
         if (transient) {
@@ -347,6 +460,8 @@ class SourceNetwork {
     _gates.clear();
     _inFlight.clear();
     _cancelled.clear();
+    _tagSubscribers.clear();
+    _subscriptions.clear();
     _waiters.clear();
     _globalActive = 0;
   }

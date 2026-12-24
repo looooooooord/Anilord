@@ -35,6 +35,16 @@ import 'package:material_ui/material_ui.dart';
 /// Posters are shown in their native 2:3 shape, so nothing is stretched. The
 /// hero advances every ten seconds and pauses while the reader is touching it,
 /// while the tab is off screen, or while the app is in the background.
+/// Autoplay is allowed only with more than one slide, no active touch, and the
+/// tab visible (ticker enabled) with the app resumed. Extracted so the stop
+/// conditions are testable without a platform.
+bool heroCarouselAutoplay({
+  required int itemCount,
+  required bool touching,
+  required bool tickerEnabled,
+  required bool resumed,
+}) => itemCount > 1 && !touching && tickerEnabled && resumed;
+
 class HeroCarousel extends ConsumerStatefulWidget {
   const HeroCarousel({required this.items, super.key});
 
@@ -54,28 +64,89 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
   Timer? _timer;
   int _index = 0;
   bool _touching = false;
-  bool _visible = true;
+  bool _tickerEnabled = true;
+  bool _resumed = true;
+
+  // Expensive decorations are built once, not on every build.
+  late final ImageFilter _blur = ImageFilter.blur(sigmaX: 30, sigmaY: 30);
+  Decoration? _topShade;
+  Decoration? _bottomShade;
+  Color? _shadeSurface;
+  TextStyle? _titleStyle;
+  TextStyle? _genreStyle;
+  TextStyle? _ratingStyle;
 
   /// Poster width in physical pixels, so the neighbour is decoded at exactly
   /// the size the visible poster uses and the cached copy is reused.
   int _posterPixels = 0;
 
-  bool get _autoplay => widget.items.length > 1 && !_touching && _visible;
+  bool get _visible => _tickerEnabled && _resumed;
+
+  bool get _autoplay => heroCarouselAutoplay(
+    itemCount: widget.items.length,
+    touching: _touching,
+    tickerEnabled: _tickerEnabled,
+    resumed: _resumed,
+  );
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _resumed = WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     _restart();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final bool visible = TickerMode.valuesOf(context).enabled;
-    if (visible == _visible) return;
-    _visible = visible;
+    _cacheDecorations();
+    final bool enabled = TickerMode.valuesOf(context).enabled;
+    if (enabled == _tickerEnabled) return;
+    _tickerEnabled = enabled;
     _restart();
+  }
+
+  void _cacheDecorations() {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    if (_shadeSurface == scheme.surface) return;
+    _shadeSurface = scheme.surface;
+    _topShade = BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          AppColors.mediaScrim.withValues(alpha: 0.6),
+          AppColors.transparent,
+        ],
+        stops: const <double>[0, 0.32],
+      ),
+    );
+    _bottomShade = BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          AppColors.transparent,
+          scheme.surface.withValues(alpha: 0.6),
+          scheme.surface,
+        ],
+        stops: const <double>[0.45, 0.9, 1],
+      ),
+    );
+    _titleStyle = theme.textTheme.titleLarge?.copyWith(
+      color: AppColors.mediaWhite,
+      fontWeight: FontWeight.w700,
+      height: 1.25,
+    );
+    _genreStyle = theme.textTheme.labelMedium?.copyWith(
+      color: AppColors.mediaWhite.withValues(alpha: 0.72),
+    );
+    _ratingStyle = theme.textTheme.labelMedium?.copyWith(
+      color: AppColors.mediaWhite,
+    );
   }
 
   @override
@@ -87,7 +158,10 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _visible = state == AppLifecycleState.resumed;
+    final bool resumed = state == AppLifecycleState.resumed;
+    if (resumed == _resumed) return;
+    _resumed = resumed;
+    if (!resumed) _stop();
     _restart();
   }
 
@@ -106,9 +180,9 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
 
   Future<void> _advance() async {
     if (!mounted || widget.items.isEmpty) return;
-    // A hidden tab keeps its widgets alive; its rotation must not keep
-    // animating behind the screen the person is actually looking at.
-    if (!TickerMode.valuesOf(context).enabled) {
+    // A hidden tab or a backgrounded app keeps its widgets alive; its rotation
+    // must not keep animating behind what the person is actually looking at.
+    if (!_visible || !TickerMode.valuesOf(context).enabled) {
       _restart();
       return;
     }
@@ -231,7 +305,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
             child: ClipRect(
               key: ValueKey<int>(_index),
               child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                imageFilter: _blur,
                 child: AppNetworkImage(
                   url: backdrop,
                   width: screen.width,
@@ -248,34 +322,9 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
           ),
           ColoredBox(color: AppColors.mediaScrim.withValues(alpha: 0.52)),
           // Keeps the status icons legible.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  AppColors.mediaScrim.withValues(alpha: 0.6),
-                  AppColors.transparent,
-                ],
-                stops: const <double>[0, 0.32],
-              ),
-            ),
-          ),
+          DecoratedBox(decoration: _topShade!),
           // Melts the artwork into the page colour of the current mode.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  AppColors.transparent,
-                  scheme.surface.withValues(alpha: 0.6),
-                  scheme.surface,
-                ],
-                stops: const <double>[0.45, 0.9, 1],
-              ),
-            ),
-          ),
+          DecoratedBox(decoration: _bottomShade!),
           const AnnotatedRegion<SystemUiOverlayStyle>(
             value: SystemUiOverlayStyle.light,
             child: SizedBox.shrink(),
@@ -396,11 +445,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
               maxLines: 2,
               textDirection: AppTitleText.directionOf(item.title),
               semanticsLabel: item.title,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: AppColors.mediaWhite,
-                fontWeight: FontWeight.w700,
-                height: 1.25,
-              ),
+              style: _titleStyle,
             ),
           ),
           if (genres.isNotEmpty) ...<Widget>[
@@ -412,9 +457,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: AppColors.mediaWhite.withValues(alpha: 0.72),
-                ),
+                style: _genreStyle,
               ),
             ),
           ],
@@ -424,9 +467,7 @@ class _HeroCarouselState extends ConsumerState<HeroCarousel>
               rating: item.rating,
               size: 13,
               color: scheme.primary,
-              valueStyle: theme.textTheme.labelMedium?.copyWith(
-                color: AppColors.mediaWhite,
-              ),
+              valueStyle: _ratingStyle,
             ),
           ],
         ],
@@ -522,6 +563,15 @@ class _Poster extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
+  static final List<BoxShadow> _shadow = <BoxShadow>[
+    BoxShadow(
+      color: AppColors.mediaScrim.withValues(alpha: 0.45),
+      blurRadius: 24,
+      offset: const Offset(0, 10),
+    ),
+  ];
+  static final BorderRadius _radius = BorderRadius.circular(_posterRadius);
+
   @override
   Widget build(BuildContext context) {
     final double ratio = MediaQuery.devicePixelRatioOf(context);
@@ -533,14 +583,8 @@ class _Poster extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(_posterRadius),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: AppColors.mediaScrim.withValues(alpha: 0.45),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
+            borderRadius: _radius,
+            boxShadow: _shadow,
           ),
           child: Hero(
             tag: 'hero-poster:${item.ref.opaque}',
