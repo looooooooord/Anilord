@@ -135,11 +135,32 @@ jobs:
         run: flutter gen-l10n
 
       - name: Analyze
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
           set +e
           flutter analyze 2>&1 | tee analyze.log
           status=${PIPESTATUS[0]}
           while IFS= read -r line; do echo "::error::$line"; done < <(grep -E 'error •|error:' analyze.log | head -40)
+          # Post the full log as a commit comment so it can be read via the API.
+          python3 - <<'PYEOF'
+import os, json, urllib.request
+token = os.environ['GITHUB_TOKEN']
+sha = os.environ['GITHUB_SHA']
+body = open('analyze.log').read()[:60000]
+data = json.dumps({'body': '```
+' + body + '
+```'}).encode()
+req = urllib.request.Request(
+    f'https://api.github.com/repos/looooooooord/Anilord/commits/{sha}/comments',
+    data=data, headers={'Authorization': f'token {token}', 'Accept': 'application/vnd.github+json'},
+)
+try:
+    urllib.request.urlopen(req)
+except Exception as e:
+    print('comment failed:', e)
+PYEOF
           exit $status
       - name: Upload analyze log
         if: always()
