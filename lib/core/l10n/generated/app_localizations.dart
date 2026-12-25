@@ -3254,6 +3254,18 @@ abstract class AppLocalizations {
   /// **'استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.'**
   String get permissionBatteryBody;
 
+  /// No description provided for @permissionMicrophoneTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الميكروفون'**
+  String get permissionMicrophoneTitle;
+
+  /// No description provided for @permissionMicrophoneBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لبحث الصوت. اختياري — يُخفى البحث الصوتي إن لم يُمنح.'**
+  String get permissionMicrophoneBody;
+
   /// No description provided for @watchStatsTitle.
   ///
   /// In ar, this message translates to:
@@ -4879,6 +4891,156 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إعادة'**
   String get toastRetry;
+
+  /// No description provided for @downloadNoLinks.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد روابط متاحة لهذه الحلقة'**
+  String get downloadNoLinks;
+
+  /// No description provided for @downloadOffline.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد اتصال بالإنترنت'**
+  String get downloadOffline;
+
+  /// No description provided for @downloadPermissionNeeded.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد إذن لحفظ الملفات'**
+  String get downloadPermissionNeeded;
+
+  /// No description provided for @downloadSourceUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'المصدر غير متاح الآن'**
+  String get downloadSourceUnavailable;
+
+  /// No description provided for @downloadExists.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه الحلقة قيد التنزيل بالفعل'**
+  String get downloadExists;
+
+  /// No description provided for @downloadOptionsFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر قراءة خيارات التنزيل'**
+  String get downloadOptionsFailed;
+
+  /// No description provided for @downloadRetryOptions.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get downloadRetryOptions;
+
+  /// No description provided for @downloadResolving.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ قراءة الجودات…'**
+  String get downloadResolving;
+
+  /// No description provided for @downloadFallbackCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'ستُستخدم الجودة البديلة لـ {count} حلقة'**
+  String downloadFallbackCount(int count);
+
+  /// No description provided for @downloadPartialAvailability.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير متاحة لبعض الحلقات'**
+  String get downloadPartialAvailability;
+
+  /// No description provided for @downloadUnknownPartNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'+ بعض الحلقات بلا تقدير'**
+  String get downloadUnknownPartNote;
+
+  /// No description provided for @downloadContinueMobile.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتابعة على بيانات الهاتف'**
+  String get downloadContinueMobile;
+
+  /// No description provided for @downloadStorageLocation.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكان التنزيل'**
+  String get downloadStorageLocation;
+
+  /// No description provided for @downloadStorageExternal.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذاكرة الجهاز'**
+  String get downloadStorageExternal;
+
+  /// No description provided for @downloadStorageApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذاكرة التطبيق'**
+  String get downloadStorageApp;
+
+  /// No description provided for @downloadResolvedLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجودة المحمّلة: {quality}'**
+  String downloadResolvedLabel(String quality);
+
+  /// No description provided for @downloadApproxSize.
+  ///
+  /// In ar, this message translates to:
+  /// **'≈ {size}'**
+  String downloadApproxSize(String size);
+
+  /// No description provided for @diagnosticsDownloads.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنزيل'**
+  String get diagnosticsDownloads;
+
+  /// No description provided for @diagnosticsDownloadsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيم إعدادات التنزيل وآخر عشرة أخطاء بدء، بدون بيانات شخصية أو أسماء مصادر.'**
+  String get diagnosticsDownloadsHint;
+
+  /// No description provided for @diagnosticsTestOptions.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختبار الخيارات'**
+  String get diagnosticsTestOptions;
+
+  /// No description provided for @diagnosticsTestRunning.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ اختبار الخيارات…'**
+  String get diagnosticsTestRunning;
+
+  /// No description provided for @diagnosticsTestCopy.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ تقرير التنزيل'**
+  String get diagnosticsTestCopy;
+
+  /// No description provided for @diagnosticsTestEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد تقرير بعد'**
+  String get diagnosticsTestEmpty;
+
+  /// No description provided for @diagnosticsTestCopied.
+  ///
+  /// In ar, this message translates to:
+  /// **'نُسخ التقرير'**
+  String get diagnosticsTestCopied;
+
+  /// No description provided for @diagnosticsTestNoEpisode.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد حلقة متاحة للاختبار'**
+  String get diagnosticsTestNoEpisode;
 }
 
 class _AppLocalizationsDelegate

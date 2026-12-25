@@ -25,7 +25,7 @@ import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
-import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
+import 'package:anilord/features/downloads/presentation/download_actions.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_state_icon.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
@@ -1817,10 +1817,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         );
         return;
       }
-      await showDownloadOptionsSheet(
-        context,
+      await downloadEpisodeTap(
+        context: context,
+        ref: ref,
         anime: anime,
-        episodes: <Episode>[episode],
+        episodeRef: episode.ref,
+        episodeNumber: episode.number,
+        episodeTitle: episode.title,
+        duration: episode.duration,
       );
       return;
     }
@@ -1832,10 +1836,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted) return;
     final String? choice = await AppSheets.show<String>(
       context,
-      title: l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
+      title: l10n.downloadEpisodeLine(
+        item.episodeNumber,
+        item.resolvedQuality ?? item.quality,
+      ),
       subtitle: item.anime.title,
       children: <Widget>[
-        if (item.status == DownloadStatus.paused)
+        if (item.status == DownloadStatus.waitingForWifi)
+          ListTile(
+            leading: const Icon(AppIcons.play, size: 20),
+            title: Text(l10n.downloadContinueMobile),
+            onTap: () => Navigator.of(context).pop('mobile'),
+          )
+        else if (item.status == DownloadStatus.paused)
           ListTile(
             leading: const Icon(AppIcons.play, size: 20),
             title: Text(l10n.downloadResume),
@@ -1866,6 +1879,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       ],
     );
     switch (choice) {
+      case 'mobile':
+        await service.resumeOnMobileData(item.id);
       case 'resume':
         await service.resume(item.id);
       case 'pause':
@@ -3596,6 +3611,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           onIdle: () => unawaited(_onDownloadTap(null)),
           onTap: () => unawaited(_onDownloadTap(item)),
           onRetry: () => unawaited(_onDownloadTap(item)),
+          onLongPress: () {
+            final Episode? episode = _currentEpisode;
+            final AnimeSummary? anime = _summary;
+            if (episode == null || anime == null) return;
+            unawaited(
+              downloadEpisodeOptions(
+                context: context,
+                ref: ref,
+                anime: anime,
+                episodeRef: episode.ref,
+                episodeNumber: episode.number,
+                episodeTitle: episode.title,
+                duration: episode.duration,
+              ),
+            );
+          },
         ),
       ),
     );

@@ -10,6 +10,7 @@ import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
+import 'package:anilord/features/downloads/data/download_options_hub.dart';
 import 'package:anilord/features/downloads/data/download_probe.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
@@ -22,6 +23,15 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 /// Reads what an episode will cost before anything is queued.
 typedef EstimateLoader = Future<DownloadEstimate> Function(Episode episode);
+
+/// Subscribes to the progressive options of one episode; returns a handle that
+/// [OptionsCanceller] can cancel.
+typedef OptionsSubscriber =
+    int Function(
+      Episode episode,
+      void Function(DownloadOptionsSnapshot snapshot) onUpdate,
+    );
+typedef OptionsCanceller = void Function(int requestId);
 
 /// The free space on the device, in bytes.
 typedef FreeSpaceLoader = Future<int> Function();
@@ -55,6 +65,10 @@ Future<void> showDownloadOptionsSheet(
       fallbackQuality: prefs.fallbackQuality,
       loadEstimate: (Episode episode) =>
           container.read(downloadProbeProvider).estimate(episode),
+      subscribeOptions: (Episode episode, void Function(DownloadOptionsSnapshot) onUpdate) =>
+          container.read(downloadOptionsHubProvider).watch(episode, onUpdate),
+      cancelOptions: (int requestId) =>
+          container.read(downloadOptionsHubProvider).cancel(requestId),
       loadFreeBytes: () => container.read(downloadsFreeSpaceProvider.future),
       onStart:
           (
@@ -93,6 +107,8 @@ class DownloadOptionsSheet extends StatefulWidget {
     required this.loadEstimate,
     required this.loadFreeBytes,
     required this.onStart,
+    this.subscribeOptions,
+    this.cancelOptions,
     this.probeConcurrency = 3,
     this.storageReserveBytes = 120 * 1024 * 1024,
     super.key,
@@ -103,6 +119,8 @@ class DownloadOptionsSheet extends StatefulWidget {
   final DownloadQuality defaultQuality;
   final DownloadQuality fallbackQuality;
   final EstimateLoader loadEstimate;
+  final OptionsSubscriber? subscribeOptions;
+  final OptionsCanceller? cancelOptions;
   final FreeSpaceLoader loadFreeBytes;
   final DownloadStarter onStart;
   final int probeConcurrency;
@@ -117,9 +135,13 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     ..sort((Episode a, Episode b) => a.number.compareTo(b.number));
 
   final Map<String, DownloadEstimate> _estimates = <String, DownloadEstimate>{};
+  final Map<String, DownloadOptionsSnapshot> _snapshots =
+      <String, DownloadOptionsSnapshot>{};
   final Map<String, bool> _probing = <String, bool>{};
+  final Map<String, bool> _failed = <String, bool>{};
   final Map<String, int> _rowHeight = <String, int>{};
   final Map<String, String> _customNames = <String, String>{};
+  final List<int> _requests = <int>[];
   late final TextEditingController _baseName = TextEditingController(
     text: widget.anime.type == AnimeType.movie
         ? '${widget.anime.title} 🍿'
@@ -136,18 +158,72 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadFreeSpace());
-    unawaited(_probeAll());
     _height = widget.defaultQuality.height;
+    unawaited(_loadFreeSpace());
+    _startOptions();
   }
 
   @override
   void dispose() {
+    for (final int requestId in _requests) {
+      widget.cancelOptions?.call(requestId);
+    }
     _baseName.dispose();
     for (final TextEditingController controller in _controllers.values) {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  void _startOptions({bool refresh = false}) {
+    if (widget.subscribeOptions != null) {
+      setState(() {
+        for (final Episode episode in _episodes) {
+          final String key = episode.ref.opaque;
+          _probing[key] = _estimates[key] == null;
+          _failed.remove(key);
+        }
+      });
+      for (final Episode episode in _episodes) {
+        final String key = episode.ref.opaque;
+        final int id = widget.subscribeOptions!(episode, (DownloadOptionsSnapshot snapshot) {
+          if (!mounted) return;
+          _applySnapshot(key, snapshot);
+        });
+        _requests.add(id);
+      }
+      return;
+    }
+    unawaited(_probeAllLegacy());
+  }
+
+  void _applySnapshot(String key, DownloadOptionsSnapshot snapshot) {
+    if (!mounted) return;
+    final DownloadEstimate? existing = _estimates[key];
+    DownloadEstimate next;
+    if (snapshot.stage == DownloadOptionsStage.resolving) {
+      next = existing ?? DownloadEstimate.empty;
+    } else if (snapshot.stage == DownloadOptionsStage.partial) {
+      next = existing == null
+          ? snapshot.estimate
+          : existing.mergedWith(snapshot.estimate);
+    } else if (snapshot.stage == DownloadOptionsStage.complete) {
+      next = snapshot.estimate.isEmpty
+          ? (existing ?? DownloadEstimate.empty)
+          : (existing == null
+                ? snapshot.estimate
+                : existing.replacedBy(snapshot.estimate));
+    } else {
+      next = existing ?? snapshot.estimate;
+    }
+    setState(() {
+      _snapshots[key] = snapshot;
+      if (!next.isEmpty) _estimates[key] = next;
+      _probing[key] = snapshot.pending;
+      _failed[key] =
+          snapshot.stage == DownloadOptionsStage.failed && next.isEmpty;
+    });
+    _applyInitialHeight();
   }
 
   Future<void> _loadFreeSpace() async {
@@ -156,7 +232,7 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     setState(() => _freeBytes = bytes);
   }
 
-  Future<void> _probeAll() async {
+  Future<void> _probeAllLegacy() async {
     int next = 0;
     Future<void> worker() async {
       while (true) {
@@ -168,13 +244,20 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
           final DownloadEstimate estimate = await widget.loadEstimate(episode);
           if (!mounted) return;
           setState(() {
-            _estimates[key] = estimate;
+            final DownloadEstimate? existing = _estimates[key];
+            _estimates[key] = existing == null
+                ? estimate
+                : existing.mergedWith(estimate);
             _probing[key] = false;
+            _failed[key] = estimate.isEmpty;
           });
           _applyInitialHeight();
         } on Object {
           if (!mounted) return;
-          setState(() => _probing[key] = false);
+          setState(() {
+            _probing[key] = false;
+            _failed[key] = _estimates[key] == null;
+          });
         }
       }
     }
@@ -182,7 +265,8 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     if (mounted) {
       setState(() {
         for (final Episode episode in _episodes) {
-          _probing[episode.ref.opaque] = true;
+          final String key = episode.ref.opaque;
+          _probing[key] = _estimates[key] == null;
         }
       });
     }
@@ -202,10 +286,19 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     if (_picked) return;
     final List<int> heights = _availableHeights();
     if (heights.isEmpty) return;
-    final int? chosen =
-        _nearest(heights, widget.defaultQuality.height) ??
-        _nearest(heights, widget.fallbackQuality.height);
-    if (chosen != null) _height = chosen;
+    int? chosen;
+    if (heights.contains(widget.defaultQuality.height)) {
+      chosen = widget.defaultQuality.height;
+    } else if (heights.contains(widget.fallbackQuality.height)) {
+      chosen = widget.fallbackQuality.height;
+    } else {
+      chosen =
+          _nearest(heights, widget.defaultQuality.height) ??
+          _nearest(heights, widget.fallbackQuality.height);
+    }
+    if (chosen != null && chosen != _height) {
+      setState(() => _height = chosen);
+    }
   }
 
   static int? _nearest(List<int> heights, int wanted) {
@@ -227,66 +320,114 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     for (final DownloadEstimate estimate in _estimates.values) {
       heights.addAll(estimate.heights);
     }
-    if (heights.isEmpty) {
-      return <int>[
-        for (final DownloadQuality quality in DownloadQuality.values)
-          quality.height,
-      ];
-    }
     final List<int> sorted = heights.toList()..sort((int a, int b) => b - a);
     return sorted;
   }
 
+  bool get _anyPending => _episodes.any((Episode e) {
+    final String key = e.ref.opaque;
+    return (_probing[key] ?? false) ||
+        (_estimates[key] == null && !(_failed[key] ?? false));
+  });
+
+  bool get _anyFailed => _episodes.any((Episode e) => _failed[e.ref.opaque] ?? false);
+
   DownloadQuality _qualityOf(int height) => DownloadQuality.values.firstWhere(
     (DownloadQuality quality) => quality.height == height,
-    orElse: () => DownloadQuality.p720,
+    orElse: () => DownloadQuality.values.reduce(
+      (DownloadQuality a, DownloadQuality b) =>
+          (a.height - height).abs() <= (b.height - height).abs() ? a : b,
+    ),
   );
 
   int _heightFor(Episode episode) =>
       _rowHeight[episode.ref.opaque] ?? _height ?? widget.defaultQuality.height;
 
-  int? _bytesFor(Episode episode) {
+  /// The rendition actually used for an episode: the chosen height when the
+  /// episode publishes it, then the fallback from Settings, then the nearest.
+  ProbedQuality? _qualityFor(Episode episode) {
     final DownloadEstimate? estimate = _estimates[episode.ref.opaque];
     if (estimate == null || estimate.isEmpty) return null;
-    return estimate.pick(_heightFor(episode))?.bytes;
+    final int wanted = _heightFor(episode);
+    return estimate.exact(wanted) ??
+        estimate.exact(widget.fallbackQuality.height) ??
+        estimate.pick(wanted);
   }
 
-  bool? _approximateFor(Episode episode) {
-    final DownloadEstimate? estimate = _estimates[episode.ref.opaque];
-    if (estimate == null || estimate.isEmpty) return null;
-    return estimate.pick(_heightFor(episode))?.approximate;
-  }
+  _Totals get _totals => _totalsFor(_height ?? widget.defaultQuality.height);
 
-  Duration? _durationFor(Episode episode) =>
-      _estimates[episode.ref.opaque]?.duration ?? episode.duration;
-
-  int? get _totalBytes {
-    int total = 0;
-    bool known = false;
+  _Totals _totalsFor(int selectedHeight) {
+    int? totalBytes;
+    bool sizeEstimated = false;
+    int unknownSize = 0;
+    Duration? totalDuration;
+    bool durationEstimated = false;
+    int unknownDuration = 0;
     for (final Episode episode in _episodes) {
-      final int? bytes = _bytesFor(episode);
-      if (bytes == null) continue;
-      known = true;
-      total += bytes;
+      final DownloadEstimate? estimate = _estimates[episode.ref.opaque];
+      ProbedQuality? quality;
+      if (estimate != null && !estimate.isEmpty) {
+        final int wanted = _rowHeight[episode.ref.opaque] ?? selectedHeight;
+        quality =
+            estimate.exact(wanted) ??
+            estimate.exact(widget.fallbackQuality.height) ??
+            estimate.pick(wanted);
+      }
+      final int? bytes = quality?.bytes;
+      if (bytes != null && bytes > 0) {
+        totalBytes = (totalBytes ?? 0) + bytes;
+        if (quality?.approximate ?? false) sizeEstimated = true;
+      } else {
+        unknownSize++;
+      }
+      final Duration? duration =
+          quality?.duration ?? estimate?.duration ?? episode.duration;
+      if (duration != null && duration > Duration.zero) {
+        totalDuration = (totalDuration ?? Duration.zero) + duration;
+        final bool estimated = quality?.duration != null
+            ? quality!.durationEstimated
+            : (estimate?.duration != null &&
+                  (estimate?.durationEstimated ?? false));
+        if (estimated) durationEstimated = true;
+      } else {
+        unknownDuration++;
+      }
     }
-    return known ? total : null;
+    return _Totals(
+      bytes: totalBytes,
+      sizeEstimated: sizeEstimated,
+      unknownSize: unknownSize,
+      duration: totalDuration,
+      durationEstimated: durationEstimated,
+      unknownDuration: unknownDuration,
+    );
   }
 
-  Duration? get _totalDuration {
-    Duration total = Duration.zero;
-    bool known = false;
+  /// How many episodes will use the fallback rule for [height].
+  int _fallbackCount(int height) {
+    int count = 0;
     for (final Episode episode in _episodes) {
-      final Duration? duration = _durationFor(episode);
-      if (duration == null) continue;
-      known = true;
-      total += duration;
+      final DownloadEstimate? estimate = _estimates[episode.ref.opaque];
+      if (estimate == null || estimate.isEmpty) continue;
+      if (estimate.exact(height) == null) count++;
     }
-    return known ? total : null;
+    return count;
+  }
+
+  /// How many episodes do not publish [height].
+  int _missingCount(int height) {
+    int count = 0;
+    for (final Episode episode in _episodes) {
+      final DownloadEstimate? estimate = _estimates[episode.ref.opaque];
+      if (estimate == null || estimate.isEmpty) continue;
+      if (estimate.exact(height) == null) count++;
+    }
+    return count;
   }
 
   /// Enough free space for what is about to be written, keeping the reserve.
   bool? get _hasRoom {
-    final int? total = _totalBytes;
+    final int? total = _totals.bytes;
     final int? free = _freeBytes;
     if (total == null || free == null) return null;
     return total + widget.storageReserveBytes <= free;
@@ -344,7 +485,15 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
       qualities[key] = _qualityOf(_heightFor(episode));
       names[key] = _nameFor(episode);
     }
-    await widget.onStart(qualities, names);
+    try {
+      await widget.onStart(qualities, names);
+    } on Object {
+      if (!mounted) return;
+      final AppLocalizations l10n = AppLocalizations.of(context);
+      setState(() => _busy = false);
+      AppToast.error(context, l10n.downloadStartFailed);
+      return;
+    }
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
     final NavigatorState navigator = Navigator.of(context);
@@ -361,9 +510,10 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final List<int> heights = _availableHeights();
     final int selected = _height ?? widget.defaultQuality.height;
-    final int? total = _totalBytes;
-    final Duration? duration = _totalDuration;
+    final _Totals totals = _totals;
     final bool? room = _hasRoom;
+    final int fallbackCount = _fallbackCount(selected);
+    final int missing = _missingCount(selected);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -383,9 +533,34 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
               children: <Widget>[
                 _header(theme, scheme, l10n),
                 const SizedBox(height: AppSpacing.md),
-                _qualityChips(heights, selected, theme, scheme),
+                if (heights.isNotEmpty)
+                  _qualityChips(heights, selected, theme, scheme)
+                else if (_anyPending)
+                  _qualityPlaceholder(theme, scheme, l10n)
+                else if (_anyFailed)
+                  _optionsFailed(theme, scheme, l10n)
+                else
+                  _qualityPlaceholder(theme, scheme, l10n),
+                if (_multiple && missing > 0) ...<Widget>[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    l10n.downloadPartialAvailability,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (fallbackCount > 0 && heights.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    l10n.downloadFallbackCount(fallbackCount),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
-                _summaryLine(theme, scheme, l10n, total, duration),
+                _summaryLine(theme, scheme, l10n, totals),
                 const SizedBox(height: AppSpacing.md),
                 if (_multiple) ...<Widget>[
                   TextField(
@@ -408,7 +583,7 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
             ),
           ),
         ),
-        _footer(theme, scheme, l10n, total, duration, room),
+        _footer(theme, scheme, l10n, totals, room),
       ],
     );
   }
@@ -462,6 +637,56 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     );
   }
 
+  Widget _qualityPlaceholder(
+    ThemeData theme,
+    ColorScheme scheme,
+    AppLocalizations l10n,
+  ) {
+    return Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xxs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        for (int index = 0; index < 3; index++)
+          Container(
+            width: 48,
+            height: 28,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: AppRadii.pillShape,
+            ),
+          ),
+        Text(
+          l10n.downloadResolving,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _optionsFailed(
+    ThemeData theme,
+    ColorScheme scheme,
+    AppLocalizations l10n,
+  ) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            l10n.downloadOptionsFailed,
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+          ),
+        ),
+        TextButton(
+          onPressed: () => _startOptions(refresh: true),
+          child: Text(l10n.downloadRetryOptions),
+        ),
+      ],
+    );
+  }
+
   Widget _qualityChips(
     List<int> heights,
     int selected,
@@ -474,7 +699,17 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
       children: <Widget>[
         for (final int height in heights)
           ChoiceChip(
-            label: Text('${height}p'),
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text('${height}p'),
+                if (_multiple && _missingCount(height) > 0)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 3),
+                    child: Text('•'),
+                  ),
+              ],
+            ),
             selected: height == selected,
             showCheckmark: false,
             onSelected: (_) => setState(() {
@@ -494,49 +729,54 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     ThemeData theme,
     ColorScheme scheme,
     AppLocalizations l10n,
-    int? total,
-    Duration? duration,
+    _Totals totals,
   ) {
-    if (_multiple) return const SizedBox.shrink();
     final AppNumbers numbers = appNumbersOf(context);
-    final String size = total == null
-        ? ''
-        : formatFileSize(l10n, numbers, total);
-    final String clock = formatClock(duration, numbers);
-    final String? suffix = _approximateFor(_episodes.first) ?? false
-        ? l10n.downloadApproximate
-        : null;
+    final String text = _totalsText(l10n, numbers, totals);
+    final bool loading =
+        totals.bytes == null && totals.duration == null && _anyPending;
     return Skeletonizer(
-      enabled: _totalBytes == null && _totalDuration == null,
-      child: Row(
-        children: <Widget>[
-          if (size.isNotEmpty) ...<Widget>[
-            Text(
-              suffix == null ? size : '$size $suffix',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
-          if (clock.isNotEmpty)
-            Text(
-              clock,
-              textDirection: TextDirection.ltr,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          if (size.isEmpty && clock.isEmpty)
-            Text(
-              '${l10n.sizeMb('0.0')} • 0:00',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-        ],
+      enabled: loading,
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
       ),
     );
+  }
+
+  String _totalsText(
+    AppLocalizations l10n,
+    AppNumbers numbers,
+    _Totals totals,
+  ) {
+    final List<String> parts = <String>[];
+    if (_multiple) parts.add(l10n.downloadEpisodesCount(_episodes.length));
+    if (totals.bytes != null) {
+      final String prefix = totals.sizeEstimated ? l10n.downloadApproximate : '';
+      final String suffix = totals.unknownSize > 0 ? ' +' : '';
+      final String size = formatFileSize(l10n, numbers, totals.bytes!);
+      parts.add(
+        prefix.isEmpty ? '$size$suffix' : '${prefix.trim()} $size$suffix',
+      );
+    } else if (totals.unknownSize > 0) {
+      parts.add('—');
+    }
+    if (totals.duration != null) {
+      final String clock = formatClock(totals.duration, numbers);
+      final String prefix = totals.durationEstimated
+          ? l10n.downloadApproximate
+          : '';
+      final String suffix = totals.unknownDuration > 0 ? ' +' : '';
+      parts.add(
+        prefix.isEmpty ? '$clock$suffix' : '${prefix.trim()} $clock$suffix',
+      );
+    } else if (totals.unknownDuration > 0) {
+      parts.add('—');
+    }
+    if (parts.isEmpty) return '—';
+    return parts.join(' · ');
   }
 
   Widget _singleName(ThemeData theme, AppLocalizations l10n) {
@@ -572,10 +812,37 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     ColorScheme scheme,
     AppLocalizations l10n,
   ) {
-    final int height = _heightFor(episode);
-    final int? bytes = _bytesFor(episode);
-    final Duration? duration = _durationFor(episode);
-    final bool loading = _probing[episode.ref.opaque] ?? false;
+    final String key = episode.ref.opaque;
+    final ProbedQuality? quality = _qualityFor(episode);
+    final int height = _rowHeight[key] ?? _height ?? widget.defaultQuality.height;
+    final int? bytes = quality?.bytes;
+    final Duration? duration =
+        quality?.duration ??
+        _estimates[key]?.duration ??
+        episode.duration;
+    final bool loading =
+        (_probing[key] ?? false) ||
+        (_estimates[key] == null && !(_failed[key] ?? false));
+    final bool sizeEstimated = quality?.approximate ?? false;
+    final bool durationEstimated = quality?.duration != null
+        ? quality!.durationEstimated
+        : (_estimates[key]?.durationEstimated ?? false);
+    final AppNumbers numbers = appNumbersOf(context);
+    final String sizeText = bytes == null || bytes <= 0
+        ? ''
+        : '${sizeEstimated ? '${l10n.downloadApproximate} ' : ''}'
+              '${formatFileSize(l10n, numbers, bytes)}';
+    final String clock = formatClock(duration, numbers);
+    final String clockText = clock.isEmpty
+        ? ''
+        : '${durationEstimated ? '${l10n.downloadApproximate} ' : ''}$clock';
+    final String line = <String>[
+      if (sizeText.isNotEmpty) sizeText,
+      if (clockText.isNotEmpty) clockText,
+      if (sizeText.isEmpty && clockText.isEmpty) '—',
+    ].join(' • ');
+    final List<int> heights = _estimates[key]?.heights ?? _availableHeights();
+    final int shownHeight = quality?.height ?? height;
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xs),
@@ -605,23 +872,15 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
                 ),
                 const SizedBox(height: 2),
                 Skeletonizer(
-                  enabled: loading,
+                  enabled: loading && bytes == null && duration == null,
                   child: Text(
-                    <String>[
-                      if (bytes != null)
-                        formatFileSize(l10n, appNumbersOf(context), bytes),
-                      if (formatClock(
-                        duration,
-                        appNumbersOf(context),
-                      ).isNotEmpty)
-                        formatClock(duration, appNumbersOf(context)),
-                      if (bytes == null &&
-                          formatClock(duration, appNumbersOf(context)).isEmpty)
-                        '—',
-                    ].join(' • '),
+                    line,
                     textDirection: TextDirection.ltr,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
                   ),
                 ),
@@ -630,17 +889,19 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
           ),
           PopupMenuButton<int>(
             tooltip: l10n.downloadSelectQuality,
-            initialValue: height,
-            onSelected: (int value) =>
-                setState(() => _rowHeight[episode.ref.opaque] = value),
+            initialValue: shownHeight,
+            onSelected: (int value) => setState(() {
+              _picked = true;
+              _rowHeight[key] = value;
+            }),
             itemBuilder: (BuildContext context) => <PopupMenuEntry<int>>[
-              for (final int option in _availableHeights())
+              for (final int option in heights)
                 PopupMenuItem<int>(
                   value: option,
                   child: Text(
                     '${option}p',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: option == height ? FontWeight.w700 : null,
+                      fontWeight: option == shownHeight ? FontWeight.w700 : null,
                     ),
                   ),
                 ),
@@ -654,7 +915,7 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(
-                    '${height}p',
+                    '${shownHeight}p',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -684,22 +945,14 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
     ThemeData theme,
     ColorScheme scheme,
     AppLocalizations l10n,
-    int? total,
-    Duration? duration,
+    _Totals totals,
     bool? room,
   ) {
     final AppNumbers numbers = appNumbersOf(context);
-    final String size = total == null
-        ? '—'
-        : formatFileSize(l10n, numbers, total);
-    final String clock = formatClock(duration, numbers);
     final String free = _freeBytes == null
         ? '—'
         : formatFileSize(l10n, numbers, _freeBytes!);
-    final String totalLine = <String>[
-      l10n.downloadTotalLine(size),
-      if (clock.isNotEmpty) clock,
-    ].join(' • ');
+    final String totalLine = _totalsText(l10n, numbers, totals);
     final bool blocked = room == false;
 
     return Container(
@@ -725,6 +978,8 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
                 Expanded(
                   child: Text(
                     totalLine,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: scheme.onSurfaceVariant,
                       fontFeatures: const <FontFeature>[
@@ -733,14 +988,27 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
                     ),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   l10n.downloadFreeSpace(free),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: blocked ? scheme.error : scheme.onSurfaceVariant,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
               ],
             ),
+            if (totals.unknownSize > 0 || totals.unknownDuration > 0) ...<Widget>[
+              const SizedBox(height: 2),
+              Text(
+                l10n.downloadUnknownPartNote,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.xs),
             SizedBox(
               height: 50,
@@ -770,6 +1038,24 @@ class _DownloadOptionsSheetState extends State<DownloadOptionsSheet> {
       ),
     );
   }
+}
+
+class _Totals {
+  const _Totals({
+    required this.bytes,
+    required this.sizeEstimated,
+    required this.unknownSize,
+    required this.duration,
+    required this.durationEstimated,
+    required this.unknownDuration,
+  });
+
+  final int? bytes;
+  final bool sizeEstimated;
+  final int unknownSize;
+  final Duration? duration;
+  final bool durationEstimated;
+  final int unknownDuration;
 }
 
 /// Strips the characters a shared file name cannot carry, while typing.

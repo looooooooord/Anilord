@@ -7,15 +7,16 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
-import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/app_toast_failure.dart';
 import 'package:anilord/core/widgets/card_actions_sheet.dart';
+import 'package:anilord/features/downloads/data/download_coordinator.dart';
+import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
-import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
+import 'package:anilord/features/downloads/presentation/download_actions.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_selection_sheet.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
@@ -408,47 +409,37 @@ Future<void> _download(
   BuildContext host() =>
       context.mounted ? context : (appNavigatorKey.currentContext ?? context);
   final AppLocalizations l10n = AppLocalizations.of(host());
+  final DownloadCoordinator coordinator = ref.read(downloadCoordinatorProvider);
   try {
-    final List<Episode> episodes = await ref.read(
-      animeEpisodesProvider(anime.ref).future,
-    );
+    if (only != null) {
+      // The coordinator resolves the lightweight feed reference lazily and
+      // falls back to it when the list no longer carries the episode.
+      final Episode chosen = await coordinator.prepareOptions(
+        episodeRef: only,
+        animeRef: anime.ref,
+        episodeNumber: onlyNumber ?? 0,
+      );
+      final BuildContext live = host();
+      if (!live.mounted) return;
+      await openDownloadOptions(live, anime, <Episode>[chosen]);
+      return;
+    }
+    final List<Episode> episodes = await coordinator.resolveEpisodes(anime.ref);
     final BuildContext live = host();
     if (!live.mounted) return;
-    if (only != null) {
-      Episode? match;
-      for (final Episode episode in episodes) {
-        if (episode.ref.opaque == only.opaque) {
-          match = episode;
-          break;
-        }
-      }
-      // The feed's handle can differ from the one the episode list returns;
-      // the number is the one thing both always carry.
-      if (match == null && onlyNumber != null) {
-        for (final Episode episode in episodes) {
-          if (episode.number == onlyNumber) {
-            match = episode;
-            break;
-          }
-        }
-      }
-      // The feed can publish an episode its own list no longer carries, and
-      // the list can come back empty while the feed still works. The feed's
-      // reference is enough to queue the download, so it is the last resort.
-      final Episode chosen =
-          match ?? Episode(ref: only, number: onlyNumber ?? 0);
-      await showDownloadOptionsSheet(
-        host(),
-        anime: anime,
-        episodes: <Episode>[chosen],
+    if (episodes.isEmpty) {
+      AppToast.error(
+        live,
+        DownloadActionFailure.noLinks.message(l10n),
       );
       return;
     }
-    if (episodes.isEmpty) {
-      AppToast.error(host(), l10n.actionFailed);
-      return;
+    await showDownloadSelectionSheet(live, anime, episodes);
+  } on DownloadActionException catch (error) {
+    final BuildContext live = host();
+    if (live.mounted) {
+      AppToast.error(live, error.failure.message(l10n));
     }
-    await showDownloadSelectionSheet(host(), anime, episodes);
   } on Object catch (error) {
     final BuildContext live = host();
     if (live.mounted) {

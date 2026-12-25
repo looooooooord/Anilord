@@ -1819,6 +1819,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.';
 
   @override
+  String get permissionMicrophoneTitle => 'الميكروفون';
+
+  @override
+  String get permissionMicrophoneBody =>
+      'لبحث الصوت. اختياري — يُخفى البحث الصوتي إن لم يُمنح.';
+
+  @override
   String get watchStatsTitle => 'إحصائياتي';
 
   @override
@@ -2688,4 +2695,86 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get toastRetry => 'إعادة';
+
+  @override
+  String get downloadNoLinks => 'لا توجد روابط متاحة لهذه الحلقة';
+
+  @override
+  String get downloadOffline => 'لا يوجد اتصال بالإنترنت';
+
+  @override
+  String get downloadPermissionNeeded => 'لا يوجد إذن لحفظ الملفات';
+
+  @override
+  String get downloadSourceUnavailable => 'المصدر غير متاح الآن';
+
+  @override
+  String get downloadExists => 'هذه الحلقة قيد التنزيل بالفعل';
+
+  @override
+  String get downloadOptionsFailed => 'تعذّر قراءة خيارات التنزيل';
+
+  @override
+  String get downloadRetryOptions => 'إعادة المحاولة';
+
+  @override
+  String get downloadResolving => 'جارٍ قراءة الجودات…';
+
+  @override
+  String downloadFallbackCount(int count) {
+    return 'ستُستخدم الجودة البديلة لـ $count حلقة';
+  }
+
+  @override
+  String get downloadPartialAvailability => 'غير متاحة لبعض الحلقات';
+
+  @override
+  String get downloadUnknownPartNote => '+ بعض الحلقات بلا تقدير';
+
+  @override
+  String get downloadContinueMobile => 'المتابعة على بيانات الهاتف';
+
+  @override
+  String get downloadStorageLocation => 'مكان التنزيل';
+
+  @override
+  String get downloadStorageExternal => 'ذاكرة الجهاز';
+
+  @override
+  String get downloadStorageApp => 'ذاكرة التطبيق';
+
+  @override
+  String downloadResolvedLabel(String quality) {
+    return 'الجودة المحمّلة: $quality';
+  }
+
+  @override
+  String downloadApproxSize(String size) {
+    return '≈ $size';
+  }
+
+  @override
+  String get diagnosticsDownloads => 'التنزيل';
+
+  @override
+  String get diagnosticsDownloadsHint =>
+      'قيم إعدادات التنزيل وآخر عشرة أخطاء بدء، بدون بيانات شخصية أو أسماء مصادر.';
+
+  @override
+  String get diagnosticsTestOptions => 'اختبار الخيارات';
+
+  @override
+  String get diagnosticsTestRunning => 'جارٍ اختبار الخيارات…';
+
+  @override
+  String get diagnosticsTestCopy => 'نسخ تقرير التنزيل';
+
+  @override
+  String get diagnosticsTestEmpty => 'لا يوجد تقرير بعد';
+
+  @override
+  String get diagnosticsTestCopied => 'نُسخ التقرير';
+
+  @override
+  String get diagnosticsTestNoEpisode => 'لا توجد حلقة متاحة للاختبار';
 }

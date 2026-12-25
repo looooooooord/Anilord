@@ -1796,6 +1796,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Exempting the app stops the system from cutting a long download short.';
 
   @override
+  String get permissionMicrophoneTitle => 'Microphone';
+
+  @override
+  String get permissionMicrophoneBody =>
+      'For voice search. Optional — voice search is hidden if not granted.';
+
+  @override
   String get watchStatsTitle => 'My Statistics';
 
   @override
@@ -2670,4 +2677,86 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toastRetry => 'Retry';
+
+  @override
+  String get downloadNoLinks => 'No links are available for this episode';
+
+  @override
+  String get downloadOffline => 'There is no internet connection';
+
+  @override
+  String get downloadPermissionNeeded => 'Storage permission is missing';
+
+  @override
+  String get downloadSourceUnavailable => 'The source is unavailable right now';
+
+  @override
+  String get downloadExists => 'This episode is already downloading';
+
+  @override
+  String get downloadOptionsFailed => 'Could not read the download options';
+
+  @override
+  String get downloadRetryOptions => 'Try again';
+
+  @override
+  String get downloadResolving => 'Reading the qualities…';
+
+  @override
+  String downloadFallbackCount(int count) {
+    return 'Fallback quality will be used for $count episodes';
+  }
+
+  @override
+  String get downloadPartialAvailability => 'Not available for some episodes';
+
+  @override
+  String get downloadUnknownPartNote => '+ some episodes have no estimate';
+
+  @override
+  String get downloadContinueMobile => 'Continue on mobile data';
+
+  @override
+  String get downloadStorageLocation => 'Download location';
+
+  @override
+  String get downloadStorageExternal => 'Device storage';
+
+  @override
+  String get downloadStorageApp => 'App storage';
+
+  @override
+  String downloadResolvedLabel(String quality) {
+    return 'Downloaded quality: $quality';
+  }
+
+  @override
+  String downloadApproxSize(String size) {
+    return '≈ $size';
+  }
+
+  @override
+  String get diagnosticsDownloads => 'Downloads';
+
+  @override
+  String get diagnosticsDownloadsHint =>
+      'Download setting values and the last ten start errors, with no personal data or source names.';
+
+  @override
+  String get diagnosticsTestOptions => 'Test options';
+
+  @override
+  String get diagnosticsTestRunning => 'Testing the options…';
+
+  @override
+  String get diagnosticsTestCopy => 'Copy download report';
+
+  @override
+  String get diagnosticsTestEmpty => 'No report yet';
+
+  @override
+  String get diagnosticsTestCopied => 'Report copied';
+
+  @override
+  String get diagnosticsTestNoEpisode => 'No episode is available to test';
 }

@@ -193,6 +193,33 @@ class _DownloadsSectionState extends ConsumerState<DownloadsSection> {
             await controller.update(prefs.copyWith(fallbackQuality: quality));
           },
         ),
+        SettingsRow(
+          icon: AppIcons.hardDrives,
+          title: l10n.downloadStorageLocation,
+          value: prefs.storageLocation == DownloadStorageLocation.app
+              ? l10n.downloadStorageApp
+              : l10n.downloadStorageExternal,
+          onTap: () async {
+            final DownloadStorageLocation? location =
+                await showSettingsChoiceSheet<DownloadStorageLocation>(
+                  context,
+                  title: l10n.downloadStorageLocation,
+                  selected: prefs.storageLocation,
+                  options: <ChoiceOption<DownloadStorageLocation>>[
+                    ChoiceOption<DownloadStorageLocation>(
+                      value: DownloadStorageLocation.external,
+                      label: l10n.downloadStorageExternal,
+                    ),
+                    ChoiceOption<DownloadStorageLocation>(
+                      value: DownloadStorageLocation.app,
+                      label: l10n.downloadStorageApp,
+                    ),
+                  ],
+                );
+            if (location == null) return;
+            await controller.update(prefs.copyWith(storageLocation: location));
+          },
+        ),
         SettingsSwitchRow(
           icon: AppIcons.wifiHigh,
           title: l10n.settingsWifiOnly,

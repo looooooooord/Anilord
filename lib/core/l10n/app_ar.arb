@@ -1310,5 +1310,51 @@
   "toastQuota": "تجاوزت الحد المسموح",
   "toastNotFound": "العنصر غير موجود",
   "toastUnknown": "تعذّر تنفيذ الإجراء",
-  "toastRetry": "إعادة"
+  "toastRetry": "إعادة",
+  "downloadNoLinks": "لا توجد روابط متاحة لهذه الحلقة",
+  "downloadOffline": "لا يوجد اتصال بالإنترنت",
+  "downloadPermissionNeeded": "لا يوجد إذن لحفظ الملفات",
+  "downloadSourceUnavailable": "المصدر غير متاح الآن",
+  "downloadExists": "هذه الحلقة قيد التنزيل بالفعل",
+  "downloadOptionsFailed": "تعذّر قراءة خيارات التنزيل",
+  "downloadRetryOptions": "إعادة المحاولة",
+  "downloadResolving": "جارٍ قراءة الجودات…",
+  "downloadFallbackCount": "ستُستخدم الجودة البديلة لـ {count} حلقة",
+  "@downloadFallbackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadPartialAvailability": "غير متاحة لبعض الحلقات",
+  "downloadUnknownPartNote": "+ بعض الحلقات بلا تقدير",
+  "downloadContinueMobile": "المتابعة على بيانات الهاتف",
+  "downloadStorageLocation": "مكان التنزيل",
+  "downloadStorageExternal": "ذاكرة الجهاز",
+  "downloadStorageApp": "ذاكرة التطبيق",
+  "downloadResolvedLabel": "الجودة المحمّلة: {quality}",
+  "@downloadResolvedLabel": {
+    "placeholders": {
+      "quality": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadApproxSize": "≈ {size}",
+  "@downloadApproxSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsDownloads": "التنزيل",
+  "diagnosticsDownloadsHint": "قيم إعدادات التنزيل وآخر عشرة أخطاء بدء، بدون بيانات شخصية أو أسماء مصادر.",
+  "diagnosticsTestOptions": "اختبار الخيارات",
+  "diagnosticsTestRunning": "جارٍ اختبار الخيارات…",
+  "diagnosticsTestCopy": "نسخ تقرير التنزيل",
+  "diagnosticsTestEmpty": "لا يوجد تقرير بعد",
+  "diagnosticsTestCopied": "نُسخ التقرير",
+  "diagnosticsTestNoEpisode": "لا توجد حلقة متاحة للاختبار"
 }

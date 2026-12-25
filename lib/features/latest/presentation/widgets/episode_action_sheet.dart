@@ -11,6 +11,7 @@ import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
+import 'package:anilord/features/downloads/presentation/download_actions.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -202,6 +203,46 @@ class _EpisodeActions extends ConsumerWidget {
                     l10n.detailsAction,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Tooltip(
+                message: l10n.downloadAction,
+                child: GestureDetector(
+                  onLongPress: () {
+                    final DownloadEpisodeActions actions =
+                        buildEpisodeActions(
+                          context: context,
+                          ref: ref,
+                          anime: item.anime,
+                          episodeRef: item.episodeRef,
+                          episodeNumber: item.episodeNumber,
+                        );
+                    Navigator.of(context, rootNavigator: true).pop();
+                    actions.longPress();
+                  },
+                  child: FilledButton.tonal(
+                    onPressed: () {
+                      final DownloadEpisodeActions actions =
+                          buildEpisodeActions(
+                            context: context,
+                            ref: ref,
+                            anime: item.anime,
+                            episodeRef: item.episodeRef,
+                            episodeNumber: item.episodeNumber,
+                          );
+                      Navigator.of(context, rootNavigator: true).pop();
+                      actions.tap();
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      foregroundColor: scheme.onSurface,
+                      minimumSize: const Size(52, 52),
+                      padding: EdgeInsets.zero,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Icon(AppIcons.downloadSimple, size: 20),
                   ),
                 ),
               ),

@@ -16,6 +16,7 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/sources/cartoon_crypto.dart';
 import 'package:anilord/core/sources/support/arabic_text.dart';
 import 'package:anilord/core/sources/support/cover_placeholder.dart';
+import 'package:anilord/core/sources/support/duration_parse.dart';
 import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
 import 'package:anilord/core/sources/support/search_match.dart';
@@ -350,6 +351,12 @@ class CartoonSource implements AnimeSource {
               map.integer('intro_start') ?? map.integer('opening_start'),
           introEndSeconds:
               map.integer('intro_end') ?? map.integer('opening_end'),
+          duration: parseSourceDuration(
+            map['duration_seconds'] ??
+                map['duration'] ??
+                map['runtime'] ??
+                map['length'],
+          ),
         ),
       );
     }

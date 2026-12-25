@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_initializing_formals
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -13,6 +15,7 @@ import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/downloads/data/download_background.dart';
+import 'package:anilord/features/downloads/data/download_diagnostics.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
@@ -73,6 +76,13 @@ abstract class DownloadService {
   Future<void> pauseAll();
 
   Future<void> resumeAll();
+
+  /// Lets one waiting task continue on mobile data once, even when Wi-Fi only
+  /// is on; it applies to that task's current run only.
+  Future<void> resumeOnMobileData(String id);
+
+  /// Points NEW downloads at the storage choice without moving existing files.
+  void applyStorageLocation(DownloadStorageLocation location);
 
   /// Deletes the download of a watched episode when the user asked for it.
   Future<void> onEpisodeWatched(EpisodeRef episode);
@@ -179,15 +189,17 @@ class HttpDownloadService implements DownloadService {
     MediaLibrary mediaLibrary = const MediaLibrary(),
     DownloadBackground? background,
     DownloadResolver? resolveOverride,
+    Future<Directory> Function(DownloadStorageLocation)? resolveStorageRoot,
     Dio? dio,
-  }) : _store = store, // ignore: prefer_initializing_formals
-       _repository = repository, // ignore: prefer_initializing_formals
+  }) : _store = store,
+       _repository = repository,
        _readPreferences = preferences,
-       _localize = localize, // ignore: prefer_initializing_formals
-       _notifications = notifications, // ignore: prefer_initializing_formals
-       _mediaLibrary = mediaLibrary, // ignore: prefer_initializing_formals
+       _localize = localize,
+       _notifications = notifications,
+       _mediaLibrary = mediaLibrary,
        _background = background ?? DownloadBackground(),
-       _resolveOverride = resolveOverride, // ignore: prefer_initializing_formals
+       _resolveOverride = resolveOverride,
+       _resolveStorageRoot = resolveStorageRoot,
        _dio = dio ?? _defaultDio();
 
   static Dio _defaultDio() => Dio(
@@ -210,6 +222,7 @@ class HttpDownloadService implements DownloadService {
   final MediaLibrary _mediaLibrary;
   final DownloadBackground _background;
   final DownloadResolver? _resolveOverride;
+  final Future<Directory> Function(DownloadStorageLocation)? _resolveStorageRoot;
   final Dio _dio;
 
   static const int _storageReserveBytes = 120 * 1024 * 1024;
@@ -226,6 +239,7 @@ class HttpDownloadService implements DownloadService {
 
   final Map<String, CancelToken> _tokens = <String, CancelToken>{};
   final Set<String> _networkPaused = <String>{};
+  final Set<String> _mobileAllowedOnce = <String>{};
   StreamSubscription<List<ConnectivityResult>>? _connectivity;
   DateTime _lastPersist = DateTime.fromMillisecondsSinceEpoch(0);
   final Map<String, DateTime> _lastProgress = <String, DateTime>{};
@@ -373,11 +387,18 @@ class HttpDownloadService implements DownloadService {
     }
   }
 
+  bool _allowedFor(String id) {
+    if (!_online) return false;
+    if (!_prefs.wifiOnly || _wifi) return true;
+    return _mobileAllowedOnce.contains(id);
+  }
+
   void _onNetworkChanged() {
     if (_disposed) return;
     final bool allowed = _online && (!_prefs.wifiOnly || _wifi);
     if (!allowed) {
       for (final DownloadItem item in <DownloadItem>[...items]) {
+        if (_mobileAllowedOnce.contains(item.id) && _online) continue;
         if (item.status == DownloadStatus.downloading ||
             item.status == DownloadStatus.preparing ||
             item.status == DownloadStatus.queued ||
@@ -405,6 +426,7 @@ class HttpDownloadService implements DownloadService {
     // Back online: resume only what the network itself paused.
     final Set<String> ids = <String>{..._networkPaused};
     _networkPaused.clear();
+    _mobileAllowedOnce.clear();
     for (final String id in ids) {
       final DownloadItem? item = _find(id);
       if (item == null) continue;
@@ -439,6 +461,10 @@ class HttpDownloadService implements DownloadService {
       return DownloadStart.exists;
     }
     if (existing == null && !await _hasStorage()) {
+      DownloadDiagnostics.instance.recordStartError(
+        id,
+        DownloadStartError.noSpace,
+      );
       return DownloadStart.insufficientSpace;
     }
 
@@ -529,6 +555,7 @@ class HttpDownloadService implements DownloadService {
     clearSegmentCount: true,
     clearSegmentBytes: true,
     clearPlaylistSignature: true,
+    clearResolvedQuality: true,
     payloadComplete: false,
   );
 
@@ -564,6 +591,7 @@ class HttpDownloadService implements DownloadService {
     final DownloadItem? item = _find(id);
     if (item == null) return;
     _networkPaused.remove(id);
+    _mobileAllowedOnce.remove(id);
     _cancelToken(id);
     final DownloadItem paused = item.copyWith(
       status: DownloadStatus.paused,
@@ -623,6 +651,7 @@ class HttpDownloadService implements DownloadService {
     DiagnosticsLog.instance.event('download', 'cancel $id');
     _cancelToken(id);
     _networkPaused.remove(id);
+    _mobileAllowedOnce.remove(id);
     await _removeShared(id);
     await _store.deleteFiles(id);
     await _store.remove(id);
@@ -635,6 +664,7 @@ class HttpDownloadService implements DownloadService {
     DiagnosticsLog.instance.event('download', 'delete $id');
     _cancelToken(id);
     _networkPaused.remove(id);
+    _mobileAllowedOnce.remove(id);
     await _removeShared(id);
     await _store.deleteFiles(id);
     await _store.remove(id);
@@ -683,6 +713,37 @@ class HttpDownloadService implements DownloadService {
   }
 
   @override
+  Future<void> resumeOnMobileData(String id) async {
+    final DownloadItem? item = _find(id);
+    if (item == null) return;
+    _mobileAllowedOnce.add(id);
+    _networkPaused.remove(id);
+    if (item.status == DownloadStatus.waitingForWifi ||
+        item.status == DownloadStatus.paused) {
+      await resume(id);
+    } else {
+      unawaited(_pump());
+    }
+  }
+
+  @override
+  void applyStorageLocation(DownloadStorageLocation location) {
+    final Future<Directory> Function(DownloadStorageLocation)? resolve =
+        _resolveStorageRoot;
+    if (resolve == null || _disposed) return;
+    unawaited(() async {
+      try {
+        final Directory root = await resolve(location);
+        if (_disposed) return;
+        if (!await root.exists()) await root.create(recursive: true);
+        _store.setRootForNew(root);
+      } on Object {
+        // Keep the previous destination when the new one cannot be opened.
+      }
+    }());
+  }
+
+  @override
   Future<void> onEpisodeWatched(EpisodeRef episode) async {
     if (!_prefs.deleteAfterWatch) return;
     final DownloadItem? item = completedFor(episode);
@@ -708,7 +769,10 @@ class HttpDownloadService implements DownloadService {
   @override
   void applyPreferences(DownloadPreferences preferences) {
     if (_disposed) return;
+    if (!preferences.wifiOnly) _mobileAllowedOnce.clear();
     _onNetworkChanged();
+    // A concurrency change takes effect on the queue at once.
+    unawaited(_pump());
   }
 
   // ---------------------------------------------------------------- engine
@@ -842,25 +906,26 @@ class HttpDownloadService implements DownloadService {
     try {
       while (!_disposed) {
         final DownloadPreferences prefs = _prefs;
-        final bool allowed = _online && (!prefs.wifiOnly || _wifi);
-        if (!allowed) {
-          for (final DownloadItem item in <DownloadItem>[...items]) {
-            if (item.status == DownloadStatus.queued) {
-              _networkPaused.add(item.id);
-              _mutate(
-                item.id,
-                (DownloadItem value) =>
-                    value.copyWith(status: DownloadStatus.waitingForWifi),
-                persist: true,
-              );
-            }
+        for (final DownloadItem item in <DownloadItem>[...items]) {
+          if (item.status == DownloadStatus.queued && !_allowedFor(item.id)) {
+            _networkPaused.add(item.id);
+            _mutate(
+              item.id,
+              (DownloadItem value) =>
+                  value.copyWith(status: DownloadStatus.waitingForWifi),
+              persist: true,
+            );
           }
-          return;
         }
         // Strictly in queue order — the oldest request first, so episode 1
         // starts before episode 2 — and never past the concurrency limit.
+        final List<DownloadItem> allowedItems = <DownloadItem>[
+          for (final DownloadItem item in items)
+            if (item.status != DownloadStatus.queued || _allowedFor(item.id))
+              item,
+        ];
         final List<String> startable = nextStartableIds(
-          items,
+          allowedItems,
           limit: prefs.concurrentDownloads.clamp(1, 3),
         );
         if (startable.isEmpty) return;
@@ -904,7 +969,7 @@ class HttpDownloadService implements DownloadService {
           rethrow;
         } on Object catch (error) {
           if (token.isCancelled) throw _Cancelled();
-          if (_shouldPauseForNetwork(error)) {
+          if (_shouldPauseForNetwork(error, id)) {
             _pauseForNetwork(id);
             return;
           }
@@ -920,6 +985,7 @@ class HttpDownloadService implements DownloadService {
       if (_find(id)?.status == DownloadStatus.downloading ||
           _find(id)?.status == DownloadStatus.preparing) {
         const DownloadFailureReason reason = DownloadFailureReason.linkExpired;
+        DownloadDiagnostics.instance.recordFailureReason(id, reason);
         _transition(
           id,
           DownloadStatus.failed,
@@ -934,6 +1000,10 @@ class HttpDownloadService implements DownloadService {
     } on _Unsupported {
       if (_find(id)?.status == DownloadStatus.downloading ||
           _find(id)?.status == DownloadStatus.preparing) {
+        DownloadDiagnostics.instance.recordFailureReason(
+          id,
+          DownloadFailureReason.noLinks,
+        );
         _transition(
           id,
           DownloadStatus.failed,
@@ -947,11 +1017,15 @@ class HttpDownloadService implements DownloadService {
       }
     } on Object catch (error, stack) {
       if (token.isCancelled) return;
-      if (_shouldPauseForNetwork(error)) {
+      if (_shouldPauseForNetwork(error, id)) {
         _pauseForNetwork(id);
         return;
       }
       DiagnosticsLog.instance.error('download', error, stack);
+      DownloadDiagnostics.instance.recordStartError(
+        id,
+        DownloadStartError.unknown,
+      );
       if (_find(id)?.status == DownloadStatus.downloading ||
           _find(id)?.status == DownloadStatus.preparing) {
         const DownloadFailureReason reason = DownloadFailureReason.serverError;
@@ -993,8 +1067,9 @@ class HttpDownloadService implements DownloadService {
     return false;
   }
 
-  bool _shouldPauseForNetwork(Object error) {
+  bool _shouldPauseForNetwork(Object error, [String? id]) {
     final bool offline = !_online || (_prefs.wifiOnly && !_wifi);
+    if (offline && id != null && _mobileAllowedOnce.contains(id)) return false;
     return offline && _isNetworkError(error);
   }
 
@@ -1104,7 +1179,7 @@ class HttpDownloadService implements DownloadService {
           continue;
         } on Object catch (error) {
           if (token.isCancelled) throw _Cancelled();
-          if (_shouldPauseForNetwork(error)) rethrow;
+          if (_shouldPauseForNetwork(error, current.id)) rethrow;
           _log('stream', error);
           // This stream cannot be fetched; try the next one.
         }
@@ -1460,7 +1535,7 @@ class HttpDownloadService implements DownloadService {
     final Stopwatch clock = Stopwatch()..start();
     Duration lastReport = Duration.zero;
     int windowBytes = 0;
-    final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
+    final _RateLimiter limiter = _RateLimiter(() => _bytesPerSecond(_prefs));
 
     void report() {
       final Duration elapsed = clock.elapsed;
@@ -1636,7 +1711,7 @@ class HttpDownloadService implements DownloadService {
         0;
     final int expected = stream.length > 0 ? stream.length : contentLength;
 
-    final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
+    final _RateLimiter limiter = _RateLimiter(() => _bytesPerSecond(_prefs));
     final Stopwatch clock = Stopwatch()..start();
     int downloaded = 0;
     int windowBytes = 0;
@@ -1769,10 +1844,26 @@ class HttpDownloadService implements DownloadService {
 
     if (text.contains('#EXT-X-STREAM-INF')) {
       final List<HlsVariant> variants = parseHlsVariants(text, source);
-      final HlsVariant? variant = pickHlsVariant(
-        variants,
-        item.height > 0 ? item.height : _prefs.quality.height,
-      );
+      final int wanted = item.height > 0
+          ? item.height
+          : _prefs.quality.height;
+      final int fallback = _prefs.fallbackQuality.height;
+      HlsVariant? variant;
+      for (final HlsVariant candidate in variants) {
+        if (candidate.height == wanted) {
+          variant = candidate;
+          break;
+        }
+      }
+      if (variant == null) {
+        for (final HlsVariant candidate in variants) {
+          if (candidate.height == fallback) {
+            variant = candidate;
+            break;
+          }
+        }
+      }
+      variant ??= pickHlsVariant(variants, wanted);
       if (variant == null) throw _Unsupported();
       base = variant.uri;
       text = await _text(base, stream.headers, token);
@@ -1885,7 +1976,7 @@ class HttpDownloadService implements DownloadService {
 
     final _TransferAbort abort = _TransferAbort();
     final Stopwatch clock = Stopwatch()..start();
-    final _RateLimiter limiter = _RateLimiter(_bytesPerSecond(_prefs));
+    final _RateLimiter limiter = _RateLimiter(() => _bytesPerSecond(_prefs));
     int next = 0;
 
     Future<void> worker() async {
@@ -2264,7 +2355,7 @@ class HttpDownloadService implements DownloadService {
         downloadedBytes: downloaded,
         totalBytes: total > 0 ? total : value.totalBytes,
         speed: speed,
-        quality: quality,
+        resolvedQuality: quality,
         ranges: ranges,
       ),
     );
@@ -2379,7 +2470,7 @@ class HttpDownloadService implements DownloadService {
         totalBytes: total,
         localPath: localPath,
         sharedUri: sharedUri,
-        quality: quality,
+        resolvedQuality: quality,
         failure: null,
         clearFailure: true,
         payloadComplete: payloadComplete,
@@ -2394,6 +2485,7 @@ class HttpDownloadService implements DownloadService {
     await _notifications.clear(item.id);
     final AppLocalizations l10n = _localize();
     final String route = '/watch/${item.episodeRef.opaque}?offline=1';
+    _mobileAllowedOnce.remove(item.id);
     if (_prefs.notifications) {
       unawaited(
         _notifications.completed(
@@ -2497,6 +2589,7 @@ class HttpDownloadService implements DownloadService {
 
   void _notifyFailed(String body, {DownloadItem? item}) {
     final AppLocalizations l10n = _localize();
+    if (item == null && !_prefs.notifications) return;
     if (item != null) {
       _recordCentre(
         id: 'download:${item.id}',
@@ -2569,14 +2662,24 @@ class HttpDownloadService implements DownloadService {
 /// A simple token-bucket style limiter: it waits whenever the transfer runs
 /// ahead of the configured bytes per second.
 class _RateLimiter {
-  _RateLimiter(this.bytesPerSecond);
+  _RateLimiter(this._bytesPerSecond);
 
-  final int bytesPerSecond;
+  /// Read live on every chunk so a changed speed limit applies to running
+  /// tasks at once; `0` means unlimited.
+  final int Function() _bytesPerSecond;
   final Stopwatch _clock = Stopwatch();
   int _bytes = 0;
 
   Future<void> account(int chunk) async {
-    if (bytesPerSecond <= 0) return;
+    final int bytesPerSecond = _bytesPerSecond();
+    if (bytesPerSecond <= 0) {
+      if (_clock.isRunning) {
+        _clock.stop();
+        _clock.reset();
+      }
+      _bytes = 0;
+      return;
+    }
     if (!_clock.isRunning) _clock.start();
     _bytes += chunk;
     final int expected = (_bytes / bytesPerSecond * 1000000).round();

@@ -14,7 +14,7 @@ Map<String, Object?> _asMap(Object? value) => value is Map
 /// Persists every download in one Hive box and keeps a live list for the
 /// interface. Files live beside the box under a neutral root folder.
 class DownloadStore {
-  DownloadStore(this._box, this.root) {
+  DownloadStore(this._box, this.root) : _newRoot = root {
     _items = _read();
     _watch = _box.watch().listen((BoxEvent event) => _reloadFromBox());
   }
@@ -23,6 +23,14 @@ class DownloadStore {
 
   /// `<app files>/downloads`, holding one neutral folder per episode.
   final Directory root;
+
+  /// Where NEW downloads are written. Existing folders keep their place, so
+  /// changing the storage choice never breaks a file already in progress.
+  Directory _newRoot;
+
+  void setRootForNew(Directory destination) {
+    _newRoot = destination;
+  }
 
   final StreamController<List<DownloadItem>> _changes =
       StreamController<List<DownloadItem>>.broadcast();
@@ -79,7 +87,13 @@ class DownloadStore {
     _emit();
   }
 
-  Directory folderFor(String id) => Directory('${root.path}/$id');
+  Directory folderFor(String id) {
+    final Directory original = Directory('${root.path}/$id');
+    if (original.existsSync()) return original;
+    final Directory destination = Directory('${_newRoot.path}/$id');
+    if (destination.existsSync()) return destination;
+    return destination;
+  }
 
   Future<void> deleteFiles(String id) async {
     final Directory folder = folderFor(id);
@@ -90,24 +104,29 @@ class DownloadStore {
     }
   }
 
-  /// The bytes the downloaded episodes occupy on disk.
+  /// The bytes the downloaded episodes occupy on disk, across both storage
+  /// roots when the destination was changed.
   Future<int> measureBytes() async {
     int total = 0;
-    try {
-      if (!await root.exists()) return 0;
-      await for (final FileSystemEntity entity in root.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (entity is! File) continue;
-        try {
-          total += await entity.length();
-        } on Object {
-          // Skip a file that vanished between listing and measuring.
+    final Set<String> roots = <String>{root.path, _newRoot.path};
+    for (final String path in roots) {
+      try {
+        final Directory directory = Directory(path);
+        if (!await directory.exists()) continue;
+        await for (final FileSystemEntity entity in directory.list(
+          recursive: true,
+          followLinks: false,
+        )) {
+          if (entity is! File) continue;
+          try {
+            total += await entity.length();
+          } on Object {
+            // Skip a file that vanished between listing and measuring.
+          }
         }
+      } on Object {
+        // One unreadable root does not hide the other.
       }
-    } on Object {
-      return total;
     }
     return total;
   }

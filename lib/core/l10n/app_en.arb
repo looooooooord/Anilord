@@ -1219,5 +1219,51 @@
   "toastQuota": "Limit reached",
   "toastNotFound": "Not found",
   "toastUnknown": "That didn't work",
-  "toastRetry": "Retry"
+  "toastRetry": "Retry",
+  "downloadNoLinks": "No links are available for this episode",
+  "downloadOffline": "There is no internet connection",
+  "downloadPermissionNeeded": "Storage permission is missing",
+  "downloadSourceUnavailable": "The source is unavailable right now",
+  "downloadExists": "This episode is already downloading",
+  "downloadOptionsFailed": "Could not read the download options",
+  "downloadRetryOptions": "Try again",
+  "downloadResolving": "Reading the qualities…",
+  "downloadFallbackCount": "Fallback quality will be used for {count} episodes",
+  "@downloadFallbackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadPartialAvailability": "Not available for some episodes",
+  "downloadUnknownPartNote": "+ some episodes have no estimate",
+  "downloadContinueMobile": "Continue on mobile data",
+  "downloadStorageLocation": "Download location",
+  "downloadStorageExternal": "Device storage",
+  "downloadStorageApp": "App storage",
+  "downloadResolvedLabel": "Downloaded quality: {quality}",
+  "@downloadResolvedLabel": {
+    "placeholders": {
+      "quality": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadApproxSize": "≈ {size}",
+  "@downloadApproxSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "diagnosticsDownloads": "Downloads",
+  "diagnosticsDownloadsHint": "Download setting values and the last ten start errors, with no personal data or source names.",
+  "diagnosticsTestOptions": "Test options",
+  "diagnosticsTestRunning": "Testing the options…",
+  "diagnosticsTestCopy": "Copy download report",
+  "diagnosticsTestEmpty": "No report yet",
+  "diagnosticsTestCopied": "Report copied",
+  "diagnosticsTestNoEpisode": "No episode is available to test"
 }

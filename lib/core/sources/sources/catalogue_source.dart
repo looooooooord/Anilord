@@ -11,6 +11,7 @@ import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/support/cover_placeholder.dart';
+import 'package:anilord/core/sources/support/duration_parse.dart';
 import 'package:anilord/core/sources/support/episode_number.dart';
 import 'package:anilord/core/sources/support/json_x.dart';
 import 'package:anilord/core/sources/support/search_index.dart';
@@ -879,6 +880,12 @@ List<Map<String, Object?>> _parseEpisodeDocuments(Map<String, Object?> args) {
           document.integer('intro_start') ?? document.integer('opening_start'),
       introEndSeconds:
           document.integer('intro_end') ?? document.integer('opening_end'),
+      duration: parseSourceDuration(
+        document['duration_seconds'] ??
+            document['episode_duration'] ??
+            document['runtime'] ??
+            document['duration'],
+      ),
     );
     episodes.add(episode.toJson());
   }
