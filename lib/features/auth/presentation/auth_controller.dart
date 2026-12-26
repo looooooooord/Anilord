@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/session/account_data_purge.dart';
 import 'package:anilord/core/session/firestore_cache.dart';
 import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/startup/startup_providers.dart';
-import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
 import 'package:anilord/features/auth/domain/account_deletion.dart';
@@ -57,11 +57,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
   int _profileRetryAttempt = 0;
   bool _profileRetryInFlight = false;
 
-  /// Kept locally until the backend is ready: the first frame sets the
-  /// language before Firebase starts, so this must never touch the repository.
-  String _languageCode = 'ar';
-  AuthRepository? _readyRepository;
-
   @override
   Future<AppUser?> build() async {
     final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
@@ -74,8 +69,6 @@ class AuthController extends AsyncNotifier<AppUser?> {
       wipe: ref.watch(firestorePendingWipeProvider),
     );
     final AuthRepository repository = ref.watch(authRepositoryProvider);
-    _readyRepository = repository;
-    repository.setLanguageCode(_languageCode);
     final Completer<AppUser?> first = Completer<AppUser?>();
     late final StreamSubscription<AppUser?> subscription;
     subscription = repository.authStateChanges().listen(
@@ -126,7 +119,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
         Object error,
         StackTrace stack,
       ) {
-        logError('session', error);
+        DiagnosticsLog.instance.error('session', error);
       }),
     );
   }
@@ -255,13 +248,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
     return user;
   }
 
-  /// Sets the language of verification and reset emails. Stored locally and
-  /// applied as soon as the backend repository exists, so calling it before
-  /// Firebase is initialized can never fail.
-  void setLanguageCode(String languageCode) {
-    _languageCode = languageCode;
-    _readyRepository?.setLanguageCode(languageCode);
-  }
+  /// Sets the language of verification and reset emails.
+  void setLanguageCode(String languageCode) =>
+      _repository.setLanguageCode(languageCode);
 
   Future<void> sendEmailVerification() => _repository.sendEmailVerification();
 

@@ -28,16 +28,12 @@ class ProfileHeader extends ConsumerWidget {
         Semantics(
           label: l10n.profilePhoto,
           button: !isGuest,
-          // No Hero here: the Profile page draws the same picture larger, and
-          // a flight between two sizes moved the circle while the route
-          // animated. The shared image cache keeps the picture identical on
-          // both pages, and the fixed box keeps the layout still.
           child: InkWell(
             onTap: isGuest ? null : () => context.push(AppRoutes.profile),
             customBorder: const CircleBorder(),
-            child: AppAvatar(
-              avatarUrl: user.avatarUrl,
-              displayName: displayName,
+            child: Hero(
+              tag: 'profile-avatar',
+              child: AppAvatar(avatarUrl: user.avatarUrl),
             ),
           ),
         ),

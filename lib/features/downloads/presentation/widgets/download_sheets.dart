@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
@@ -10,7 +11,7 @@ import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
-import 'package:anilord/features/downloads/presentation/download_actions.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_selection_sheet.dart';
 import 'package:anilord/features/player/domain/player_launch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,6 +75,16 @@ Widget _option(
 Future<DownloadService> _serviceOf(WidgetRef ref) =>
     ref.read(downloadServiceProvider.future);
 
+void showDownloadProgressHint(BuildContext context, DownloadItem item) {
+  final AppLocalizations l10n = AppLocalizations.of(context);
+  final AppNumbers numbers = appNumbersOf(context);
+  AppToast.show(
+    context,
+    '${numbers.text(l10n.downloadEpisodeLine(item.episodeNumber, item.quality))}'
+    ' • ${numbers.percent(item.progress.clamp(0, 1))}',
+  );
+}
+
 /// Shown while an item downloads: pause or cancel it.
 Future<void> showActiveDownloadSheet(
   BuildContext context,
@@ -83,10 +94,7 @@ Future<void> showActiveDownloadSheet(
   final AppLocalizations l10n = AppLocalizations.of(context);
   await _sheet<void>(
     context,
-    l10n.downloadEpisodeLine(
-      item.episodeNumber,
-      item.resolvedQuality ?? item.quality,
-    ),
+    l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
     <Widget>[
       _option(
         context,
@@ -125,25 +133,8 @@ Future<void> showDownloadItemSheet(
   final AppLocalizations l10n = AppLocalizations.of(context);
   await _sheet<void>(
     context,
-    l10n.downloadEpisodeLine(
-      item.episodeNumber,
-      item.resolvedQuality ?? item.quality,
-    ),
+    l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
     <Widget>[
-      if (item.status == DownloadStatus.waitingForWifi)
-        _option(
-          context,
-          icon: AppIcons.play,
-          label: l10n.downloadContinueMobile,
-          onTap: () {
-            Navigator.of(context).pop();
-            unawaited(
-              _serviceOf(
-                ref,
-              ).then((DownloadService s) => s.resumeOnMobileData(item.id)),
-            );
-          },
-        ),
       _option(
         context,
         icon: AppIcons.play,
@@ -181,10 +172,7 @@ Future<void> showCompletedDownloadSheet(
   final AppLocalizations l10n = AppLocalizations.of(context);
   final bool? action = await _sheet<bool>(
     context,
-    l10n.downloadEpisodeLine(
-      item.episodeNumber,
-      item.resolvedQuality ?? item.quality,
-    ),
+    l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
     <Widget>[
       _option(
         context,
@@ -316,7 +304,7 @@ Future<void> _enqueue(
   AnimeSummary anime,
   List<Episode> episodes,
 ) async {
-  await openDownloadOptions(context, anime, episodes);
+  await showDownloadOptionsSheet(context, anime: anime, episodes: episodes);
 }
 
 /// Deletes one download and offers a short undo that restores it.
@@ -332,10 +320,10 @@ Future<bool> _deleteWithUndo(
   await service.delete(item.id);
   if (!context.mounted) return false;
 
-  AppToast.undo(
+  AppToast.show(
     context,
     l10n.downloadDeleted,
-    actionLabel: l10n.undo,
+    actionLabel: l10n.downloadUndo,
     onAction: () => unawaited(
       service.start(
         anime: item.anime,

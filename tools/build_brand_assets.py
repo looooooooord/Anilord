@@ -18,11 +18,7 @@ BRAND = os.path.join(ROOT, "assets", "branding")
 
 BLACK = (11, 11, 11, 255)
 WHITE = (255, 255, 255, 255)
-# The dark launcher plate is a lifted charcoal, not pure black: on a black
-# wallpaper the icon keeps an edge and the red mark stays readable. About 15%
-# lightness, tinted toward the brand colour, with a subtle lighter rim added
-# when the icons are composited below.
-CHARCOAL = (40, 36, 38, 255)
+PURE_BLACK = (0, 0, 0, 255)
 
 
 def cut_white(source: Image.Image) -> Image.Image:
@@ -82,12 +78,7 @@ def fitted(mark: Image.Image, canvas: int, fraction: float) -> Image.Image:
 
 
 def on_color(mark: Image.Image, canvas: int, fraction: float, color: tuple[int, int, int, int]) -> Image.Image:
-    from PIL import ImageDraw
     plate = Image.new("RGBA", (canvas, canvas), color)
-    # A subtle lighter rim keeps the plate readable on black wallpapers.
-    rim = tuple(min(255, c + 18) for c in color[:3]) + (color[3],)
-    draw = ImageDraw.Draw(plate)
-    draw.rectangle((0, 0, canvas - 1, canvas - 1), outline=rim, width=max(1, canvas // 48))
     plate.alpha_composite(fitted(mark, canvas, fraction))
     return plate
 
@@ -116,6 +107,10 @@ def main() -> None:
     master = fitted(mark, 1024, 0.9)
     save(master, os.path.join(BRAND, "logo_mark.png"))
 
+    # App-side splash mark: the trimmed mark exactly, so the Flutter splash
+    # renders it at the same 158dp the native splash uses.
+    save(fitted(mark, 1024, 1.0), os.path.join(BRAND, "splash_mark.png"))
+    save(fitted(mark, 1024, 0.72), os.path.join(BRAND, "splash.png"))
     save(fitted(mark, 1024, 0.56), os.path.join(BRAND, "icon_foreground.png"))
 
     densities = {
@@ -139,7 +134,7 @@ def main() -> None:
             os.path.join(RES, f"mipmap-{name}", "ic_launcher_light.png"),
         )
         save(
-            on_color(mark, legacy, 0.66, CHARCOAL),
+            on_color(mark, legacy, 0.66, PURE_BLACK),
             os.path.join(RES, f"mipmap-{name}", "ic_launcher_dark.png"),
         )
 

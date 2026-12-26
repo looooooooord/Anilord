@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:anilord/core/constants/countries.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/core/widgets/app_avatar.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/auth/domain/account_state.dart';
@@ -24,7 +24,6 @@ import 'package:anilord/features/auth/presentation/widgets/birth_date_picker.dar
 import 'package:anilord/features/auth/presentation/widgets/country_picker.dart';
 import 'package:anilord/features/auth/presentation/widgets/profile_photo.dart';
 import 'package:anilord/features/auth/presentation/widgets/username_field.dart';
-import 'package:anilord/features/entry/presentation/widgets/entry_step_indicator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -315,7 +314,7 @@ class _ProgressiveRegisterScreenState
               .sendEmailVerification();
         } catch (error) {
           // The verify screen can send it again; keep the reason on record.
-          logError('auth', error);
+          DiagnosticsLog.instance.error('auth', error);
         }
       }());
       if (!mounted) return;
@@ -548,10 +547,27 @@ class _ProgressiveRegisterScreenState
         ),
       Padding(
         padding: const EdgeInsets.only(top: AppSpacing.sm),
-        child: EntryStepIndicator(
-          value: _visibleStep,
-          total: _visibleStepCount,
-          label: l10n.stepOf(_visibleStep, _visibleStepCount),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: ClipRRect(
+                borderRadius: AppRadii.pillShape,
+                child: LinearProgressIndicator(
+                  value: _visibleStep / _visibleStepCount,
+                  minHeight: 3,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              l10n.stepOf(_visibleStep, _visibleStepCount),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
       const SizedBox(height: AppSpacing.lg),
@@ -563,13 +579,9 @@ class _ProgressiveRegisterScreenState
           curve: AppCurves.standard,
           alignment: AlignmentDirectional.topCenter,
           child: AnimatedSwitcher(
-            // The step keeps its full length: focus moves to the new field
-            // when it ends, so the keyboard never closes in between.
             duration: AppDurations.normal,
-            // Fade-through: the finished step has left before the next one
-            // appears, so two fields never overlap in the same place.
-            switchInCurve: const Interval(0.45, 1, curve: Curves.easeOut),
-            switchOutCurve: const Interval(0.45, 1, curve: Curves.easeIn),
+            switchInCurve: AppCurves.standard,
+            switchOutCurve: AppCurves.standard,
             layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
               alignment: AlignmentDirectional.topCenter,
               children: <Widget>[...previous, ?current],

@@ -9,6 +9,7 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/startup/startup_guard.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/rotation.dart';
@@ -18,7 +19,6 @@ import 'package:anilord/core/widgets/cards_skeleton.dart';
 import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/core/widgets/feedback_states.dart';
 import 'package:anilord/core/widgets/section_header.dart';
-import 'package:anilord/core/widgets/state_switcher.dart';
 import 'package:anilord/features/latest/presentation/widgets/continue_watching_row.dart';
 import 'package:anilord/features/latest/presentation/widgets/episode_action_sheet.dart';
 import 'package:anilord/features/latest/presentation/widgets/hero_carousel.dart';
@@ -176,6 +176,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         },
       );
       final List<LatestEpisode> items = await first.future;
+      if (items.isNotEmpty) StartupGuard.markFirstContent();
       return items;
     }
 
@@ -340,6 +341,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         if (seen.add(item.episodeRef.opaque)) item,
     ];
     if (extra.isEmpty) return;
+    StartupGuard.markFirstContent();
     // A batch may land before the controller stored its first page; it is
     // that page rather than something to be thrown away.
     if (state.pages.isEmpty) {
@@ -468,10 +470,7 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
     AsyncValue<PagedResult<AnimeSummary>> featured,
     AppLocalizations l10n,
   ) {
-    // Skeleton, carousel and error have different heights: fade between them
-    // and animate the height, so the top of the page never jumps or flashes.
-    return StateSwitcher(
-      child: featured.when(
+    return featured.when(
       skipLoadingOnRefresh: true,
       loading: () => const _HeroSkeleton(),
       error: (Object error, StackTrace stackTrace) => Padding(
@@ -496,7 +495,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         if (items.isEmpty) return const SizedBox.shrink();
         return HeroCarousel(items: items);
       },
-      ),
     );
   }
 

@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
-import 'package:anilord/core/navigation/dock_presence.dart';
-import 'package:anilord/core/navigation/dock_visibility.dart';
 import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
@@ -12,6 +10,7 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_button.dart';
 import 'package:anilord/core/widgets/dock_inset.dart';
 import 'package:anilord/core/widgets/floating_nav_bar.dart';
+import 'package:anilord/core/widgets/permission_sheet.dart';
 import 'package:anilord/core/widgets/selection_mode.dart';
 import 'package:anilord/core/widgets/tab_scroll_controllers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,9 +18,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The navigation shell: the active tab fills the screen while the Minimal
-/// Dock floats above it as a pure overlay. The dock is driven by one state
-/// machine ([DockVisibilityMachine]), so a popup, another tab's list, a
-/// horizontal carousel or a page that was popped cannot hide it by accident.
+/// Dock floats above it as a pure overlay. The dock hides on scroll down,
+/// returns on scroll up, and a back-to-top control appears after deep scrolling.
 ///
 /// The shell keeps no reserved strip at the bottom: when the dock hides it is
 /// removed from paint and every page's scroll padding collapses to the system
@@ -37,35 +35,40 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with SingleTickerProviderStateMixin {
   List<ScrollController> get _scrollControllers =>
       ref.read(tabScrollControllersProvider);
 
   late final AnimationController _dockController;
-  final DockVisibilityMachine _dock = DockVisibilityMachine();
-
+  bool _dockHidden = false;
   bool _selecting = false;
   bool _keyboardOpen = false;
-  bool _shellCurrent = true;
   bool _showBackToTop = false;
+  double _scrollAccum = 0;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _dockController = AnimationController(
       vsync: this,
       duration: AppDurations.normal,
       value: 1,
     );
-    _dockController.addListener(_publishDock);
-    _dock.addListener(_syncDock);
-    _publishDock();
     ref.listenManual<int>(selectionModeProvider, (int? previous, int next) {
       final bool selecting = next > 0;
       if (selecting == _selecting) return;
       _selecting = selecting;
-      _dock.selection(selecting);
+      _syncDock();
+    });
+    // The walk waits for the tabs to settle, so it opens above the app rather
+    // than over the splash.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        Future<void>.delayed(
+          const Duration(milliseconds: 900),
+          () => mounted ? PermissionSheet.showIfNeeded(context) : null,
+        ),
+      );
     });
   }
 
@@ -76,30 +79,12 @@ class _AppShellState extends ConsumerState<AppShell>
     final bool keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     if (keyboard != _keyboardOpen) {
       _keyboardOpen = keyboard;
-      _dock.keyboard(keyboard);
+      _syncDock();
     }
-    // Coming back to the shell (a title page was popped) starts a fresh page:
-    // the dock returns instead of staying hidden from the list underneath.
-    final bool current = ModalRoute.of(context)?.isCurrent ?? true;
-    if (current != _shellCurrent) {
-      _shellCurrent = current;
-      _publishDock();
-      if (current) _dock.returned();
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _dock.resumed();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _dockController.removeListener(_publishDock);
-    DockPresence.update(value: 0, shellCurrent: false);
-    _dock.removeListener(_syncDock);
-    _dock.dispose();
     _dockController.dispose();
     super.dispose();
   }
@@ -107,19 +92,12 @@ class _AppShellState extends ConsumerState<AppShell>
   ScrollController get _activeController =>
       _scrollControllers[widget.navigationShell.currentIndex];
 
-  /// Shares the dock's current height with the toast overlay, so a message
-  /// follows the capsule instead of jumping when it hides or returns.
-  void _publishDock() {
-    DockPresence.update(
-      value: _dockController.value,
-      shellCurrent: _shellCurrent,
-    );
-  }
+  bool get _shouldHideDock => _dockHidden || _selecting || _keyboardOpen;
 
   void _syncDock() {
     if (!mounted) return;
     final Duration duration = motionDuration(context, AppDurations.normal);
-    final double target = _dock.hidden ? 0 : 1;
+    final double target = _shouldHideDock ? 0 : 1;
     if (_dockController.value == target) return;
     if (duration == Duration.zero) {
       _dockController.value = target;
@@ -134,25 +112,46 @@ class _AppShellState extends ConsumerState<AppShell>
     );
   }
 
-  /// Vertical scroll drives the dock: down hides it, up brings it back. Only
-  /// the active tab's own list is heard: a horizontal carousel, a nested
-  /// scrollable, a popup's list or another tab never reaches this listener.
+  void _setDockHidden(bool hidden) {
+    if (hidden == _dockHidden) return;
+    _dockHidden = hidden;
+    _syncDock();
+  }
+
+  /// Vertical scroll drives the dock: down hides it, up brings it back. Near
+  /// the top it always stays visible.
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
     }
     if (notification is ScrollUpdateNotification) {
-      final ScrollMetrics metrics = notification.metrics;
-      final bool canScroll = metrics.maxScrollExtent > metrics.minScrollExtent;
-      _dock.scrolled(
-        pixels: metrics.pixels,
-        delta: notification.scrollDelta ?? 0,
-        canScroll: canScroll,
-      );
-      final bool showTop = metrics.pixels > AppMotion.backToTopThreshold;
-      if (showTop != _showBackToTop) {
-        setState(() => _showBackToTop = showTop);
+      final double pixels = notification.metrics.pixels;
+      final double delta = notification.scrollDelta ?? 0;
+      final bool showTop = pixels > AppMotion.backToTopThreshold;
+      bool hidden = _dockHidden;
+      if (pixels <= AppMotion.navDockScrollThreshold) {
+        _scrollAccum = 0;
+        hidden = false;
+      } else if (delta != 0) {
+        if ((delta > 0) != (_scrollAccum > 0)) _scrollAccum = 0;
+        _scrollAccum += delta;
+        if (_scrollAccum > AppMotion.navDockScrollThreshold) {
+          hidden = true;
+          _scrollAccum = 0;
+        } else if (_scrollAccum < -AppMotion.navDockScrollThreshold) {
+          hidden = false;
+          _scrollAccum = 0;
+        }
       }
+      if (hidden != _dockHidden || showTop != _showBackToTop) {
+        setState(() {
+          _dockHidden = hidden;
+          _showBackToTop = showTop;
+        });
+        _setDockHidden(hidden);
+      }
+    } else if (notification is ScrollEndNotification) {
+      _scrollAccum = 0;
     }
     return false;
   }
@@ -176,8 +175,6 @@ class _AppShellState extends ConsumerState<AppShell>
     // of the tab that stays mounted cannot keep the text input attached.
     AppFocusPolicy.dismissKeyboard();
     AppPopups.closeAll();
-    // Every tab change restores the dock, whichever tab it was.
-    _dock.tabChanged();
     if (index == shell.currentIndex) {
       // A second tap on the active tab pops its inner stack first, then
       // scrolls it back to the top.
@@ -188,7 +185,12 @@ class _AppShellState extends ConsumerState<AppShell>
     unawaited(
       ref.read(sharedPreferencesProvider).setInt(StorageKeys.lastTab, index),
     );
-    setState(() => _showBackToTop = false);
+    setState(() {
+      _dockHidden = false;
+      _showBackToTop = false;
+      _scrollAccum = 0;
+    });
+    _syncDock();
     shell.goBranch(index);
   }
 
@@ -197,6 +199,7 @@ class _AppShellState extends ConsumerState<AppShell>
     final StatefulNavigationShell navigationShell = widget.navigationShell;
     final int selection = ref.watch(selectionModeProvider);
     final bool selecting = selection > 0;
+    final bool hidden = selecting || _dockHidden || _keyboardOpen;
     final bool reduceMotion =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final double safeBottom = MediaQuery.viewPaddingOf(context).bottom;
@@ -216,7 +219,7 @@ class _AppShellState extends ConsumerState<AppShell>
             Align(
               alignment: AlignmentDirectional.bottomCenter,
               child: IgnorePointer(
-                ignoring: selecting || _dock.hidden,
+                ignoring: hidden,
                 child: AnimatedBuilder(
                   animation: _dockController,
                   builder: (BuildContext context, Widget? child) {
@@ -263,17 +266,16 @@ class _AppShellState extends ConsumerState<AppShell>
                           ? Duration.zero
                           : AppDurations.fast,
                       child: Material(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHigh,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHigh,
                         elevation: 0,
                         shape: const CircleBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: AppIconButton(
                           icon: AppIcons.arrowUp,
-                          tooltip: AppLocalizations.of(
-                            context,
-                          ).backToTopTooltip,
+                          tooltip: AppLocalizations.of(context)
+                              .backToTopTooltip,
                           onPressed: _scrollToTop,
                         ),
                       ),

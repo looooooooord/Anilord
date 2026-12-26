@@ -60,10 +60,10 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     await service.delete(item.id);
     if (!mounted) return;
     final AppLocalizations l10n = AppLocalizations.of(context);
-    AppToast.undo(
+    AppToast.show(
       context,
       l10n.downloadDeleted,
-      actionLabel: l10n.undo,
+      actionLabel: l10n.downloadUndo,
       onAction: () => service.start(
         anime: item.anime,
         episode: Episode(
@@ -553,38 +553,13 @@ class _ActiveRow extends ConsumerWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                l10n.downloadEpisodeLine(
-                  item.episodeNumber,
-                  item.resolvedQuality ?? item.quality,
-                ),
+                l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-              if (item.resolvedQuality != null) ...<Widget>[
-                const SizedBox(height: 2),
-                Container(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: AppRadii.pillShape,
-                  ),
-                  child: Text(
-                    l10n.downloadResolvedLabel(item.resolvedQuality!),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(height: AppSpacing.xs),
               _SmoothProgress(
                 value: item.progress,
@@ -605,33 +580,6 @@ class _ActiveRow extends ConsumerWidget {
                   color: failed ? scheme.error : scheme.onSurfaceVariant,
                 ),
               ),
-              if (item.status == DownloadStatus.waitingForWifi) ...<Widget>[
-                const SizedBox(height: 2),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: AppSpacing.xs,
-                      ),
-                      minimumSize: const Size(0, 30),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: () async {
-                      final DownloadService service = await ref.read(
-                        downloadServiceProvider.future,
-                      );
-                      await service.resumeOnMobileData(item.id);
-                    },
-                    child: Text(
-                      l10n.downloadContinueMobile,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -990,21 +938,12 @@ class _EpisodeRow extends ConsumerWidget {
                     Text(
                       l10n.downloadEpisodeLine(
                         item.episodeNumber,
-                        item.resolvedQuality ?? item.quality,
+                        item.quality,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium,
                     ),
-                    if (item.resolvedQuality != null)
-                      Text(
-                        l10n.downloadResolvedLabel(item.resolvedQuality!),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
                     if (item.episodeTitle != null &&
                         item.episodeTitle!.trim().isNotEmpty)
                       Text(

@@ -500,9 +500,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           .read(syncServiceProvider)
           .attach(user.id, enabled: true, mode: selected);
       await SyncScheduler.apply(selected);
-      // The row already shows the new mode: no toast repeats a state the
-      // screen is displaying.
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+        _message(l10n.syncModeChanged);
+      }
     });
   }
 
@@ -515,8 +516,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       final bool ok = await ref.read(syncServiceProvider).syncNow(uid: user.id);
       if (!mounted) return;
-      // Success is already visible in the status area; only a failure speaks.
-      if (!ok) _message(l10n.syncNowFailed);
+      _message(ok ? l10n.syncNowSuccess : l10n.syncNowFailed);
     } catch (_) {
       if (mounted) _message(l10n.syncNowFailed);
     } finally {
@@ -967,10 +967,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Stack(
               clipBehavior: Clip.none,
               children: <Widget>[
-                AppAvatar(
-                  avatarUrl: user.avatarUrl,
-                  displayName: user.displayName,
-                  size: AppAvatar.profileSize,
+                Hero(
+                  tag: 'profile-avatar',
+                  child: AppAvatar(
+                    avatarUrl: user.avatarUrl,
+                    displayName: user.displayName,
+                    size: 110,
+                  ),
                 ),
                 if (!guest)
                   PositionedDirectional(

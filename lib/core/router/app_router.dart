@@ -15,10 +15,9 @@ import 'package:anilord/features/auth/presentation/profile_completion_host.dart'
 import 'package:anilord/features/auth/presentation/profile_unknown_screen.dart';
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 import 'package:anilord/features/auth/presentation/sign_in_screen.dart';
+import 'package:anilord/features/auth/presentation/widgets/auth_stage.dart';
 import 'package:anilord/features/details/presentation/anime_details_screen.dart';
 import 'package:anilord/features/downloads/presentation/downloads_screen.dart';
-import 'package:anilord/features/entry/presentation/entry_shell.dart';
-import 'package:anilord/features/entry/presentation/entry_splash_page.dart';
 import 'package:anilord/features/explore/presentation/explore_screen.dart';
 import 'package:anilord/features/latest/presentation/latest_screen.dart';
 import 'package:anilord/features/library/presentation/library_screen.dart';
@@ -29,13 +28,14 @@ import 'package:anilord/features/profile/presentation/profile_screen.dart';
 import 'package:anilord/features/settings/presentation/legal_screens.dart';
 import 'package:anilord/features/settings/presentation/settings_screen.dart';
 import 'package:anilord/features/setup/presentation/setup_screen.dart';
+import 'package:anilord/features/splash/presentation/splash_screen.dart';
 import 'package:anilord/features/watch_stats/presentation/watch_stats_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppRoutes {
-  static const String entry = '/entry';
+  static const String splash = '/splash';
   static const String signIn = '/auth/sign-in';
   static const String register = '/auth/register';
   static const String forgotPassword = '/auth/forgot-password';
@@ -126,15 +126,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     // One observer on every navigator: each route change dismisses the
     // keyboard and closes the popups of the screen that is left.
     observers: <NavigatorObserver>[AppRouteObserver()],
-    initialLocation: AppRoutes.entry,
+    initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
     errorBuilder: (BuildContext context, GoRouterState state) =>
         RouteErrorScreen(location: state.uri.toString()),
     redirect: (BuildContext context, GoRouterState state) {
       final String path = state.uri.path;
-      if (path == '/') return AppRoutes.entry;
-      // The entry stage starts the entrance and leaves on its own timing.
-      if (path == AppRoutes.entry) return null;
+      if (path == '/') return AppRoutes.splash;
+      // The splash screen starts the entrance and leaves on its own timing.
+      if (path == AppRoutes.splash) return null;
 
       final AsyncValue<AppUser?> auth = ref.read(authControllerProvider);
       // The splash is a cold-start destination only. While the session is
@@ -155,6 +155,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       );
     },
     routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const SplashScreen(),
+            ),
+      ),
       GoRoute(
         path: AppRoutes.privacy,
         pageBuilder: (BuildContext context, GoRouterState state) =>
@@ -182,16 +190,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // background, glow and system styling never rebuild between steps.
       ShellRoute(
         builder: (BuildContext context, GoRouterState state, Widget child) =>
-            EntryShell(location: state.uri.path, child: child),
+            AuthStage(child: child),
         routes: <RouteBase>[
-          GoRoute(
-            path: AppRoutes.entry,
-            pageBuilder: (BuildContext context, GoRouterState state) =>
-                NoTransitionPage<void>(
-                  key: state.pageKey,
-                  child: const EntrySplashPage(),
-                ),
-          ),
           GoRoute(
             path: AppRoutes.setup,
             pageBuilder: (BuildContext context, GoRouterState state) =>

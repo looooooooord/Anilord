@@ -2,21 +2,18 @@ import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/navigation/navigation_guard.dart';
-import 'package:anilord/core/router/app_navigator.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
+import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/utils/copy_title.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
-import 'package:anilord/core/widgets/app_toast_failure.dart';
 import 'package:anilord/core/widgets/card_actions_sheet.dart';
-import 'package:anilord/features/downloads/data/download_coordinator.dart';
-import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
-import 'package:anilord/features/downloads/presentation/download_actions.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_selection_sheet.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/library_entry.dart';
@@ -71,13 +68,8 @@ Future<void> showLatestEpisodeActions(
       CardAction(
         icon: AppIcons.downloadSimple,
         label: l10n.downloadAction,
-        onSelected: () => _download(
-          context,
-          ref,
-          item.anime,
-          only: item.episodeRef,
-          onlyNumber: item.episodeNumber,
-        ),
+        onSelected: () =>
+            _download(context, ref, item.anime, only: item.episodeRef),
       ),
       CardAction(
         icon: watched ? AppIcons.eyeSlash : AppIcons.eye,
@@ -344,7 +336,7 @@ Future<void> _removeFromLibrary(
   try {
     await repository.remove(entry.animeRef);
     if (!context.mounted) return;
-    AppToast.undo(
+    AppToast.show(
       context,
       l10n.libraryRemoved,
       actionLabel: l10n.undo,
@@ -402,52 +394,39 @@ Future<void> _download(
   WidgetRef ref,
   AnimeSummary anime, {
   EpisodeRef? only,
-  int? onlyNumber,
 }) async {
-  // Keep the work alive after the popup closes: fall back to the app
-  // navigator's context if the originating one is no longer mounted.
-  BuildContext host() =>
-      context.mounted ? context : (appNavigatorKey.currentContext ?? context);
-  final AppLocalizations l10n = AppLocalizations.of(host());
-  final DownloadCoordinator coordinator = ref.read(downloadCoordinatorProvider);
+  final AppLocalizations l10n = AppLocalizations.of(context);
   try {
+    final List<Episode> episodes = await ref.read(
+      animeEpisodesProvider(anime.ref).future,
+    );
+    if (!context.mounted) return;
     if (only != null) {
-      // The coordinator resolves the lightweight feed reference lazily and
-      // falls back to it when the list no longer carries the episode.
-      final Episode chosen = await coordinator.prepareOptions(
-        episodeRef: only,
-        animeRef: anime.ref,
-        episodeNumber: onlyNumber ?? 0,
+      Episode? match;
+      for (final Episode episode in episodes) {
+        if (episode.ref.opaque == only.opaque) {
+          match = episode;
+          break;
+        }
+      }
+      if (match == null) {
+        AppToast.error(context, l10n.actionFailed);
+        return;
+      }
+      await showDownloadOptionsSheet(
+        context,
+        anime: anime,
+        episodes: <Episode>[match],
       );
-      final BuildContext live = host();
-      if (!live.mounted) return;
-      await openDownloadOptions(live, anime, <Episode>[chosen]);
       return;
     }
-    final List<Episode> episodes = await coordinator.resolveEpisodes(anime.ref);
-    final BuildContext live = host();
-    if (!live.mounted) return;
     if (episodes.isEmpty) {
-      AppToast.error(
-        live,
-        DownloadActionFailure.noLinks.message(l10n),
-      );
+      AppToast.error(context, l10n.actionFailed);
       return;
     }
-    await showDownloadSelectionSheet(live, anime, episodes);
-  } on DownloadActionException catch (error) {
-    final BuildContext live = host();
-    if (live.mounted) {
-      AppToast.error(live, error.failure.message(l10n));
-    }
-  } on Object catch (error) {
-    final BuildContext live = host();
-    if (live.mounted) {
-      AppToast.error(
-        live,
-        toastFailureMessage(l10n, toastFailureFrom(error)),
-      );
-    }
+    await showDownloadSelectionSheet(context, anime, episodes);
+  } on Object {
+    if (context.mounted) AppToast.error(context, l10n.actionFailed);
   }
 }
 

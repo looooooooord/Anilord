@@ -30,17 +30,6 @@ enum DownloadQuality {
   );
 }
 
-/// Where new downloads are written. Existing files keep their old folder.
-enum DownloadStorageLocation {
-  external,
-  app;
-
-  static DownloadStorageLocation fromName(String? name) => values.firstWhere(
-    (DownloadStorageLocation value) => value.name == name,
-    orElse: () => DownloadStorageLocation.external,
-  );
-}
-
 /// Everything the downloader in the next stage reads.
 @immutable
 class DownloadPreferences {
@@ -54,7 +43,6 @@ class DownloadPreferences {
     this.showInGallery = true,
     this.notifications = true,
     this.autoResume = true,
-    this.storageLocation = DownloadStorageLocation.external,
   });
 
   /// The preferred resolution; [fallbackQuality] is used when it is missing.
@@ -79,9 +67,6 @@ class DownloadPreferences {
   /// Whether queued work picks itself up again after a restart.
   final bool autoResume;
 
-  /// Where NEW downloads are written; finished files stay where they are.
-  final DownloadStorageLocation storageLocation;
-
   DownloadPreferences copyWith({
     DownloadQuality? quality,
     DownloadQuality? fallbackQuality,
@@ -92,7 +77,6 @@ class DownloadPreferences {
     bool? showInGallery,
     bool? notifications,
     bool? autoResume,
-    DownloadStorageLocation? storageLocation,
   }) {
     return DownloadPreferences(
       quality: quality ?? this.quality,
@@ -104,7 +88,6 @@ class DownloadPreferences {
       showInGallery: showInGallery ?? this.showInGallery,
       notifications: notifications ?? this.notifications,
       autoResume: autoResume ?? this.autoResume,
-      storageLocation: storageLocation ?? this.storageLocation,
     );
   }
 
@@ -118,7 +101,6 @@ class DownloadPreferences {
     'showInGallery': showInGallery,
     'notifications': notifications,
     'autoResume': autoResume,
-    'storageLocation': storageLocation.name,
   };
 
   static DownloadPreferences fromJson(Map<String, Object?> json) {
@@ -134,9 +116,6 @@ class DownloadPreferences {
       showInGallery: json['showInGallery'] as bool? ?? true,
       notifications: json['notifications'] as bool? ?? true,
       autoResume: json['autoResume'] as bool? ?? true,
-      storageLocation: DownloadStorageLocation.fromName(
-        json['storageLocation'] as String?,
-      ),
     );
   }
 }

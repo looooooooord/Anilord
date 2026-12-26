@@ -92,12 +92,8 @@ abstract final class AppColors {
   /// normal page surface.
   static const Color mediaWhite = Color(0xFFFFFFFF);
   static const Color mediaScrim = Color(0xFF000000);
-
-  /// Fixed scrims that sit only on artwork: the top of a hero for the status
-  /// icons, and the bottom of a cover for the text drawn over it.
-  static const Color heroTopScrim = Color(0x99000000);
-  static const Color coverBottomScrim = Color(0xCC000000);
-  static const Color pureBlack = Color(0xFF000000);
+  static const Color splashLight = Color(0xFFFFFFFF);
+  static const Color splashDark = Color(0xFF000000);
   static const Color surfaceOnLight = Color(0xFFFFFFFF);
   static const Color transparent = Color(0x00000000);
 }

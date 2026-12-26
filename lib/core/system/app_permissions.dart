@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The permissions Anilord asks for, in the order they are offered: each one is
 /// explained on its own card, and only requested when its card appears.
-enum AppPermission { notifications, storage, background, battery, microphone }
+enum AppPermission { notifications, storage, background, battery }
 
 /// Reads and requests the platform permissions the app needs.
 ///
@@ -30,8 +30,6 @@ class AppPermissions {
         return _flag('backgroundStatus');
       case AppPermission.battery:
         return _flag('batteryStatus');
-      case AppPermission.microphone:
-        return _flag('microphoneStatus');
     }
   }
 
@@ -49,9 +47,6 @@ class AppPermissions {
         return false;
       case AppPermission.battery:
         return _call('requestIgnoreBattery');
-      case AppPermission.microphone:
-        await _call('appSettings');
-        return false;
     }
   }
 
@@ -99,5 +94,4 @@ const List<PermissionStep> kPermissionSteps = <PermissionStep>[
   PermissionStep(AppPermission.storage, Icons.sd_storage_rounded),
   PermissionStep(AppPermission.background, Icons.sync_rounded),
   PermissionStep(AppPermission.battery, Icons.battery_saver_rounded),
-  PermissionStep(AppPermission.microphone, Icons.mic_rounded),
 ];

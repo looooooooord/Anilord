@@ -7,7 +7,6 @@ import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
-import 'package:anilord/core/widgets/app_toast_failure.dart';
 import 'package:anilord/core/widgets/card_actions_sheet.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
 import 'package:anilord/core/widgets/section_header.dart';
@@ -121,7 +120,7 @@ class _Card extends ConsumerWidget {
             // the shelf empties itself out from under this widget one frame
             // later.
             if (context.mounted) {
-              AppToast.undo(
+              AppToast.show(
                 context,
                 l10n.continueRemoved,
                 actionLabel: l10n.undo,
@@ -146,12 +145,9 @@ class _Card extends ConsumerWidget {
   ) async {
     try {
       await action();
-    } on Object catch (error) {
+    } on Object {
       if (context.mounted) {
-        AppToast.error(
-          context,
-          toastFailureMessage(l10n, toastFailureFrom(error)),
-        );
+        AppToast.show(context, l10n.actionFailed, kind: AppToastKind.error);
       }
     }
   }

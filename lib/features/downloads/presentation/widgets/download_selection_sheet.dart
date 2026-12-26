@@ -7,7 +7,7 @@ import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
-import 'package:anilord/features/downloads/presentation/download_actions.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -172,7 +172,11 @@ class _SelectionSheetState extends ConsumerState<_SelectionSheet> {
     ];
     setState(() => _busy = true);
     // The options popup picks the quality and names for the chosen episodes.
-    await openDownloadOptions(context, widget.anime, chosen);
+    await showDownloadOptionsSheet(
+      context,
+      anime: widget.anime,
+      episodes: chosen,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     Navigator.of(context).pop();

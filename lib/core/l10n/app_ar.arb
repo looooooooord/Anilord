@@ -455,7 +455,7 @@
   "settingsQuietHours": "وقت الهدوء",
   "settingsQuietFrom": "من",
   "settingsQuietTo": "إلى",
-  "notificationsDenied": "الإشعارات محظورة من إعدادات النظام",
+  "notificationsDenied": "الإشعارات محظورة من إعدادات النظام.",
   "openSettingsAction": "الإعدادات",
   "notificationNewEpisodesChannel": "حلقات جديدة",
   "notificationLibraryChannel": "أعمال مكتبتي",
@@ -479,10 +479,10 @@
   },
   "updateDownload": "تحميل",
   "upToDate": "أنت تستخدم أحدث إصدار",
-  "updateCheckFailed": "تعذّر التحقق من التحديثات",
-  "changelogEmpty": "لا توجد ملاحظات لهذا الإصدار",
+  "updateCheckFailed": "تعذر التحقق من التحديثات الآن.",
+  "changelogEmpty": "لا توجد ملاحظات لهذا الإصدار.",
   "profileSaved": "تم تحديث الملف الشخصي",
-  "avatarPickFailed": "تعذّر اختيار الصورة",
+  "avatarPickFailed": "تعذر اختيار الصورة.",
   "profilePhoto": "الصورة الشخصية",
   "signOutAction": "تسجيل الخروج",
   "signOutTitle": "تسجيل الخروج",
@@ -619,8 +619,8 @@
   "monthDecember": "ديسمبر",
   "confirmAction": "تأكيد",
   "birthDateTooYoung": "العمر الأدنى 13 سنة — اختر تاريخاً أقدم",
-  "birthDateLockedToast": "لا يمكن تغيير تاريخ الميلاد",
-  "countryLockedToast": "لا يمكن تغيير الدولة",
+  "birthDateLockedToast": "تاريخ الميلاد محفوظ ولا يمكن تغييره",
+  "countryLockedToast": "الدولة محفوظة ولا يمكن تغييرها",
   "birthDateCountryImmutableTitle": "لا يمكن تغيير تاريخ الميلاد والدولة بعد الحفظ",
   "birthDateCountryImmutableBody": "راجع التاريخ والدولة قبل التأكيد، فهما لا يُعدّلان لاحقاً.",
   "countryLabel": "الدولة",
@@ -659,7 +659,7 @@
   "accountDeleted": "تم حذف الحساب",
   "chooseFromGallery": "اختيار من المعرض",
   "removePhoto": "إزالة الصورة",
-  "photoRemoved": "أُزيلت الصورة",
+  "photoRemoved": "تمت إزالة الصورة",
   "guestProfileBody": "سجّل الدخول لحفظ مكتبتك ووأنميcatك على كل أجهزتك.",
   "guestSyncPromptTitle": "المزامنة تتطلب حساباً",
   "guestSyncPromptBody": "أنشئ حساباً لمزامنة مكتبتك وتقدم المشاهدة والإحصائيات عبر أجهزتك.",
@@ -685,7 +685,7 @@
   },
   "continueRemove": "إزالة من تابع المشاهدة",
   "continueRemoved": "أُزيلت من تابع المشاهدة",
-  "actionFailed": "تعذّر إتمام الإجراء",
+  "actionFailed": "تعذّر إتمام الإجراء.",
   "markWatchedAction": "تعليم كمُشاهدة",
   "librarySearchHint": "ابحث في مكتبتك",
   "librarySearchEmpty": "لا شيء يطابق بحثك",
@@ -754,7 +754,7 @@
   "routeFailedTitle": "هذه الصفحة غير متاحة",
   "routeFailedBody": "الرابط غير صالح. ارجع ثم أعد المحاولة.",
   "backToHome": "العودة للرئيسية",
-  "librarySaveFailed": "تعذّر الحفظ في المكتبة",
+  "librarySaveFailed": "تعذّر الحفظ في المكتبة. أعد المحاولة.",
   "notificationsTitle": "الإشعارات",
   "notificationsMarkAllRead": "تعليم الكل كمقروء",
   "notificationsClearAllTitle": "مسح كل الإشعارات؟",
@@ -840,7 +840,6 @@
   "setupNotificationsTitle": "تنبيهات الحلقات الجديدة",
   "setupNotificationsCard": "أبلغني عند نزول حلقة جديدة",
   "setupLater": "يمكنك تغيير ذلك لاحقاً من الإعدادات.",
-  "setupPermissionsAction": "مراجعة الصلاحيات",
   "setupNext": "التالي",
   "setupBack": "رجوع",
   "setupStart": "ابدأ",
@@ -852,6 +851,12 @@
   "contentUnavailable": "غير متاح",
   "detailsUnavailableTitle": "هذا العمل لم يعد متاحاً",
   "detailsUnavailableBody": "بقي في مكتبتك وسجلك، لكنه لم يعد متوفراً للمشاهدة.",
+  "sourceHealthTitle": "فحص المصادر",
+  "sourceHealthRun": "تشغيل الفحص",
+  "sourceHealthCopy": "نسخ التقرير",
+  "sourceHealthCopied": "تم نسخ التقرير",
+  "sourceHealthEmpty": "شغّل الفحص أولاً.",
+  "sourceHealthHint": "فحص سريع لكل مصدر مع الزمن والنتيجة. لا يحتوي التقرير على بيانات شخصية.",
   "privacyTitle": "الخصوصية والأمان",
   "termsTitle": "الشروط والأحكام",
   "settingsApply": "تطبيق",
@@ -909,7 +914,14 @@
       }
     }
   },
-  "titleCopied": "نُسخ الاسم",
+  "diagnosticsTitle": "التشخيص",
+  "diagnosticsHint": "سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.",
+  "diagnosticsExport": "تصدير السجل",
+  "diagnosticsClear": "مسح السجل",
+  "diagnosticsCleared": "تم مسح السجل",
+  "diagnosticsEmpty": "لا يوجد سجل بعد",
+  "diagnosticsExportFailed": "تعذّر تصدير السجل",
+  "titleCopied": "تم نسخ اسم العمل",
   "permissionsTitle": "قبل أن نبدأ",
   "permissionsStep": "الصلاحية {step} من {total}",
   "@permissionsStep": {
@@ -934,8 +946,6 @@
   "permissionBackgroundBody": "ليكمل التنزيل وفحص الحلقات الجديدة بينما التطبيق في الخلفية.",
   "permissionBatteryTitle": "تحسين البطارية",
   "permissionBatteryBody": "استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.",
-  "permissionMicrophoneTitle": "الميكروفون",
-  "permissionMicrophoneBody": "لبحث الصوت. اختياري — يُخفى البحث الصوتي إن لم يُمنح.",
   "watchStatsTitle": "إحصائياتي",
   "watchStatsQuickLabel": "وقت المشاهدة",
   "watchStatsEpisodesLabel": "حلقة",
@@ -968,15 +978,15 @@
       }
     }
   },
-  "emailVerificationSent": "أُرسل بريد التحقق",
+  "emailVerificationSent": "تم إرسال بريد التحقق.",
   "emailVerificationResend": "إعادة إرسال بريد التحقق",
   "reportProblemTitle": "الإبلاغ عن مشكلة",
   "reportProblemHint": "صف ما حدث…",
   "reportProblemSubmit": "إرسال",
   "reportProblemAction": "الإبلاغ عن مشكلة",
   "reportProblemSuccess": "شكراً، وصلنا بلاغك",
-  "reportProblemLimitReached": "وصلت للحد اليومي للبلاغات",
-  "reportProblemSignInRequired": "سجّل الدخول للإبلاغ",
+  "reportProblemLimitReached": "لقد وصلت للحد اليومي (5 بلاغات).",
+  "reportProblemSignInRequired": "سجّل الدخول للإبلاغ عن مشكلة.",
   "usernameTooShort": "قصير (3 أحرف على الأقل)",
   "usernameTooLong": "طويل (20 حرفًا كحد أقصى)",
   "usernameMustStartWithLetter": "يجب أن يبدأ بحرف",
@@ -1017,7 +1027,7 @@
   "birthDateChoose": "اختيار تاريخ الميلاد",
   "labelCountry": "الدولة",
   "cropImageTitle": "قص الصورة",
-  "photoTooLarge": "تعذّر ضغط الصورة",
+  "photoTooLarge": "تعذّر ضغط الصورة بما يكفي. اختر صورة أخرى.",
   "registerDiscardTitle": "إنهاء التسجيل؟",
   "registerDiscardBody": "ستفقد ما أدخلته هنا. يمكنك المتابعة لاحقاً بتسجيل الدخول بالبريد نفسه.",
   "discardAction": "إنهاء",
@@ -1033,7 +1043,7 @@
     }
   },
   "emailVerificationChangeEmail": "تغيير البريد",
-  "emailVerificationChangeSent": "أُرسل رابط التحقق إلى البريد الجديد",
+  "emailVerificationChangeSent": "أرسلنا رابط التحقق إلى البريد الجديد.",
   "emailVerificationCheckNow": "تحققت الآن",
   "emailVerificationWaiting": "بانتظار تأكيد التحقق…",
   "emailVerificationDone": "تم التحقق من بريدك",
@@ -1092,6 +1102,19 @@
   "syncStatusIdle": "بانتظار المزامنة",
   "syncStatusError": "تعذّرت المزامنة",
   "syncStatusThrottled": "مزامنة مخففة",
+  "syncDiagnosticsTitle": "تقرير المزامنة",
+  "syncDiagnosticsSummary": "الملخص",
+  "syncDiagnosticsDay": "اليوم",
+  "syncDiagnosticsState": "الحالة",
+  "syncDiagnosticsReads": "قراءات اليوم",
+  "syncDiagnosticsWrites": "كتابات اليوم",
+  "syncDiagnosticsCollections": "المجموعات (منذ البدء / اليوم)",
+  "syncDiagnosticsCursors": "المؤشرات",
+  "syncDiagnosticsOutbox": "حجم قائمة الانتظار",
+  "syncDiagnosticsListeners": "المستمعون المتصلون",
+  "syncDiagnosticsLastFullRead": "آخر قراءة كاملة",
+  "syncDiagnosticsSafetyValve": "مرات تفعيل صمام الأمان",
+  "syncDiagnosticsNone": "لا شيء",
   "syncModeTitle": "وضع المزامنة",
   "syncModeSubtitle": "اختر كيف تُزامن بيانات هذا الجهاز مع حسابك",
   "syncModeOff": "إيقاف المزامنة",
@@ -1107,8 +1130,8 @@
   "syncPendingTitle": "تغييرات معلّقة",
   "syncPendingCount": "{count}",
   "syncNowAction": "مزامنة الآن",
-  "syncNowSuccess": "تمت المزامنة",
-  "syncNowFailed": "تعذّرت المزامنة",
+  "syncNowSuccess": "تمت المزامنة بنجاح",
+  "syncNowFailed": "تعذّرت المزامنة. تحقق من اتصالك وحاول مجددًا.",
   "@syncPendingCount": {
     "placeholders": {
       "count": {
@@ -1133,7 +1156,7 @@
   "unlinkAction": "إلغاء الربط",
   "unlinkProviderTitle": "إلغاء ربط {provider}؟",
   "unlinkProviderBody": "لن تتمكن بعد الآن من استخدام {provider} للدخول إلى هذا الحساب.",
-  "providerUnlinked": "أُلغي ربط المزوّد",
+  "providerUnlinked": "تم إلغاء ربط المزوّد",
   "@unlinkProviderTitle": {
     "placeholders": {
       "provider": {
@@ -1177,7 +1200,7 @@
   "rotationLockOn": "قفل التدوير مفعّل",
   "rotationLockOff": "قفل التدوير متوقف",
   "screenshotTooltip": "لقطة شاشة",
-  "screenshotSaved": "حُفظت الصورة",
+  "screenshotSaved": "حُفظت اللقطة في معرض Anilord",
   "screenshotFailed": "تعذّر حفظ اللقطة",
   "settingsSectionServer": "السيرفر",
   "settingsSectionAudio": "الصوت",
@@ -1271,56 +1294,10 @@
   "reportProblemTypeAudioSync": "الصوت غير متزامن",
   "reportProblemTypeWrongInfo": "معلومات خاطئة",
   "reportProblemTypeOther": "أخرى",
-  "reportProblemFailed": "تعذّر إرسال البلاغ",
+  "reportProblemFailed": "تعذّر إرسال البلاغ. تحقق من اتصالك وحاول مجددًا.",
   "authErrorTransient": "الخادم مشغول. حاول مجددًا.",
   "profileUnknownTitle": "جارٍ التحقق من حسابك…",
   "profileUnknownBody": "تعذّر قراءة ملفك الآن. سنعيد المحاولة تلقائيًا.",
   "deletionResumeTitle": "إكمال حذف الحساب",
-  "deletionResumeBody": "بدأ حذف حسابك ولم يكتمل. أعد تسجيل الدخول لإكماله.",
-  "toastOffline": "لا يوجد اتصال",
-  "toastTimeout": "انتهت المهلة",
-  "toastSourceDown": "المصدر غير متاح الآن",
-  "toastPermission": "لا يوجد إذن لهذا الإجراء",
-  "toastQuota": "تجاوزت الحد المسموح",
-  "toastNotFound": "العنصر غير موجود",
-  "toastUnknown": "تعذّر تنفيذ الإجراء",
-  "toastRetry": "إعادة",
-  "downloadNoLinks": "لا توجد روابط متاحة لهذه الحلقة",
-  "downloadOffline": "لا يوجد اتصال بالإنترنت",
-  "downloadPermissionNeeded": "لا يوجد إذن لحفظ الملفات",
-  "downloadSourceUnavailable": "المصدر غير متاح الآن",
-  "downloadExists": "هذه الحلقة قيد التنزيل بالفعل",
-  "downloadOptionsFailed": "تعذّر قراءة خيارات التنزيل",
-  "downloadRetryOptions": "إعادة المحاولة",
-  "downloadResolving": "جارٍ قراءة الجودات…",
-  "downloadFallbackCount": "ستُستخدم الجودة البديلة لـ {count} حلقة",
-  "@downloadFallbackCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "downloadPartialAvailability": "غير متاحة لبعض الحلقات",
-  "downloadUnknownPartNote": "+ بعض الحلقات بلا تقدير",
-  "downloadContinueMobile": "المتابعة على بيانات الهاتف",
-  "downloadStorageLocation": "مكان التنزيل",
-  "downloadStorageExternal": "ذاكرة الجهاز",
-  "downloadStorageApp": "ذاكرة التطبيق",
-  "downloadResolvedLabel": "الجودة المحمّلة: {quality}",
-  "@downloadResolvedLabel": {
-    "placeholders": {
-      "quality": {
-        "type": "String"
-      }
-    }
-  },
-  "downloadApproxSize": "≈ {size}",
-  "@downloadApproxSize": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  }
+  "deletionResumeBody": "بدأ حذف حسابك ولم يكتمل. أعد تسجيل الدخول لإكماله."
 }

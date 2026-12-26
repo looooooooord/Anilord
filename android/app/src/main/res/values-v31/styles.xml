@@ -1,28 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+ draws its own splash, then hands over to NormalTheme. The
-         splash uses only the system icon and a solid background; the sticky
-         window background is a plain colour with no logo. -->
+         icon is the transparent mark with no icon background circle, at the
+         same size the Flutter splash uses. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowFullscreen">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12splash</item>
-        <!-- A neutral, transparent icon background: the mark carries the only
-             colour, so a device/app appearance mismatch shows no coloured
-             circle around it. -->
-        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
-        <!-- The hand-over to NormalTheme is declared by the Flutter embedding's
-             io.flutter.embedding.android.NormalTheme meta-data. The
-             postSplashScreenTheme attribute is not used: it only exists with
-             the androidx core-splashscreen library, which the app does not
-             bundle, and naming it here fails resource linking. -->
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_background</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/page_background</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

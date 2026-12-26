@@ -2,9 +2,6 @@ import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/settings/app_settings.dart';
-import 'package:anilord/core/theme/accent_controller.dart';
-import 'package:anilord/core/theme/accent_theme.dart';
-import 'package:anilord/core/theme/app_colors.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
 import 'package:anilord/core/voice/voice_language_sheet.dart';
@@ -24,7 +21,6 @@ class AppearanceSection extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final Locale locale = ref.watch(localeControllerProvider);
     final AppThemeMode themeMode = ref.watch(themeControllerProvider);
-    final AccentTheme accent = ref.watch(accentThemeProvider);
     final bool amoled = ref.watch(amoledModeProvider);
     final AppSettings settings = ref.watch(appSettingsProvider);
     final String? voiceLocaleId = ref.watch(voiceLocalePreferenceProvider);
@@ -115,8 +111,8 @@ class AppearanceSection extends ConsumerWidget {
                   ],
                 );
             if (mode == null || !context.mounted) return;
-            // The new appearance opens as a circle over the old canvas
-            // (ThemeReveal). Nothing is captured or left over the page.
+            // MaterialApp crossfades the theme in 220ms through its own
+            // AnimatedTheme. Nothing is captured or left over the page.
             await ref.read(themeControllerProvider.notifier).select(mode);
           },
         ),
@@ -128,23 +124,6 @@ class AppearanceSection extends ConsumerWidget {
           enabled: isDark,
           onChanged: (bool value) =>
               ref.read(amoledModeProvider.notifier).setEnabled(value),
-        ),
-        SettingsRow(
-          icon: AppIcons.paintBrush,
-          title: 'لون التطبيق',
-          value: accent.id,
-          onTap: () async {
-            await showModalBottomSheet<void>(
-              context: context,
-              builder: (BuildContext ctx) => _AccentSheet(
-                selected: accent,
-                onSelect: (AccentTheme t) async {
-                  await ref.read(accentThemeProvider.notifier).select(t);
-                  if (context.mounted) Navigator.of(ctx).pop();
-                },
-              ),
-            );
-          },
         ),
         SettingsRow(
           icon: AppIcons.textT,
@@ -250,44 +229,6 @@ class AppearanceSection extends ConsumerWidget {
           },
         ),
       ],
-    );
-  }
-}
-
-class _AccentSheet extends StatelessWidget {
-  const _AccentSheet({required this.selected, required this.onSelect});
-
-  final AccentTheme selected;
-  final ValueChanged<AccentTheme> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: <Widget>[
-          for (final AccentTheme t in AccentCatalog.themes)
-            GestureDetector(
-              onTap: () => onSelect(t),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppAccentColors.fromSeed(t.seed, Theme.of(context).brightness).accent,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: t.id == selected.id
-                        ? Theme.of(context).colorScheme.onSurface
-                        : AppColors.transparent,
-                    width: 3,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

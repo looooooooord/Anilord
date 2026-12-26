@@ -16,13 +16,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 export 'package:anilord/features/sync/domain/sync_mode.dart'
     show SyncMode, SyncModeX, SyncStatus, SyncState;
+export 'package:anilord/features/sync/domain/sync_usage.dart'
+    show CollectionUsage, SyncUsageSnapshot;
 
-
-/// One collection's line in the quota report.
-class SyncQuotaCollection {
-  const SyncQuotaCollection({
+/// One collection's line in the hidden diagnostics report.
+class SyncCollectionDiagnostics {
+  const SyncCollectionDiagnostics({
     required this.name,
     required this.readsSinceStart,
     required this.writesSinceStart,
@@ -38,8 +40,8 @@ class SyncQuotaCollection {
 }
 
 /// Cursor age for one collection.
-class SyncQuotaCursor {
-  const SyncQuotaCursor({
+class SyncCursorDiagnostics {
+  const SyncCursorDiagnostics({
     required this.collection,
     required this.at,
     required this.lastSyncedAt,
@@ -52,9 +54,9 @@ class SyncQuotaCursor {
   final Duration? age;
 }
 
-/// Read-only counters used by tests and quota checks.
-class SyncQuotaReport {
-  const SyncQuotaReport({
+/// A privacy-safe report for the hidden diagnostics page.
+class SyncDiagnostics {
+  const SyncDiagnostics({
     required this.dayKey,
     required this.readsToday,
     required this.writesToday,
@@ -70,15 +72,14 @@ class SyncQuotaReport {
   final String dayKey;
   final int readsToday;
   final int writesToday;
-  final List<SyncQuotaCollection> collections;
-  final List<SyncQuotaCursor> cursors;
+  final List<SyncCollectionDiagnostics> collections;
+  final List<SyncCursorDiagnostics> cursors;
   final int outboxSize;
   final List<String> attachedListeners;
   final String? lastFullReadReason;
   final int safetyValveTriggers;
   final bool throttled;
 }
-
 
 class _Cursor {
   const _Cursor({required this.at, required this.lastSync});
@@ -2669,9 +2670,9 @@ class SyncService {
     } catch (_) {}
   }
 
-  // ------------------------------------------------- quota report
+  // ------------------------------------------------- diagnostics
 
-  SyncQuotaReport quotaReport() {
+  SyncDiagnostics diagnostics() {
     final SyncUsageSnapshot usage = _usage.snapshot();
     final List<String> names = <String>{
       ...usage.collections.keys,
@@ -2681,13 +2682,13 @@ class SyncService {
       'settings',
     }.toList()..sort();
     final DateTime now = _clock().toUtc();
-    return SyncQuotaReport(
+    return SyncDiagnostics(
       dayKey: usage.dayKey,
       readsToday: usage.readsToday,
       writesToday: usage.writesToday,
-      collections: <SyncQuotaCollection>[
+      collections: <SyncCollectionDiagnostics>[
         for (final String name in names)
-          SyncQuotaCollection(
+          SyncCollectionDiagnostics(
             name: name,
             readsSinceStart: usage.collections[name]?.readsSinceStart ?? 0,
             writesSinceStart: usage.collections[name]?.writesSinceStart ?? 0,
@@ -2695,13 +2696,13 @@ class SyncService {
             writesToday: usage.collections[name]?.writesToday ?? 0,
           ),
       ],
-      cursors: <SyncQuotaCursor>[
+      cursors: <SyncCursorDiagnostics>[
         for (final String collection in <String>[
           'library',
           'progress',
           'stats',
         ])
-          SyncQuotaCursor(
+          SyncCursorDiagnostics(
             collection: collection,
             at: _cursors[collection]?.at,
             lastSyncedAt: _cursors[collection]?.lastSync,

@@ -166,7 +166,6 @@ class DownloadItem {
     this.segmentBytes,
     this.playlistSignature,
     this.payloadComplete = false,
-    this.resolvedQuality,
   });
 
   /// A stable, neutral handle for the files of this episode.
@@ -233,10 +232,6 @@ class DownloadItem {
   /// File length alone is never used as proof of completion.
   final bool payloadComplete;
 
-  /// The resolution the engine actually downloaded, e.g. `720p`; `quality`
-  /// keeps the quality the user asked for so a fallback stays visible.
-  final String? resolvedQuality;
-
   bool get isCompleted => status == DownloadStatus.completed;
 
   DownloadItem copyWith({
@@ -269,8 +264,6 @@ class DownloadItem {
     String? playlistSignature,
     bool clearPlaylistSignature = false,
     bool? payloadComplete,
-    String? resolvedQuality,
-    bool clearResolvedQuality = false,
   }) {
     return DownloadItem(
       id: id,
@@ -308,9 +301,6 @@ class DownloadItem {
           ? null
           : (playlistSignature ?? this.playlistSignature),
       payloadComplete: payloadComplete ?? this.payloadComplete,
-      resolvedQuality: clearResolvedQuality
-          ? null
-          : (resolvedQuality ?? this.resolvedQuality),
     );
   }
 
@@ -341,7 +331,6 @@ class DownloadItem {
     'segmentBytes': segmentBytes,
     'playlistSignature': playlistSignature,
     'payloadComplete': payloadComplete,
-    'resolvedQuality': resolvedQuality,
   };
 
   static DownloadItem fromJson(Map<String, Object?> json) {
@@ -398,7 +387,6 @@ class DownloadItem {
       segmentBytes: (json['segmentBytes'] as num?)?.toInt(),
       playlistSignature: json['playlistSignature'] as String?,
       payloadComplete: json['payloadComplete'] as bool? ?? false,
-      resolvedQuality: json['resolvedQuality'] as String?,
     );
   }
 }

@@ -926,7 +926,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsQuietTo => 'إلى';
 
   @override
-  String get notificationsDenied => 'الإشعارات محظورة من إعدادات النظام';
+  String get notificationsDenied => 'الإشعارات محظورة من إعدادات النظام.';
 
   @override
   String get openSettingsAction => 'الإعدادات';
@@ -960,16 +960,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get upToDate => 'أنت تستخدم أحدث إصدار';
 
   @override
-  String get updateCheckFailed => 'تعذّر التحقق من التحديثات';
+  String get updateCheckFailed => 'تعذر التحقق من التحديثات الآن.';
 
   @override
-  String get changelogEmpty => 'لا توجد ملاحظات لهذا الإصدار';
+  String get changelogEmpty => 'لا توجد ملاحظات لهذا الإصدار.';
 
   @override
   String get profileSaved => 'تم تحديث الملف الشخصي';
 
   @override
-  String get avatarPickFailed => 'تعذّر اختيار الصورة';
+  String get avatarPickFailed => 'تعذر اختيار الصورة.';
 
   @override
   String get profilePhoto => 'الصورة الشخصية';
@@ -1205,10 +1205,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get birthDateTooYoung => 'العمر الأدنى 13 سنة — اختر تاريخاً أقدم';
 
   @override
-  String get birthDateLockedToast => 'لا يمكن تغيير تاريخ الميلاد';
+  String get birthDateLockedToast => 'تاريخ الميلاد محفوظ ولا يمكن تغييره';
 
   @override
-  String get countryLockedToast => 'لا يمكن تغيير الدولة';
+  String get countryLockedToast => 'الدولة محفوظة ولا يمكن تغييرها';
 
   @override
   String get birthDateCountryImmutableTitle =>
@@ -1319,7 +1319,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get removePhoto => 'إزالة الصورة';
 
   @override
-  String get photoRemoved => 'أُزيلت الصورة';
+  String get photoRemoved => 'تمت إزالة الصورة';
 
   @override
   String get guestProfileBody =>
@@ -1352,7 +1352,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get continueRemoved => 'أُزيلت من تابع المشاهدة';
 
   @override
-  String get actionFailed => 'تعذّر إتمام الإجراء';
+  String get actionFailed => 'تعذّر إتمام الإجراء.';
 
   @override
   String get markWatchedAction => 'تعليم كمُشاهدة';
@@ -1487,7 +1487,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backToHome => 'العودة للرئيسية';
 
   @override
-  String get librarySaveFailed => 'تعذّر الحفظ في المكتبة';
+  String get librarySaveFailed => 'تعذّر الحفظ في المكتبة. أعد المحاولة.';
 
   @override
   String get notificationsTitle => 'الإشعارات';
@@ -1623,9 +1623,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get setupLater => 'يمكنك تغيير ذلك لاحقاً من الإعدادات.';
 
   @override
-  String get setupPermissionsAction => 'مراجعة الصلاحيات';
-
-  @override
   String get setupNext => 'التالي';
 
   @override
@@ -1658,6 +1655,25 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get detailsUnavailableBody =>
       'بقي في مكتبتك وسجلك، لكنه لم يعد متوفراً للمشاهدة.';
+
+  @override
+  String get sourceHealthTitle => 'فحص المصادر';
+
+  @override
+  String get sourceHealthRun => 'تشغيل الفحص';
+
+  @override
+  String get sourceHealthCopy => 'نسخ التقرير';
+
+  @override
+  String get sourceHealthCopied => 'تم نسخ التقرير';
+
+  @override
+  String get sourceHealthEmpty => 'شغّل الفحص أولاً.';
+
+  @override
+  String get sourceHealthHint =>
+      'فحص سريع لكل مصدر مع الزمن والنتيجة. لا يحتوي التقرير على بيانات شخصية.';
 
   @override
   String get privacyTitle => 'الخصوصية والأمان';
@@ -1726,7 +1742,29 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get titleCopied => 'نُسخ الاسم';
+  String get diagnosticsTitle => 'التشخيص';
+
+  @override
+  String get diagnosticsHint =>
+      'سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.';
+
+  @override
+  String get diagnosticsExport => 'تصدير السجل';
+
+  @override
+  String get diagnosticsClear => 'مسح السجل';
+
+  @override
+  String get diagnosticsCleared => 'تم مسح السجل';
+
+  @override
+  String get diagnosticsEmpty => 'لا يوجد سجل بعد';
+
+  @override
+  String get diagnosticsExportFailed => 'تعذّر تصدير السجل';
+
+  @override
+  String get titleCopied => 'تم نسخ اسم العمل';
 
   @override
   String get permissionsTitle => 'قبل أن نبدأ';
@@ -1776,13 +1814,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permissionBatteryBody =>
       'استثناء التطبيق من تحسين البطارية يمنع النظام من قطع التنزيل الطويل.';
-
-  @override
-  String get permissionMicrophoneTitle => 'الميكروفون';
-
-  @override
-  String get permissionMicrophoneBody =>
-      'لبحث الصوت. اختياري — يُخفى البحث الصوتي إن لم يُمنح.';
 
   @override
   String get watchStatsTitle => 'إحصائياتي';
@@ -1864,7 +1895,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get emailVerificationSent => 'أُرسل بريد التحقق';
+  String get emailVerificationSent => 'تم إرسال بريد التحقق.';
 
   @override
   String get emailVerificationResend => 'إعادة إرسال بريد التحقق';
@@ -1885,10 +1916,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reportProblemSuccess => 'شكراً، وصلنا بلاغك';
 
   @override
-  String get reportProblemLimitReached => 'وصلت للحد اليومي للبلاغات';
+  String get reportProblemLimitReached => 'لقد وصلت للحد اليومي (5 بلاغات).';
 
   @override
-  String get reportProblemSignInRequired => 'سجّل الدخول للإبلاغ';
+  String get reportProblemSignInRequired => 'سجّل الدخول للإبلاغ عن مشكلة.';
 
   @override
   String get usernameTooShort => 'قصير (3 أحرف على الأقل)';
@@ -2000,7 +2031,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cropImageTitle => 'قص الصورة';
 
   @override
-  String get photoTooLarge => 'تعذّر ضغط الصورة';
+  String get photoTooLarge => 'تعذّر ضغط الصورة بما يكفي. اختر صورة أخرى.';
 
   @override
   String get registerDiscardTitle => 'إنهاء التسجيل؟';
@@ -2031,7 +2062,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get emailVerificationChangeSent =>
-      'أُرسل رابط التحقق إلى البريد الجديد';
+      'أرسلنا رابط التحقق إلى البريد الجديد.';
 
   @override
   String get emailVerificationCheckNow => 'تحققت الآن';
@@ -2136,6 +2167,45 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncStatusThrottled => 'مزامنة مخففة';
 
   @override
+  String get syncDiagnosticsTitle => 'تقرير المزامنة';
+
+  @override
+  String get syncDiagnosticsSummary => 'الملخص';
+
+  @override
+  String get syncDiagnosticsDay => 'اليوم';
+
+  @override
+  String get syncDiagnosticsState => 'الحالة';
+
+  @override
+  String get syncDiagnosticsReads => 'قراءات اليوم';
+
+  @override
+  String get syncDiagnosticsWrites => 'كتابات اليوم';
+
+  @override
+  String get syncDiagnosticsCollections => 'المجموعات (منذ البدء / اليوم)';
+
+  @override
+  String get syncDiagnosticsCursors => 'المؤشرات';
+
+  @override
+  String get syncDiagnosticsOutbox => 'حجم قائمة الانتظار';
+
+  @override
+  String get syncDiagnosticsListeners => 'المستمعون المتصلون';
+
+  @override
+  String get syncDiagnosticsLastFullRead => 'آخر قراءة كاملة';
+
+  @override
+  String get syncDiagnosticsSafetyValve => 'مرات تفعيل صمام الأمان';
+
+  @override
+  String get syncDiagnosticsNone => 'لا شيء';
+
+  @override
   String get syncModeTitle => 'وضع المزامنة';
 
   @override
@@ -2185,10 +2255,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncNowAction => 'مزامنة الآن';
 
   @override
-  String get syncNowSuccess => 'تمت المزامنة';
+  String get syncNowSuccess => 'تمت المزامنة بنجاح';
 
   @override
-  String get syncNowFailed => 'تعذّرت المزامنة';
+  String get syncNowFailed => 'تعذّرت المزامنة. تحقق من اتصالك وحاول مجددًا.';
 
   @override
   String get syncModeScheduledHint =>
@@ -2251,7 +2321,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get providerUnlinked => 'أُلغي ربط المزوّد';
+  String get providerUnlinked => 'تم إلغاء ربط المزوّد';
 
   @override
   String get backToTopTooltip => 'العودة إلى الأعلى';
@@ -2344,7 +2414,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenshotTooltip => 'لقطة شاشة';
 
   @override
-  String get screenshotSaved => 'حُفظت الصورة';
+  String get screenshotSaved => 'حُفظت اللقطة في معرض Anilord';
 
   @override
   String get screenshotFailed => 'تعذّر حفظ اللقطة';
@@ -2573,7 +2643,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reportProblemTypeOther => 'أخرى';
 
   @override
-  String get reportProblemFailed => 'تعذّر إرسال البلاغ';
+  String get reportProblemFailed =>
+      'تعذّر إرسال البلاغ. تحقق من اتصالك وحاول مجددًا.';
 
   @override
   String get authErrorTransient => 'الخادم مشغول. حاول مجددًا.';
@@ -2591,85 +2662,4 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get deletionResumeBody =>
       'بدأ حذف حسابك ولم يكتمل. أعد تسجيل الدخول لإكماله.';
-
-  @override
-  String get toastOffline => 'لا يوجد اتصال';
-
-  @override
-  String get toastTimeout => 'انتهت المهلة';
-
-  @override
-  String get toastSourceDown => 'المصدر غير متاح الآن';
-
-  @override
-  String get toastPermission => 'لا يوجد إذن لهذا الإجراء';
-
-  @override
-  String get toastQuota => 'تجاوزت الحد المسموح';
-
-  @override
-  String get toastNotFound => 'العنصر غير موجود';
-
-  @override
-  String get toastUnknown => 'تعذّر تنفيذ الإجراء';
-
-  @override
-  String get toastRetry => 'إعادة';
-
-  @override
-  String get downloadNoLinks => 'لا توجد روابط متاحة لهذه الحلقة';
-
-  @override
-  String get downloadOffline => 'لا يوجد اتصال بالإنترنت';
-
-  @override
-  String get downloadPermissionNeeded => 'لا يوجد إذن لحفظ الملفات';
-
-  @override
-  String get downloadSourceUnavailable => 'المصدر غير متاح الآن';
-
-  @override
-  String get downloadExists => 'هذه الحلقة قيد التنزيل بالفعل';
-
-  @override
-  String get downloadOptionsFailed => 'تعذّر قراءة خيارات التنزيل';
-
-  @override
-  String get downloadRetryOptions => 'إعادة المحاولة';
-
-  @override
-  String get downloadResolving => 'جارٍ قراءة الجودات…';
-
-  @override
-  String downloadFallbackCount(int count) {
-    return 'ستُستخدم الجودة البديلة لـ $count حلقة';
-  }
-
-  @override
-  String get downloadPartialAvailability => 'غير متاحة لبعض الحلقات';
-
-  @override
-  String get downloadUnknownPartNote => '+ بعض الحلقات بلا تقدير';
-
-  @override
-  String get downloadContinueMobile => 'المتابعة على بيانات الهاتف';
-
-  @override
-  String get downloadStorageLocation => 'مكان التنزيل';
-
-  @override
-  String get downloadStorageExternal => 'ذاكرة الجهاز';
-
-  @override
-  String get downloadStorageApp => 'ذاكرة التطبيق';
-
-  @override
-  String downloadResolvedLabel(String quality) {
-    return 'الجودة المحمّلة: $quality';
-  }
-
-  @override
-  String downloadApproxSize(String size) {
-    return '≈ $size';
-  }
 }

@@ -379,15 +379,15 @@ Future<void> _seed(
 ) => firestore.doc(path).set(data);
 
 int _reads(SyncService service, String collection) => service
-    .quotaReport()
+    .diagnostics()
     .collections
-    .firstWhere((SyncQuotaCollection c) => c.name == collection)
+    .firstWhere((SyncCollectionDiagnostics c) => c.name == collection)
     .readsSinceStart;
 
 int _writes(SyncService service, String collection) => service
-    .quotaReport()
+    .diagnostics()
     .collections
-    .firstWhere((SyncQuotaCollection c) => c.name == collection)
+    .firstWhere((SyncCollectionDiagnostics c) => c.name == collection)
     .writesSinceStart;
 
 void main() {
@@ -443,7 +443,7 @@ void main() {
         final _Device device = _Device(firestore, prefs, '');
         await device.service.attach('u1', enabled: true);
         await Future<void>.delayed(const Duration(milliseconds: 250));
-        final SyncQuotaReport afterInitial = device.service.quotaReport();
+        final SyncDiagnostics afterInitial = device.service.diagnostics();
         final int libReads = _reads(device.service, 'library');
         final int progReads = _reads(device.service, 'progress');
         final int statsReads = _reads(device.service, 'stats');
@@ -453,7 +453,7 @@ void main() {
         expect(afterInitial.attachedListeners, contains('library'));
 
         await Future<void>.delayed(const Duration(milliseconds: 250));
-        final SyncQuotaReport idle = device.service.quotaReport();
+        final SyncDiagnostics idle = device.service.diagnostics();
         expect(
           idle.readsToday,
           afterInitial.readsToday,
@@ -464,7 +464,7 @@ void main() {
         await device.service.onBackground();
         await device.service.onResume();
         await Future<void>.delayed(const Duration(milliseconds: 150));
-        final SyncQuotaReport afterLifecycle = device.service.quotaReport();
+        final SyncDiagnostics afterLifecycle = device.service.diagnostics();
         expect(
           afterLifecycle.readsToday,
           idle.readsToday,
@@ -523,7 +523,7 @@ void main() {
       await device.service.attach('u1', enabled: true);
       await Future<void>.delayed(const Duration(milliseconds: 150));
       final int writesBefore = _writes(device.service, 'library');
-      final int fullReadsBefore = device.service.quotaReport().readsToday;
+      final int fullReadsBefore = device.service.diagnostics().readsToday;
       final int writtenBefore = device.service.documentsWritten;
 
       await device.library.putEntry(
@@ -544,11 +544,11 @@ void main() {
       expect(remote.exists, isTrue);
       // No full collection read happened because of the push.
       expect(
-        device.service.quotaReport().lastFullReadReason,
+        device.service.diagnostics().lastFullReadReason,
         'cursorMissing',
       );
       expect(
-        device.service.quotaReport().readsToday,
+        device.service.diagnostics().readsToday,
         greaterThanOrEqualTo(fullReadsBefore),
       );
 
@@ -737,7 +737,7 @@ void main() {
       await third.service.attach('u1', enabled: true);
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(_reads(third.service, 'library'), greaterThanOrEqualTo(12));
-      expect(third.service.quotaReport().lastFullReadReason, 'cursorMissing');
+      expect(third.service.diagnostics().lastFullReadReason, 'cursorMissing');
       await third.service.detach();
       third.dispose();
     });
@@ -828,7 +828,7 @@ void main() {
 
       a.clock.advance(const Duration(days: 61));
       final int writesBefore = _writes(a.service, 'library');
-      final int readsBefore = a.service.quotaReport().readsToday;
+      final int readsBefore = a.service.diagnostics().readsToday;
       final int deleted = await a.service.runTombstoneCleanup(
         onWifi: true,
         background: true,
@@ -840,7 +840,7 @@ void main() {
       );
       expect(_writes(a.service, 'library'), writesBefore + 1);
       expect(
-        a.service.quotaReport().readsToday,
+        a.service.diagnostics().readsToday,
         readsBefore,
         reason: 'tombstone cleanup must not query the collection',
       );
@@ -874,7 +874,7 @@ void main() {
 
       await device.service.attach('u1', enabled: true);
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect(device.service.quotaReport().lastFullReadReason, 'cursorExpired');
+      expect(device.service.diagnostics().lastFullReadReason, 'cursorExpired');
       expect(device.library.entry(_anime('gone').ref), isNull);
       expect(
         (await firestore.doc('users/u1/library/$docId').get()).exists,
@@ -901,9 +901,9 @@ void main() {
       device.clock.advance(const Duration(days: 2));
       await device.service.attach('u1', enabled: true, mode: SyncMode.off);
       await Future<void>.delayed(const Duration(milliseconds: 200));
-      expect(device.service.quotaReport().readsToday, 0);
-      expect(device.service.quotaReport().writesToday, 0);
-      expect(device.service.quotaReport().attachedListeners, isEmpty);
+      expect(device.service.diagnostics().readsToday, 0);
+      expect(device.service.diagnostics().writesToday, 0);
+      expect(device.service.diagnostics().attachedListeners, isEmpty);
       await device.service.detach();
       device.dispose();
     });
@@ -944,7 +944,7 @@ void main() {
         lessThan(20),
         reason: 'a scheduled pull only reads changes since the cursor',
       );
-      expect(second.service.quotaReport().attachedListeners, isEmpty);
+      expect(second.service.diagnostics().attachedListeners, isEmpty);
       await second.service.detach();
       second.dispose();
     });
@@ -1076,7 +1076,7 @@ void main() {
       await service2.attach('u2', enabled: true);
       await Future<void>.delayed(const Duration(milliseconds: 250));
       expect(library2.current, isEmpty);
-      expect(service2.quotaReport().lastFullReadReason, 'cursorMissing');
+      expect(service2.diagnostics().lastFullReadReason, 'cursorMissing');
       final QuerySnapshot<Map<String, dynamic>> u1Docs = await firestore
           .collection('users/u1/library')
           .get();
@@ -1090,7 +1090,7 @@ void main() {
     });
   });
 
-  group('safety valve and quota report', () {
+  group('safety valve and diagnostics', () {
     test('crossing the budget throttles pulls, keeps pushing, resets next day', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -1110,11 +1110,11 @@ void main() {
       await device.service.attach('u1', enabled: true);
       await Future<void>.delayed(const Duration(milliseconds: 300));
 
-      expect(device.service.quotaReport().throttled, isTrue);
+      expect(device.service.diagnostics().throttled, isTrue);
       expect(device.service.syncState.value.status, SyncStatus.throttled);
-      expect(device.service.quotaReport().safetyValveTriggers, 1);
-      expect(device.service.quotaReport().attachedListeners, isEmpty);
-      final int readsAtThrottle = device.service.quotaReport().readsToday;
+      expect(device.service.diagnostics().safetyValveTriggers, 1);
+      expect(device.service.diagnostics().attachedListeners, isEmpty);
+      final int readsAtThrottle = device.service.diagnostics().readsToday;
 
       // A remote change is not listened to while throttled.
       await _seed(
@@ -1126,7 +1126,7 @@ void main() {
       );
       await Future<void>.delayed(const Duration(milliseconds: 250));
       expect(device.library.entry(_anime('later').ref), isNull);
-      expect(device.service.quotaReport().readsToday, readsAtThrottle);
+      expect(device.service.diagnostics().readsToday, readsAtThrottle);
 
       // Local changes still queue and push.
       final int writesBefore = _writes(device.service, 'library');
@@ -1141,17 +1141,17 @@ void main() {
       device.clock.advance(const Duration(days: 1));
       await device.service.tick();
       await Future<void>.delayed(const Duration(milliseconds: 250));
-      expect(device.service.quotaReport().throttled, isFalse);
+      expect(device.service.diagnostics().throttled, isFalse);
       expect(device.service.syncState.value.status, isNot(SyncStatus.throttled));
-      expect(device.service.quotaReport().attachedListeners, isNotEmpty);
-      expect(device.service.quotaReport().safetyValveTriggers, 1);
+      expect(device.service.diagnostics().attachedListeners, isNotEmpty);
+      expect(device.service.diagnostics().safetyValveTriggers, 1);
 
-      final SyncQuotaReport report = device.service.quotaReport();
-      expect(report.dayKey, isNotEmpty);
-      expect(report.outboxSize, 0);
-      expect(report.collections, isNotEmpty);
-      expect(report.cursors.length, 3);
-      expect(report.lastFullReadReason, 'cursorMissing');
+      final SyncDiagnostics diagnostics = device.service.diagnostics();
+      expect(diagnostics.dayKey, isNotEmpty);
+      expect(diagnostics.outboxSize, 0);
+      expect(diagnostics.collections, isNotEmpty);
+      expect(diagnostics.cursors.length, 3);
+      expect(diagnostics.lastFullReadReason, 'cursorMissing');
 
       await device.service.detach();
       device.dispose();

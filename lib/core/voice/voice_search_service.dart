@@ -54,7 +54,7 @@ class VoiceError {
 
   final VoiceErrorKind kind;
 
-  /// The engine's own message, for debug logs only.
+  /// The engine's own message, for the hidden diagnostics only.
   final String detail;
 
   @override

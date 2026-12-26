@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:anilord/core/utils/app_log.dart';
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
+import 'package:anilord/features/notifications/domain/notification_report.dart';
 import 'package:anilord/features/notifications/domain/notification_target.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -198,7 +199,7 @@ class NotificationService {
       ),
     );
     _ready = true;
-    logEvent('notify', 'service ready');
+    DiagnosticsLog.instance.event('notify', 'service ready');
   }
 
   /// One card that tells the user a newer build is published.
@@ -249,7 +250,7 @@ class NotificationService {
   }) async {
     if (!await _ensureReady()) {
       // The hidden log says why a running download has no card in the shade.
-      logEvent('notify', 'progress dropped: not allowed');
+      DiagnosticsLog.instance.event('notify', 'progress dropped: not allowed');
       return;
     }
     final String? cover = await _coverFile(coverUrl);
@@ -476,6 +477,44 @@ class NotificationService {
     }
   }
 
+  /// The channels the system knows right now, with their importance and
+  /// whether the user turned them off. Missing channels are reported later by
+  /// the diagnostics page.
+  Future<List<NotificationChannelStatus>> channelStatuses() async {
+    final List<NotificationChannelStatus> result =
+        <NotificationChannelStatus>[];
+    try {
+      final AndroidFlutterLocalNotificationsPlugin? android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      final List<AndroidNotificationChannel> channels =
+          await android?.getNotificationChannels() ??
+          const <AndroidNotificationChannel>[];
+      for (final AndroidNotificationChannel channel in channels) {
+        if (!_knownChannels.contains(channel.id)) continue;
+        result.add(
+          NotificationChannelStatus(
+            id: channel.id,
+            name: channel.name,
+            importance: channel.importance.name,
+            blocked: channel.importance == Importance.none,
+            exists: true,
+          ),
+        );
+      }
+    } on Object catch (error) {
+      DiagnosticsLog.instance.error('notify', error);
+    }
+    return result;
+  }
+
+  static const Set<String> _knownChannels = <String>{
+    episodesChannelId,
+    libraryChannelId,
+    downloadsChannelId,
+    updatesChannelId,
+  };
 
   /// A notification is dropped only when the system itself refuses it.
   ///
@@ -596,7 +635,7 @@ class NotificationService {
     String watchLabel = '',
   }) async {
     if (!await _ensureReady()) {
-      logEvent('notify', 'episode dropped: not allowed');
+      DiagnosticsLog.instance.event('notify', 'episode dropped: not allowed');
       return false;
     }
     final String? cover = await _coverFile(coverUrl);
@@ -643,7 +682,7 @@ class NotificationService {
       );
       return true;
     } on Object catch (error) {
-      logError('notify', error);
+      DiagnosticsLog.instance.error('notify', error);
       return false;
     }
   }
@@ -675,7 +714,7 @@ class NotificationService {
       );
       return true;
     } on Object catch (error) {
-      logError('notify', error);
+      DiagnosticsLog.instance.error('notify', error);
       return false;
     }
   }

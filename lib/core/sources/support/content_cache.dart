@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// The kind of cached content. Each kind has its own freshness lifetime.
@@ -168,7 +169,7 @@ class ContentCache {
   Timer? _flushTimer;
   Future<void>? _saving;
 
-  // Cache activity counters (tests and tuning).
+  // Diagnostics counters.
   int _indexWriteCount = 0;
   int _indexScheduleCount = 0;
   int _indexRebuildCount = 0;
@@ -184,7 +185,7 @@ class ContentCache {
   int get memoryEntryCount => _memory.length;
   int get diskEntryCount => _index.length;
 
-  /// Approximate memory footprint tracked for tests and tuning.
+  /// Approximate memory footprint tracked for tests and diagnostics.
   int get estimatedMemoryBytes => _memoryBytes;
 
   /// Disk payload bytes tracked incrementally (no directory scan).
@@ -627,6 +628,11 @@ class ContentCache {
         }
       }
       _indexWriteCount++;
+      DiagnosticsLog.instance.event(
+        'cache',
+        'indexWrite=$_indexWriteCount entries=${_index.length} '
+            'bytes=${utf8.encode(text).length}',
+      );
     } on Object {
       // Keep dirty so a later flush retries. The next read will just miss if
       // the index cannot be written.

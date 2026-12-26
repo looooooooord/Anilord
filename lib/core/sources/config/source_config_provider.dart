@@ -105,7 +105,7 @@ class SourceConfigController extends Notifier<SourceConfig> {
     }
   }
 
-  /// Used by tests; never shown to the user.
+  /// Used by the diagnostics screen and by tests; never shown to the user.
   @visibleForTesting
   String describe() => jsonEncode(<String, Object?>{
     'version': state.version,

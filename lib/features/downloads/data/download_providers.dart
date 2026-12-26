@@ -8,8 +8,6 @@ import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/features/downloads/data/download_background.dart';
-import 'package:anilord/features/downloads/data/download_coordinator.dart';
-import 'package:anilord/features/downloads/data/download_options_hub.dart';
 import 'package:anilord/features/downloads/data/download_probe.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
@@ -37,25 +35,17 @@ Future<void> openDownloadStorage() async {
   }
 }
 
-/// The app-specific folder the episodes live in. [location] picks the app's
-/// external files folder or its private support folder; no permission is
-/// needed for either.
-Future<Directory> downloadsRootFor(DownloadStorageLocation location) async {
+/// The app-specific folder the episodes live in; no permission is needed.
+Future<Directory> downloadsRoot() async {
   Directory? base;
-  if (location == DownloadStorageLocation.external) {
-    try {
-      base = await getExternalStorageDirectory();
-    } on Object {
-      base = null;
-    }
+  try {
+    base = await getExternalStorageDirectory();
+  } on Object {
+    base = null;
   }
   base ??= await getApplicationSupportDirectory();
   return Directory('${base.path}/$_downloadsFolder');
 }
-
-/// The default folder, kept for callers that do not read the preferences.
-Future<Directory> downloadsRoot() =>
-    downloadsRootFor(DownloadStorageLocation.external);
 
 /// The store is created once the folder is known, keeping the folder lookup
 /// off the synchronous provider path.
@@ -65,8 +55,7 @@ final downloadStoreFutureProvider = FutureProvider<DownloadStore>((ref) async {
   ref.keepAlive();
   // A scope change wipes the list, so the store is rebuilt for the new one.
   ref.watch(sessionScopeProvider);
-  final DownloadPreferences prefs = ref.read(downloadPreferencesProvider);
-  final Directory root = await downloadsRootFor(prefs.storageLocation);
+  final Directory root = await downloadsRoot();
   if (!await root.exists()) await root.create(recursive: true);
   if (!Hive.isBoxOpen(_downloadsBoxName)) {
     await Hive.openBox<dynamic>(_downloadsBoxName);
@@ -100,7 +89,6 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
     preferences: () => ref.read(downloadPreferencesProvider),
     localize: () => lookupAppLocalizations(ref.read(localeControllerProvider)),
     background: background,
-    resolveStorageRoot: downloadsRootFor,
   );
   background.bindWake(() async {
     await service.restore();
@@ -108,14 +96,9 @@ final downloadServiceProvider = FutureProvider<DownloadService>((ref) async {
   await service.begin();
   ref.listen<DownloadPreferences>(downloadPreferencesProvider, (
     DownloadPreferences? previous,
-    DownloadPreferences? next,
+    DownloadPreferences next,
   ) {
-    if (next == null) return;
     service.applyPreferences(next);
-    if (previous != null &&
-        previous.storageLocation != next.storageLocation) {
-      service.applyStorageLocation(next.storageLocation);
-    }
   });
   ref.onDispose(service.dispose);
   return service;
@@ -128,29 +111,6 @@ final downloadProbeProvider = Provider<DownloadProbe>((ref) {
   );
   ref.onDispose(probe.clear);
   return probe;
-});
-
-/// The per-episode options resource with cache, progressive updates and
-/// request-id stale protection.
-final downloadOptionsHubProvider = Provider<DownloadOptionsHub>((ref) {
-  final DownloadOptionsHub hub = DownloadOptionsHub(
-    repository: ref.watch(animeRepositoryProvider),
-    probe: ref.watch(downloadProbeProvider),
-  );
-  ref.onDispose(hub.dispose);
-  return hub;
-});
-
-/// The one coordinator every download gesture goes through.
-final downloadCoordinatorProvider = Provider<DownloadCoordinator>((ref) {
-  final AnimeRepository repository = ref.watch(animeRepositoryProvider);
-  return DownloadCoordinator(
-    loadEpisodes: (AnimeRef ref2) => repository.episodes(ref2),
-    checkServers: (EpisodeRef episodeRef) =>
-        repository.resolvedServers(episodeRef),
-    service: () async => ref.read(downloadServiceProvider.future),
-    preferences: () => ref.read(downloadPreferencesProvider),
-  );
 });
 
 /// Every download, live.

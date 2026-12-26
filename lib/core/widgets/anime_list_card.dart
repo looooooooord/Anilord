@@ -2,7 +2,6 @@ import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/settings/app_settings.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
-import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/enums.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
@@ -17,7 +16,6 @@ import 'package:anilord/core/widgets/anime_type_badge.dart';
 import 'package:anilord/core/widgets/app_title_text.dart';
 import 'package:anilord/core/widgets/balanced_text.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
-import 'package:anilord/core/widgets/library_badge.dart';
 import 'package:anilord/core/widgets/pressable_scale.dart';
 import 'package:anilord/core/widgets/rating_star.dart';
 import 'package:anilord/core/widgets/unavailable_badge.dart';
@@ -37,7 +35,6 @@ class AnimeListCard extends ConsumerStatefulWidget {
     required this.coverUrl,
     required this.badge,
     this.anime,
-    this.animeRef,
     this.heroTag,
     this.releasedAt,
     this.pending = false,
@@ -63,7 +60,6 @@ class AnimeListCard extends ConsumerStatefulWidget {
          rating: episode.rating,
          coverUrl: episode.coverUrl,
          badge: _episodeBadge(episode),
-         animeRef: episode.animeRef,
          heroTag: heroTag,
          releasedAt: episode.releasedAt,
          onTap: onTap,
@@ -84,7 +80,6 @@ class AnimeListCard extends ConsumerStatefulWidget {
          coverUrl: anime.coverUrl,
          badge: AnimeCardBadge.status(anime.status),
          anime: anime,
-         animeRef: anime.ref,
          heroTag: anime.ref.opaque,
          onTap: onTap,
        );
@@ -96,9 +91,6 @@ class AnimeListCard extends ConsumerStatefulWidget {
   final String coverUrl;
   final AnimeCardBadge badge;
   final AnimeSummary? anime;
-
-  /// The title this row belongs to, for the library mark on its cover.
-  final AnimeRef? animeRef;
   final String? heroTag;
 
   /// The episode's release moment, shown as a relative label under its row.
@@ -257,18 +249,8 @@ class _AnimeListCardState extends ConsumerState<AnimeListCard> {
       cacheHeight: (density.coverHeight * ratio).round(),
     );
     final String? tag = widget.heroTag;
-    final Widget cover = Stack(
-      children: <Widget>[
-        image,
-        PositionedDirectional(
-          end: AppSpacing.xxs + 2,
-          bottom: AppSpacing.xxs + 2,
-          child: LibraryBadge(animeRef: widget.animeRef, size: 17),
-        ),
-      ],
-    );
-    if (tag == null) return cover;
-    return Hero(tag: 'anime-cover:$tag', child: cover);
+    if (tag == null) return image;
+    return Hero(tag: 'anime-cover:$tag', child: image);
   }
 
   Widget _badge(BuildContext context, AppNumbers numbers) {

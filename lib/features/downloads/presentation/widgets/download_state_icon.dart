@@ -27,7 +27,6 @@ class DownloadStateIcon extends StatelessWidget {
     this.onIdle,
     this.onTap,
     this.onRetry,
-    this.onLongPress,
     this.baseColor,
     this.completedColor,
     this.failedColor,
@@ -54,9 +53,6 @@ class DownloadStateIcon extends StatelessWidget {
   /// Tapping a failed mark retries the episode.
   final VoidCallback? onRetry;
 
-  /// Long-pressing the mark opens the download options popup.
-  final VoidCallback? onLongPress;
-
   /// The neutral colour of the idle mark; defaults to the muted surface ink.
   final Color? baseColor;
 
@@ -82,7 +78,6 @@ class DownloadStateIcon extends StatelessWidget {
         tooltip: idleTooltip,
         color: base,
         onPressed: onIdle,
-        onLongPress: onLongPress,
       ),
       DownloadStatus.queued => _tap(
         tooltip: busyTooltip,
@@ -140,21 +135,18 @@ class DownloadStateIcon extends StatelessWidget {
         tooltip: completedTooltip,
         color: done,
         onPressed: onTap,
-        onLongPress: onLongPress,
       ),
       DownloadStatus.cancelled => _button(
         icon: AppIcons.warningOctagon,
         tooltip: failedTooltip,
         color: failed,
         onPressed: onRetry ?? onTap,
-        onLongPress: onLongPress,
       ),
       DownloadStatus.failed => _button(
         icon: AppIcons.arrowClockwise,
         tooltip: failedTooltip,
         color: failed,
         onPressed: onRetry ?? onTap,
-        onLongPress: onLongPress,
       ),
     };
 
@@ -188,21 +180,14 @@ class DownloadStateIcon extends StatelessWidget {
     required String? tooltip,
     required Color color,
     required VoidCallback? onPressed,
-    VoidCallback? onLongPress,
   }) {
-    final Widget button = IconButton(
+    return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
       padding: EdgeInsets.zero,
       constraints: BoxConstraints.tightFor(width: size, height: size),
       iconSize: size * 0.53,
       icon: Icon(icon, color: color),
-    );
-    if (onLongPress == null) return button;
-    return GestureDetector(
-      onLongPress: onLongPress,
-      behavior: HitTestBehavior.opaque,
-      child: button,
     );
   }
 
@@ -215,7 +200,6 @@ class DownloadStateIcon extends StatelessWidget {
       message: tooltip ?? '',
       child: GestureDetector(
         onTap: onTap,
-        onLongPress: onLongPress,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
           width: size,

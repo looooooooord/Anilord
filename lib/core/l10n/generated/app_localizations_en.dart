@@ -911,7 +911,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsDenied =>
-      'Notifications are blocked in system settings';
+      'Notifications are blocked in your system settings.';
 
   @override
   String get openSettingsAction => 'Settings';
@@ -945,16 +945,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get upToDate => 'You\'re on the latest version';
 
   @override
-  String get updateCheckFailed => 'Couldn\'t check for updates';
+  String get updateCheckFailed => 'Couldn\'t check for updates right now.';
 
   @override
-  String get changelogEmpty => 'No notes for this release';
+  String get changelogEmpty => 'No notes for this release.';
 
   @override
   String get profileSaved => 'Profile updated';
 
   @override
-  String get avatarPickFailed => 'Couldn\'t pick that image';
+  String get avatarPickFailed => 'Couldn\'t pick that image.';
 
   @override
   String get profilePhoto => 'Profile photo';
@@ -1191,10 +1191,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The minimum age is 13 — pick an earlier date';
 
   @override
-  String get birthDateLockedToast => 'The birth date can\'t be changed';
+  String get birthDateLockedToast =>
+      'The birth date is saved and can\'t be changed';
 
   @override
-  String get countryLockedToast => 'The country can\'t be changed';
+  String get countryLockedToast => 'The country is saved and can\'t be changed';
 
   @override
   String get birthDateCountryImmutableTitle =>
@@ -1334,7 +1335,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueRemoved => 'Removed from continue watching';
 
   @override
-  String get actionFailed => 'That action could not be completed';
+  String get actionFailed => 'That action could not be completed.';
 
   @override
   String get markWatchedAction => 'Mark as watched';
@@ -1470,7 +1471,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backToHome => 'Back to home';
 
   @override
-  String get librarySaveFailed => 'Could not save to the library';
+  String get librarySaveFailed => 'Could not save to the library. Try again.';
 
   @override
   String get notificationsTitle => 'Notifications';
@@ -1603,9 +1604,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupLater => 'You can change this later in Settings.';
 
   @override
-  String get setupPermissionsAction => 'Review permissions';
-
-  @override
   String get setupNext => 'Next';
 
   @override
@@ -1638,6 +1636,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get detailsUnavailableBody =>
       'It stays in your library and history, but it is no longer available to watch.';
+
+  @override
+  String get sourceHealthTitle => 'Source check';
+
+  @override
+  String get sourceHealthRun => 'Run check';
+
+  @override
+  String get sourceHealthCopy => 'Copy report';
+
+  @override
+  String get sourceHealthCopied => 'Report copied';
+
+  @override
+  String get sourceHealthEmpty => 'Run the check first.';
+
+  @override
+  String get sourceHealthHint =>
+      'A quick check per source with timing and result. The report holds no personal data.';
 
   @override
   String get privacyTitle => 'Privacy and security';
@@ -1703,7 +1720,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get titleCopied => 'Name copied';
+  String get diagnosticsTitle => 'Diagnostics';
+
+  @override
+  String get diagnosticsHint =>
+      'An internal log of states, errors and timings. It holds no source names or addresses.';
+
+  @override
+  String get diagnosticsExport => 'Export log';
+
+  @override
+  String get diagnosticsClear => 'Clear log';
+
+  @override
+  String get diagnosticsCleared => 'Log cleared';
+
+  @override
+  String get diagnosticsEmpty => 'No log yet';
+
+  @override
+  String get diagnosticsExportFailed => 'Couldn\'t export the log';
+
+  @override
+  String get titleCopied => 'Title copied';
 
   @override
   String get permissionsTitle => 'Before we start';
@@ -1753,13 +1792,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionBatteryBody =>
       'Exempting the app stops the system from cutting a long download short.';
-
-  @override
-  String get permissionMicrophoneTitle => 'Microphone';
-
-  @override
-  String get permissionMicrophoneBody =>
-      'For voice search. Optional — voice search is hidden if not granted.';
 
   @override
   String get watchStatsTitle => 'My Statistics';
@@ -1841,7 +1873,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get emailVerificationSent => 'Verification email sent';
+  String get emailVerificationSent => 'Verification email sent.';
 
   @override
   String get emailVerificationResend => 'Resend verification email';
@@ -1859,13 +1891,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportProblemAction => 'Report a problem';
 
   @override
-  String get reportProblemSuccess => 'Thanks for the report';
+  String get reportProblemSuccess => 'Thanks, we received your report.';
 
   @override
-  String get reportProblemLimitReached => 'You reached the daily report limit';
+  String get reportProblemLimitReached =>
+      'You reached the daily limit (5 reports).';
 
   @override
-  String get reportProblemSignInRequired => 'Sign in to report a problem';
+  String get reportProblemSignInRequired => 'Sign in to report a problem.';
 
   @override
   String get usernameTooShort => 'too short (at least 3 characters)';
@@ -1980,7 +2013,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cropImageTitle => 'Crop photo';
 
   @override
-  String get photoTooLarge => 'The photo is too large';
+  String get photoTooLarge =>
+      'The photo could not be compressed enough. Pick another one.';
 
   @override
   String get registerDiscardTitle => 'Leave registration?';
@@ -2011,7 +2045,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emailVerificationChangeSent =>
-      'Verification link sent to the new address';
+      'We sent a verification link to the new address.';
 
   @override
   String get emailVerificationCheckNow => 'I\'ve verified';
@@ -2115,6 +2149,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncStatusThrottled => 'Reduced sync';
 
   @override
+  String get syncDiagnosticsTitle => 'Sync report';
+
+  @override
+  String get syncDiagnosticsSummary => 'Summary';
+
+  @override
+  String get syncDiagnosticsDay => 'Day';
+
+  @override
+  String get syncDiagnosticsState => 'State';
+
+  @override
+  String get syncDiagnosticsReads => 'Reads today';
+
+  @override
+  String get syncDiagnosticsWrites => 'Writes today';
+
+  @override
+  String get syncDiagnosticsCollections => 'Collections (start / today)';
+
+  @override
+  String get syncDiagnosticsCursors => 'Cursors';
+
+  @override
+  String get syncDiagnosticsOutbox => 'Outbox size';
+
+  @override
+  String get syncDiagnosticsListeners => 'Attached listeners';
+
+  @override
+  String get syncDiagnosticsLastFullRead => 'Last full read';
+
+  @override
+  String get syncDiagnosticsSafetyValve => 'Safety valve triggers';
+
+  @override
+  String get syncDiagnosticsNone => 'None';
+
+  @override
   String get syncModeTitle => 'Sync mode';
 
   @override
@@ -2168,7 +2241,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNowSuccess => 'Sync completed';
 
   @override
-  String get syncNowFailed => 'Sync failed';
+  String get syncNowFailed =>
+      'Sync failed. Check your connection and try again.';
 
   @override
   String get syncModeScheduledHint =>
@@ -2324,10 +2398,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenshotTooltip => 'Screenshot';
 
   @override
-  String get screenshotSaved => 'Screenshot saved';
+  String get screenshotSaved => 'Screenshot saved to the Anilord album';
 
   @override
-  String get screenshotFailed => 'Screenshot not saved';
+  String get screenshotFailed => 'Could not save the screenshot';
 
   @override
   String get settingsSectionServer => 'Server';
@@ -2555,7 +2629,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportProblemTypeOther => 'Other';
 
   @override
-  String get reportProblemFailed => 'Could not send the report';
+  String get reportProblemFailed =>
+      'Could not send the report. Check your connection and try again.';
 
   @override
   String get authErrorTransient => 'The server is busy. Try again.';
@@ -2573,85 +2648,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deletionResumeBody =>
       'Your account deletion started but did not finish. Sign in again to complete it.';
-
-  @override
-  String get toastOffline => 'No connection';
-
-  @override
-  String get toastTimeout => 'Timed out';
-
-  @override
-  String get toastSourceDown => 'Source unavailable now';
-
-  @override
-  String get toastPermission => 'Not permitted';
-
-  @override
-  String get toastQuota => 'Limit reached';
-
-  @override
-  String get toastNotFound => 'Not found';
-
-  @override
-  String get toastUnknown => 'That didn\'t work';
-
-  @override
-  String get toastRetry => 'Retry';
-
-  @override
-  String get downloadNoLinks => 'No links are available for this episode';
-
-  @override
-  String get downloadOffline => 'There is no internet connection';
-
-  @override
-  String get downloadPermissionNeeded => 'Storage permission is missing';
-
-  @override
-  String get downloadSourceUnavailable => 'The source is unavailable right now';
-
-  @override
-  String get downloadExists => 'This episode is already downloading';
-
-  @override
-  String get downloadOptionsFailed => 'Could not read the download options';
-
-  @override
-  String get downloadRetryOptions => 'Try again';
-
-  @override
-  String get downloadResolving => 'Reading the qualities…';
-
-  @override
-  String downloadFallbackCount(int count) {
-    return 'Fallback quality will be used for $count episodes';
-  }
-
-  @override
-  String get downloadPartialAvailability => 'Not available for some episodes';
-
-  @override
-  String get downloadUnknownPartNote => '+ some episodes have no estimate';
-
-  @override
-  String get downloadContinueMobile => 'Continue on mobile data';
-
-  @override
-  String get downloadStorageLocation => 'Download location';
-
-  @override
-  String get downloadStorageExternal => 'Device storage';
-
-  @override
-  String get downloadStorageApp => 'App storage';
-
-  @override
-  String downloadResolvedLabel(String quality) {
-    return 'Downloaded quality: $quality';
-  }
-
-  @override
-  String downloadApproxSize(String size) {
-    return '≈ $size';
-  }
 }

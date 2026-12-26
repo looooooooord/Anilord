@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
-import 'package:anilord/core/l10n/locale_fade.dart';
 import 'package:anilord/core/navigation/focus_policy.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/session/session_providers.dart';
@@ -15,13 +14,10 @@ import 'package:anilord/core/sources/config/source_config_provider.dart';
 import 'package:anilord/core/sources/providers.dart';
 import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
-import 'package:anilord/core/system/launcher_icon.dart';
 import 'package:anilord/core/system/orientation_guard.dart';
-import 'package:anilord/core/theme/accent_controller.dart';
-import 'package:anilord/core/theme/accent_theme.dart';
 import 'package:anilord/core/theme/app_theme.dart';
+import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
-import 'package:anilord/core/theme/theme_reveal.dart';
 import 'package:anilord/core/updates/app_update.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/app_offline_strip.dart';
@@ -47,6 +43,7 @@ import 'package:anilord/features/watch_stats/data/watch_stats_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toastification/toastification.dart';
 
 class AnilordApp extends ConsumerStatefulWidget {
   const AnilordApp({super.key});
@@ -55,22 +52,13 @@ class AnilordApp extends ConsumerStatefulWidget {
   ConsumerState<AnilordApp> createState() => _AnilordAppState();
 }
 
-class _AnilordAppState extends ConsumerState<AnilordApp>
-    with SingleTickerProviderStateMixin {
+class _AnilordAppState extends ConsumerState<AnilordApp> {
   String? _syncedUserId;
   SyncMode? _syncedMode;
   bool _verifiedSynced = false;
 
-  /// The language switch fades the live tree; it never captures the screen.
-  late final LocaleFadeController _localeFade = LocaleFadeController(
-    vsync: this,
-    initial: ref.read(localeControllerProvider),
-    onApply: () => setState(() {}),
-  );
-
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onResume: () {
-      launcherIcons.lifecycle(AppLifecycleState.resumed);
       ref.read(sourceConfigProvider.notifier).refreshIfStale();
       // Coming back to the app pulls what the other devices wrote meanwhile.
       _syncOnResume();
@@ -81,14 +69,11 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
       );
     },
     onPause: () {
-      // The launcher icon is switched only now, never while the app is on
-      // screen: flipping the activity-alias under a running app makes some
-      // launchers close it.
-      launcherIcons.lifecycle(AppLifecycleState.paused);
       // Flush the content cache index while paused instead of on every read.
       try {
         final AnimeRepository repository = ref.read(animeRepositoryProvider);
         unawaited(repository.flushCache());
+        repository.logCollectionSizes();
       } on Object {
         // Nothing to flush before the content stack exists.
       }
@@ -122,75 +107,6 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
     ref
         .read(authControllerProvider.notifier)
         .setLanguageCode(ref.read(localeControllerProvider).languageCode);
-    notificationIntent.addListener(_openNotification);
-    downloadNotificationIntent.addListener(_applyDownloadIntent);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _openNotification();
-      // Warms the downloader so interrupted episodes resume on start-up.
-      ref.read(downloadServiceProvider);
-      // An action pressed while the app was closed arrives before this
-      // widget exists, so it is applied once the first frame is up.
-      _applyDownloadIntent();
-    });
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    _localeFade.dispose();
-    notificationIntent.removeListener(_openNotification);
-    downloadNotificationIntent.removeListener(_applyDownloadIntent);
-    super.dispose();
-  }
-
-  /// A notification button pauses, resumes or cancels the very task the
-  /// interface is showing, whether the app was in the background or closed.
-  void _applyDownloadIntent() {
-    final DownloadNotificationIntent? intent = downloadNotificationIntent.value;
-    if (intent == null) return;
-    downloadNotificationIntent.value = null;
-    unawaited(() async {
-      try {
-        final DownloadService service = await ref.read(
-          downloadServiceProvider.future,
-        );
-        switch (intent.action) {
-          case DownloadNotificationAction.pause:
-            await service.pause(intent.downloadId);
-          case DownloadNotificationAction.resume:
-          case DownloadNotificationAction.retry:
-            await service.resume(intent.downloadId);
-          case DownloadNotificationAction.cancel:
-            await service.cancel(intent.downloadId);
-        }
-      } on Object {
-        // A notification action is a shortcut; the page stays authoritative.
-      }
-    }());
-  }
-
-  /// A notification tapped while the app is running opens its own screen: the
-  /// player for a library episode, the latest tab for the digest.
-  void _openNotification() {
-    final NotificationTarget? target = notificationIntent.value;
-    if (target == null || !mounted) return;
-    final GoRouter router = ref.read(routerProvider);
-    // The splash decides where the entrance lands and reads the same target.
-    if (router.state.uri.path == AppRoutes.entry) return;
-    notificationIntent.value = null;
-    router.push(target.path);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final GoRouter router = ref.watch(routerProvider);
-    final AppThemeMode themeMode = ref.watch(themeControllerProvider);
-    final AccentTheme accent = ref.watch(accentThemeProvider);
-    final bool amoled = ref.watch(amoledModeProvider);
-    final AppSettings settings = ref.watch(appSettingsProvider);
-    final bool offline = ref.watch(offlineProvider);
-
-    // Verification and reset emails follow the app language.
     ref.listen<Locale>(localeControllerProvider, (
       Locale? previous,
       Locale next,
@@ -246,32 +162,72 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
       );
       unawaited(SyncScheduler.apply(mode));
     });
-
-    // A language switch is a soft sequence on the live tree: fade out, apply
-    // the locale and its direction, fade in. State, scroll offsets and the
-    // navigation stack are untouched, and a second tap restarts it.
-    ref.listen<Locale>(localeControllerProvider, (
-      Locale? previous,
-      Locale next,
-    ) {
-      unawaited(
-        _localeFade.switchTo(
-          next,
-          reduceMotion:
-              MediaQuery.maybeDisableAnimationsOf(context) ?? false,
-        ),
-      );
+    notificationIntent.addListener(_openNotification);
+    downloadNotificationIntent.addListener(_applyDownloadIntent);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openNotification();
+      // Warms the downloader so interrupted episodes resume on start-up.
+      ref.read(downloadServiceProvider);
+      // An action pressed while the app was closed arrives before this
+      // widget exists, so it is applied once the first frame is up.
+      _applyDownloadIntent();
     });
+  }
 
-    // The launcher icon may not change during the first-run, sign-in or
-    // registration flows, where a task switch may be in progress.
-    final String path = router.routerDelegate.currentConfiguration.uri.path;
-    launcherIcons.blocked(
-      path == AppRoutes.entry ||
-          path.startsWith(AppRoutes.setup) ||
-          path.startsWith(AppRoutes.signIn) ||
-          path.startsWith(AppRoutes.register),
-    );
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    notificationIntent.removeListener(_openNotification);
+    downloadNotificationIntent.removeListener(_applyDownloadIntent);
+    super.dispose();
+  }
+
+  /// A notification button pauses, resumes or cancels the very task the
+  /// interface is showing, whether the app was in the background or closed.
+  void _applyDownloadIntent() {
+    final DownloadNotificationIntent? intent = downloadNotificationIntent.value;
+    if (intent == null) return;
+    downloadNotificationIntent.value = null;
+    unawaited(() async {
+      try {
+        final DownloadService service = await ref.read(
+          downloadServiceProvider.future,
+        );
+        switch (intent.action) {
+          case DownloadNotificationAction.pause:
+            await service.pause(intent.downloadId);
+          case DownloadNotificationAction.resume:
+          case DownloadNotificationAction.retry:
+            await service.resume(intent.downloadId);
+          case DownloadNotificationAction.cancel:
+            await service.cancel(intent.downloadId);
+        }
+      } on Object {
+        // A notification action is a shortcut; the page stays authoritative.
+      }
+    }());
+  }
+
+  /// A notification tapped while the app is running opens its own screen: the
+  /// player for a library episode, the latest tab for the digest.
+  void _openNotification() {
+    final NotificationTarget? target = notificationIntent.value;
+    if (target == null || !mounted) return;
+    final GoRouter router = ref.read(routerProvider);
+    // The splash decides where the entrance lands and reads the same target.
+    if (router.state.uri.path == AppRoutes.splash) return;
+    notificationIntent.value = null;
+    router.push(target.path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final GoRouter router = ref.watch(routerProvider);
+    final Locale locale = ref.watch(localeControllerProvider);
+    final AppThemeMode themeMode = ref.watch(themeControllerProvider);
+    final bool amoled = ref.watch(amoledModeProvider);
+    final AppSettings settings = ref.watch(appSettingsProvider);
+    final bool offline = ref.watch(offlineProvider);
 
     // The device holds one account at a time. When the scope changes, every
     // preference-backed state is rebuilt from the new, empty scope; the
@@ -336,19 +292,23 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
       updateLibraryAlertIndex(ref.read(sharedPreferencesProvider), entries);
     });
 
-    // The bottom messages are drawn by `AppToast` in the root overlay, above
-    // every page and every popup.
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
+    return ToastificationWrapper(
+      config: const ToastificationConfig(
+        alignment: AlignmentDirectional.bottomCenter,
+        animationDuration: AppDurations.toast,
+        maxToastLimit: 1,
+        applyMediaQueryViewInsets: true,
+      ),
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
         onGenerateTitle: (BuildContext context) =>
             AppLocalizations.of(context).appName,
-        theme: AppTheme.lightFor(accent),
-        darkTheme: amoled ? AppTheme.blackFor(accent) : AppTheme.darkFor(accent),
+        theme: AppTheme.light,
+        darkTheme: amoled ? AppTheme.black : AppTheme.dark,
         themeMode: themeMode.themeMode,
-        // The appearance changes at once; `ThemeReveal` carries the new one
-        // over the old canvas with a circle instead of a crossfade.
-        themeAnimationDuration: Duration.zero,
-        locale: _localeFade.applied,
+        themeAnimationDuration: AppDurations.standard,
+        themeAnimationCurve: AppCurves.standard,
+        locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
           AppLocalizations.delegate,
@@ -374,17 +334,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
                       child: OrientationGuard(
                         router: router,
                         child: AppUpdateGate(
-                          // The language switch fades the live page tree only:
-                          // the dock, the system bars and the app background
-                          // stay still, and the navigator keeps every entry.
-                          child: ThemeReveal(
-                            child: _LauncherIconSync(
-                              child: FadeTransition(
-                                opacity: _localeFade.animation,
-                                child: child ?? const SizedBox.shrink(),
-                              ),
-                            ),
-                          ),
+                          child: child ?? const SizedBox.shrink(),
                         ),
                       ),
                     ),
@@ -394,43 +344,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
             ),
           ),
         ),
+      ),
     );
   }
-}
-
-/// Records the launcher variant the effective theme asks for.
-///
-/// It never applies it: the alias is flipped only when the app goes to the
-/// background, because changing it under a running app makes some launchers
-/// close the app.
-class _LauncherIconSync extends StatefulWidget {
-  const _LauncherIconSync({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_LauncherIconSync> createState() => _LauncherIconSyncState();
-}
-
-class _LauncherIconSyncState extends State<_LauncherIconSync> {
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(covariant _LauncherIconSync oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _sync();
-  }
-
-  void _sync() {
-    launcherIcons.request(
-      dark: Theme.of(context).brightness == Brightness.dark,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

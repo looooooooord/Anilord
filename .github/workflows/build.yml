@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -134,29 +133,15 @@ jobs:
 
       - name: Generate localizations
         run: flutter gen-l10n
+
       - name: Analyze
         run: flutter analyze
 
       - name: Design-token guard
         run: python3 tools/check_design_tokens.py
 
-      - name: Toast guard
-        run: python3 tools/check_toast_usage.py
-
       - name: Removed-source guard
         run: python3 tools/check_removed_source.py
-
-      - name: Android splash resource guard
-        run: python3 tools/check_android_resources.py
-
-      - name: Icon asset guard
-        run: python3 tools/check_icon_assets.py
-
-      - name: Splash-removed guard
-        run: python3 tools/check_splash_removed.py
-
-      - name: Diagnostics-removed guard
-        run: python3 tools/check_diagnostics_removed.py
 
       - name: Test
         shell: bash

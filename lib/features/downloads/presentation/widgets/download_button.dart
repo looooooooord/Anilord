@@ -4,7 +4,7 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
-import 'package:anilord/features/downloads/presentation/download_actions.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_sheets.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_state_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,29 +31,11 @@ class DownloadButton extends ConsumerWidget {
     return null;
   }
 
-  /// Tap: quick download with the defaults from Settings.
   Future<void> _start(BuildContext context, WidgetRef ref) async {
-    await downloadEpisodeTap(
-      context: context,
-      ref: ref,
+    await showDownloadOptionsSheet(
+      context,
       anime: anime,
-      episodeRef: episode.ref,
-      episodeNumber: episode.number,
-      episodeTitle: episode.title,
-      duration: episode.duration,
-    );
-  }
-
-  /// Long press: the options popup with qualities and the editable name.
-  Future<void> _options(BuildContext context, WidgetRef ref) async {
-    await downloadEpisodeOptions(
-      context: context,
-      ref: ref,
-      anime: anime,
-      episodeRef: episode.ref,
-      episodeNumber: episode.number,
-      episodeTitle: episode.title,
-      duration: episode.duration,
+      episodes: <Episode>[episode],
     );
   }
 
@@ -104,7 +86,6 @@ class DownloadButton extends ConsumerWidget {
       failedTooltip: l10n.downloadRetry,
       onIdle: () => _start(context, ref),
       onRetry: () => _start(context, ref),
-      onLongPress: () => _options(context, ref),
       onTap: _onTap(context, ref, item),
     );
   }

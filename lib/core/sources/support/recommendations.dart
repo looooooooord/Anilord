@@ -352,7 +352,7 @@ RecommendationGroups buildRecommendationGroups({
   );
 }
 
-/// One-line summary used by tests and callers that need a compact list.
+/// One-line summary used by diagnostics; pure so it is easy to test.
 RecommendationGroups recommend({
   required AnimeDetails subject,
   required List<AnimeSummary> sameSourceCandidates,

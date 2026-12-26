@@ -3,7 +3,6 @@
 abstract final class StorageKeys {
   static const String themeMode = 'appearance.themeMode';
   static const String amoledBlack = 'appearance.amoledBlack';
-  static const String accentTheme = 'appearance.accentTheme';
   static const String contentKinds = 'settings.contentKinds';
   static const String adultContent = 'settings.adultContent';
   static const String setupDone = 'settings.setupDone';
@@ -41,6 +40,8 @@ abstract final class StorageKeys {
   static const String notificationSeenEpisodes = 'notifications.seenEpisodes';
   static const String notificationPrimed = 'notifications.primed';
   static const String notificationLastRun = 'notifications.lastRun';
+  static const String notificationDiagnostics = 'notifications.diagnostics';
+  static const String notificationSchedule = 'notifications.schedule';
   static const String notificationQueue = 'notifications.queue';
   static const String notificationInbox = 'notifications.inbox';
   static const String libraryAlertIndex = 'notifications.libraryIndex';

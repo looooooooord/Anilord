@@ -1,3 +1,4 @@
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,11 +16,20 @@ import 'package:material_ui/material_ui.dart';
 /// backwards. Reduced motion shows the page directly.
 abstract final class AppPageTransitions {
   static const Duration standard = AppDurations.normal;
-  static const Duration player = Duration(milliseconds: 190);
-  static const Duration playerReverse = Duration(milliseconds: 150);
+  static const Duration player = Duration(milliseconds: 170);
+  static const Duration playerReverse = Duration(milliseconds: 140);
 
   static bool _reduceMotion(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  /// Logs the transition duration in the hidden diagnostics log. Only the
+  /// route kind and the duration are written, never a title or a URL.
+  static void logTransition(String kind, Duration duration) {
+    DiagnosticsLog.instance.event(
+      'nav',
+      'transition=$kind ms=${duration.inMilliseconds}',
+    );
+  }
 
   /// The standard content transition shared by details, settings sub-pages,
   /// profile, downloads, notifications, statistics and legal pages.
@@ -28,6 +38,7 @@ abstract final class AppPageTransitions {
     required Widget child,
     String kind = 'standard',
   }) {
+    logTransition(kind, standard);
     return CustomTransitionPage<void>(
       key: state.pageKey,
       transitionDuration: standard,
@@ -41,12 +52,12 @@ abstract final class AppPageTransitions {
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
+            // Incoming-only: opening a popup drives secondaryAnimation, and
+            // the page below must keep full opacity while the popup is up.
             final Animation<double> curved = CurvedAnimation(
               parent: animation,
               curve: AppCurves.standard,
             );
-            // Incoming-only: opening a popup drives secondaryAnimation, and
-            // the page below must keep full opacity while the popup is up.
             return FadeTransition(
               opacity: curved,
               child: SlideTransition(
@@ -67,6 +78,7 @@ abstract final class AppPageTransitions {
     required GoRouterState state,
     required Widget child,
   }) {
+    logTransition('auth', standard);
     return CustomTransitionPage<void>(
       key: state.pageKey,
       transitionDuration: standard,
@@ -80,36 +92,19 @@ abstract final class AppPageTransitions {
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
+            final Animation<double> curved = CurvedAnimation(
+              parent: animation,
+              curve: AppCurves.standard,
+            );
             final bool rtl = Directionality.of(context) == TextDirection.rtl;
-            // The step being left fades out first: both pages are transparent
-            // over the shared stage, so without this the old fields would sit
-            // under the new ones and the two would read as overlapping text.
-            final Animation<double> outgoing = Tween<double>(begin: 1, end: 0)
-                .animate(
-                  CurvedAnimation(
-                    parent: secondaryAnimation,
-                    curve: const Interval(0, 0.5, curve: Curves.easeOut),
-                  ),
-                );
-            final Animation<double> incoming = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.5, 1, curve: Curves.easeOut),
-            );
-            final Animation<double> slide = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
-            );
             return FadeTransition(
-              opacity: outgoing,
-              child: FadeTransition(
-                opacity: incoming,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: Offset(rtl ? -0.04 : 0.04, 0),
-                    end: Offset.zero,
-                  ).animate(slide),
-                  child: child,
-                ),
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: Offset(rtl ? -0.04 : 0.04, 0),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
               ),
             );
           },
@@ -121,6 +116,7 @@ abstract final class AppPageTransitions {
     required GoRouterState state,
     required Widget child,
   }) {
+    logTransition('player', player);
     return CustomTransitionPage<void>(
       key: state.pageKey,
       transitionDuration: player,
@@ -134,48 +130,58 @@ abstract final class AppPageTransitions {
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
-            // The black stage is there from the first frame; the player then
-            // grows a little and settles while it fades in. Closing plays the
-            // same motion backwards.
-            final Animation<double> fade = CurvedAnimation(
+            final Animation<double> cover = CurvedAnimation(
               parent: animation,
-              curve: const Interval(0.15, 1, curve: Curves.easeOutCubic),
-              reverseCurve: const Interval(0, 0.75, curve: Curves.easeInCubic),
+              curve: const Interval(0, 0.55, curve: Curves.easeOut),
+              reverseCurve: const Interval(0.45, 1, curve: Curves.easeIn),
             );
-            final Animation<double> scale = Tween<double>(begin: 0.94, end: 1)
-                .animate(
-                  CurvedAnimation(
-                    parent: animation,
-                    curve: const Interval(0.1, 1, curve: Curves.easeOutCubic),
-                    reverseCurve: const Interval(
-                      0,
-                      0.8,
-                      curve: Curves.easeInCubic,
-                    ),
-                  ),
-                );
+            final Animation<double> picture = CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.3, 1, curve: Curves.easeOutCubic),
+              reverseCurve: const Interval(0, 0.7, curve: Curves.easeInCubic),
+            );
             return Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                const ColoredBox(color: Colors.black),
                 FadeTransition(
-                  opacity: fade,
-                  child: ScaleTransition(scale: scale, child: child),
+                  opacity: cover,
+                  child: const ColoredBox(color: Colors.black),
                 ),
+                FadeTransition(opacity: picture, child: child),
               ],
             );
           },
     );
   }
 
-  /// The splash hand-off. The app shell REPLACES the entry stage instead of
-  /// fading over it: a fade from transparent would keep the splash logo
-  /// visible behind the first screen. The entry stage already plays its own
-  /// short glide, so the shell appears directly as the replacement.
+  /// The splash hand-off: the same standard motion so the first screen appears
+  /// with the app's one transition language.
   static Page<void> entrance({
     required GoRouterState state,
     required Widget child,
   }) {
-    return NoTransitionPage<void>(key: state.pageKey, child: child);
+    logTransition('entrance', standard);
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: standard,
+      reverseTransitionDuration: standard,
+      child: child,
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) {
+            if (_reduceMotion(context)) return child;
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: AppCurves.standard,
+              ),
+              child: child,
+            );
+          },
+    );
   }
 }

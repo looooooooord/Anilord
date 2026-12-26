@@ -86,10 +86,7 @@ abstract final class AppBreakpoints {
   /// The widest a centred dialog, sheet or toast may grow.
   static const double dialogMaxWidth = 400;
   static const double sheetMaxWidth = 420;
-
-  /// A toast never grows past this, whatever the screen width.
-  static const double toastMaxWidth = 400;
-  static const double toastMaxWidthFactor = 0.9;
+  static const double toastMaxWidth = 520;
 }
 
 /// Sizing rules for every popup: sheets, dialogs and centred surfaces.
@@ -111,24 +108,6 @@ abstract final class AppPopupRules {
   static const double iconSize = AppSizes.iconMedium;
 }
 
-/// The one divider system: a hairline in the outline colour at one defined
-/// alpha per appearance, so separators weigh the same in light, dark and
-/// black.
-abstract final class AppDividers {
-  static const double thickness = AppSizes.hairline;
-
-  /// The alpha that gives the same visual weight on a white and on a
-  /// charcoal or true-black canvas.
-  static double alphaFor(Brightness brightness) =>
-      brightness == Brightness.dark ? 0.12 : 0.08;
-
-  static Color color(ColorScheme scheme) =>
-      scheme.onSurface.withValues(alpha: alphaFor(scheme.brightness));
-
-  /// The inset after a leading icon in a settings row.
-  static const double afterLeadingIcon = 56;
-}
-
 /// Motion durations. Default curve for every animation is [AppCurves.standard].
 abstract final class AppDurations {
   static const Duration fast = Duration(milliseconds: 150);
@@ -136,50 +115,12 @@ abstract final class AppDurations {
   static const Duration standard = Duration(milliseconds: 220);
   static const Duration slow = Duration(milliseconds: 400);
 
-  /// A light/dark switch: every token, icon and divider cross-fades together.
-  static const Duration theme = Duration(milliseconds: 320);
-
-  /// The circular reveal that carries the new appearance over the old canvas.
-  static const Duration themeReveal = Duration(milliseconds: 420);
-
-  /// A language switch: quickly out, then back in.
-  static const Duration localeOut = Duration(milliseconds: 150);
-  static const Duration localeIn = Duration(milliseconds: 250);
-
-  /// A crossfade between two states of one screen (skeleton, content, empty).
-  static const Duration state = Duration(milliseconds: 220);
-
   /// A floating sheet slides up a touch slower than it leaves.
   static const Duration sheetOpen = Duration(milliseconds: 320);
   static const Duration sheetClose = Duration(milliseconds: 220);
   static const Duration dialog = Duration(milliseconds: 220);
-  static const Duration toast = Duration(milliseconds: 200);
-  static const Duration toastOut = Duration(milliseconds: 150);
+  static const Duration toast = Duration(milliseconds: 220);
   static const Duration tabSwitch = Duration(milliseconds: 200);
-}
-
-/// Metrics of the one bottom message: a compact capsule that echoes the dock.
-abstract final class AppToastTokens {
-  /// Gap between the capsule and the dock, the keyboard or the safe area.
-  static const double gap = AppSpacing.xs;
-
-  /// The capsule grows no wider than this share of the screen.
-  static const double maxWidthFactor = AppBreakpoints.toastMaxWidthFactor;
-  static const double maxWidth = AppBreakpoints.toastMaxWidth;
-
-  /// Room for a 48 dp action target above and below the text.
-  static const double minHeight = AppSizes.touchTarget;
-  static const double actionMinHeight = AppSizes.touchTarget;
-  static const double iconSize = AppSizes.iconMedium;
-  static const double radius = AppRadii.extraLarge;
-  static const double borderWidth = AppNavBar.borderWidth;
-  static const double maxLines = 2;
-
-  /// The shortest and longest a message stays on screen.
-  static const Duration minDuration = Duration(milliseconds: 1800);
-  static const Duration maxDuration = Duration(milliseconds: 3500);
-  static const Duration minActionDuration = Duration(milliseconds: 4000);
-  static const Duration maxActionDuration = Duration(milliseconds: 5000);
 }
 
 abstract final class AppCurves {
@@ -221,9 +162,6 @@ abstract final class AppMotion {
   /// Pixels of downward scroll before the dock hides, and upward scroll
   /// before it returns.
   static const double navDockScrollThreshold = 28;
-
-  /// The list start close enough to the top that the dock always shows.
-  static const double navDockTopZone = 24;
 
   /// Pixels of scroll before the back-to-top control appears.
   static const double backToTopThreshold = 720;
@@ -286,16 +224,4 @@ abstract final class AppShadows {
     ],
     Brightness.dark => const [],
   };
-}
-
-
-/// The one entry-stage background per appearance. The Android launch and
-/// native splash colour resources must match these values exactly; the CI
-/// resource guard compares them.
-abstract final class AppEntryColors {
-  static const Color light = Color(0xFFF6F6F7);
-  static const Color dark = Color(0xFF121011);
-
-  static Color forBrightness(Brightness brightness) =>
-      brightness == Brightness.dark ? dark : light;
 }

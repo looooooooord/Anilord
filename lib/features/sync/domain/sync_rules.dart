@@ -171,7 +171,7 @@ bool isSyncedSettingKey(String key) {
   if (key.startsWith('sync.')) return false;
   if (key.startsWith('sync_')) return false;
   if (key.startsWith('guest.')) return false;
-  if (key.startsWith('covers.')) return false;
+  if (key.startsWith('diagnostics.')) return false;
   if (key.startsWith('explore.')) return false;
   if (key.startsWith('problem_report')) return false;
   return true;

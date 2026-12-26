@@ -7,14 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.PackageManager
-import android.graphics.drawable.ColorDrawable
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
@@ -23,7 +20,6 @@ import java.io.FileOutputStream
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
-import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -48,50 +44,19 @@ class MainActivity : FlutterActivity() {
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
 
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var splashTimeout: Runnable? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NightMode.applyLauncherIcon(this)
-        // Native safety net: a launch theme or a system splash can never hold
-        // the screen once this timer fires, whatever Dart or a method channel
-        // does. Flutter's first frame cancels it.
-        val timeout = Runnable { releaseSplashFallback() }
-        splashTimeout = timeout
-        mainHandler.postDelayed(timeout, SPLASH_TIMEOUT_MS)
     }
 
-    override fun onFlutterUiDisplayed() {
-        super.onFlutterUiDisplayed()
-        cancelSplashTimeout()
-    }
-
-    override fun onDestroy() {
-        cancelSplashTimeout()
-        super.onDestroy()
-    }
-
-    private fun cancelSplashTimeout() {
-        splashTimeout?.let { mainHandler.removeCallbacks(it) }
-        splashTimeout = null
-    }
-
-    /// Last resort if no first Flutter frame arrived: remove the launch theme
-    /// and replace any splash drawable with the solid page colour. Independent
-    /// of Dart, timers in Dart and method channels.
-    private fun releaseSplashFallback() {
-        splashTimeout = null
-        try {
-            setTheme(R.style.NormalTheme)
-            window.setBackgroundDrawable(
-                ColorDrawable(ContextCompat.getColor(this, R.color.page_background))
-            )
-            window.decorView.requestLayout()
-            window.decorView.invalidate()
-        } catch (_: Throwable) {
-            // The activity is already leaving.
-        }
+    /// The device theme can change while the app runs; in system mode that is
+    /// the effective appearance, so the launcher alias follows it.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        NightMode.applyLauncherIcon(
+            this,
+            NightMode.isDark(this, NightMode.readMode(this), newConfig)
+        )
     }
 
     private val mediaChannel = "com.anilord.app/media"
@@ -151,22 +116,10 @@ class MainActivity : FlutterActivity() {
                         result.success(asked)
                     }
                     "setNightMode" -> {
-                        // Only the window's night mode is stored and applied.
-                        // The launcher alias is NOT touched here: flipping it
-                        // while the app is on screen makes some launchers and
-                        // OEMs close the app. Dart asks for it separately, on
-                        // pause, through "applyLauncherIcon" below.
                         val mode = NightMode.normalize(call.argument<String>("mode"))
                         NightMode.writeMode(this, mode)
                         NightMode.applyNightMode(this, mode)
-                        result.success(null)
-                    }
-                    "applyLauncherIcon" -> {
-                        // Called only when the app is in the background (or at
-                        // a cold start), never from a resumed activity.
-                        val dark = call.argument<Boolean>("dark")
-                            ?: NightMode.isDark(this, NightMode.readMode(this))
-                        NightMode.applyLauncherIcon(this, dark)
+                        NightMode.applyLauncherIcon(this, NightMode.isDark(this, mode))
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -697,6 +650,5 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val STORAGE_REQUEST = 4711
-        const val SPLASH_TIMEOUT_MS = 1800L
     }
 }

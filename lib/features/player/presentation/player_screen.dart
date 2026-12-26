@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -17,7 +18,6 @@ import 'package:anilord/core/sources/support/source_http.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
-import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
@@ -25,7 +25,7 @@ import 'package:anilord/features/downloads/data/download_providers.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/data/media_library.dart';
 import 'package:anilord/features/downloads/domain/download_item.dart';
-import 'package:anilord/features/downloads/presentation/download_actions.dart';
+import 'package:anilord/features/downloads/presentation/widgets/download_options_sheet.dart';
 import 'package:anilord/features/downloads/presentation/widgets/download_state_icon.dart';
 import 'package:anilord/features/library/data/library_providers.dart';
 import 'package:anilord/features/library/domain/watch_progress.dart';
@@ -108,7 +108,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       <StreamSubscription<Object?>>[];
   final PlayerAudioSession _audioSession = PlayerAudioSession(
     onError: (String scope, Object error) =>
-        logError('player/$scope', error),
+        DiagnosticsLog.instance.error('player/$scope', error),
   );
   final SingleEngineGuard _engineGuard = SingleEngineGuard();
   PlayerBufferProfile? _bufferProfile;
@@ -142,8 +142,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   final Set<int> _failedServers = <int>{};
   bool _manualServerSelection = false;
   bool _refreshedStreams = false;
-  int _startupFailovers = 0;
-  Timer? _errorFailover;
   int _candidate = 0;
   int _serverIndex = 0;
   int _streamIndex = 0;
@@ -377,7 +375,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         dataSaver: ref.read(dataSaverActiveProvider),
       );
       _bufferProfile = profile;
-      logEvent(
+      DiagnosticsLog.instance.event(
         'player',
         'buffer=${profile.label} ram=${memory.totalRamMb}MB '
             'lowRam=${memory.lowRamDevice} bufferSize='
@@ -548,7 +546,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _statsFlushTimer?.cancel();
     _clockTimer?.cancel();
     _watchdog?.cancel();
-    _errorFailover?.cancel();
   }
 
   Future<void> _deleteAfterWatch() async {
@@ -690,17 +687,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _watchdog = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final DateTime now = DateTime.now();
-      // The first open gets a few tries, then the failure card comes up: a
-      // player that keeps hopping between mirrors looks broken.
       if (_openAttempted &&
           !_ready &&
           _errorKind == null &&
           _openAt != null &&
           now.difference(_openAt!).inSeconds > 10 &&
           (_playing || !_hasStartedPlayback) &&
-          !_failoverBusy &&
-          _startupFailovers < 3) {
-        _startupFailovers++;
+          !_failoverBusy) {
         unawaited(_failover());
         return;
       }
@@ -724,8 +717,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _errorKind = null;
     _lastError = null;
     _refreshedStreams = false;
-    _startupFailovers = 0;
-    _errorFailover?.cancel();
     _set(() {
       _loading = true;
       _switching = false;
@@ -861,29 +852,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     for (final VideoServer server in _servers) {
       byKey.putIfAbsent(serverIdentity(server), () => server);
-    }
-    // Playback already runs: keep the order and the index still, and only
-    // refresh the streams of each mirror. Re-ranking here made the selected
-    // server jump under the user while the video played fine.
-    if (_ready && !_switching) {
-      final List<VideoServer> kept = <VideoServer>[];
-      final Set<String> seen = <String>{};
-      for (final VideoServer server in _servers) {
-        final String key = serverIdentity(server);
-        kept.add(byKey[key] ?? server);
-        seen.add(key);
-      }
-      for (final MapEntry<String, VideoServer> entry in byKey.entries) {
-        if (seen.add(entry.key)) kept.add(entry.value);
-      }
-      _servers = kept;
-      if (_serverIndex >= _servers.length) _serverIndex = 0;
-      if (_servers.isNotEmpty) {
-        final int length = _ordered(_servers[_serverIndex]).length;
-        if (length > 0) _streamIndex = _streamIndex.clamp(0, length - 1);
-      }
-      _refreshSheet();
-      return;
     }
     final String? currentKey = _serverIndex < _serverKeys.length
         ? _serverKeys[_serverIndex]
@@ -1247,17 +1215,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _onError(String message) {
     if (!mounted || _errorKind != null) return;
     _lastError = message;
-    // mpv reports warnings (a subtitle file, a decoder hint, one dropped
-    // segment) while the picture plays well. Those must never move the user
-    // to another server, so a healthy picture ignores them completely.
-    if (_ready && !_buffering) return;
     if (_failoverBusy || _switching) return;
-    // One error is not proof: give the same candidate a moment to recover.
-    _errorFailover?.cancel();
-    _errorFailover = Timer(const Duration(milliseconds: 900), () {
-      if (!mounted || _ready || _errorKind != null || _failoverBusy) return;
-      unawaited(_failover());
-    });
+    unawaited(_failover());
   }
 
   /// Sets the headers mpv sends for the manifest and every request it derives
@@ -1335,8 +1294,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_ready) return;
     _ready = true;
     _loading = false;
-    _startupFailovers = 0;
-    _errorFailover?.cancel();
     _hasStartedPlayback = true;
     _switching = false;
     _openAttempted = false;
@@ -1420,11 +1377,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _set(() => _playing = value);
     if (value) {
       _stallTimer?.cancel();
-      // Playing without buffering is the first frame, even before a position
-      // arrives. Without this the spinner stayed on over a working video.
       _stallTimer = Timer(const Duration(milliseconds: 200), () {
         if (mounted && _playing && !_buffering && _errorKind == null) {
-          _markReady();
+          _ready = _ready || _position > Duration.zero;
+          _hasStartedPlayback = true;
         }
       });
       _syncWakelock();
@@ -1446,7 +1402,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _onBuffering(bool value) {
     if (!mounted) return;
     _set(() => _buffering = value);
-    if (!value && _playing && !_ready && _errorKind == null) _markReady();
     _syncStatsClock();
   }
 
@@ -1674,9 +1629,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     playing: _playing,
     ready: _ready,
     loading: _loading,
-    // Cache buffering while the picture plays is normal, so it must not keep
-    // the controls on screen.
-    buffering: _buffering && !_playing,
+    buffering: _buffering,
     error: _errorKind != null,
     locked: _locked,
   );
@@ -1810,21 +1763,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final Episode? episode = _currentEpisode;
       final AnimeSummary? anime = _summary;
       if (episode == null || anime == null) {
-        AppToast.warning(
-          context,
-          l10n.downloadStartFailed,
-          placement: AppToastPlacement.top,
-        );
+        AppToast.warning(context, l10n.downloadStartFailed);
         return;
       }
-      await downloadEpisodeTap(
-        context: context,
-        ref: ref,
+      await showDownloadOptionsSheet(
+        context,
         anime: anime,
-        episodeRef: episode.ref,
-        episodeNumber: episode.number,
-        episodeTitle: episode.title,
-        duration: episode.duration,
+        episodes: <Episode>[episode],
       );
       return;
     }
@@ -1836,19 +1781,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted) return;
     final String? choice = await AppSheets.show<String>(
       context,
-      title: l10n.downloadEpisodeLine(
-        item.episodeNumber,
-        item.resolvedQuality ?? item.quality,
-      ),
+      title: l10n.downloadEpisodeLine(item.episodeNumber, item.quality),
       subtitle: item.anime.title,
       children: <Widget>[
-        if (item.status == DownloadStatus.waitingForWifi)
-          ListTile(
-            leading: const Icon(AppIcons.play, size: 20),
-            title: Text(l10n.downloadContinueMobile),
-            onTap: () => Navigator.of(context).pop('mobile'),
-          )
-        else if (item.status == DownloadStatus.paused)
+        if (item.status == DownloadStatus.paused)
           ListTile(
             leading: const Icon(AppIcons.play, size: 20),
             title: Text(l10n.downloadResume),
@@ -1879,8 +1815,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       ],
     );
     switch (choice) {
-      case 'mobile':
-        await service.resumeOnMobileData(item.id);
       case 'resume':
         await service.resume(item.id);
       case 'pause':
@@ -1888,13 +1822,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       case 'cancel':
         await service.cancel(item.id);
       case 'ready':
-        if (mounted) {
-          AppToast.success(
-            context,
-            l10n.downloadOfflineReady,
-            placement: AppToastPlacement.top,
-          );
-        }
+        if (mounted) AppToast.success(context, l10n.downloadOfflineReady);
     }
   }
 
@@ -2011,42 +1939,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             .update(_prefs.copyWith(autoQuality: false)),
       );
     }
-    // A height can live on another mirror; the current one is tried first.
-    int server = -1;
-    int index = -1;
-    for (int pass = 0; pass < 2 && server < 0; pass++) {
-      final List<int> order = pass == 0
-          ? <int>[_serverIndex]
-          : <int>[
-              for (int i = 0; i < _servers.length; i++)
-                if (i != _serverIndex) i,
-            ];
-      for (final int candidate in order) {
-        if (candidate < 0 || candidate >= _servers.length) continue;
-        final List<VideoStream> ordered = _ordered(_servers[candidate]);
-        final int found = streamIndexForHeight(ordered, height);
-        if (found < 0) continue;
-        if (height > 0 && ordered[found].qualityRank != height) continue;
-        server = candidate;
-        index = found;
-        break;
-      }
-    }
-    if (server < 0 || index < 0) return;
-    if (server != _serverIndex) _manualServerSelection = true;
-    await _switchQualityIndex(index, keepAuto: keepAuto, server: server);
+    final List<VideoStream> ordered = _ordered(_servers[_serverIndex]);
+    final int index = streamIndexForHeight(ordered, height);
+    if (index < 0) return;
+    await _switchQualityIndex(index, keepAuto: keepAuto);
   }
 
-  Future<void> _switchQualityIndex(
-    int index, {
-    bool keepAuto = false,
-    int? server,
-  }) async {
-    final int target = server ?? _serverIndex;
-    if (target < 0 || target >= _servers.length) return;
+  Future<void> _switchQualityIndex(int index, {bool keepAuto = false}) async {
     final Duration keep = _position;
     final bool shouldPlay = _playing || !_hasStartedPlayback;
-    _candidates = _buildCandidates(target, index);
+    _candidates = _buildCandidates(_serverIndex, index);
     _candidate = 0;
     _switching = true;
     _refreshSheet();
@@ -2168,21 +2070,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return index < 0 ? 0 : index;
   }
 
-  /// Every real quality any mirror offers, highest first, so the list stays
-  /// useful when the current mirror publishes only one label.
-  List<int> get _qualityHeights {
-    final Set<int> heights = <int>{};
-    for (final VideoServer server in _servers) {
-      heights.addAll(realQualityHeights(server.streams));
-    }
-    if (heights.length > 1) heights.remove(0);
-    final List<int> sorted = heights.toList()
-      ..sort((int a, int b) => b.compareTo(a));
-    return sorted;
-  }
-
   void _refreshSheet() {
     if (!mounted) return;
+    final List<VideoStream> ordered =
+        _servers.isEmpty || _serverIndex >= _servers.length
+        ? const <VideoStream>[]
+        : _ordered(_servers[_serverIndex]);
     final PlayerPreferences prefs = _prefs;
     _sheet.value = PlayerSheetSnapshot(
       serverCount: _servers.length,
@@ -2197,7 +2090,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
       ],
       serverManual: _manualServerSelection,
-      qualityHeights: _qualityHeights,
+      qualityHeights: realQualityHeights(ordered),
       selectedHeight: _currentStream?.qualityRank ?? 0,
       autoQuality: prefs.autoQuality,
       subtitles: _currentStream?.subtitles ?? const <VideoSubtitle>[],
@@ -2417,13 +2310,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     try {
       final Uint8List? bytes = await _player.screenshot(format: 'image/jpeg');
       if (bytes == null || bytes.isEmpty) {
-        if (mounted) {
-          AppToast.error(
-            context,
-            l10n.screenshotFailed,
-            placement: AppToastPlacement.top,
-          );
-        }
+        if (mounted) AppToast.error(context, l10n.screenshotFailed);
         return;
       }
       final String title = sanitizeLibraryName(_summary?.title ?? 'Anilord');
@@ -2438,28 +2325,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       );
       if (!mounted) return;
       if (path == null) {
-        AppToast.error(
-          context,
-          l10n.screenshotFailed,
-          placement: AppToastPlacement.top,
-        );
+        AppToast.error(context, l10n.screenshotFailed);
         return;
       }
-      AppToast.success(
+      AppToast.show(
         context,
         l10n.screenshotSaved,
+        kind: AppToastKind.success,
         actionLabel: l10n.shareAction,
         onAction: () => unawaited(_shareScreenshot(path)),
-        placement: AppToastPlacement.top,
       );
     } on Object {
-      if (mounted) {
-        AppToast.error(
-          context,
-          l10n.screenshotFailed,
-          placement: AppToastPlacement.top,
-        );
-      }
+      if (mounted) AppToast.error(context, l10n.screenshotFailed);
     }
   }
 
@@ -2661,10 +2538,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         .summary;
 
     final VideoController? video = _video;
-    if (_fatal) return _fatalView(l10n);
-    // The engine is still being created: black with the poster and one soft
-    // spinner. The failure card must not flash on the way in.
-    if (video == null) return _startingView();
+    if (_fatal || video == null) return _fatalView(l10n);
 
     final String animeTitle = _summary?.title ?? summary?.title ?? '';
     final String? episodeTitle = _episodeTitle;
@@ -2738,14 +2612,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               EpisodeCover(posterUrl: poster, radius: 0, fadeIn: false)
             else
               const ColoredBox(color: Colors.black),
-            AnimatedOpacity(
+            Opacity(
               opacity: preparing ? 0 : 1,
-              duration: const Duration(milliseconds: 320),
-              curve: AppCurves.standard,
               child: _nightFilter(_warmFilter(fitted)),
             ),
             _gestureLayer(),
-            _preparingView(),
+            if (preparing) _preparingView(),
             if (_showTitleCard && _ready && _errorKind == null)
               _titleCard(l10n, animeTitle, episodeTitle, number),
             if (_errorKind != null) _errorView(l10n, _errorKind!),
@@ -2913,63 +2785,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  /// A scrim over the poster while the stream prepares. It fades away under
-  /// the first frame, so the picture never pops in. The only spinner on
-  /// screen is the one inside the center control.
+  /// A scrim over the poster while the stream prepares. The only spinner on
+  /// screen is the transparent one inside the center control.
   Widget _preparingView() {
     return Positioned.fill(
-      child: IgnorePointer(
-        child: AnimatedOpacity(
-          opacity: (_loading || !_ready) && _errorKind == null ? 1 : 0,
-          duration: const Duration(milliseconds: 320),
-          curve: AppCurves.standard,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  Colors.black.withValues(alpha: 0.55),
-                  Colors.black.withValues(alpha: 0.75),
-                ],
-              ),
-            ),
-            child: const SizedBox.expand(),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              Colors.black.withValues(alpha: 0.55),
+              Colors.black.withValues(alpha: 0.75),
+            ],
           ),
         ),
-      ),
-    );
-  }
-
-  /// The first frame while the engine starts: black, the poster and one soft
-  /// spinner. No text and no failure card.
-  Widget _startingView() {
-    final String? poster = _launch?.anime.coverUrl;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          if (poster != null && poster.isNotEmpty)
-            Opacity(
-              opacity: 0.45,
-              child: EpisodeCover(
-                posterUrl: poster,
-                radius: 0,
-                fadeIn: false,
-              ),
-            ),
-          const Center(
-            child: SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.4,
-                color: Colors.white70,
-              ),
-            ),
-          ),
-        ],
+        child: const SizedBox.expand(),
       ),
     );
   }
@@ -3250,9 +3081,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           _playButton(
                             l10n,
                             loading:
-                                _switching ||
-                                !_ready ||
-                                (_buffering && !_playing),
+                                _loading || !_ready || _buffering || _switching,
                           ),
                           const SizedBox(width: AppSpacing.md),
                           _centerButton(
@@ -3437,6 +3266,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     required int? creditsStartSeconds,
   }) {
     final ColorScheme scheme = theme.colorScheme;
+    final AppNumbers numbers = appNumbersOf(context);
+    final DateTime endsAt = _now.add(remaining);
     final TextStyle timeStyle = theme.textTheme.labelMedium!.copyWith(
       color: Colors.white,
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -3474,74 +3305,76 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 '-${_format(remaining)}',
                 style: timeStyle.copyWith(color: Colors.white),
               ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                l10n.playerEndsAt(numbers.clock(endsAt)),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: Colors.white70,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 4),
-          // One tidy row: the quality is named, then the tools sit at even
-          // distance so nothing is hidden in a sideways scroll.
+          const SizedBox(height: 2),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              _qualityButton(l10n),
-              _toolButton(
-                icon: AppIcons.rows,
-                tooltip: l10n.episodesTooltip,
-                onPressed: () => unawaited(_openEpisodesSheet()),
-              ),
-              _toolButton(
-                icon: AppIcons.skipForward,
-                tooltip: l10n.nextEpisode,
-                onPressed: _nextEpisode() == null
-                    ? null
-                    : () => unawaited(_switchEpisode(_nextEpisode()!)),
-              ),
-              _toolButton(
-                icon: AppIcons.gauge,
-                tooltip: l10n.speedTitle,
-                label: _speedLabel(_speed),
-                onPressed: () => unawaited(_openSettingsSheet()),
-              ),
-              _toolButton(
-                icon: AppIcons.crop,
-                tooltip: l10n.aspectTooltip,
-                onPressed: _cycleFit,
-              ),
-              _toolButton(
-                icon: AppIcons.lockSimple,
-                tooltip: _rotationLocked
-                    ? l10n.rotationLockOff
-                    : l10n.rotationLockOn,
-                active: _rotationLocked,
-                onPressed: () => _setRotationLock(!_rotationLocked),
-              ),
-              _toolButton(
-                icon: AppIcons.camera,
-                tooltip: l10n.screenshotTooltip,
-                onPressed: () => unawaited(_takeScreenshot()),
-              ),
-              _toolButton(
-                icon: AppIcons.dotsThreeVertical,
-                tooltip: l10n.moreTooltip,
-                onPressed: () => unawaited(_openMoreSheet()),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: <Widget>[
+                      _toolButton(
+                        icon: AppIcons.rows,
+                        tooltip: l10n.episodesTooltip,
+                        onPressed: () => unawaited(_openEpisodesSheet()),
+                      ),
+                      _toolButton(
+                        icon: AppIcons.skipForward,
+                        tooltip: l10n.nextEpisode,
+                        onPressed: _nextEpisode() == null
+                            ? null
+                            : () => unawaited(_switchEpisode(_nextEpisode()!)),
+                      ),
+                      _toolButton(
+                        icon: AppIcons.gauge,
+                        tooltip: l10n.speedTitle,
+                        label: _speedLabel(_speed),
+                        onPressed: () => unawaited(_openSettingsSheet()),
+                      ),
+                      _toolButton(
+                        icon: AppIcons.crop,
+                        tooltip: l10n.aspectTooltip,
+                        label: _fitLabel(l10n, _fit),
+                        onPressed: _cycleFit,
+                      ),
+                      _toolButton(
+                        icon: AppIcons.lockSimple,
+                        tooltip: _rotationLocked
+                            ? l10n.rotationLockOff
+                            : l10n.rotationLockOn,
+                        active: _rotationLocked,
+                        onPressed: () => _setRotationLock(!_rotationLocked),
+                      ),
+                      _toolButton(
+                        icon: AppIcons.camera,
+                        tooltip: l10n.screenshotTooltip,
+                        onPressed: () => unawaited(_takeScreenshot()),
+                      ),
+                      _toolButton(
+                        icon: AppIcons.dotsThreeVertical,
+                        tooltip: l10n.moreTooltip,
+                        onPressed: () => unawaited(_openMoreSheet()),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
         ],
       ),
-    );
-  }
-
-  /// The quality in use, one tap away from the quality list.
-  Widget _qualityButton(AppLocalizations l10n) {
-    final int rank = _currentStream?.qualityRank ?? 0;
-    final String label = _prefs.autoQuality || rank <= 0
-        ? l10n.qualityAuto
-        : qualityLabel(rank);
-    return _toolButton(
-      icon: AppIcons.television,
-      tooltip: l10n.qualityTitle,
-      label: label,
-      onPressed: () => unawaited(_openSettingsSheet()),
     );
   }
 
@@ -3611,22 +3444,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           onIdle: () => unawaited(_onDownloadTap(null)),
           onTap: () => unawaited(_onDownloadTap(item)),
           onRetry: () => unawaited(_onDownloadTap(item)),
-          onLongPress: () {
-            final Episode? episode = _currentEpisode;
-            final AnimeSummary? anime = _summary;
-            if (episode == null || anime == null) return;
-            unawaited(
-              downloadEpisodeOptions(
-                context: context,
-                ref: ref,
-                anime: anime,
-                episodeRef: episode.ref,
-                episodeNumber: episode.number,
-                episodeTitle: episode.title,
-                duration: episode.duration,
-              ),
-            );
-          },
         ),
       ),
     );

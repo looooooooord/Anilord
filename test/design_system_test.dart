@@ -15,6 +15,7 @@ import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toastification/toastification.dart';
 
 double _contrast(Color a, Color b) {
   final double la = a.computeLuminance();
@@ -65,7 +66,7 @@ void main() {
     });
 
     test('black theme is true black and error is distinct from brand red', () {
-      expect(AppTheme.black.scaffoldBackgroundColor, AppColors.pureBlack);
+      expect(AppTheme.black.scaffoldBackgroundColor, AppColors.splashDark);
       expect(AppTheme.light.colorScheme.error, isNot(AppColors.brandRed));
       expect(AppTheme.dark.colorScheme.error, isNot(AppColors.brandRed));
       expect(AppSemanticColors.light.success, isNot(AppSemanticColors.light.error));
@@ -214,20 +215,22 @@ void main() {
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
-        _wrap(
-          Scaffold(
-            body: Builder(
-              builder: (BuildContext context) => Column(
-                children: <Widget>[
-                  TextButton(
-                    onPressed: () => AppToast.show(context, 'الأول'),
-                    child: const Text('one'),
-                  ),
-                  TextButton(
-                    onPressed: () => AppToast.show(context, 'الثاني'),
-                    child: const Text('two'),
-                  ),
-                ],
+        ToastificationWrapper(
+          child: _wrap(
+            Scaffold(
+              body: Builder(
+                builder: (BuildContext context) => Column(
+                  children: <Widget>[
+                    TextButton(
+                      onPressed: () => AppToast.show(context, 'الأول'),
+                      child: const Text('one'),
+                    ),
+                    TextButton(
+                      onPressed: () => AppToast.show(context, 'الثاني'),
+                      child: const Text('two'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

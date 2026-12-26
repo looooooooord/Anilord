@@ -15,15 +15,16 @@ class PermissionSheet extends StatefulWidget {
 
   final List<PermissionStep> steps;
 
-  /// Shows the walk when at least one permission is still missing. It is
-  /// opened by the user — from the first run or from Settings — and never by
-  /// the app on its own when a tab opens.
-  static Future<void> show(BuildContext context) async {
+  /// Shows the walk when at least one permission is still missing. It is shown
+  /// once per session and never blocks the app.
+  static Future<void> showIfNeeded(BuildContext context) async {
+    if (_shownThisSession) return;
     const AppPermissions permissions = AppPermissions();
     final List<PermissionStep> pending = <PermissionStep>[];
     for (final PermissionStep step in kPermissionSteps) {
       if (!await permissions.isGranted(step.permission)) pending.add(step);
     }
+    _shownThisSession = true;
     if (pending.isEmpty || !context.mounted) return;
     await AppSheets.centered<void>(
       context,
@@ -31,6 +32,8 @@ class PermissionSheet extends StatefulWidget {
       builder: (BuildContext sheetContext) => PermissionSheet(steps: pending),
     );
   }
+
+  static bool _shownThisSession = false;
 
   @override
   State<PermissionSheet> createState() => _PermissionSheetState();
@@ -120,8 +123,7 @@ class _PermissionSheetState extends State<PermissionSheet> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool opensSettings =
         _step.permission == AppPermission.background ||
-        _step.permission == AppPermission.battery ||
-        _step.permission == AppPermission.microphone;
+        _step.permission == AppPermission.battery;
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -264,7 +266,6 @@ class _PermissionSheetState extends State<PermissionSheet> {
     AppPermission.storage => AppIcons.hardDrives,
     AppPermission.background => AppIcons.arrowsClockwise,
     AppPermission.battery => AppIcons.batteryCharging,
-    AppPermission.microphone => AppIcons.microphone,
   };
 
   String _title(AppLocalizations l10n) => switch (_step.permission) {
@@ -272,7 +273,6 @@ class _PermissionSheetState extends State<PermissionSheet> {
     AppPermission.storage => l10n.permissionStorageTitle,
     AppPermission.background => l10n.permissionBackgroundTitle,
     AppPermission.battery => l10n.permissionBatteryTitle,
-    AppPermission.microphone => l10n.permissionMicrophoneTitle,
   };
 
   String _body(AppLocalizations l10n) => switch (_step.permission) {
@@ -280,7 +280,6 @@ class _PermissionSheetState extends State<PermissionSheet> {
     AppPermission.storage => l10n.permissionStorageBody,
     AppPermission.background => l10n.permissionBackgroundBody,
     AppPermission.battery => l10n.permissionBatteryBody,
-    AppPermission.microphone => l10n.permissionMicrophoneBody,
   };
 }
 

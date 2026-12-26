@@ -66,7 +66,7 @@ class SyncState {
   final DateTime? lastSyncedAt;
   final int pendingChanges;
 
-  /// A short technical marker; the UI never shows it raw.
+  /// A short technical marker for diagnostics; the UI never shows it raw.
   final String? message;
 
   SyncState copyWith({

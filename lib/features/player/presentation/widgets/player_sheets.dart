@@ -200,16 +200,16 @@ Future<void> showPlayerSettingsSheet(
                         selected: s.autoQuality,
                         onTap: () => actions.onToggleAutoQuality(!s.autoQuality),
                       ),
-                      // The real heights stay visible in auto mode too, so a
-                      // manual pick is always one tap away.
-                      for (final int height in s.qualityHeights)
-                        _ChoiceChip(
-                          label: qualityLabel(height).isEmpty
-                              ? l10n.qualityAuto
-                              : qualityLabel(height),
-                          selected: !s.autoQuality && height == s.selectedHeight,
-                          onTap: () => actions.onSelectQuality(height),
-                        ),
+                      if (!s.autoQuality) ...<Widget>[
+                        for (final int height in s.qualityHeights)
+                          _ChoiceChip(
+                            label: qualityLabel(height).isEmpty
+                                ? l10n.qualityAuto
+                                : qualityLabel(height),
+                            selected: height == s.selectedHeight,
+                            onTap: () => actions.onSelectQuality(height),
+                          ),
+                      ],
                     ],
                   ),
                 ],
@@ -1026,8 +1026,8 @@ class _ServerQualityRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.xxs),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 72),
+            SizedBox(
+              width: 36,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[

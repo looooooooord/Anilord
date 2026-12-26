@@ -36,13 +36,6 @@ class _FakeAuthRepository implements AuthRepository {
     return refreshResult;
   }
 
-  String? languageCode;
-
-  @override
-  void setLanguageCode(String languageCode) {
-    this.languageCode = languageCode;
-  }
-
   @override
   Future<void> clearLocalCaches() async {}
 

@@ -1,3 +1,4 @@
+import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
@@ -27,6 +28,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 AnimeRepository buildAnimeRepository({
   SourceConfig config = SourceConfig.bundled,
   ContentGate Function()? gate,
+  void Function(String sourceId, bool ok, int items)? onFeedSource,
 }) {
   final extraction = VideoExtraction(SourceHttp.mediaClient());
   final firestore = FirestoreClient(SourceHttp.jsonClient());
@@ -59,6 +61,7 @@ AnimeRepository buildAnimeRepository({
   return AnimeRepository(
     sources: List<AnimeSource>.unmodifiable(sources),
     gate: gate,
+    onFeedSource: onFeedSource,
   );
 }
 
@@ -90,19 +93,41 @@ class LatestFeedController extends AsyncNotifier<PagedResult<LatestEpisode>> {
   bool _busy = false;
 
   @override
-  Future<PagedResult<LatestEpisode>> build() =>
-      ref.read(animeRepositoryProvider).latestEpisodes();
+  Future<PagedResult<LatestEpisode>> build() async {
+    final DiagnosticsSpan span = DiagnosticsLog.instance.startSpan(
+      'latest',
+      'load',
+    );
+    try {
+      final PagedResult<LatestEpisode> result = await ref
+          .read(animeRepositoryProvider)
+          .latestEpisodes();
+      DiagnosticsLog.instance.event('latest', 'loaded=${result.items.length}');
+      return result;
+    } finally {
+      span.stop();
+    }
+  }
 
   Future<void> loadMore() async {
     final current = state.asData?.value;
     if (_busy || current == null || !current.hasNextPage) return;
     _busy = true;
+    final DiagnosticsSpan span = DiagnosticsLog.instance.startSpan(
+      'latest',
+      'more',
+    );
     try {
       final repository = ref.read(animeRepositoryProvider);
       state = AsyncData(await repository.nextLatestEpisodes());
+      DiagnosticsLog.instance.event(
+        'latest',
+        'update=${state.asData?.value.items.length ?? 0}',
+      );
     } on AnimeFailure catch (failure, stackTrace) {
       state = AsyncError(failure, stackTrace);
     } finally {
+      span.stop();
       _busy = false;
     }
   }
