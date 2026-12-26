@@ -57,6 +57,11 @@ class AuthController extends AsyncNotifier<AppUser?> {
   int _profileRetryAttempt = 0;
   bool _profileRetryInFlight = false;
 
+  /// Kept locally until the backend is ready: the first frame sets the
+  /// language before Firebase starts, so this must never touch the repository.
+  String _languageCode = 'ar';
+  AuthRepository? _readyRepository;
+
   @override
   Future<AppUser?> build() async {
     final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
@@ -69,6 +74,8 @@ class AuthController extends AsyncNotifier<AppUser?> {
       wipe: ref.watch(firestorePendingWipeProvider),
     );
     final AuthRepository repository = ref.watch(authRepositoryProvider);
+    _readyRepository = repository;
+    repository.setLanguageCode(_languageCode);
     final Completer<AppUser?> first = Completer<AppUser?>();
     late final StreamSubscription<AppUser?> subscription;
     subscription = repository.authStateChanges().listen(
@@ -248,9 +255,13 @@ class AuthController extends AsyncNotifier<AppUser?> {
     return user;
   }
 
-  /// Sets the language of verification and reset emails.
-  void setLanguageCode(String languageCode) =>
-      _repository.setLanguageCode(languageCode);
+  /// Sets the language of verification and reset emails. Stored locally and
+  /// applied as soon as the backend repository exists, so calling it before
+  /// Firebase is initialized can never fail.
+  void setLanguageCode(String languageCode) {
+    _languageCode = languageCode;
+    _readyRepository?.setLanguageCode(languageCode);
+  }
 
   Future<void> sendEmailVerification() => _repository.sendEmailVerification();
 

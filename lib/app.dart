@@ -122,61 +122,6 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
     ref
         .read(authControllerProvider.notifier)
         .setLanguageCode(ref.read(localeControllerProvider).languageCode);
-    ref.listen<Locale>(localeControllerProvider, (
-      Locale? previous,
-      Locale next,
-    ) {
-      ref
-          .read(authControllerProvider.notifier)
-          .setLanguageCode(next.languageCode);
-    });
-    ref.listen<AsyncValue<AppUser?>>(authControllerProvider, (
-      AsyncValue<AppUser?>? previous,
-      AsyncValue<AppUser?> next,
-    ) {
-      final AppUser? user = next.asData?.value;
-      if (user == null || user.isGuest) {
-        if (_syncedUserId != null) {
-          _syncedUserId = null;
-          _syncedMode = null;
-          _verifiedSynced = false;
-          unawaited(ref.read(syncServiceProvider).detach());
-          unawaited(SyncScheduler.apply(SyncMode.off));
-        }
-        return;
-      }
-      final SyncMode mode = SyncModeX.fromName(
-        ref.read(sharedPreferencesProvider).getString(SyncModeX.preferenceKey),
-      );
-      if (_syncedUserId == user.id && _syncedMode == mode) {
-        // The account data only becomes readable after the address is
-        // verified, so a fresh sign-in on a new device pulls the library at
-        // that moment instead of waiting for the next start.
-        if (user.emailVerified && !_verifiedSynced) {
-          _verifiedSynced = true;
-          unawaited(
-            ref
-                .read(syncServiceProvider)
-                .attach(user.id, enabled: true, mode: mode, verified: true),
-          );
-        }
-        return;
-      }
-      _syncedUserId = user.id;
-      _syncedMode = mode;
-      _verifiedSynced = user.emailVerified;
-      unawaited(
-        ref
-            .read(syncServiceProvider)
-            .attach(
-              user.id,
-              enabled: true,
-              mode: mode,
-              verified: user.emailVerified,
-            ),
-      );
-      unawaited(SyncScheduler.apply(mode));
-    });
     notificationIntent.addListener(_openNotification);
     downloadNotificationIntent.addListener(_applyDownloadIntent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -244,6 +189,63 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
     final bool amoled = ref.watch(amoledModeProvider);
     final AppSettings settings = ref.watch(appSettingsProvider);
     final bool offline = ref.watch(offlineProvider);
+
+    // Verification and reset emails follow the app language.
+    ref.listen<Locale>(localeControllerProvider, (
+      Locale? previous,
+      Locale next,
+    ) {
+      ref
+          .read(authControllerProvider.notifier)
+          .setLanguageCode(next.languageCode);
+    });
+    ref.listen<AsyncValue<AppUser?>>(authControllerProvider, (
+      AsyncValue<AppUser?>? previous,
+      AsyncValue<AppUser?> next,
+    ) {
+      final AppUser? user = next.asData?.value;
+      if (user == null || user.isGuest) {
+        if (_syncedUserId != null) {
+          _syncedUserId = null;
+          _syncedMode = null;
+          _verifiedSynced = false;
+          unawaited(ref.read(syncServiceProvider).detach());
+          unawaited(SyncScheduler.apply(SyncMode.off));
+        }
+        return;
+      }
+      final SyncMode mode = SyncModeX.fromName(
+        ref.read(sharedPreferencesProvider).getString(SyncModeX.preferenceKey),
+      );
+      if (_syncedUserId == user.id && _syncedMode == mode) {
+        // The account data only becomes readable after the address is
+        // verified, so a fresh sign-in on a new device pulls the library at
+        // that moment instead of waiting for the next start.
+        if (user.emailVerified && !_verifiedSynced) {
+          _verifiedSynced = true;
+          unawaited(
+            ref
+                .read(syncServiceProvider)
+                .attach(user.id, enabled: true, mode: mode, verified: true),
+          );
+        }
+        return;
+      }
+      _syncedUserId = user.id;
+      _syncedMode = mode;
+      _verifiedSynced = user.emailVerified;
+      unawaited(
+        ref
+            .read(syncServiceProvider)
+            .attach(
+              user.id,
+              enabled: true,
+              mode: mode,
+              verified: user.emailVerified,
+            ),
+      );
+      unawaited(SyncScheduler.apply(mode));
+    });
 
     // A language switch is a soft sequence on the live tree: fade out, apply
     // the locale and its direction, fade in. State, scroll offsets and the

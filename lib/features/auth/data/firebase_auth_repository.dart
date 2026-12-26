@@ -21,7 +21,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository();
 
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  /// Resolved on first use, never in the constructor: the repository may be
+  /// created before `Firebase.initializeApp()` finishes, and the first frame
+  /// must not depend on Firebase.
+  FirebaseAuth get _auth => FirebaseAuth.instance;
 
   /// Replaced after a cache wipe, so the next read starts a fresh instance
   /// that cannot serve the previous account's documents.
