@@ -5,6 +5,7 @@ import 'package:anilord/core/constants/storage_keys.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/startup/entry_startup.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
@@ -42,15 +43,15 @@ class _EntryShellState extends ConsumerState<EntryShell>
 
   EntryStartupMachine? _machine;
   bool _leaving = false;
+  int _exitAttempts = 0;
+  Timer? _exitWatchdog;
 
   @override
   void initState() {
     super.initState();
     if (widget.location == AppRoutes.entry) {
-      _machine = EntryStartupMachine(
-        onGlide: _startGlide,
-        onExit: _leaveEntry,
-      )..start();
+      _machine = EntryStartupMachine(onGlide: _startGlide, onExit: _leaveEntry)
+        ..start();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final EntryStartupMachine? machine = _machine;
         if (!mounted || machine == null) return;
@@ -62,11 +63,14 @@ class _EntryShellState extends ConsumerState<EntryShell>
   @override
   void didUpdateWidget(covariant EntryShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.location != AppRoutes.entry &&
-        oldWidget.location == AppRoutes.entry &&
-        !_glide.isAnimating &&
-        _glide.value < 1) {
-      _glide.value = 1;
+    if (widget.location != AppRoutes.entry) {
+      _exitWatchdog?.cancel();
+      _exitWatchdog = null;
+      if (oldWidget.location == AppRoutes.entry &&
+          !_glide.isAnimating &&
+          _glide.value < 1) {
+        _glide.value = 1;
+      }
     }
   }
 
@@ -92,7 +96,64 @@ class _EntryShellState extends ConsumerState<EntryShell>
   void _leaveEntry() {
     if (_leaving || !mounted) return;
     _leaving = true;
-    context.go(_decideRoute());
+    _exitAttempts = 0;
+    _go(_safeDecision());
+  }
+
+  /// Navigates to [target] and watches the route for a short moment. If the
+  /// router is still on the entry stage after that, it retries with the local
+  /// fallback destination, so a bad read can never pin the splash on screen.
+  void _go(String target) {
+    if (!mounted) return;
+    try {
+      context.go(target);
+    } on Object catch (error, stack) {
+      logError('entry', error, stack);
+      _scheduleExitCheck();
+      return;
+    }
+    _scheduleExitCheck();
+  }
+
+  void _scheduleExitCheck() {
+    _exitWatchdog?.cancel();
+    if (!mounted) return;
+    _exitWatchdog = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+      final String path = GoRouter.of(context)
+          .routerDelegate
+          .currentConfiguration
+          .uri
+          .path;
+      if (path != AppRoutes.entry) return;
+      if (_exitAttempts >= 3) return;
+      _exitAttempts++;
+      _go(_exitAttempts >= 2 ? _fallbackRoute() : _safeDecision());
+    });
+  }
+
+  /// The route decision must never throw and must never return the entry
+  /// stage itself. Any failure falls back to a defined local destination.
+  String _safeDecision() {
+    try {
+      final String target = _decideRoute();
+      if (target == AppRoutes.entry || target.isEmpty) return _fallbackRoute();
+      return target;
+    } on Object catch (error, stack) {
+      logError('entry', error, stack);
+      return _fallbackRoute();
+    }
+  }
+
+  String _fallbackRoute() {
+    try {
+      final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+      return (preferences.getBool(StorageKeys.setupDone) ?? false)
+          ? AppRoutes.signIn
+          : AppRoutes.setup;
+    } on Object {
+      return AppRoutes.signIn;
+    }
   }
 
   /// Reads only local state: saved preferences, the notification intent and
@@ -123,6 +184,8 @@ class _EntryShellState extends ConsumerState<EntryShell>
 
   @override
   void dispose() {
+    _exitWatchdog?.cancel();
+    _exitWatchdog = null;
     _machine?.dispose();
     _glide.dispose();
     super.dispose();
@@ -138,15 +201,9 @@ class _EntryShellState extends ConsumerState<EntryShell>
       backgroundColor: AppEntryColors.forBrightness(theme.brightness),
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final Size stage = Size(
-            constraints.maxWidth,
-            constraints.maxHeight,
-          );
+          final Size stage = Size(constraints.maxWidth, constraints.maxHeight);
           final Rect splash = EntryLogoGeometry.splashRect(stage);
-          final Rect header = EntryLogoGeometry.headerRect(
-            stage,
-            padding.top,
-          );
+          final Rect header = EntryLogoGeometry.headerRect(stage, padding.top);
           final double contentTop = EntryLogoGeometry.contentTop(
             stage,
             padding.top,
@@ -169,11 +226,7 @@ class _EntryShellState extends ConsumerState<EntryShell>
                   final Rect rect = EntryLogoGeometry.lerp(splash, header, t);
                   return Positioned.fromRect(
                     rect: rect,
-                    child: EntryLogo(
-                      key: entryLogoKey,
-                      image: logo,
-                      alpha: 1,
-                    ),
+                    child: EntryLogo(key: entryLogoKey, image: logo, alpha: 1),
                   );
                 },
               ),

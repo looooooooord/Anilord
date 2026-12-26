@@ -73,12 +73,11 @@ Future<void> main() async {
   final FirstFrameDeferral deferral = FirstFrameDeferral(
     allowFrame: binding.allowFirstFrame,
   );
-  deferral.hold(const Duration(milliseconds: 900));
+  // Unconditional release: even if everything below throws or hangs, the
+  // first frame is allowed within 1.5 s (the local reads above are bounded to
+  // 0.9 s, so normally the release happens right after runApp).
+  deferral.hold(const Duration(milliseconds: 1500));
   final StartupGuard startup = StartupGuard();
-  // Only local state needed for the first frame: saved preferences, the two
-  // small boxes the first screen reads and the decoded logo. Everything else
-  // starts after the first frame, staggered.
-  final Future<ui.Image?> logoFuture = loadEntryLogo();
   final AppBootstrap bootstrap = AppBootstrap(
     guard: startup,
     loadPreferences: _loadPreferences,
@@ -86,15 +85,28 @@ Future<void> main() async {
     preferencesTimeout: const Duration(milliseconds: 700),
     storageTimeout: const Duration(milliseconds: 900),
   );
-  final StartupResult result = await bootstrap.prepareFirstFrame();
-  final ui.Image? logo = await logoFuture;
-  deferral.ready();
-  final SharedPreferences? preferences = result.preferences;
+  // Only local state needed for the first frame: saved preferences, the two
+  // small boxes the first screen reads and the decoded logo. Everything else
+  // starts after the first frame, staggered. Any failure still paints a frame.
+  SharedPreferences? preferences;
+  ui.Image? logo;
+  try {
+    final Future<ui.Image?> logoFuture = loadEntryLogo();
+    final StartupResult result = await bootstrap.prepareFirstFrame();
+    preferences = result.preferences;
+    logo = await logoFuture;
+  } on Object catch (error, stack) {
+    logError('startup', error, stack);
+  }
   if (preferences == null) {
     // No preference store at all: paint the fallback rather than crashing.
+    // runApp is called before the first frame is released, so the warm-up
+    // frame already contains the widget tree.
     runApp(const AppErrorFallback());
+    deferral.ready();
     return;
   }
+  final SharedPreferences readyPreferences = preferences;
 
   // The saved theme, accent and language are read synchronously by the
   // controllers from this store, so the very first MaterialApp already uses
@@ -103,23 +115,43 @@ Future<void> main() async {
   // provider is read at the moment the stage leaves the splash state. The
   // pending Firestore wipe still runs before any Firestore access.
   final Completer<void> animationGate = Completer<void>();
+  // Independent bound on the backend gate, so auth can never wait forever on
+  // a missing post-frame callback.
+  Timer(const Duration(milliseconds: 2500), () {
+    if (!animationGate.isCompleted) animationGate.complete();
+  });
   final BackendBootstrap backend = BackendBootstrap(() async {
     await animationGate.future;
     await _initializeBackend(startup);
   });
   final ProviderContainer container = ProviderContainer(
     overrides: [
-      sharedPreferencesProvider.overrideWithValue(preferences),
+      sharedPreferencesProvider.overrideWithValue(readyPreferences),
       backendBootstrapperProvider.overrideWithValue(backend),
       entryLogoImageProvider.overrideWithValue(logo),
     ],
   );
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const AnilordApp(),
-    ),
-  );
+  // runApp queued the root attach before the first warm-up frame; release the
+  // first frame now so that frame already contains the widget tree. Release in
+  // a finally block so a throwing runApp still allows the fallback frame.
+  bool started = false;
+  try {
+    runApp(
+      UncontrolledProviderScope(
+        container: container,
+        child: const AnilordApp(),
+      ),
+    );
+    started = true;
+  } on Object catch (error, stack) {
+    logError('startup', error, stack);
+  } finally {
+    deferral.ready();
+  }
+  if (!started) {
+    runApp(const AppErrorFallback());
+    return;
+  }
 
   // Nothing below is needed for the first frame. Every step is deferred with a
   // small stagger and guarded, so it never competes with the entry stage.
@@ -127,17 +159,16 @@ Future<void> main() async {
     Timer(const Duration(milliseconds: 700), () {
       if (!animationGate.isCompleted) animationGate.complete();
     });
-    CoverPlaceholderDetector.instance.bind(preferences);
+    CoverPlaceholderDetector.instance.bind(readyPreferences);
     unawaited(_configureSystemChrome());
     unawaited(
       runRemovedSourceCleanup(
-        preferences: preferences,
-        purgeCache: (String sourceId) => container
-            .read(animeRepositoryProvider)
-            .purgeSourceCache(sourceId),
+        preferences: readyPreferences,
+        purgeCache: (String sourceId) =>
+            container.read(animeRepositoryProvider).purgeSourceCache(sourceId),
       ),
     );
-    unawaited(_afterFirstFrame(preferences, startup, container));
+    unawaited(_afterFirstFrame(readyPreferences, startup, container));
   });
 }
 
@@ -157,7 +188,6 @@ Future<SharedPreferences?> _loadPreferences() async {
   }
 }
 
-
 /// Only Hive and the two boxes the first screen reads: library entries and
 /// watch progress. The downloads, lists and watch-stats boxes open later or on
 /// demand.
@@ -174,14 +204,10 @@ Future<void> _configureSystemChrome() async {
 }
 
 Future<void> _initializeBackend(StartupGuard startup) async {
-  final Object? firebase = await startup.step<Object?>(
-    'firebase',
-    () async {
-      await Firebase.initializeApp();
-      return true;
-    },
-    timeout: const Duration(seconds: 6),
-  );
+  final Object? firebase = await startup.step<Object?>('firebase', () async {
+    await Firebase.initializeApp();
+    return true;
+  }, timeout: const Duration(seconds: 6));
   _crashlyticsReady = firebase != null;
 }
 
@@ -218,9 +244,8 @@ Future<void> _afterFirstFrame(
       name: 'nativeNightMode',
       delay: const Duration(milliseconds: 700),
       run: () async => syncNativeNightMode(
-        AppThemeModeX.fromName(
-          preferences.getString(StorageKeys.themeMode),
-        ).name,
+        AppThemeModeX.fromName(preferences.getString(StorageKeys.themeMode))
+            .name,
       ),
       timeout: const Duration(milliseconds: 1200),
     ),
@@ -268,7 +293,6 @@ Future<void> _afterFirstFrame(
 }
 
 Future<void> _initMediaKit() async => MediaKit.ensureInitialized();
-
 
 /// Prepares the channels in the app language, keeps the periodic check in
 /// step with the switches, and delivers anything the quiet hours held back.

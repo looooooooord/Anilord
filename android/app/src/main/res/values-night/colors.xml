@@ -3,4 +3,6 @@
     <!-- The dark theme's canvas, so the native splash, the Flutter splash and
          the first screen are one colour. -->
     <color name="splash_background">#121011</color>
+    <!-- The dark window background after launch: solid colour, no logo. -->
+    <color name="page_background">#121011</color>
 </resources>

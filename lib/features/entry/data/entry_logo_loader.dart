@@ -15,19 +15,21 @@ const String entryLogoAsset = 'assets/branding/logo_mark.png';
 Future<ui.Image?> loadEntryLogo({
   Duration timeout = const Duration(milliseconds: 650),
   int targetSize = 512,
-}) async {
+}) {
+  // One deadline for the whole load (asset, codec and frame), so the first
+  // frame can never wait longer than [timeout] for the mark.
+  return _decodeEntryLogo(targetSize).timeout(timeout, onTimeout: () => null);
+}
+
+Future<ui.Image?> _decodeEntryLogo(int targetSize) async {
   try {
-    final ByteData data = await rootBundle
-        .load(entryLogoAsset)
-        .timeout(timeout);
-    final ui.Codec codec = await ui
-        .instantiateImageCodec(
-          data.buffer.asUint8List(),
-          targetWidth: targetSize,
-          targetHeight: targetSize,
-        )
-        .timeout(timeout);
-    final ui.FrameInfo frame = await codec.getNextFrame().timeout(timeout);
+    final ByteData data = await rootBundle.load(entryLogoAsset);
+    final ui.Codec codec = await ui.instantiateImageCodec(
+      data.buffer.asUint8List(),
+      targetWidth: targetSize,
+      targetHeight: targetSize,
+    );
+    final ui.FrameInfo frame = await codec.getNextFrame();
     return frame.image;
   } on Object {
     return null;

@@ -84,15 +84,13 @@ abstract final class AppPageTransitions {
             // The step being left fades out first: both pages are transparent
             // over the shared stage, so without this the old fields would sit
             // under the new ones and the two would read as overlapping text.
-            final Animation<double> outgoing = Tween<double>(
-              begin: 1,
-              end: 0,
-            ).animate(
-              CurvedAnimation(
-                parent: secondaryAnimation,
-                curve: const Interval(0, 0.5, curve: Curves.easeOut),
-              ),
-            );
+            final Animation<double> outgoing = Tween<double>(begin: 1, end: 0)
+                .animate(
+                  CurvedAnimation(
+                    parent: secondaryAnimation,
+                    curve: const Interval(0, 0.5, curve: Curves.easeOut),
+                  ),
+                );
             final Animation<double> incoming = CurvedAnimation(
               parent: animation,
               curve: const Interval(0.5, 1, curve: Curves.easeOut),
@@ -144,16 +142,18 @@ abstract final class AppPageTransitions {
               curve: const Interval(0.15, 1, curve: Curves.easeOutCubic),
               reverseCurve: const Interval(0, 0.75, curve: Curves.easeInCubic),
             );
-            final Animation<double> scale = Tween<double>(
-              begin: 0.94,
-              end: 1,
-            ).animate(
-              CurvedAnimation(
-                parent: animation,
-                curve: const Interval(0.1, 1, curve: Curves.easeOutCubic),
-                reverseCurve: const Interval(0, 0.8, curve: Curves.easeInCubic),
-              ),
-            );
+            final Animation<double> scale = Tween<double>(begin: 0.94, end: 1)
+                .animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: const Interval(0.1, 1, curve: Curves.easeOutCubic),
+                    reverseCurve: const Interval(
+                      0,
+                      0.8,
+                      curve: Curves.easeInCubic,
+                    ),
+                  ),
+                );
             return Stack(
               fit: StackFit.expand,
               children: <Widget>[
@@ -168,33 +168,14 @@ abstract final class AppPageTransitions {
     );
   }
 
-  /// The splash hand-off: the same standard motion so the first screen appears
-  /// with the app's one transition language.
+  /// The splash hand-off. The app shell REPLACES the entry stage instead of
+  /// fading over it: a fade from transparent would keep the splash logo
+  /// visible behind the first screen. The entry stage already plays its own
+  /// short glide, so the shell appears directly as the replacement.
   static Page<void> entrance({
     required GoRouterState state,
     required Widget child,
   }) {
-    return CustomTransitionPage<void>(
-      key: state.pageKey,
-      transitionDuration: standard,
-      reverseTransitionDuration: standard,
-      child: child,
-      transitionsBuilder:
-          (
-            BuildContext context,
-            Animation<double> animation,
-            Animation<double> secondaryAnimation,
-            Widget child,
-          ) {
-            if (_reduceMotion(context)) return child;
-            return FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: AppCurves.standard,
-              ),
-              child: child,
-            );
-          },
-    );
+    return NoTransitionPage<void>(key: state.pageKey, child: child);
   }
 }

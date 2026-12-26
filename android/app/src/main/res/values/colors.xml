@@ -8,4 +8,7 @@
     <!-- The same canvas the app paints: no white flash into an off-white
          page, and the splash, first run and sign-in share one surface. -->
     <color name="splash_background">#F6F6F7</color>
+    <!-- The solid window background after launch. It matches the page canvas
+         and never contains the logo. -->
+    <color name="page_background">#F6F6F7</color>
 </resources>

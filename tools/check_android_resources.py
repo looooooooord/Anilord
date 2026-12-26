@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Fails when the native splash/launch resources can flash the wrong colour.
+"""Fails when the native splash/window resources can keep a logo or wrong colour.
 
-The launch window is drawn by Android before Flutter exists, so every launch
-resource must define its background in both the light and the dark qualifier.
-A missing qualifier, a black default, or a launch theme that names no
-post-splash theme shows a black or white flash.
+Rules checked here:
 
-Checked:
-  * `splash_background` exists in values and values-night and matches the Dart
-    entry tokens (AppEntryColors.light / AppEntryColors.dark) exactly;
-  * every launch background drawable exists for light, night, v21 and
-    night-v21;
-  * LaunchTheme and NormalTheme define `windowBackground` in values and
-    values-night;
-  * the v31 launch themes define the splash background, the animated icon and
-    a post-splash theme in both qualifiers;
-  * no launch theme in the light qualifier uses a dark parent or a black
-    background.
+* `splash_background` and `page_background` exist in values and values-night
+  and match the Dart entry tokens (AppEntryColors.light / .dark) exactly;
+* every window background is a plain solid colour, never a drawable with a
+  logo, for LaunchTheme and NormalTheme in values, values-night, values-v31
+  and values-night-v31;
+* the launch background XML exists in the four qualifiers and holds no bitmap;
+* the Android 12+ launch themes define the splash background, the animated
+  icon and a transparent icon background in both qualifiers;
+* the splash icon exists for light and night at every density;
+* no core-splashscreen keep-on-screen condition or exit listener is present;
+  if installSplashScreen() is ever added it must run before super.onCreate and
+  a post-splash theme must be declared;
+* MainActivity has a native timeout that releases the launch theme without
+  Dart, cancelled by Flutter's first frame.
 """
 
 from __future__ import annotations
@@ -27,6 +27,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / "android" / "app" / "src" / "main" / "res"
+KOTLIN = ROOT / "android" / "app" / "src" / "main" / "kotlin"
+GRADLE = ROOT / "android" / "app" / "build.gradle.kts"
 
 
 def read(relative: str) -> str:
@@ -40,6 +42,13 @@ def style_body(source: str, name: str) -> str | None:
     match = re.search(
         rf'<style\s+name="{name}"[^>]*>(.*?)</style>', source, re.S
     )
+    if not match:
+        return None
+    return re.sub(r"<!--.*?-->", "", match.group(1), flags=re.S)
+
+
+def item_value(body: str, tag: str) -> str | None:
+    match = re.search(rf'<item\s+name="{tag}">\s*([^<]+?)\s*</item>', body)
     return match.group(1) if match else None
 
 
@@ -67,12 +76,21 @@ def main() -> int:
     dark_token = token_hex("dark")
     if light_token is None or dark_token is None:
         failures.append("app_tokens.dart: AppEntryColors light/dark tokens are missing")
-    if 'name="splash_background"' not in light_colors:
-        failures.append("values/colors.xml: splash_background is missing")
-    if 'name="splash_background"' not in night_colors:
-        failures.append("values-night/colors.xml: splash_background is missing")
+    if light_token is not None and light_token != "F6F6F7":
+        failures.append(f"app_tokens.dart: light entry token changed to #{light_token}")
+    if dark_token is not None and dark_token != "121011":
+        failures.append(f"app_tokens.dart: dark entry token changed to #{dark_token}")
+
+    for name in ("splash_background", "page_background"):
+        if f'name="{name}"' not in light_colors:
+            failures.append(f"values/colors.xml: {name} is missing")
+        if f'name="{name}"' not in night_colors:
+            failures.append(f"values-night/colors.xml: {name} is missing")
+
     light_value = color_hex(light_colors, "splash_background")
     night_value = color_hex(night_colors, "splash_background")
+    light_page = color_hex(light_colors, "page_background")
+    night_page = color_hex(night_colors, "page_background")
     if light_token is not None and light_value != light_token:
         failures.append(
             f"values/colors.xml: splash_background #{light_value} does not match Dart token #{light_token}"
@@ -81,21 +99,61 @@ def main() -> int:
         failures.append(
             f"values-night/colors.xml: splash_background #{night_value} does not match Dart token #{dark_token}"
         )
-    if light_value == "000000":
-        failures.append("values/colors.xml: the light splash is black")
-    if night_value == "FFFFFF":
-        failures.append("values-night/colors.xml: the dark splash is white")
+    if light_token is not None and light_page != light_token:
+        failures.append(
+            f"values/colors.xml: page_background #{light_page} does not match Dart token #{light_token}"
+        )
+    if dark_token is not None and night_page != dark_token:
+        failures.append(
+            f"values-night/colors.xml: page_background #{night_page} does not match Dart token #{dark_token}"
+        )
+    if light_value == "000000" or light_page == "000000":
+        failures.append("values/colors.xml: the light background is black")
+    if night_value == "FFFFFF" or night_page == "FFFFFF":
+        failures.append("values-night/colors.xml: the dark background is white")
 
-    for drawable in (
+    def resolve_background(value: str | None, night: bool) -> str | None:
+        if value is None:
+            return None
+        color = re.fullmatch(r"@color/([A-Za-z0-9_]+)", value)
+        if color:
+            source = night_colors if night else light_colors
+            return color_hex(source, color.group(1))
+        direct = re.fullmatch(r"#([0-9A-Fa-f]{6})", value)
+        if direct:
+            return direct.group(1).upper()
+        return None
+
+    for qualifier in (
         "drawable/launch_background.xml",
         "drawable-night/launch_background.xml",
         "drawable-v21/launch_background.xml",
         "drawable-night-v21/launch_background.xml",
     ):
-        if not (RES / drawable).exists():
-            failures.append(f"{drawable}: missing launch background")
+        path = RES / qualifier
+        if not path.exists():
+            failures.append(f"{qualifier}: missing launch background")
+            continue
+        source = path.read_text(encoding="utf-8")
+        if "<bitmap" in source or "@drawable" in source:
+            failures.append(
+                f"{qualifier}: launch background must be a solid colour, not a bitmap/logo"
+            )
+        if "@color/splash_background" not in source:
+            failures.append(f"{qualifier}: launch background must use @color/splash_background")
 
-    for qualifier in ("values", "values-night"):
+    for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+        for folder in (f"drawable-{density}", f"drawable-night-{density}"):
+            icon = RES / folder / "android12splash.png"
+            if not icon.exists():
+                failures.append(f"{folder}/android12splash.png: missing splash icon")
+
+    for qualifier, night, expected_page in (
+        ("values", False, light_token),
+        ("values-night", True, dark_token),
+        ("values-v31", False, light_token),
+        ("values-night-v31", True, dark_token),
+    ):
         source = read(f"{qualifier}/styles.xml")
         if not source:
             failures.append(f"{qualifier}/styles.xml is missing")
@@ -105,45 +163,106 @@ def main() -> int:
             if body is None:
                 failures.append(f"{qualifier}/styles.xml: {name} is missing")
                 continue
-            if "android:windowBackground" not in body:
+            background = item_value(body, "android:windowBackground")
+            if background is None:
+                failures.append(f"{qualifier}/styles.xml: {name} has no windowBackground")
+                continue
+            if "@drawable" in background or "@mipmap" in background or "launch_background" in background:
                 failures.append(
-                    f"{qualifier}/styles.xml: {name} has no windowBackground"
+                    f"{qualifier}/styles.xml: {name} windowBackground uses a drawable ({background})"
                 )
+                continue
+            resolved = resolve_background(background, night)
+            if resolved is None:
+                failures.append(
+                    f"{qualifier}/styles.xml: {name} windowBackground is not a solid colour ({background})"
+                )
+                continue
+            if name == "NormalTheme" and expected_page is not None and resolved != expected_page:
+                failures.append(
+                    f"{qualifier}/styles.xml: NormalTheme windowBackground #{resolved} does not match page token #{expected_page}"
+                )
+            if name == "LaunchTheme" and resolved not in (light_token, dark_token):
+                expected = dark_token if night else light_token
+                if resolved != expected:
+                    failures.append(
+                        f"{qualifier}/styles.xml: LaunchTheme windowBackground #{resolved} does not match #{expected}"
+                    )
         launch = style_body(source, "LaunchTheme") or ""
-        if qualifier == "values" and "Theme.Black" in launch:
+        normal = style_body(source, "NormalTheme") or ""
+        launch_tag = re.search(r'<style\s+name="LaunchTheme"[^>]*>', source)
+        launch_parent = launch_tag.group(0) if launch_tag else ""
+        if qualifier == "values" and "Theme.Black" in launch_parent:
             failures.append("values/styles.xml: the light launch theme is dark")
-        if "Theme.Black" in launch and qualifier != "values-night":
-            failures.append(f"{qualifier}/styles.xml: launch theme parent is dark")
+        if qualifier == "values-night" and "Theme.Black" not in launch_parent:
+            failures.append("values-night/styles.xml: the dark launch theme is not dark")
+        if qualifier in ("values-v31", "values-night-v31"):
+            for item in (
+                "android:windowSplashScreenBackground",
+                "android:windowSplashScreenAnimatedIcon",
+                "android:windowSplashScreenIconBackgroundColor",
+            ):
+                if item not in launch:
+                    failures.append(f"{qualifier}/styles.xml: launch theme lacks {item}")
+            if "postSplashScreenTheme" in launch or "postSplashScreenTheme" in normal:
+                failures.append(
+                    f"{qualifier}/styles.xml: postSplashScreenTheme needs a library the app does not bundle"
+                )
+            if "@android:color/transparent" not in launch:
+                failures.append(
+                    f"{qualifier}/styles.xml: splash icon background must be transparent"
+                )
 
-    for qualifier in ("values-v31", "values-night-v31"):
-        source = read(f"{qualifier}/styles.xml")
-        if not source:
-            failures.append(f"{qualifier}/styles.xml is missing")
-            continue
-        launch = style_body(source, "LaunchTheme") or ""
-        # Comments mention attributes without declaring them.
-        launch = re.sub(r"<!--.*?-->", "", launch, flags=re.S)
-        for item in (
-            "android:windowSplashScreenBackground",
-            "android:windowSplashScreenAnimatedIcon",
-            "android:windowSplashScreenIconBackgroundColor",
-        ):
-            if item not in launch:
-                failures.append(f"{qualifier}/styles.xml: launch theme lacks {item}")
-        # This attribute belongs to androidx core-splashscreen, which the app
-        # does not bundle; naming it fails resource linking.
-        if "postSplashScreenTheme" in launch:
-            failures.append(
-                f"{qualifier}/styles.xml: postSplashScreenTheme needs a library "
-                "the app does not bundle"
-            )
+    # The splash library is not bundled; if that ever changes, enforce its
+    # safety rules. Any custom exit animation must always call remove().
+    gradle = GRADLE.read_text(encoding="utf-8") if GRADLE.exists() else ""
+    kotlin_sources = ""
+    for path in sorted(KOTLIN.rglob("*.kt")):
+        kotlin_sources += f"\n// {path.name}\n" + path.read_text(encoding="utf-8")
+    uses_compat = "core-splashscreen" in gradle or "installSplashScreen" in kotlin_sources
+    if "setKeepOnScreenCondition" in kotlin_sources:
+        failures.append("a keep-on-screen splash condition was added; remove it")
+    if "setOnExitAnimationListener" in kotlin_sources and "remove()" not in kotlin_sources:
+        failures.append("a custom splash exit listener must call remove()")
+    if "installSplashScreen" in kotlin_sources:
+        activity_path = KOTLIN / "com" / "anilord" / "app" / "MainActivity.kt"
+        activity = activity_path.read_text(encoding="utf-8") if activity_path.exists() else ""
+        install_at = activity.find("installSplashScreen")
+        super_at = activity.find("super.onCreate")
+        if super_at != -1 and install_at > super_at:
+            failures.append("installSplashScreen() must run before super.onCreate")
+        for qualifier in ("values-v31", "values-night-v31"):
+            source = read(f"{qualifier}/styles.xml")
+            launch = style_body(source, "LaunchTheme") or ""
+            if "postSplashScreenTheme" not in launch:
+                failures.append(
+                    f"{qualifier}/styles.xml: core-splashscreen needs postSplashScreenTheme"
+                )
+    elif uses_compat:
+        pass
+
+    activity_path = KOTLIN / "com" / "anilord" / "app" / "MainActivity.kt"
+    activity = activity_path.read_text(encoding="utf-8") if activity_path.exists() else ""
+    if not activity:
+        failures.append("MainActivity.kt is missing")
+    else:
+        for needed in ("postDelayed", "onFlutterUiDisplayed", "removeCallbacks"):
+            if needed not in activity:
+                failures.append(
+                    f"MainActivity.kt: native splash timeout is missing ({needed})"
+                )
+        if "setKeepOnScreenCondition" in activity:
+            failures.append("MainActivity.kt: keep-on-screen condition must not be used")
 
     if failures:
         print("Android resource guard failed:")
         for failure in failures:
             print("  " + failure)
         return 1
-    print("Android resource guard passed: launch colours match Dart tokens and have light and dark.")
+    print(
+        "Android resource guard passed: window backgrounds are solid and match Dart tokens; "
+        "the logo is only in the splash icon and Flutter; native timeout present."
+    )
     return 0
 
 

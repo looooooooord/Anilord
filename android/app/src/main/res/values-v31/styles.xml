@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+ draws its own splash, then hands over to NormalTheme. The
-         icon is the transparent mark with no icon background circle, at the
-         same size the Flutter splash uses. -->
+         splash uses only the system icon and a solid background; the sticky
+         window background is a plain colour with no logo. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowBackground">@color/splash_background</item>
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowFullscreen">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">false</item>
@@ -22,7 +22,7 @@
              bundle, and naming it here fails resource linking. -->
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowBackground">@color/page_background</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
