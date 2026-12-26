@@ -3,7 +3,7 @@ import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/l10n/locale_controller.dart';
 import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
-import 'package:anilord/core/theme/app_colors.dart';
+import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/theme/theme_controller.dart';
@@ -11,13 +11,15 @@ import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/core/widgets/content_kind_chooser.dart';
 import 'package:anilord/core/widgets/permission_sheet.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
+import 'package:anilord/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:anilord/features/entry/presentation/widgets/entry_step_indicator.dart';
 import 'package:anilord/features/notifications/data/notification_settings_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
-/// The four first-run pages: language, appearance, content and notifications.
+/// The four first-run pages inside the persistent entry stage: language,
+/// appearance, content and notifications. Only the content area changes.
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
 
@@ -26,41 +28,35 @@ class SetupScreen extends ConsumerStatefulWidget {
 }
 
 class _SetupScreenState extends ConsumerState<SetupScreen> {
-  final PageController _pages = PageController();
   int _index = 0;
+  int _direction = 1;
   bool _finishing = false;
 
   static const int _last = 3;
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
 
   bool get _canContinue {
     if (_index != 2) return true;
     return !ref.read(contentPreferencesProvider).isEmpty;
   }
 
+  void _goTo(int index) {
+    if (index == _index) return;
+    _direction = index > _index ? 1 : -1;
+    setState(() => _index = index);
+  }
+
   Future<void> _next() async {
     if (!_canContinue) return;
     if (_index < _last) {
-      await _pages.nextPage(
-        duration: const Duration(milliseconds: 320),
-        curve: AppCurves.standard,
-      );
+      _goTo(_index + 1);
       return;
     }
     await _finish();
   }
 
-  Future<void> _back() async {
+  void _back() {
     if (_index == 0) return;
-    await _pages.previousPage(
-      duration: const Duration(milliseconds: 320),
-      curve: AppCurves.standard,
-    );
+    _goTo(_index - 1);
   }
 
   Future<void> _finish() async {
@@ -79,84 +75,79 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    final double dx = _direction * (rtl ? -1 : 1) * AppMotion.tabShift;
 
-    return Scaffold(
-      backgroundColor: AppColors.transparent,
-      body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            const SizedBox(height: AppSpacing.lg),
-            // The same mark the splash shows, carried on the same stage: no
-            // hero and no scale flight between the two screens.
-            Image.asset(
-              'assets/branding/logo_mark.png',
-              width: 64,
-              height: 64,
-              cacheWidth: 192,
-              filterQuality: FilterQuality.high,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            SmoothPageIndicator(
-              controller: _pages,
-              count: _last + 1,
-              effect: ExpandingDotsEffect(
-                activeDotColor: scheme.primary,
-                dotColor: scheme.onSurfaceVariant.withValues(alpha: 0.24),
-                dotHeight: 5,
-                dotWidth: 5,
-                expansionFactor: 3,
-                spacing: 4,
+    return AuthScaffold(
+      showBack: _index > 0,
+      onBack: _finishing ? null : _back,
+      children: <Widget>[
+        EntryStepIndicator(
+          value: _index + 1,
+          total: _last + 1,
+          label: l10n.stepOf(_index + 1, _last + 1),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        ClipRect(
+          child: AnimatedSize(
+            duration: AppDurations.normal,
+            curve: AppCurves.standard,
+            alignment: AlignmentDirectional.topCenter,
+            child: AnimatedSwitcher(
+              duration: AppDurations.normal,
+              switchInCurve: const Interval(0.5, 1, curve: Curves.easeOut),
+              switchOutCurve: const Interval(0, 0.5, curve: Curves.easeIn),
+              layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
+                alignment: AlignmentDirectional.topCenter,
+                children: <Widget>[...previous, ?current],
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Expanded(
-              child: PageView(
-                controller: _pages,
-                physics: const NeverScrollableScrollPhysics(),
-                onPageChanged: (int value) => setState(() => _index = value),
-                children: const <Widget>[
-                  _LanguagePage(),
-                  _AppearancePage(),
-                  _ContentPage(),
-                  _NotificationsPage(),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.lg,
-              ),
-              child: Row(
-                children: <Widget>[
-                  if (_index > 0)
-                    TextButton(
-                      onPressed: _finishing ? null : _back,
-                      child: Text(l10n.setupBack),
-                    ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: _finishing || !_canContinue ? null : _next,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(120, 48),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadii.pillShape,
-                      ),
-                      textStyle: theme.textTheme.labelLarge,
-                    ),
-                    child: Text(
-                      _index == _last ? l10n.setupStart : l10n.setupNext,
-                    ),
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: Offset(dx / 160, 0),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
                   ),
-                ],
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<int>(_index),
+                child: switch (_index) {
+                  0 => const _LanguagePage(),
+                  1 => const _AppearancePage(),
+                  2 => const _ContentPage(),
+                  _ => const _NotificationsPage(),
+                },
               ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Row(
+          children: <Widget>[
+            if (_index > 0)
+              TextButton(
+                onPressed: _finishing ? null : _back,
+                child: Text(l10n.setupBack),
+              ),
+            const Spacer(),
+            FilledButton(
+              onPressed: _finishing || !_canContinue ? null : _next,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(120, 48),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadii.pillShape,
+                ),
+                textStyle: theme.textTheme.labelLarge,
+              ),
+              child: Text(_index == _last ? l10n.setupStart : l10n.setupNext),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -170,28 +161,20 @@ class _PageFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              height: 1.3,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            height: 1.3,
           ),
-          const SizedBox(height: AppSpacing.xl),
-          child,
-        ],
-      ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        child,
+      ],
     );
   }
 }
@@ -405,6 +388,7 @@ class _NotificationsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final bool enabled = ref.watch(notificationSettingsProvider).newEpisodes;
+    final bool offline = ref.watch(offlineProvider);
 
     return _PageFrame(
       title: l10n.setupNotificationsTitle,
@@ -430,7 +414,9 @@ class _NotificationsPage extends ConsumerWidget {
           // The permissions are asked here, inside the first run, so the app
           // never opens a card over the first tab once the user is inside.
           OutlinedButton.icon(
-            onPressed: () => PermissionSheet.show(context),
+            onPressed: offline
+                ? null
+                : () => PermissionSheet.show(context),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 48),
               shape: const RoundedRectangleBorder(

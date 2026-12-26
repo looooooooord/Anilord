@@ -155,6 +155,9 @@ jobs:
       - name: Splash-removed guard
         run: python3 tools/check_splash_removed.py
 
+      - name: Diagnostics-removed guard
+        run: python3 tools/check_diagnostics_removed.py
+
       - name: Test
         shell: bash
         run: |

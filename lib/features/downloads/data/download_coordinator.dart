@@ -5,7 +5,6 @@ import 'package:anilord/core/sources/models/anime_ref.dart';
 import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
-import 'package:anilord/features/downloads/data/download_diagnostics.dart';
 import 'package:anilord/features/downloads/data/download_service.dart';
 import 'package:anilord/features/downloads/domain/download_preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -32,15 +31,6 @@ extension DownloadActionFailureX on DownloadActionFailure {
     DownloadActionFailure.unknown => l10n.actionFailed,
   };
 
-  DownloadStartError get startError => switch (this) {
-    DownloadActionFailure.offline => DownloadStartError.offline,
-    DownloadActionFailure.noLinks => DownloadStartError.noLinks,
-    DownloadActionFailure.noSpace => DownloadStartError.noSpace,
-    DownloadActionFailure.permission => DownloadStartError.permission,
-    DownloadActionFailure.sourceUnavailable => DownloadStartError.sourceUnavailable,
-    DownloadActionFailure.exists => DownloadStartError.exists,
-    DownloadActionFailure.unknown => DownloadStartError.unknown,
-  };
 }
 
 /// Thrown by the coordinator with the precise cause of a failed action.
@@ -160,7 +150,6 @@ class DownloadCoordinator {
     Duration? duration,
     String? fileName,
   }) async {
-    final String neutralId = episodeRef.opaque;
     try {
       if (!await online) {
         throw const DownloadActionException(DownloadActionFailure.offline);
@@ -205,17 +194,9 @@ class DownloadCoordinator {
             DownloadActionFailure.sourceUnavailable,
           );
       }
-    } on DownloadActionException catch (error) {
-      DownloadDiagnostics.instance.recordStartError(
-        neutralId,
-        error.failure.startError,
-      );
+    } on DownloadActionException {
       rethrow;
     } on Object {
-      DownloadDiagnostics.instance.recordStartError(
-        neutralId,
-        DownloadStartError.unknown,
-      );
       throw const DownloadActionException(DownloadActionFailure.unknown);
     }
   }

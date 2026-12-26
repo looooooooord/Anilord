@@ -1,16 +1,13 @@
-import 'dart:io';
-
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/navigation/app_transitions.dart';
+import 'package:anilord/core/router/app_router.dart';
 import 'package:anilord/core/theme/app_theme.dart';
-import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/presentation/auth_controller.dart';
 import 'package:anilord/features/auth/presentation/progressive_register_screen.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_buttons.dart';
-import 'package:anilord/features/auth/presentation/widgets/auth_stage.dart';
 import 'package:anilord/features/auth/presentation/widgets/auth_text_field.dart';
+import 'package:anilord/features/entry/presentation/entry_shell.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -78,15 +75,15 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _app(const AuthStage(child: ProgressiveRegisterScreen())),
+      _app(const EntryShell(location: AppRoutes.signIn, child: ProgressiveRegisterScreen())),
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    final Element stage = tester.element(find.byType(AuthStage));
+    final Element stage = tester.element(find.byType(EntryShell));
     final Element stageScaffold = tester.element(
       find
           .descendant(
-            of: find.byType(AuthStage),
+            of: find.byType(EntryShell),
             matching: find.byType(Scaffold),
           )
           .first,
@@ -115,12 +112,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // The persistent stage elements did not rebuild.
-    expect(tester.element(find.byType(AuthStage)), same(stage));
+    expect(tester.element(find.byType(EntryShell)), same(stage));
     expect(
       tester.element(
         find
             .descendant(
-              of: find.byType(AuthStage),
+              of: find.byType(EntryShell),
               matching: find.byType(Scaffold),
             )
             .first,
@@ -205,22 +202,4 @@ void main() {
     expect(find.text('open-b'), findsOneWidget);
   });
 
-  test('transition durations go to the hidden diagnostics log', () async {
-    final Directory dir = await Directory.systemTemp.createTemp('anilord-diag');
-    addTearDown(() async {
-      try {
-        await dir.delete(recursive: true);
-      } on Object {
-        // Best effort.
-      }
-    });
-    await DiagnosticsLog.instance.initialize(
-      directory: dir,
-      watchFrames: false,
-    );
-    AppPageTransitions.logTransition('standard', AppDurations.normal);
-    await DiagnosticsLog.instance.flush();
-    final String log = await File('${dir.path}/anilord.log').readAsString();
-    expect(log, contains('[nav] transition=standard ms=250'));
-  });
 }

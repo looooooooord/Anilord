@@ -23,7 +23,6 @@ import 'package:anilord/features/notifications/domain/alert_rules.dart';
 import 'package:anilord/features/notifications/domain/alert_text.dart';
 import 'package:anilord/features/notifications/domain/notification_check.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
-import 'package:anilord/features/notifications/domain/notification_report.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -333,8 +332,6 @@ void main() {
 
   group('source isolation', () {
     test('a failing source does not stop the others', () async {
-      final Map<String, ({bool ok, int items})> observed =
-          <String, ({bool ok, int items})>{};
       final AnimeRepository repository = AnimeRepository(
         sources: <AnimeSource>[
           _FakeSource('bad', fail: true),
@@ -344,16 +341,11 @@ void main() {
           ),
         ],
         timeout: const Duration(seconds: 2),
-        onFeedSource: (String id, bool ok, int items) {
-          observed[id] = (ok: ok, items: items);
-        },
       );
       final PagedResult<LatestEpisode> result = await repository
           .latestEpisodes(forceRefresh: true);
       expect(result.items.single.animeTitle, 'Good');
-      expect(observed['bad']?.ok, isFalse);
-      expect(observed['good']?.ok, isTrue);
-      expect(observed['good']?.items, 1);
+      expect(result.items.single.animeTitle, 'Good');
     });
   });
 
@@ -541,11 +533,6 @@ void main() {
       expect(backend.cancelled, contains('anilord_episode_check'));
       expect(backend.cancelled, contains('anilord_episode_flush'));
 
-      final NotificationScheduleState schedule =
-          NotificationScheduleStore(
-            await SharedPreferences.getInstance(),
-          ).load();
-      expect(schedule.registered, isFalse);
     });
   });
 }

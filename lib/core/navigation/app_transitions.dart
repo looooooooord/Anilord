@@ -1,4 +1,3 @@
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,15 +21,6 @@ abstract final class AppPageTransitions {
   static bool _reduceMotion(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-  /// Logs the transition duration in the hidden diagnostics log. Only the
-  /// route kind and the duration are written, never a title or a URL.
-  static void logTransition(String kind, Duration duration) {
-    DiagnosticsLog.instance.event(
-      'nav',
-      'transition=$kind ms=${duration.inMilliseconds}',
-    );
-  }
-
   /// The standard content transition shared by details, settings sub-pages,
   /// profile, downloads, notifications, statistics and legal pages.
   static Page<void> page({
@@ -38,7 +28,6 @@ abstract final class AppPageTransitions {
     required Widget child,
     String kind = 'standard',
   }) {
-    logTransition(kind, standard);
     return CustomTransitionPage<void>(
       key: state.pageKey,
       transitionDuration: standard,
@@ -52,12 +41,12 @@ abstract final class AppPageTransitions {
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
-            // Incoming-only: opening a popup drives secondaryAnimation, and
-            // the page below must keep full opacity while the popup is up.
             final Animation<double> curved = CurvedAnimation(
               parent: animation,
               curve: AppCurves.standard,
             );
+            // Incoming-only: opening a popup drives secondaryAnimation, and
+            // the page below must keep full opacity while the popup is up.
             return FadeTransition(
               opacity: curved,
               child: SlideTransition(
@@ -78,7 +67,6 @@ abstract final class AppPageTransitions {
     required GoRouterState state,
     required Widget child,
   }) {
-    logTransition('auth', standard);
     return CustomTransitionPage<void>(
       key: state.pageKey,
       transitionDuration: standard,
@@ -92,10 +80,6 @@ abstract final class AppPageTransitions {
             Widget child,
           ) {
             if (_reduceMotion(context)) return child;
-            final Animation<double> curved = CurvedAnimation(
-              parent: animation,
-              curve: AppCurves.standard,
-            );
             final bool rtl = Directionality.of(context) == TextDirection.rtl;
             // The step being left fades out first: both pages are transparent
             // over the shared stage, so without this the old fields would sit
@@ -109,15 +93,23 @@ abstract final class AppPageTransitions {
                 curve: const Interval(0, 0.5, curve: Curves.easeOut),
               ),
             );
+            final Animation<double> incoming = CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.5, 1, curve: Curves.easeOut),
+            );
+            final Animation<double> slide = CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
+            );
             return FadeTransition(
               opacity: outgoing,
               child: FadeTransition(
-                opacity: curved,
+                opacity: incoming,
                 child: SlideTransition(
                   position: Tween<Offset>(
                     begin: Offset(rtl ? -0.04 : 0.04, 0),
                     end: Offset.zero,
-                  ).animate(curved),
+                  ).animate(slide),
                   child: child,
                 ),
               ),
@@ -131,7 +123,6 @@ abstract final class AppPageTransitions {
     required GoRouterState state,
     required Widget child,
   }) {
-    logTransition('player', player);
     return CustomTransitionPage<void>(
       key: state.pageKey,
       transitionDuration: player,
@@ -183,7 +174,6 @@ abstract final class AppPageTransitions {
     required GoRouterState state,
     required Widget child,
   }) {
-    logTransition('entrance', standard);
     return CustomTransitionPage<void>(
       key: state.pageKey,
       transitionDuration: standard,

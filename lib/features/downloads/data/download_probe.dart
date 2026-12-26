@@ -14,7 +14,7 @@ import 'package:flutter/foundation.dart';
 /// from a bitrate, or still unknown.
 enum EstimateCertainty { exact, estimated, unknown }
 
-/// Where a value came from, kept so the hidden diagnostics page can explain it.
+/// Where a value came from.
 enum EstimateOrigin {
   episodeField,
   streamHeader,

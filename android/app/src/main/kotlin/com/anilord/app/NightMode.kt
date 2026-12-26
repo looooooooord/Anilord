@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
-import androidx.appcompat.app.AppCompatDelegate
 
 /// One place for the appearance choice: the stored value, the native night
 /// mode it maps to, and the launcher alias that matches it.
@@ -61,18 +60,13 @@ object NightMode {
             Configuration.UI_MODE_NIGHT_YES
     }
 
-    /// Applies the effective appearance to the native layer. AppCompat keeps
-    /// the default night mode for every activity; Android 12+ also stores the
-    /// application night mode so the system splash of the next launch agrees.
+    /// Applies the effective appearance to the native layer. MainActivity is a
+    /// plain FlutterActivity, not an AppCompatActivity, so AppCompat's night
+    /// delegate has no effect on it; its attachBaseContext wraps the saved night bits
+    /// instead. Android 12+ also stores the application night mode so the
+    /// system splash of the next launch agrees when the app chose a mode.
     fun applyNightMode(context: Context, mode: String) {
         val normalized = normalize(mode)
-        AppCompatDelegate.setDefaultNightMode(
-            when (normalized) {
-                LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-                DARK -> AppCompatDelegate.MODE_NIGHT_YES
-                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            }
-        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
             manager.setApplicationNightMode(

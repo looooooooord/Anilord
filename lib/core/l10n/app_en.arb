@@ -803,12 +803,6 @@
   "contentUnavailable": "Unavailable",
   "detailsUnavailableTitle": "This title is no longer available",
   "detailsUnavailableBody": "It stays in your library and history, but it is no longer available to watch.",
-  "sourceHealthTitle": "Source check",
-  "sourceHealthRun": "Run check",
-  "sourceHealthCopy": "Copy report",
-  "sourceHealthCopied": "Report copied",
-  "sourceHealthEmpty": "Run the check first",
-  "sourceHealthHint": "A quick check per source with timing and result. The report holds no personal data.",
   "privacyTitle": "Privacy and security",
   "termsTitle": "Terms and conditions",
   "settingsApply": "Apply",
@@ -849,13 +843,6 @@
       }
     }
   },
-  "diagnosticsTitle": "Diagnostics",
-  "diagnosticsHint": "An internal log of states, errors and timings. It holds no source names or addresses.",
-  "diagnosticsExport": "Export log",
-  "diagnosticsClear": "Clear log",
-  "diagnosticsCleared": "Log cleared",
-  "diagnosticsEmpty": "No log yet",
-  "diagnosticsExportFailed": "Couldn't export the log",
   "titleCopied": "Name copied",
   "permissionsTitle": "Before we start",
   "permissionsStep": "Permission {step} of {total}",
@@ -1056,19 +1043,6 @@
   "syncStatusIdle": "Waiting to sync",
   "syncStatusError": "Sync failed",
   "syncStatusThrottled": "Reduced sync",
-  "syncDiagnosticsTitle": "Sync report",
-  "syncDiagnosticsSummary": "Summary",
-  "syncDiagnosticsDay": "Day",
-  "syncDiagnosticsState": "State",
-  "syncDiagnosticsReads": "Reads today",
-  "syncDiagnosticsWrites": "Writes today",
-  "syncDiagnosticsCollections": "Collections (start / today)",
-  "syncDiagnosticsCursors": "Cursors",
-  "syncDiagnosticsOutbox": "Outbox size",
-  "syncDiagnosticsListeners": "Attached listeners",
-  "syncDiagnosticsLastFullRead": "Last full read",
-  "syncDiagnosticsSafetyValve": "Safety valve triggers",
-  "syncDiagnosticsNone": "None",
   "syncModeTitle": "Sync mode",
   "syncModeSubtitle": "Choose how this device syncs with your account",
   "syncModeOff": "Sync off",
@@ -1257,13 +1231,5 @@
         "type": "String"
       }
     }
-  },
-  "diagnosticsDownloads": "Downloads",
-  "diagnosticsDownloadsHint": "Download setting values and the last ten start errors, with no personal data or source names.",
-  "diagnosticsTestOptions": "Test options",
-  "diagnosticsTestRunning": "Testing the options…",
-  "diagnosticsTestCopy": "Copy download report",
-  "diagnosticsTestEmpty": "No report yet",
-  "diagnosticsTestCopied": "Report copied",
-  "diagnosticsTestNoEpisode": "No episode is available to test"
+  }
 }

@@ -98,7 +98,7 @@ abstract final class AppToast {
     placement: placement,
   );
 
-  /// An action failed. The detailed cause goes to the diagnostics log only.
+  /// An action failed. The detailed cause goes to the debug console only.
   static void error(
     BuildContext context,
     String message, {

@@ -1,37 +1,16 @@
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/features/settings/presentation/sections/about_section.dart';
-import 'package:anilord/features/settings/presentation/widgets/diagnostics_sheet.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// The mark, the name and the build number, closing the settings page.
-///
-/// Seven taps on the build number open the hidden diagnostics panel.
-class AppFooter extends ConsumerStatefulWidget {
+class AppFooter extends ConsumerWidget {
   const AppFooter({super.key});
 
   @override
-  ConsumerState<AppFooter> createState() => _AppFooterState();
-}
-
-class _AppFooterState extends ConsumerState<AppFooter> {
-  static const int _tapsForDiagnostics = 7;
-
-  int _taps = 0;
-
-  void _onVersionTap() {
-    _taps++;
-    if (_taps < _tapsForDiagnostics) return;
-    _taps = 0;
-    HapticFeedback.mediumImpact();
-    showDiagnosticsSheet(context);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
@@ -70,20 +49,16 @@ class _AppFooterState extends ConsumerState<AppFooter> {
           ),
           if (versionText.isNotEmpty) ...<Widget>[
             const SizedBox(height: 2),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _onVersionTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xxs,
-                ),
-                child: Text(
-                  versionText,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xxs,
+              ),
+              child: Text(
+                versionText,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 11,
                 ),
               ),
             ),

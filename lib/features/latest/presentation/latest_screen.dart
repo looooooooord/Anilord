@@ -9,7 +9,6 @@ import 'package:anilord/core/sources/models/anime_summary.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/providers.dart';
-import 'package:anilord/core/startup/startup_guard.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
 import 'package:anilord/core/utils/rotation.dart';
@@ -177,7 +176,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         },
       );
       final List<LatestEpisode> items = await first.future;
-      if (items.isNotEmpty) StartupGuard.markFirstContent();
       return items;
     }
 
@@ -342,7 +340,6 @@ class _LatestScreenState extends ConsumerState<LatestScreen> {
         if (seen.add(item.episodeRef.opaque)) item,
     ];
     if (extra.isEmpty) return;
-    StartupGuard.markFirstContent();
     // A batch may land before the controller stored its first page; it is
     // that page rather than something to be thrown away.
     if (state.pages.isEmpty) {

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/settings/adult_content.dart';
 import 'package:anilord/core/sources/anime_source.dart';
 import 'package:anilord/core/sources/failures/anime_failure.dart';
@@ -18,7 +17,6 @@ import 'package:anilord/core/sources/support/content_cache.dart';
 import 'package:anilord/core/sources/support/cover_placeholder.dart';
 import 'package:anilord/core/sources/support/recommendations.dart';
 import 'package:anilord/core/sources/support/source_network.dart';
-import 'package:anilord/core/sources/support/source_timing.dart';
 import 'package:anilord/core/sources/support/title_normalization.dart';
 import 'package:flutter/foundation.dart';
 
@@ -34,7 +32,6 @@ class AnimeRepository {
     SourceNetwork? network,
     this.timeout = const Duration(seconds: 10),
     ContentGate Function()? gate,
-    this.onFeedSource,
   }) : _sources = List<AnimeSource>.unmodifiable(sources),
        _gateOf = gate ?? (() => ContentGate.open),
        _contentCache = cache ?? ContentCache(),
@@ -46,9 +43,6 @@ class AnimeRepository {
   final SourceNetwork _network;
   final Duration timeout;
 
-  /// Reports one catalogue's first-page feed answer for diagnostics. The id
-  /// stays inside the app and is never shown to the user.
-  final void Function(String sourceId, bool ok, int items)? onFeedSource;
 
   /// Cache namespace/key scope: enabled sources plus the +18 gate state, so a
   /// disabled source or a hidden work can never be served from a stale key.
@@ -119,18 +113,6 @@ class AnimeRepository {
     _searchKey = '';
   }
 
-  /// Writes the main in-memory collection sizes to the hidden diagnostics log.
-  void logCollectionSizes() {
-    final Map<String, int> cover = CoverPlaceholderDetector.instance.sizes;
-    DiagnosticsLog.instance.event(
-      'memory',
-      'cache entries=${_contentCache.memoryEntryCount}/'
-          '${_contentCache.diskEntryCount} bytes=${_contentCache.estimatedMemoryBytes} '
-          'indexWrites=${_contentCache.indexWriteCount} '
-          'coverFailed=${cover['failed']} coverTiny=${cover['tinyOrBlank']} '
-          'coverUrls=${cover['trackedUrls']}',
-    );
-  }
 
   /// Cancels every in-flight request that carries [tag] and lets the tag be
   /// used again afterwards.
@@ -633,11 +615,7 @@ class AnimeRepository {
                 dedupeKey: '${query.trim()}|${filters.toJson()}|$_scopeKey',
                 cancelTag: cancelTag,
                 timeout: const Duration(seconds: 6),
-                run: () => timedSource(
-                  source.id,
-                  'search',
-                  () => source.search(query, filters, 0),
-                ),
+                run: () => source.search(query, filters, 0),
               );
           final List<AnimeSummary> items = gate
               .filter(result.items)
@@ -705,11 +683,7 @@ class AnimeRepository {
             dedupeKey: '$query|$_scopeKey',
             cancelTag: cancelTag,
             timeout: const Duration(seconds: 5),
-            run: () => timedSource(
-              source.id,
-              'related',
-              () => source.search(query, const AnimeFilters(), 0),
-            ),
+            run: () => source.search(query, const AnimeFilters(), 0),
           );
       return gate.filter(result.items).toList(growable: false);
     } on Object catch (error) {
@@ -1003,7 +977,7 @@ class AnimeRepository {
         cancelTag: cancelTag,
         priority: priority,
         timeout: timeout ?? this.timeout,
-        run: () => timedSource(source.id, step, call),
+        run: call,
       );
     } on Object catch (error) {
       _log(source, step, error);
@@ -1030,7 +1004,7 @@ class AnimeRepository {
         timeout: timeout ?? this.timeout,
         attempts: attempts,
         cancelTag: cancelTag,
-        run: () => timedSource(source.id, step, call),
+        run: call,
       );
     } on Object catch (error) {
       _log(source, step, error);
@@ -1184,11 +1158,6 @@ class _Feed<T extends Object> {
       priority: page == 0 ? RequestPriority.visible : RequestPriority.prefetch,
     );
     if (page == 0) {
-      _repository.onFeedSource?.call(
-        sourceId,
-        result != null,
-        result?.items.length ?? 0,
-      );
     }
     if (result == null) {
       // A catalogue that failed keeps its previous items, and no further

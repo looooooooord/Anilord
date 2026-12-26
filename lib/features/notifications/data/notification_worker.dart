@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -13,6 +12,7 @@ import 'package:anilord/core/sources/config/source_config.dart';
 import 'package:anilord/core/sources/models/latest_episode.dart';
 import 'package:anilord/core/sources/models/paged_result.dart';
 import 'package:anilord/core/sources/providers.dart';
+import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/features/notifications/data/notification_ids.dart';
 import 'package:anilord/features/notifications/data/notification_inbox.dart';
 import 'package:anilord/features/notifications/data/notification_run_store.dart';
@@ -23,7 +23,6 @@ import 'package:anilord/features/notifications/domain/alert_text.dart';
 import 'package:anilord/features/notifications/domain/app_notification.dart';
 import 'package:anilord/features/notifications/domain/notification_check.dart';
 import 'package:anilord/features/notifications/domain/notification_preferences.dart';
-import 'package:anilord/features/notifications/domain/notification_report.dart';
 import 'package:anilord/features/sync/data/sync_scheduler.dart';
 import 'package:anilord/features/sync/domain/sync_mode.dart';
 import 'package:flutter/widgets.dart';
@@ -47,18 +46,14 @@ void notificationCallbackDispatcher() {
     try {
       WidgetsFlutterBinding.ensureInitialized();
       DartPluginRegistrant.ensureInitialized();
-      // The background isolate has no frame loop, so the log only appends.
-      await DiagnosticsLog.instance.initialize(watchFrames: false);
-      DiagnosticsLog.instance.event('notify', 'task=$task');
+      logEvent('notify', 'task=$task');
       if (task == SyncModeX.taskName) {
         await SyncBackgroundRunner.run();
         return true;
       }
       await NotificationRunner.run(flushOnly: task == _flushTask);
     } on Object catch (error, stack) {
-      DiagnosticsLog.instance.error('notify', error, stack);
-    } finally {
-      await DiagnosticsLog.instance.flush();
+      logError('notify', error, stack);
     }
     return true;
   });
@@ -151,7 +146,7 @@ abstract final class NotificationScheduler {
       await backend.initialize(notificationCallbackDispatcher);
       _initialized = true;
     } on Object catch (error) {
-      DiagnosticsLog.instance.error('notify', error);
+      logError('notify', error);
     }
   }
 
@@ -160,7 +155,6 @@ abstract final class NotificationScheduler {
     await initialize();
     if (!_initialized) return;
     try {
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
       if (preferences.anyEnabled) {
         await backend.registerPeriodic(
           uniqueName: _checkTask,
@@ -169,30 +163,17 @@ abstract final class NotificationScheduler {
           requiresBatteryNotLow: true,
           update: true,
         );
-        await NotificationScheduleStore(prefs).save(
-          NotificationScheduleState(
-            registered: true,
-            intervalMinutes: kNotificationCheckInterval.inMinutes,
-            registeredAt: DateTime.now(),
-          ),
-        );
-        DiagnosticsLog.instance.event(
+        logEvent(
           'notify',
           'scheduled every ${kNotificationCheckInterval.inMinutes}m',
         );
       } else {
         await backend.cancel(_checkTask);
         await backend.cancel(_flushTask);
-        await NotificationScheduleStore(prefs).save(
-          NotificationScheduleState(
-            registered: false,
-            intervalMinutes: kNotificationCheckInterval.inMinutes,
-          ),
-        );
-        DiagnosticsLog.instance.event('notify', 'scheduling cancelled');
+        logEvent('notify', 'scheduling cancelled');
       }
     } on Object catch (error) {
-      DiagnosticsLog.instance.error('notify', error);
+      logError('notify', error);
     }
   }
 
@@ -207,7 +188,7 @@ abstract final class NotificationScheduler {
         initialDelay: delay,
       );
     } on Object catch (error) {
-      DiagnosticsLog.instance.error('notify', error);
+      logError('notify', error);
     }
   }
 }
@@ -236,7 +217,7 @@ abstract final class NotificationRunner {
       await _flushIfDue(preferences, settings);
       await _check(preferences, settings, trigger: 'background');
     } on Object catch (error, stack) {
-      DiagnosticsLog.instance.error('notify', error, stack);
+      logError('notify', error, stack);
     } finally {
       _running = false;
     }
@@ -260,7 +241,7 @@ abstract final class NotificationRunner {
       await _flushIfDue(preferences, settings);
       await _check(preferences, settings, trigger: 'app');
     } on Object catch (error, stack) {
-      DiagnosticsLog.instance.error('notify', error, stack);
+      logError('notify', error, stack);
     } finally {
       _running = false;
     }
@@ -277,7 +258,7 @@ abstract final class NotificationRunner {
       await _ensureService(preferences);
       await _flushIfDue(preferences, settings);
     } on Object catch (error) {
-      DiagnosticsLog.instance.error('notify', error);
+      logError('notify', error);
     }
   }
 
@@ -291,8 +272,8 @@ abstract final class NotificationRunner {
         downloadsChannelName: l10n.downloadNotificationChannel,
       );
     } on Object catch (error) {
-      // Notifications stay off for this run; the diagnostics log says why.
-      DiagnosticsLog.instance.error('notify', error);
+      // Notifications stay off for this run.
+      logError('notify', error);
     }
   }
 
@@ -316,9 +297,6 @@ abstract final class NotificationRunner {
   }) async {
     final DateTime now = DateTime.now();
     final NotificationSeenStore seenStore = NotificationSeenStore(preferences);
-    final NotificationDiagnosticsStore diagnostics = NotificationDiagnosticsStore(
-      preferences,
-    );
     final NotificationSeen seen = await seenStore.load();
     final ContentGate gate = ContentGate(
       hidesAdult: !(preferences.getBool(StorageKeys.adultContent) ?? false),
@@ -329,35 +307,10 @@ abstract final class NotificationRunner {
         preferences.getString(StorageKeys.contentKinds),
       ),
     );
-    final int disabledByContentType = config.sources.values
-        .where((SourceOverride source) => !source.enabled)
-        .length;
-
-    // The shared gate handles politeness limits, the circuit breaker and
-    // per-source isolation; the observer only remembers each answer for the
-    // diagnostics page, labelled «مصدر 1/2/3».
-    final Map<String, ({bool ok, int items})> observed =
-        <String, ({bool ok, int items})>{};
     final AnimeRepository repository = buildAnimeRepository(
       config: config,
       gate: () => gate,
-      onFeedSource: (String sourceId, bool ok, int items) {
-        observed[sourceId] = (ok: ok, items: items);
-      },
     );
-    final List<SourceRunStatus> statuses = <SourceRunStatus>[];
-    var sourceIndex = 0;
-    for (final source in repository.sources) {
-      sourceIndex++;
-      final ({bool ok, int items})? hit = observed[source.id];
-      statuses.add(
-        SourceRunStatus(
-          label: 'مصدر $sourceIndex',
-          ok: hit?.ok ?? false,
-          items: hit?.items ?? 0,
-        ),
-      );
-    }
 
     final PagedResult<LatestEpisode> feed;
     try {
@@ -365,16 +318,7 @@ abstract final class NotificationRunner {
       // may only be minutes old, so a new episode is never missed.
       feed = await repository.latestEpisodes(forceRefresh: true);
     } on Object catch (error, stack) {
-      DiagnosticsLog.instance.error('notify', error, stack);
-      await _recordRun(
-        diagnostics,
-        trigger: trigger,
-        result: 'error',
-        errorType: error.runtimeType.toString(),
-        sources: statuses,
-        counts: NotificationRunCounts(filteredContentType: disabledByContentType),
-        now: now,
-      );
+      logError('notify', error, stack);
       return;
     }
 
@@ -405,18 +349,6 @@ abstract final class NotificationRunner {
           lastRunAt: now,
         ),
       );
-      await _recordRun(
-        diagnostics,
-        trigger: trigger,
-        result: 'baseline',
-        sources: statuses,
-        counts: NotificationRunCounts(
-          itemsFound: items.length,
-          filteredContentType: disabledByContentType,
-          filteredBelowBaseline: selection.skippedAsBaseline,
-        ),
-        now: now,
-      );
       await _syncStore();
       return;
     }
@@ -425,46 +357,17 @@ abstract final class NotificationRunner {
       await seenStore.save(
         NotificationSeen(primed: true, keys: seen.keys, lastRunAt: now),
       );
-      await _recordRun(
-        diagnostics,
-        trigger: trigger,
-        result: 'empty',
-        sources: statuses,
-        counts: NotificationRunCounts(
-          itemsFound: items.length,
-          filteredContentType: disabledByContentType,
-          filteredAdult: selection.filteredAdult,
-          filteredIncognito: selection.filteredIncognito,
-          filteredAlreadyNotified: selection.filteredAlreadyNotified,
-        ),
-        now: now,
-      );
       await _syncStore();
       return;
     }
 
     if (settings.isQuietAt(now)) {
-      final int queued = await _queue(preferences, selection.fresh, seen.keys);
+      await _queue(preferences, selection.fresh, seen.keys);
       await NotificationScheduler.scheduleFlush(
         settings.quietRemaining(now),
       );
       await seenStore.save(
         NotificationSeen(primed: true, keys: seen.keys, lastRunAt: now),
-      );
-      await _recordRun(
-        diagnostics,
-        trigger: trigger,
-        result: 'queued',
-        sources: statuses,
-        counts: NotificationRunCounts(
-          itemsFound: items.length,
-          itemsNew: queued,
-          filteredContentType: disabledByContentType,
-          filteredAdult: selection.filteredAdult,
-          filteredIncognito: selection.filteredIncognito,
-          filteredAlreadyNotified: selection.filteredAlreadyNotified,
-        ),
-        now: now,
       );
       return;
     }
@@ -483,57 +386,7 @@ abstract final class NotificationRunner {
         lastRunAt: now,
       ),
     );
-    await _recordRun(
-      diagnostics,
-      trigger: trigger,
-      result: delivered.isEmpty ? 'empty' : 'success',
-      sources: statuses,
-      counts: NotificationRunCounts(
-        itemsFound: items.length,
-        itemsNew: selection.fresh.length,
-        filteredContentType: disabledByContentType,
-        filteredAdult: selection.filteredAdult,
-        filteredIncognito: selection.filteredIncognito,
-        filteredAlreadyNotified: selection.filteredAlreadyNotified,
-        notificationsPosted: delivered.length,
-      ),
-      now: now,
-    );
     await _syncStore();
-  }
-
-  static Future<NotificationDiagnosticsState> _recordRun(
-    NotificationDiagnosticsStore store, {
-    required String trigger,
-    required String result,
-    String errorType = '',
-    required List<SourceRunStatus> sources,
-    required NotificationRunCounts counts,
-    required DateTime now,
-  }) async {
-    final NotificationDiagnosticsState previous = store.load();
-    final NotificationDiagnosticsState next = NotificationDiagnosticsState(
-      runs: previous.runs + 1,
-      lastRunAt: now,
-      lastResult: result,
-      lastErrorType: errorType,
-      lastTrigger: trigger,
-      lastRun: counts,
-      sources: sources,
-    );
-    await store.save(next);
-    DiagnosticsLog.instance.event(
-      'notify',
-      'run trigger=$trigger result=$result runs=${next.runs} '
-          'sources=${sources.length} items=${counts.itemsFound} '
-          'new=${counts.itemsNew} adult=${counts.filteredAdult} '
-          'incognito=${counts.filteredIncognito} '
-          'dup=${counts.filteredAlreadyNotified} '
-          'baseline=${counts.filteredBelowBaseline} '
-          'posted=${counts.notificationsPosted}'
-          '${errorType.isEmpty ? '' : ' error=$errorType'}',
-    );
-    return next;
   }
 
   static Future<int> _queue(
@@ -646,7 +499,7 @@ abstract final class NotificationRunner {
         ),
       );
     }
-    DiagnosticsLog.instance.event(
+    logEvent(
       'notify',
       'flush queued=${queued.length} posted=${delivered.length}',
     );
@@ -761,7 +614,7 @@ abstract final class NotificationRunner {
     try {
       await store.mergeInbox();
     } on Object catch (error) {
-      DiagnosticsLog.instance.error('notify', error);
+      logError('notify', error);
     }
   }
 

@@ -65,7 +65,7 @@ void main() {
     });
 
     test('black theme is true black and error is distinct from brand red', () {
-      expect(AppTheme.black.scaffoldBackgroundColor, AppColors.splashDark);
+      expect(AppTheme.black.scaffoldBackgroundColor, AppColors.pureBlack);
       expect(AppTheme.light.colorScheme.error, isNot(AppColors.brandRed));
       expect(AppTheme.dark.colorScheme.error, isNot(AppColors.brandRed));
       expect(AppSemanticColors.light.success, isNot(AppSemanticColors.light.error));

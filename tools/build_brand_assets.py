@@ -116,10 +116,6 @@ def main() -> None:
     master = fitted(mark, 1024, 0.9)
     save(master, os.path.join(BRAND, "logo_mark.png"))
 
-    # App-side splash mark: the trimmed mark exactly, so the Flutter splash
-    # renders it at the same 158dp the native splash uses.
-    save(fitted(mark, 1024, 1.0), os.path.join(BRAND, "splash_mark.png"))
-    save(fitted(mark, 1024, 0.72), os.path.join(BRAND, "splash.png"))
     save(fitted(mark, 1024, 0.56), os.path.join(BRAND, "icon_foreground.png"))
 
     densities = {

@@ -89,7 +89,7 @@ Future<void> runRemovedSourceCleanup({
       }
     }
 
-    // Learned placeholder signals are a diagnostic cache keyed by image URL,
+    // Learned placeholder signals are a learned cover cache keyed by image URL,
     // not by source; resetting clears the removed catalogue's learned entries.
     (placeholders ?? CoverPlaceholderDetector.instance).reset();
     await preferences.setBool(StorageKeys.removedSourceCleanup, true);

@@ -2996,42 +2996,6 @@ abstract class AppLocalizations {
   /// **'بقي في مكتبتك وسجلك، لكنه لم يعد متوفراً للمشاهدة.'**
   String get detailsUnavailableBody;
 
-  /// No description provided for @sourceHealthTitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'فحص المصادر'**
-  String get sourceHealthTitle;
-
-  /// No description provided for @sourceHealthRun.
-  ///
-  /// In ar, this message translates to:
-  /// **'تشغيل الفحص'**
-  String get sourceHealthRun;
-
-  /// No description provided for @sourceHealthCopy.
-  ///
-  /// In ar, this message translates to:
-  /// **'نسخ التقرير'**
-  String get sourceHealthCopy;
-
-  /// No description provided for @sourceHealthCopied.
-  ///
-  /// In ar, this message translates to:
-  /// **'تم نسخ التقرير'**
-  String get sourceHealthCopied;
-
-  /// No description provided for @sourceHealthEmpty.
-  ///
-  /// In ar, this message translates to:
-  /// **'شغّل الفحص أولاً'**
-  String get sourceHealthEmpty;
-
-  /// No description provided for @sourceHealthHint.
-  ///
-  /// In ar, this message translates to:
-  /// **'فحص سريع لكل مصدر مع الزمن والنتيجة. لا يحتوي التقرير على بيانات شخصية.'**
-  String get sourceHealthHint;
-
   /// No description provided for @privacyTitle.
   ///
   /// In ar, this message translates to:
@@ -3121,48 +3085,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'{count, plural, =1{حلقة واحدة} =2{حلقتان} few{{count} حلقات} many{{count} حلقة} other{{count} حلقة}}'**
   String downloadEpisodesCount(int count);
-
-  /// No description provided for @diagnosticsTitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'التشخيص'**
-  String get diagnosticsTitle;
-
-  /// No description provided for @diagnosticsHint.
-  ///
-  /// In ar, this message translates to:
-  /// **'سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.'**
-  String get diagnosticsHint;
-
-  /// No description provided for @diagnosticsExport.
-  ///
-  /// In ar, this message translates to:
-  /// **'تصدير السجل'**
-  String get diagnosticsExport;
-
-  /// No description provided for @diagnosticsClear.
-  ///
-  /// In ar, this message translates to:
-  /// **'مسح السجل'**
-  String get diagnosticsClear;
-
-  /// No description provided for @diagnosticsCleared.
-  ///
-  /// In ar, this message translates to:
-  /// **'تم مسح السجل'**
-  String get diagnosticsCleared;
-
-  /// No description provided for @diagnosticsEmpty.
-  ///
-  /// In ar, this message translates to:
-  /// **'لا يوجد سجل بعد'**
-  String get diagnosticsEmpty;
-
-  /// No description provided for @diagnosticsExportFailed.
-  ///
-  /// In ar, this message translates to:
-  /// **'تعذّر تصدير السجل'**
-  String get diagnosticsExportFailed;
 
   /// No description provided for @titleCopied.
   ///
@@ -3907,84 +3829,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'مزامنة مخففة'**
   String get syncStatusThrottled;
-
-  /// No description provided for @syncDiagnosticsTitle.
-  ///
-  /// In ar, this message translates to:
-  /// **'تقرير المزامنة'**
-  String get syncDiagnosticsTitle;
-
-  /// No description provided for @syncDiagnosticsSummary.
-  ///
-  /// In ar, this message translates to:
-  /// **'الملخص'**
-  String get syncDiagnosticsSummary;
-
-  /// No description provided for @syncDiagnosticsDay.
-  ///
-  /// In ar, this message translates to:
-  /// **'اليوم'**
-  String get syncDiagnosticsDay;
-
-  /// No description provided for @syncDiagnosticsState.
-  ///
-  /// In ar, this message translates to:
-  /// **'الحالة'**
-  String get syncDiagnosticsState;
-
-  /// No description provided for @syncDiagnosticsReads.
-  ///
-  /// In ar, this message translates to:
-  /// **'قراءات اليوم'**
-  String get syncDiagnosticsReads;
-
-  /// No description provided for @syncDiagnosticsWrites.
-  ///
-  /// In ar, this message translates to:
-  /// **'كتابات اليوم'**
-  String get syncDiagnosticsWrites;
-
-  /// No description provided for @syncDiagnosticsCollections.
-  ///
-  /// In ar, this message translates to:
-  /// **'المجموعات (منذ البدء / اليوم)'**
-  String get syncDiagnosticsCollections;
-
-  /// No description provided for @syncDiagnosticsCursors.
-  ///
-  /// In ar, this message translates to:
-  /// **'المؤشرات'**
-  String get syncDiagnosticsCursors;
-
-  /// No description provided for @syncDiagnosticsOutbox.
-  ///
-  /// In ar, this message translates to:
-  /// **'حجم قائمة الانتظار'**
-  String get syncDiagnosticsOutbox;
-
-  /// No description provided for @syncDiagnosticsListeners.
-  ///
-  /// In ar, this message translates to:
-  /// **'المستمعون المتصلون'**
-  String get syncDiagnosticsListeners;
-
-  /// No description provided for @syncDiagnosticsLastFullRead.
-  ///
-  /// In ar, this message translates to:
-  /// **'آخر قراءة كاملة'**
-  String get syncDiagnosticsLastFullRead;
-
-  /// No description provided for @syncDiagnosticsSafetyValve.
-  ///
-  /// In ar, this message translates to:
-  /// **'مرات تفعيل صمام الأمان'**
-  String get syncDiagnosticsSafetyValve;
-
-  /// No description provided for @syncDiagnosticsNone.
-  ///
-  /// In ar, this message translates to:
-  /// **'لا شيء'**
-  String get syncDiagnosticsNone;
 
   /// No description provided for @syncModeTitle.
   ///
@@ -4993,54 +4837,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'≈ {size}'**
   String downloadApproxSize(String size);
-
-  /// No description provided for @diagnosticsDownloads.
-  ///
-  /// In ar, this message translates to:
-  /// **'التنزيل'**
-  String get diagnosticsDownloads;
-
-  /// No description provided for @diagnosticsDownloadsHint.
-  ///
-  /// In ar, this message translates to:
-  /// **'قيم إعدادات التنزيل وآخر عشرة أخطاء بدء، بدون بيانات شخصية أو أسماء مصادر.'**
-  String get diagnosticsDownloadsHint;
-
-  /// No description provided for @diagnosticsTestOptions.
-  ///
-  /// In ar, this message translates to:
-  /// **'اختبار الخيارات'**
-  String get diagnosticsTestOptions;
-
-  /// No description provided for @diagnosticsTestRunning.
-  ///
-  /// In ar, this message translates to:
-  /// **'جارٍ اختبار الخيارات…'**
-  String get diagnosticsTestRunning;
-
-  /// No description provided for @diagnosticsTestCopy.
-  ///
-  /// In ar, this message translates to:
-  /// **'نسخ تقرير التنزيل'**
-  String get diagnosticsTestCopy;
-
-  /// No description provided for @diagnosticsTestEmpty.
-  ///
-  /// In ar, this message translates to:
-  /// **'لا يوجد تقرير بعد'**
-  String get diagnosticsTestEmpty;
-
-  /// No description provided for @diagnosticsTestCopied.
-  ///
-  /// In ar, this message translates to:
-  /// **'نُسخ التقرير'**
-  String get diagnosticsTestCopied;
-
-  /// No description provided for @diagnosticsTestNoEpisode.
-  ///
-  /// In ar, this message translates to:
-  /// **'لا توجد حلقة متاحة للاختبار'**
-  String get diagnosticsTestNoEpisode;
 }
 
 class _AppLocalizationsDelegate

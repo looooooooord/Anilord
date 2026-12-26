@@ -287,3 +287,15 @@ abstract final class AppShadows {
     Brightness.dark => const [],
   };
 }
+
+
+/// The one entry-stage background per appearance. The Android launch and
+/// native splash colour resources must match these values exactly; the CI
+/// resource guard compares them.
+abstract final class AppEntryColors {
+  static const Color light = Color(0xFFF6F6F7);
+  static const Color dark = Color(0xFF121011);
+
+  static Color forBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+}

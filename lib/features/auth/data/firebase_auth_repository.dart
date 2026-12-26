@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
+import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/features/auth/domain/account_deletion.dart';
 import 'package:anilord/features/auth/domain/app_user.dart';
 import 'package:anilord/features/auth/domain/auth_emissions.dart';
@@ -81,13 +81,13 @@ class FirebaseAuthRepository implements AuthRepository {
       await _googleSignIn.initialize(serverClientId: kGoogleServerClientId);
       _googleInitialized = true;
     } on GoogleSignInException catch (error) {
-      DiagnosticsLog.instance.event(
+      logEvent(
         'auth',
         'google init failed code=${error.code.name} ${_short(error.description)}',
       );
       throw _googleFailure(error);
     } on Object catch (error) {
-      DiagnosticsLog.instance.error('auth', error);
+      logError('auth', error);
       throw const AuthGoogleConfigurationFailure();
     }
   }
@@ -108,7 +108,7 @@ class FirebaseAuthRepository implements AuthRepository {
       final GoogleSignInAccount account = await _googleSignIn.authenticate();
       final String? idToken = account.authentication.idToken;
       if (idToken == null) {
-        DiagnosticsLog.instance.event('auth', 'google auth has no idToken');
+        logEvent('auth', 'google auth has no idToken');
         throw const AuthGoogleMissingTokenFailure();
       }
       return (account: account, idToken: idToken);
@@ -119,7 +119,7 @@ class FirebaseAuthRepository implements AuthRepository {
 
   AuthFailure _googleFailure(GoogleSignInException error) {
     final AuthFailure failure = googleFailureFor(error.code);
-    DiagnosticsLog.instance.event(
+    logEvent(
       'auth',
       'google failed code=${error.code.name} -> ${failure.runtimeType} '
           'package=$kAndroidPackageName '
@@ -337,7 +337,7 @@ class FirebaseAuthRepository implements AuthRepository {
       );
     } catch (error) {
       _legacyMigrations.remove(uid);
-      DiagnosticsLog.instance.error('auth', error);
+      logError('auth', error);
     }
   }
 
@@ -387,7 +387,7 @@ class FirebaseAuthRepository implements AuthRepository {
     } on AuthFailure {
       rethrow;
     } catch (error) {
-      DiagnosticsLog.instance.error('auth', error);
+      logError('auth', error);
       throw const AuthUnknownFailure();
     }
   }
@@ -424,7 +424,7 @@ class FirebaseAuthRepository implements AuthRepository {
       try {
         await _ensureMinimalProfile(firebaseUser);
       } on Object catch (error) {
-        DiagnosticsLog.instance.error('auth', error);
+        logError('auth', error);
       }
       if (firebaseUser.email != null && firebaseUser.email!.isNotEmpty) {
         data = <String, dynamic>{
@@ -653,7 +653,7 @@ class FirebaseAuthRepository implements AuthRepository {
       await user.reload();
       return await _loadUser(user);
     } on FirebaseAuthException catch (error) {
-      DiagnosticsLog.instance.event(
+      logEvent(
         'auth',
         'google firebase code=${error.code}',
       );
@@ -675,7 +675,7 @@ class FirebaseAuthRepository implements AuthRepository {
       }
       rethrow;
     } catch (error) {
-      DiagnosticsLog.instance.error('auth', error);
+      logError('auth', error);
       if (createdThisAttempt && user != null) {
         await _cleanupCreatedAuthUser(user);
       }
@@ -867,12 +867,12 @@ class FirebaseAuthRepository implements AuthRepository {
       await user.sendEmailVerification();
       await _recordCooldown(cooldownKey);
     } on FirebaseAuthException catch (error) {
-      DiagnosticsLog.instance.error('auth', error);
+      logError('auth', error);
       throw _mapAuthError(error);
     } on AuthFailure {
       rethrow;
     } catch (error) {
-      DiagnosticsLog.instance.error('auth', error);
+      logError('auth', error);
       throw const AuthUnknownFailure();
     } finally {
       _verificationInFlight = false;
@@ -888,7 +888,7 @@ class FirebaseAuthRepository implements AuthRepository {
       // changes the current user without emitting on authStateChanges().
       await user.reload();
     } catch (error) {
-      DiagnosticsLog.instance.error('auth', error);
+      logError('auth', error);
       return EmailVerificationCheck.unreachable;
     }
     if (!(_auth.currentUser?.emailVerified ?? false)) {
@@ -900,7 +900,7 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       await _auth.currentUser?.getIdToken(true);
     } catch (error) {
-      DiagnosticsLog.instance.error('auth', error);
+      logError('auth', error);
     }
     return EmailVerificationCheck.verified;
   }
@@ -1322,7 +1322,7 @@ class FirebaseAuthRepository implements AuthRepository {
       await preferences.remove(StorageKeys.firestorePendingWipe);
     } on Object catch (error) {
       // The wipe is retried before the first Firestore use of the next start.
-      DiagnosticsLog.instance.error('firestore', error);
+      logError('firestore', error);
       await preferences.setBool(StorageKeys.firestorePendingWipe, true);
     } finally {
       _firestoreInstance = null;

@@ -31,11 +31,6 @@ const Map<String, List<String>> toastCatalog = <String, List<String>>{
     'updateCheckFailed',
     'changelogEmpty',
     'settingsResetDone',
-    'diagnosticsCleared',
-    'diagnosticsEmpty',
-    'diagnosticsExportFailed',
-    'sourceHealthCopied',
-    'sourceHealthEmpty',
   ],
   'profile': <String>[
     'profileSaved',

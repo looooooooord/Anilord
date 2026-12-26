@@ -1640,25 +1640,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'It stays in your library and history, but it is no longer available to watch.';
 
   @override
-  String get sourceHealthTitle => 'Source check';
-
-  @override
-  String get sourceHealthRun => 'Run check';
-
-  @override
-  String get sourceHealthCopy => 'Copy report';
-
-  @override
-  String get sourceHealthCopied => 'Report copied';
-
-  @override
-  String get sourceHealthEmpty => 'Run the check first';
-
-  @override
-  String get sourceHealthHint =>
-      'A quick check per source with timing and result. The report holds no personal data.';
-
-  @override
   String get privacyTitle => 'Privacy and security';
 
   @override
@@ -1720,28 +1701,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get diagnosticsTitle => 'Diagnostics';
-
-  @override
-  String get diagnosticsHint =>
-      'An internal log of states, errors and timings. It holds no source names or addresses.';
-
-  @override
-  String get diagnosticsExport => 'Export log';
-
-  @override
-  String get diagnosticsClear => 'Clear log';
-
-  @override
-  String get diagnosticsCleared => 'Log cleared';
-
-  @override
-  String get diagnosticsEmpty => 'No log yet';
-
-  @override
-  String get diagnosticsExportFailed => 'Couldn\'t export the log';
 
   @override
   String get titleCopied => 'Name copied';
@@ -2154,45 +2113,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncStatusThrottled => 'Reduced sync';
-
-  @override
-  String get syncDiagnosticsTitle => 'Sync report';
-
-  @override
-  String get syncDiagnosticsSummary => 'Summary';
-
-  @override
-  String get syncDiagnosticsDay => 'Day';
-
-  @override
-  String get syncDiagnosticsState => 'State';
-
-  @override
-  String get syncDiagnosticsReads => 'Reads today';
-
-  @override
-  String get syncDiagnosticsWrites => 'Writes today';
-
-  @override
-  String get syncDiagnosticsCollections => 'Collections (start / today)';
-
-  @override
-  String get syncDiagnosticsCursors => 'Cursors';
-
-  @override
-  String get syncDiagnosticsOutbox => 'Outbox size';
-
-  @override
-  String get syncDiagnosticsListeners => 'Attached listeners';
-
-  @override
-  String get syncDiagnosticsLastFullRead => 'Last full read';
-
-  @override
-  String get syncDiagnosticsSafetyValve => 'Safety valve triggers';
-
-  @override
-  String get syncDiagnosticsNone => 'None';
 
   @override
   String get syncModeTitle => 'Sync mode';
@@ -2734,29 +2654,4 @@ class AppLocalizationsEn extends AppLocalizations {
   String downloadApproxSize(String size) {
     return '≈ $size';
   }
-
-  @override
-  String get diagnosticsDownloads => 'Downloads';
-
-  @override
-  String get diagnosticsDownloadsHint =>
-      'Download setting values and the last ten start errors, with no personal data or source names.';
-
-  @override
-  String get diagnosticsTestOptions => 'Test options';
-
-  @override
-  String get diagnosticsTestRunning => 'Testing the options…';
-
-  @override
-  String get diagnosticsTestCopy => 'Copy download report';
-
-  @override
-  String get diagnosticsTestEmpty => 'No report yet';
-
-  @override
-  String get diagnosticsTestCopied => 'Report copied';
-
-  @override
-  String get diagnosticsTestNoEpisode => 'No episode is available to test';
 }

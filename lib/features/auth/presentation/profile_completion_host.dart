@@ -95,7 +95,7 @@ class _ProfileCompletionHostState extends ConsumerState<ProfileCompletionHost> {
     return Scaffold(
       // A real surface behind the floating sheet, never a black page.
       backgroundColor: AppColors.transparent,
-      body: SizedBox.expand(child: ColoredBox(color: scheme.surface)),
+      body: SizedBox.expand(child: ColoredBox(color: scheme.surface.withValues(alpha: 0))),
     );
   }
 }

@@ -56,7 +56,7 @@ abstract final class PlayerBufferLimits {
 /// Low / balanced / generous memory class.
 enum BufferTier { low, balanced, generous }
 
-/// The chosen player buffer settings, recorded in the diagnostics log.
+/// The chosen player buffer settings.
 @immutable
 class PlayerBufferProfile {
   const PlayerBufferProfile({
@@ -85,16 +85,6 @@ class PlayerBufferProfile {
   String get demuxerMaxLabel => '${demuxerMaxBytes ~/ (1024 * 1024)}MiB';
   String get demuxerBackLabel => '${demuxerBackBytes ~/ (1024 * 1024)}MiB';
 
-  Map<String, Object?> toDiagnostics() => <String, Object?>{
-    'tier': tier.name,
-    'bufferMb': bufferBytes ~/ (1024 * 1024),
-    'demuxerMb': demuxerMaxBytes ~/ (1024 * 1024),
-    'backMb': demuxerBackBytes ~/ (1024 * 1024),
-    'cacheSecs': cacheSecs,
-    'readaheadSecs': readaheadSecs,
-    'weak': weakNetwork,
-    'dataSaver': dataSaver,
-  };
 }
 
 /// Chooses a buffer profile from the device and the stream conditions.

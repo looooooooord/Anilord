@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/format/app_numbers.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/router/app_router.dart';
@@ -18,6 +17,7 @@ import 'package:anilord/core/sources/support/source_http.dart';
 import 'package:anilord/core/system/connectivity_status.dart';
 import 'package:anilord/core/theme/app_icons.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/core/widgets/app_sheet.dart';
 import 'package:anilord/core/widgets/app_toast.dart';
 import 'package:anilord/core/widgets/episode_cover.dart';
@@ -108,7 +108,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       <StreamSubscription<Object?>>[];
   final PlayerAudioSession _audioSession = PlayerAudioSession(
     onError: (String scope, Object error) =>
-        DiagnosticsLog.instance.error('player/$scope', error),
+        logError('player/$scope', error),
   );
   final SingleEngineGuard _engineGuard = SingleEngineGuard();
   PlayerBufferProfile? _bufferProfile;
@@ -377,7 +377,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         dataSaver: ref.read(dataSaverActiveProvider),
       );
       _bufferProfile = profile;
-      DiagnosticsLog.instance.event(
+      logEvent(
         'player',
         'buffer=${profile.label} ram=${memory.totalRamMb}MB '
             'lowRam=${memory.lowRamDevice} bufferSize='

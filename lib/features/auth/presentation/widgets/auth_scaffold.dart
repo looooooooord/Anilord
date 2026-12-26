@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The content frame shared by every auth screen: safe insets and a scrollable,
 /// centered column that stays clear of the keyboard. The persistent background,
-/// glow and stage belong to [AuthStage], which sits above the auth flow, so
+/// glow and stage belong to [EntryShell], which sits above the auth flow, so
 /// this frame is transparent and only the content area moves between steps.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({

@@ -89,7 +89,6 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
       try {
         final AnimeRepository repository = ref.read(animeRepositoryProvider);
         unawaited(repository.flushCache());
-        repository.logCollectionSizes();
       } on Object {
         // Nothing to flush before the content stack exists.
       }
@@ -232,7 +231,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
     if (target == null || !mounted) return;
     final GoRouter router = ref.read(routerProvider);
     // The splash decides where the entrance lands and reads the same target.
-    if (router.state.uri.path == AppRoutes.splash) return;
+    if (router.state.uri.path == AppRoutes.entry) return;
     notificationIntent.value = null;
     router.push(target.path);
   }
@@ -266,7 +265,7 @@ class _AnilordAppState extends ConsumerState<AnilordApp>
     // registration flows, where a task switch may be in progress.
     final String path = router.routerDelegate.currentConfiguration.uri.path;
     launcherIcons.blocked(
-      path == AppRoutes.splash ||
+      path == AppRoutes.entry ||
           path.startsWith(AppRoutes.setup) ||
           path.startsWith(AppRoutes.signIn) ||
           path.startsWith(AppRoutes.register),

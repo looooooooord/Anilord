@@ -1660,25 +1660,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'بقي في مكتبتك وسجلك، لكنه لم يعد متوفراً للمشاهدة.';
 
   @override
-  String get sourceHealthTitle => 'فحص المصادر';
-
-  @override
-  String get sourceHealthRun => 'تشغيل الفحص';
-
-  @override
-  String get sourceHealthCopy => 'نسخ التقرير';
-
-  @override
-  String get sourceHealthCopied => 'تم نسخ التقرير';
-
-  @override
-  String get sourceHealthEmpty => 'شغّل الفحص أولاً';
-
-  @override
-  String get sourceHealthHint =>
-      'فحص سريع لكل مصدر مع الزمن والنتيجة. لا يحتوي التقرير على بيانات شخصية.';
-
-  @override
   String get privacyTitle => 'الخصوصية والأمان';
 
   @override
@@ -1743,28 +1724,6 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get diagnosticsTitle => 'التشخيص';
-
-  @override
-  String get diagnosticsHint =>
-      'سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.';
-
-  @override
-  String get diagnosticsExport => 'تصدير السجل';
-
-  @override
-  String get diagnosticsClear => 'مسح السجل';
-
-  @override
-  String get diagnosticsCleared => 'تم مسح السجل';
-
-  @override
-  String get diagnosticsEmpty => 'لا يوجد سجل بعد';
-
-  @override
-  String get diagnosticsExportFailed => 'تعذّر تصدير السجل';
 
   @override
   String get titleCopied => 'نُسخ الاسم';
@@ -2175,45 +2134,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get syncStatusThrottled => 'مزامنة مخففة';
-
-  @override
-  String get syncDiagnosticsTitle => 'تقرير المزامنة';
-
-  @override
-  String get syncDiagnosticsSummary => 'الملخص';
-
-  @override
-  String get syncDiagnosticsDay => 'اليوم';
-
-  @override
-  String get syncDiagnosticsState => 'الحالة';
-
-  @override
-  String get syncDiagnosticsReads => 'قراءات اليوم';
-
-  @override
-  String get syncDiagnosticsWrites => 'كتابات اليوم';
-
-  @override
-  String get syncDiagnosticsCollections => 'المجموعات (منذ البدء / اليوم)';
-
-  @override
-  String get syncDiagnosticsCursors => 'المؤشرات';
-
-  @override
-  String get syncDiagnosticsOutbox => 'حجم قائمة الانتظار';
-
-  @override
-  String get syncDiagnosticsListeners => 'المستمعون المتصلون';
-
-  @override
-  String get syncDiagnosticsLastFullRead => 'آخر قراءة كاملة';
-
-  @override
-  String get syncDiagnosticsSafetyValve => 'مرات تفعيل صمام الأمان';
-
-  @override
-  String get syncDiagnosticsNone => 'لا شيء';
 
   @override
   String get syncModeTitle => 'وضع المزامنة';
@@ -2752,29 +2672,4 @@ class AppLocalizationsAr extends AppLocalizations {
   String downloadApproxSize(String size) {
     return '≈ $size';
   }
-
-  @override
-  String get diagnosticsDownloads => 'التنزيل';
-
-  @override
-  String get diagnosticsDownloadsHint =>
-      'قيم إعدادات التنزيل وآخر عشرة أخطاء بدء، بدون بيانات شخصية أو أسماء مصادر.';
-
-  @override
-  String get diagnosticsTestOptions => 'اختبار الخيارات';
-
-  @override
-  String get diagnosticsTestRunning => 'جارٍ اختبار الخيارات…';
-
-  @override
-  String get diagnosticsTestCopy => 'نسخ تقرير التنزيل';
-
-  @override
-  String get diagnosticsTestEmpty => 'لا يوجد تقرير بعد';
-
-  @override
-  String get diagnosticsTestCopied => 'نُسخ التقرير';
-
-  @override
-  String get diagnosticsTestNoEpisode => 'لا توجد حلقة متاحة للاختبار';
 }

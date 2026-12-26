@@ -18,7 +18,7 @@ class CollectionUsage {
   final int writesToday;
 }
 
-/// A snapshot of the Firestore budget counters for diagnostics.
+/// A snapshot of the Firestore budget counters.
 class SyncUsageSnapshot {
   const SyncUsageSnapshot({
     required this.dayKey,
@@ -169,7 +169,7 @@ class SyncUsage {
     }
   }
 
-  /// Diagnostics view. Contains no account ids or content.
+  /// Read-only counter view. Contains no account ids or content.
   SyncUsageSnapshot snapshot() {
     _ensureCurrentDay();
     final Set<String> names = <String>{

@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/session/account_data_purge.dart';
 import 'package:anilord/core/session/firestore_cache.dart';
 import 'package:anilord/core/session/session_scope.dart';
 import 'package:anilord/core/settings/content_preferences.dart';
 import 'package:anilord/core/startup/startup_providers.dart';
+import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/core/utils/preferences.dart';
 import 'package:anilord/features/auth/data/firebase_auth_repository.dart';
 import 'package:anilord/features/auth/domain/account_deletion.dart';
@@ -119,7 +119,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
         Object error,
         StackTrace stack,
       ) {
-        DiagnosticsLog.instance.error('session', error);
+        logError('session', error);
       }),
     );
   }

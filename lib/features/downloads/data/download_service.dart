@@ -4,7 +4,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/l10n/generated/app_localizations.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -14,8 +13,8 @@ import 'package:anilord/core/sources/models/episode.dart';
 import 'package:anilord/core/sources/models/video_stream.dart';
 import 'package:anilord/core/sources/stream_resolver.dart';
 import 'package:anilord/core/theme/app_tokens.dart';
+import 'package:anilord/core/utils/app_log.dart';
 import 'package:anilord/features/downloads/data/download_background.dart';
-import 'package:anilord/features/downloads/data/download_diagnostics.dart';
 import 'package:anilord/features/downloads/data/download_notifications.dart';
 import 'package:anilord/features/downloads/data/download_store.dart';
 import 'package:anilord/features/downloads/data/hls_playlist.dart';
@@ -369,10 +368,10 @@ class HttpDownloadService implements DownloadService {
         // The check will simply run again next launch.
       }
       if (sawCompleted) {
-        DiagnosticsLog.instance.event('download', 'integrity check done');
+        logEvent('download', 'integrity check done');
       }
     }
-    DiagnosticsLog.instance.event('download', 'restore=${resumed.length}');
+    logEvent('download', 'restore=${resumed.length}');
     _syncBackground();
     scheduleMicrotask(_pump);
   }
@@ -461,10 +460,6 @@ class HttpDownloadService implements DownloadService {
       return DownloadStart.exists;
     }
     if (existing == null && !await _hasStorage()) {
-      DownloadDiagnostics.instance.recordStartError(
-        id,
-        DownloadStartError.noSpace,
-      );
       return DownloadStart.insufficientSpace;
     }
 
@@ -502,7 +497,7 @@ class HttpDownloadService implements DownloadService {
     );
     await _store.put(queued);
     _syncBackground();
-    DiagnosticsLog.instance.event(
+    logEvent(
       'download',
       'queued ${queued.id} h=${queued.height}',
     );
@@ -515,7 +510,7 @@ class HttpDownloadService implements DownloadService {
           bool allowed,
         ) async {
           if (!allowed) {
-            DiagnosticsLog.instance.event(
+            logEvent(
               'download',
               'notifications denied, queued ${queued.id} silently',
             );
@@ -599,7 +594,7 @@ class HttpDownloadService implements DownloadService {
     );
     await _store.put(paused);
     _syncBackground();
-    DiagnosticsLog.instance.event(
+    logEvent(
       'download',
       'paused ${paused.id} at=${(paused.progress * 100).round()}%',
     );
@@ -642,13 +637,13 @@ class HttpDownloadService implements DownloadService {
       ),
     );
     _syncBackground();
-    DiagnosticsLog.instance.event('download', 'resume ${item.id}');
+    logEvent('download', 'resume ${item.id}');
     unawaited(_pump());
   }
 
   @override
   Future<void> cancel(String id) async {
-    DiagnosticsLog.instance.event('download', 'cancel $id');
+    logEvent('download', 'cancel $id');
     _cancelToken(id);
     _networkPaused.remove(id);
     _mobileAllowedOnce.remove(id);
@@ -661,7 +656,7 @@ class HttpDownloadService implements DownloadService {
 
   @override
   Future<void> delete(String id) async {
-    DiagnosticsLog.instance.event('download', 'delete $id');
+    logEvent('download', 'delete $id');
     _cancelToken(id);
     _networkPaused.remove(id);
     _mobileAllowedOnce.remove(id);
@@ -802,7 +797,7 @@ class HttpDownloadService implements DownloadService {
     final DownloadItem? item = _find(id);
     if (item == null) return false;
     if (!canTransition(item.status, to)) {
-      DiagnosticsLog.instance.event(
+      logEvent(
         'download',
         'refused ${item.status.name}->${to.name} $id',
       );
@@ -985,7 +980,6 @@ class HttpDownloadService implements DownloadService {
       if (_find(id)?.status == DownloadStatus.downloading ||
           _find(id)?.status == DownloadStatus.preparing) {
         const DownloadFailureReason reason = DownloadFailureReason.linkExpired;
-        DownloadDiagnostics.instance.recordFailureReason(id, reason);
         _transition(
           id,
           DownloadStatus.failed,
@@ -1000,10 +994,6 @@ class HttpDownloadService implements DownloadService {
     } on _Unsupported {
       if (_find(id)?.status == DownloadStatus.downloading ||
           _find(id)?.status == DownloadStatus.preparing) {
-        DownloadDiagnostics.instance.recordFailureReason(
-          id,
-          DownloadFailureReason.noLinks,
-        );
         _transition(
           id,
           DownloadStatus.failed,
@@ -1021,11 +1011,7 @@ class HttpDownloadService implements DownloadService {
         _pauseForNetwork(id);
         return;
       }
-      DiagnosticsLog.instance.error('download', error, stack);
-      DownloadDiagnostics.instance.recordStartError(
-        id,
-        DownloadStartError.unknown,
-      );
+      logError('download', error, stack);
       if (_find(id)?.status == DownloadStatus.downloading ||
           _find(id)?.status == DownloadStatus.preparing) {
         const DownloadFailureReason reason = DownloadFailureReason.serverError;
@@ -1607,8 +1593,6 @@ class HttpDownloadService implements DownloadService {
     if (firstError != null) {
       Error.throwWithStackTrace(firstError!, firstStack ?? StackTrace.current);
     }
-    final Duration elapsed = clock.elapsed;
-    _logSpeed('mp4-split', total, elapsed, ranges.length);
   }
 
   Future<void> _downloadRange({
@@ -1754,7 +1738,6 @@ class HttpDownloadService implements DownloadService {
     if (!await _hasMp4Header(part)) throw _Incomplete();
     await _replaceFile(part, target);
     await _verifyMp4(target, downloaded);
-    _logSpeed('mp4-single', downloaded, clock.elapsed, 1);
     await _complete(
       item,
       target.path,
@@ -2037,7 +2020,6 @@ class HttpDownloadService implements DownloadService {
     }
     if (names.any((String name) => name.isEmpty)) throw _Incomplete();
     if (names.length != count) throw _Incomplete();
-    _logSpeed('hls-segments', bytes, clock.elapsed, _segmentWorkers);
 
     // Verify segment count and size bookkeeping before merging.
     int actualBytes = 0;
@@ -2478,7 +2460,7 @@ class HttpDownloadService implements DownloadService {
     );
     _syncBackground();
     _lastProgress.remove(item.id);
-    DiagnosticsLog.instance.event(
+    logEvent(
       'download',
       'completed ${item.id} bytes=$total',
     );
@@ -2640,23 +2622,6 @@ class HttpDownloadService implements DownloadService {
     debugPrint('[download:$step] ${error.runtimeType}');
   }
 
-  /// Debug-only throughput line, used for the speed measurements.
-  static void _logSpeed(
-    String label,
-    int bytes,
-    Duration elapsed,
-    int connections,
-  ) {
-    if (!kDebugMode) return;
-    final double seconds = elapsed.inMilliseconds / 1000;
-    if (seconds <= 0 || bytes <= 0) return;
-    final double mbps = bytes / 1024 / 1024 / seconds;
-    debugPrint(
-      '[download] $label ${mbps.toStringAsFixed(2)} MB/s '
-      '($bytes bytes, ${seconds.toStringAsFixed(1)}s, '
-      '$connections connections)',
-    );
-  }
 }
 
 /// A simple token-bucket style limiter: it waits whenever the transfer runs

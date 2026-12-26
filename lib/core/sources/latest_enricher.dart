@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
 
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
 import 'package:anilord/core/sources/anime_repository.dart';
 import 'package:anilord/core/sources/models/anime_details.dart';
 import 'package:anilord/core/sources/models/anime_ref.dart';
@@ -122,12 +121,7 @@ class LatestEnricher {
     LatestEpisode item,
     bool wantsDate,
   ) async {
-    final DiagnosticsSpan span = DiagnosticsLog.instance.startSpan(
-      'latest',
-      'enrich',
-    );
-    try {
-      final AnimeDetails? details = await work.detailsCompleter.future;
+    final AnimeDetails? details = await work.detailsCompleter.future;
       final bool wantsDetails =
           item.rating == null || item.genres.isEmpty || item.coverUrl.isEmpty;
       final ({double? rating, List<String> genres, String coverUrl})? extra =
@@ -141,19 +135,16 @@ class LatestEnricher {
       DateTime? releasedAt = item.releasedAt;
       if (wantsDate) releasedAt = await _firstSeenOf(item.episodeRef);
       if (extra == null && releasedAt == item.releasedAt) return item;
-      return item.copyWith(
-        rating: item.rating ?? extra?.rating,
-        genres: item.genres.isEmpty && (extra?.genres.isNotEmpty ?? false)
-            ? extra!.genres
-            : null,
-        coverUrl: item.coverUrl.isEmpty && (extra?.coverUrl.isNotEmpty ?? false)
-            ? extra!.coverUrl
-            : null,
-        releasedAt: releasedAt,
-      );
-    } finally {
-      span.stop();
-    }
+    return item.copyWith(
+      rating: item.rating ?? extra?.rating,
+      genres: item.genres.isEmpty && (extra?.genres.isNotEmpty ?? false)
+          ? extra!.genres
+          : null,
+      coverUrl: item.coverUrl.isEmpty && (extra?.coverUrl.isNotEmpty ?? false)
+          ? extra!.coverUrl
+          : null,
+      releasedAt: releasedAt,
+    );
   }
 
   void _cancelSubscriber(String workKey, int subscriber) {

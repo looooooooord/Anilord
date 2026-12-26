@@ -78,6 +78,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    // AppCompatDelegate applies the saved night mode before any activity starts.
+    // Required by the crop screen's AppCompatActivity; the shell itself is a
+    // plain FlutterActivity and applies its night mode in attachBaseContext.
     implementation("androidx.appcompat:appcompat:1.7.1")
 }

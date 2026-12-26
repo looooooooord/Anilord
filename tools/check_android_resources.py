@@ -7,7 +7,8 @@ A missing qualifier, a black default, or a launch theme that names no
 post-splash theme shows a black or white flash.
 
 Checked:
-  * `splash_background` exists in values and values-night (white / black);
+  * `splash_background` exists in values and values-night and matches the Dart
+    entry tokens (AppEntryColors.light / AppEntryColors.dark) exactly;
   * every launch background drawable exists for light, night, v21 and
     night-v21;
   * LaunchTheme and NormalTheme define `windowBackground` in values and
@@ -47,13 +48,42 @@ def main() -> int:
 
     light_colors = read("values/colors.xml")
     night_colors = read("values-night/colors.xml")
+    tokens_path = ROOT / "lib" / "core" / "theme" / "app_tokens.dart"
+    tokens = tokens_path.read_text(encoding="utf-8") if tokens_path.exists() else ""
+
+    def token_hex(name: str) -> str | None:
+        match = re.search(
+            rf"static const Color {name} = Color\(0xFF([0-9A-Fa-f]{{6}})\)", tokens
+        )
+        return match.group(1).upper() if match else None
+
+    def color_hex(source: str, name: str) -> str | None:
+        match = re.search(
+            rf'<color name="{name}">\s*#([0-9A-Fa-f]{{6}})\s*</color>', source
+        )
+        return match.group(1).upper() if match else None
+
+    light_token = token_hex("light")
+    dark_token = token_hex("dark")
+    if light_token is None or dark_token is None:
+        failures.append("app_tokens.dart: AppEntryColors light/dark tokens are missing")
     if 'name="splash_background"' not in light_colors:
         failures.append("values/colors.xml: splash_background is missing")
     if 'name="splash_background"' not in night_colors:
         failures.append("values-night/colors.xml: splash_background is missing")
-    if re.search(r'name="splash_background">\s*#000000', light_colors):
+    light_value = color_hex(light_colors, "splash_background")
+    night_value = color_hex(night_colors, "splash_background")
+    if light_token is not None and light_value != light_token:
+        failures.append(
+            f"values/colors.xml: splash_background #{light_value} does not match Dart token #{light_token}"
+        )
+    if dark_token is not None and night_value != dark_token:
+        failures.append(
+            f"values-night/colors.xml: splash_background #{night_value} does not match Dart token #{dark_token}"
+        )
+    if light_value == "000000":
         failures.append("values/colors.xml: the light splash is black")
-    if re.search(r'name="splash_background">\s*#FFFFFF', night_colors, re.I):
+    if night_value == "FFFFFF":
         failures.append("values-night/colors.xml: the dark splash is white")
 
     for drawable in (
@@ -113,7 +143,7 @@ def main() -> int:
         for failure in failures:
             print("  " + failure)
         return 1
-    print("Android resource guard passed: every launch resource has light and dark.")
+    print("Android resource guard passed: launch colours match Dart tokens and have light and dark.")
     return 0
 
 

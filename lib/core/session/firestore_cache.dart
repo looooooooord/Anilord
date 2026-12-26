@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/core/diagnostics/diagnostics_log.dart';
+import 'package:anilord/core/utils/app_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,7 +41,7 @@ Future<void> ensurePendingFirestoreWipeDone({
     await wipe().timeout(timeout);
     await preferences.remove(StorageKeys.firestorePendingWipe);
   } on Object catch (error) {
-    DiagnosticsLog.instance.error('firestore', error);
+    logError('firestore', error);
   }
 }
 

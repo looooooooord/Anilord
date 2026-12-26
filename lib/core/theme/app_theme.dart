@@ -24,8 +24,8 @@ abstract final class AppTheme {
   /// Neutral canvases: white cards on an off-white page, charcoal or true
   /// black on the two dark appearances.
   static const Color lightSurface = AppColors.surfaceOnLight;
-  static const Color lightScaffold = Color(0xFFF6F6F7);
-  static const Color blackSurface = AppColors.splashDark;
+  static const Color lightScaffold = AppEntryColors.light;
+  static const Color blackSurface = AppColors.pureBlack;
 
   static const Color hairlineAlpha = Color(0x14000000);
 

@@ -4,7 +4,7 @@ import 'package:anilord/core/sources/failures/anime_failure.dart';
 /// The typed causes behind a failed action.
 ///
 /// Each one has exactly one short message; the technical detail never reaches
-/// the screen and goes to the diagnostics log instead.
+/// the screen and goes to the debug console instead.
 enum AppToastFailure { offline, timeout, sourceDown, permission, quota, notFound, unknown }
 
 /// Reads the failure a toast should show from any error, with the details

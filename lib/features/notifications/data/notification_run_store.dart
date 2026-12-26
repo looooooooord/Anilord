@@ -1,8 +1,4 @@
-import 'dart:convert';
-
 import 'package:anilord/core/constants/storage_keys.dart';
-import 'package:anilord/features/notifications/domain/alert_rules.dart';
-import 'package:anilord/features/notifications/domain/notification_report.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The baseline and the episodes already announced, read from disk.
@@ -46,7 +42,7 @@ class NotificationSeenStore {
   Future<void> save(NotificationSeen seen) async {
     await _preferences.setStringList(
       StorageKeys.notificationSeenEpisodes,
-      pruneKeys(seen.keys, limit: maxKeys),
+      _pruneSeenKeys(seen.keys, limit: maxKeys),
     );
     await _preferences.setBool(StorageKeys.notificationPrimed, seen.primed);
     final DateTime? last = seen.lastRunAt;
@@ -65,52 +61,6 @@ class NotificationSeenStore {
   }
 }
 
-/// Stores the last-run report shown by the hidden diagnostics page.
-class NotificationDiagnosticsStore {
-  NotificationDiagnosticsStore(this._preferences);
-
-  final SharedPreferences _preferences;
-
-  NotificationDiagnosticsState load() =>
-      NotificationDiagnosticsState.tryParse(
-        _preferences.getString(StorageKeys.notificationDiagnostics),
-      ) ??
-      const NotificationDiagnosticsState();
-
-  Future<NotificationDiagnosticsState> loadFresh({bool reload = false}) async {
-    if (reload) await _reload(_preferences);
-    return load();
-  }
-
-  Future<void> save(NotificationDiagnosticsState state) =>
-      _preferences.setString(
-        StorageKeys.notificationDiagnostics,
-        jsonEncode(state.toJson()),
-      );
-}
-
-/// Stores whether the periodic task was registered and with which interval.
-class NotificationScheduleStore {
-  NotificationScheduleStore(this._preferences);
-
-  final SharedPreferences _preferences;
-
-  NotificationScheduleState load() => NotificationScheduleState.tryParse(
-    _preferences.getString(StorageKeys.notificationSchedule),
-  );
-
-  Future<NotificationScheduleState> loadFresh({bool reload = false}) async {
-    if (reload) await _reload(_preferences);
-    return load();
-  }
-
-  Future<void> save(NotificationScheduleState state) =>
-      _preferences.setString(
-        StorageKeys.notificationSchedule,
-        jsonEncode(state.toJson()),
-      );
-}
-
 /// Shared preferences cache values per isolate; the foreground app and the
 /// background task each hold their own copy. Reloading before a read sees what
 /// the other isolate wrote, so keys and inbox rows are never doubled.
@@ -120,4 +70,10 @@ Future<void> _reload(SharedPreferences preferences) async {
   } on Object {
     // Keep the cached copy when the platform cannot reload.
   }
+}
+
+List<String> _pruneSeenKeys(Iterable<String> keys, {required int limit}) {
+  final List<String> list = keys.toList();
+  if (list.length <= limit) return list;
+  return list.sublist(list.length - limit);
 }

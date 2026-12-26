@@ -130,7 +130,7 @@ class _EmailVerificationScreenState
       if (!quiet && result == EmailVerificationCheck.pending) _shake++;
     });
     // A failed reload is logged by the repository; a plain `pending` is not a
-    // failure and does not belong in the diagnostics log.
+    // failure and needs no debug output.
     if (result == EmailVerificationCheck.unreachable) _startRetryGate();
   }
 

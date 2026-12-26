@@ -66,7 +66,7 @@ class CoverPlaceholderDetector {
 
   /// SharedPreferences key for the persisted failed-URL list (internal, never
   /// shown and never synced as a setting).
-  static const String failedPreferenceKey = 'diagnostics.coverFailed.v1';
+  static const String failedPreferenceKey = 'covers.failed.v1';
 
   // LinkedHashMaps are in access order: the oldest entry is first.
   final LinkedHashMap<String, LinkedHashSet<String>> _titlesByUrl =
@@ -230,12 +230,6 @@ class CoverPlaceholderDetector {
     });
   }
 
-  /// Current collection sizes for the hidden diagnostics log.
-  Map<String, int> get sizes => <String, int>{
-    'failed': _failed.length,
-    'tinyOrBlank': _tinyOrBlank.length,
-    'trackedUrls': _titlesByUrl.length,
-  };
 
   String _clean(String? url) => url == null ? '' : url.trim();
 }

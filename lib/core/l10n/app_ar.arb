@@ -852,12 +852,6 @@
   "contentUnavailable": "غير متاح",
   "detailsUnavailableTitle": "هذا العمل لم يعد متاحاً",
   "detailsUnavailableBody": "بقي في مكتبتك وسجلك، لكنه لم يعد متوفراً للمشاهدة.",
-  "sourceHealthTitle": "فحص المصادر",
-  "sourceHealthRun": "تشغيل الفحص",
-  "sourceHealthCopy": "نسخ التقرير",
-  "sourceHealthCopied": "تم نسخ التقرير",
-  "sourceHealthEmpty": "شغّل الفحص أولاً",
-  "sourceHealthHint": "فحص سريع لكل مصدر مع الزمن والنتيجة. لا يحتوي التقرير على بيانات شخصية.",
   "privacyTitle": "الخصوصية والأمان",
   "termsTitle": "الشروط والأحكام",
   "settingsApply": "تطبيق",
@@ -915,13 +909,6 @@
       }
     }
   },
-  "diagnosticsTitle": "التشخيص",
-  "diagnosticsHint": "سجل داخلي للحالات والأخطاء والزمن، لا يحتوي على أسماء المصادر أو عناوينها.",
-  "diagnosticsExport": "تصدير السجل",
-  "diagnosticsClear": "مسح السجل",
-  "diagnosticsCleared": "تم مسح السجل",
-  "diagnosticsEmpty": "لا يوجد سجل بعد",
-  "diagnosticsExportFailed": "تعذّر تصدير السجل",
   "titleCopied": "نُسخ الاسم",
   "permissionsTitle": "قبل أن نبدأ",
   "permissionsStep": "الصلاحية {step} من {total}",
@@ -1105,19 +1092,6 @@
   "syncStatusIdle": "بانتظار المزامنة",
   "syncStatusError": "تعذّرت المزامنة",
   "syncStatusThrottled": "مزامنة مخففة",
-  "syncDiagnosticsTitle": "تقرير المزامنة",
-  "syncDiagnosticsSummary": "الملخص",
-  "syncDiagnosticsDay": "اليوم",
-  "syncDiagnosticsState": "الحالة",
-  "syncDiagnosticsReads": "قراءات اليوم",
-  "syncDiagnosticsWrites": "كتابات اليوم",
-  "syncDiagnosticsCollections": "المجموعات (منذ البدء / اليوم)",
-  "syncDiagnosticsCursors": "المؤشرات",
-  "syncDiagnosticsOutbox": "حجم قائمة الانتظار",
-  "syncDiagnosticsListeners": "المستمعون المتصلون",
-  "syncDiagnosticsLastFullRead": "آخر قراءة كاملة",
-  "syncDiagnosticsSafetyValve": "مرات تفعيل صمام الأمان",
-  "syncDiagnosticsNone": "لا شيء",
   "syncModeTitle": "وضع المزامنة",
   "syncModeSubtitle": "اختر كيف تُزامن بيانات هذا الجهاز مع حسابك",
   "syncModeOff": "إيقاف المزامنة",
@@ -1348,13 +1322,5 @@
         "type": "String"
       }
     }
-  },
-  "diagnosticsDownloads": "التنزيل",
-  "diagnosticsDownloadsHint": "قيم إعدادات التنزيل وآخر عشرة أخطاء بدء، بدون بيانات شخصية أو أسماء مصادر.",
-  "diagnosticsTestOptions": "اختبار الخيارات",
-  "diagnosticsTestRunning": "جارٍ اختبار الخيارات…",
-  "diagnosticsTestCopy": "نسخ تقرير التنزيل",
-  "diagnosticsTestEmpty": "لا يوجد تقرير بعد",
-  "diagnosticsTestCopied": "نُسخ التقرير",
-  "diagnosticsTestNoEpisode": "لا توجد حلقة متاحة للاختبار"
+  }
 }
